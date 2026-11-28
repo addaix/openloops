@@ -811,6 +811,7 @@ def remind(
     source: str = None,
     daily_cap: int = 0,
     place: str = None,
+    waiting_on: str = None,
 ):
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
 
@@ -822,7 +823,8 @@ def remind(
     labels only, never names, clients or secrets. Prints the one-line echo to repeat.
     `--daily-cap N` refuses a new reminder once N came from the same `--source` in the
     last 24 hours (a surface a model drives pins it). `--place someday` (or another of
-    `ol method`'s lists) files it there instead of Next.
+    `ol method`'s lists) files it there instead of Next; `--place waiting` needs
+    `--waiting-on WHO`.
     """
     row = tools.remind(
         title,
@@ -832,6 +834,7 @@ def remind(
         source=source,
         daily_cap=daily_cap or None,
         place=place,
+        waiting_on=waiting_on,
     )
     return f"{row['id']}: {row['title']}\n  {row['echo']}"
 
@@ -918,7 +921,8 @@ def organise(
     `--waiting-on WHO` and `--chase WHEN` fill Waiting For; `--when` sets when it comes
     back and `--due` a real deadline (durations or times, as for `ol remind`);
     `--contexts "@mac @phone"`, `--energy low|medium|high`, `--minutes N`. `--accept`
-    turns an agent's proposal into a commitment: only on the owner's own yes. `--by`
+    is the owner's own yes to this move: a proposal becomes a commitment, and a loop
+    that came back is settled. `--by`
     defaults to OPENLOOPS_AGENT, else the owner.
     """
     row = tools.organise(
@@ -951,9 +955,9 @@ def capture(title: str, *, by: str = None, source: str = None, quote: str = None
     return f"{row['id']}: {row['title']}  (on {row['list']}, a proposal by {row['proposed_by']})"
 
 
-def cancel(ref: str, *, note: str = None, only_source: str = None):
+def cancel(ref: str, *, note: str = None, by: str = None, only_source: str = None):
     """Withdraw loop REF (GTD's trash: not done, no longer wanted); cancels its scheduled push."""
-    row = tools.cancel(ref, note=note, only_source=only_source)
+    row = tools.cancel(ref, note=note, by=by, only_source=only_source)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"canceled: {row['id']} {row['title']}{warning}"
 

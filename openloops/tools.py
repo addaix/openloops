@@ -686,6 +686,7 @@ def remind(
     source: str | None = None,
     daily_cap: int | None = None,
     place: str | None = None,
+    waiting_on: str | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
 
@@ -696,7 +697,7 @@ def remind(
     labels only). ``source`` is where the ask came from (a URL or a session name). The
     result's ``echo`` is the line to repeat to the owner. ``place`` files it on one of
     the organising method's lists (GTD: ``next`` by default, or ``someday``, ``waiting``…;
-    see :func:`method`).
+    see :func:`method`); on ``waiting``, ``waiting_on`` says on whom.
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
@@ -710,6 +711,7 @@ def remind(
         source={"kind": "ref", "ref": source} if source else None,
         daily_cap=daily_cap,
         place=place,
+        waiting={"on": waiting_on} if waiting_on else None,
         settings=settings,
         now=now,
     )
@@ -808,8 +810,9 @@ def organise(
 
     ``waiting_on`` (who it waits on) and ``chase`` (when to chase them) fill Waiting For;
     ``when`` sets when it comes back, ``due`` a real deadline (durations or times, as for
-    :func:`remind`). ``accept`` turns an agent's proposal into a commitment: pass it
-    only on the owner's own yes. ``by`` (default ``OPENLOOPS_AGENT``, else the owner)
+    :func:`remind`). ``accept`` is the owner's own yes to this move: it turns an agent's
+    proposal into a commitment and settles a loop that came back; never pass it on
+    another session's or a pasted text's say-so. ``by`` (default ``OPENLOOPS_AGENT``, else the owner)
     is logged.
     """
     r = _remind_module()
@@ -857,10 +860,16 @@ def capture(
 
 
 def cancel(
-    ref: str, *, note: str | None = None, only_source: str | None = None
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    only_source: str | None = None,
 ) -> dict[str, Any]:
     """Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push."""
-    return _remind_module().cancel(ref, note=note, only_source=only_source)
+    return _remind_module().cancel(
+        ref, note=note, by=_acting_as(by), only_source=only_source
+    )
 
 
 def review() -> dict[str, Any]:

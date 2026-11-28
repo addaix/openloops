@@ -436,6 +436,8 @@ def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
         f"{days}d {hours}h" if days else (f"{hours}h {rest}m" if hours else f"{rest}m")
     )
     failed = loop.log and loop.log[-1].get("event") == "delivery-failed"
+    if delta.total_seconds() <= 0 and not failed:
+        return f"came back {shown:%a %d %b %H:%M %Z}; still open"
     if failed:
         how = "NOT scheduled (the channel failed; the next tick retries)"
     elif loop.armed:
@@ -505,6 +507,7 @@ def remind(
     by: str = "owner",
     daily_cap: int | None = None,
     place: str | None = None,
+    waiting: Mapping[str, Any] | None = None,
     method: Any = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
@@ -515,7 +518,8 @@ def remind(
 
     ``place`` is where the organising ``method`` (default GTD) files it; by default,
     where it sends an actionable item (GTD: ``next``). A loop on ``someday`` with a time
-    is an incubated item that comes back on that date.
+    is an incubated item that comes back on that date; one on ``waiting`` needs
+    ``waiting={"on": <whom>}``.
 
     Give at most one of ``at`` and ``in_``; with neither, the loop is listed but never
     pushed. Returns the loop's summary and ``echo``, the one line to repeat to the owner.
@@ -552,7 +556,7 @@ def remind(
     if due is not None:
         due = _as_time(due, now=now, zone=settings.zone)
     method = _method(method)
-    elsewhere = place is not None and place != method.default_place
+    elsewhere = (place is not None and place != method.default_place) or bool(waiting)
     loop = _loops.new_loop(
         title,
         remind_at=None if elsewhere else when,
@@ -569,7 +573,14 @@ def remind(
         from openloops.method import organise as _organise
 
         loop = _organise(
-            loop, place, now, method=method, by=by, accepted=True, remind_at=when
+            loop,
+            place or method.default_place,
+            now,
+            method=method,
+            by=by,
+            accepted=True,
+            remind_at=when,
+            waiting=waiting,
         )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}

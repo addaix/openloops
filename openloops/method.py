@@ -228,10 +228,12 @@ def organise(
     The rules that hold whatever the method:
 
     - the loop must be open, and the place one of the method's;
-    - only ``accepted=True`` (the owner said yes, in their own words) turns a proposal
-      into a commitment; anyone's move otherwise leaves ``proposed_by`` as it was;
-    - a loop that fired (``input-required``) is scheduled again (``submitted``) when it
-      is accepted or given a new time: it has been attended to;
+    - ``accepted=True`` means the owner said yes to this move, in their own words. It
+      turns a proposal into a commitment, and settles a loop that came back
+      (``input-required``): it is open again (``submitted``), with no second push for a
+      time already past. Anyone's move otherwise leaves both as they were, so an agent
+      never reschedules the owner's commitments;
+    - a loop given a new time in the future is scheduled again, whoever moved it;
     - one ``organised`` entry is logged, by ``by``.
 
     >>> now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
@@ -253,9 +255,15 @@ def organise(
     changes["list"] = place
     if accepted:
         changes["proposed_by"] = None
-    retimed = "remind_at" in changes and changes["remind_at"] != loop.remind_at
-    if loop.state == "input-required" and (accepted or retimed):
-        changes["state"] = "submitted"
+    if loop.state == "input-required":
+        when = changes.get("remind_at", loop.remind_at)
+        ahead = when is not None and _loops.to_utc(when) > _loops.to_utc(now)
+        if ahead and changes.get("remind_at") not in (None, loop.remind_at):
+            changes["state"] = "submitted"  # a new time: it comes back then
+        elif accepted:
+            changes["state"] = "submitted"
+            if not ahead:
+                changes["remind_at"] = None  # it already came back: no second push
     return _loops.mark(
         loop, now, "organised", by=by, note=f"{loop.list} -> {place}", **changes
     )
@@ -270,7 +278,7 @@ def capture(
     now: datetime | None = None,
     id: str | None = None,
 ) -> Loop:
-    """A capture made by ``by`` (an agent), on the method's inbox, as a proposal.
+    """A capture made by ``by``, on the method's inbox; an agent's is a proposal.
 
     It never pushes and never reaches ``engage`` until the owner accepts it. ``source``
     (``{kind, ref, quote, said_by}``) is what makes it traceable; keep the owner's words.
@@ -292,4 +300,5 @@ def capture(
         method=method,
         list=method.inbox,
     )
-    return replace(loop, proposed_by=by)
+    # The owner's own capture is unclarified, not a proposal: nobody else's yes is due.
+    return loop if by == "owner" else replace(loop, proposed_by=by)

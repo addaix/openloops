@@ -186,9 +186,11 @@ class GTD:
                 why="not actionable now, maybe later: incubate on Someday/Maybe"
                 + (" with a date to come back" if changes else ""),
             )
-        for key in ("project", "contexts", "minutes"):
+        for key in ("project", "contexts"):
             if a.get(key):
                 changes[key] = a[key]
+        if a.get("minutes") is not None:
+            changes["minutes"] = a["minutes"]
         if a.get("delegate_to"):
             changes["waiting"] = {"on": str(a["delegate_to"])}
             return _decision(
@@ -261,6 +263,8 @@ class GTD:
             if "chase_at" in waiting and waiting["chase_at"]:
                 waiting["chase_at"] = _loops.iso(_loops.to_utc(waiting["chase_at"]))
             changes["waiting"] = waiting
+        if loop.list == WAITING and place != WAITING and "waiting" not in fields:
+            changes["waiting"] = None  # no longer waiting: the next wait starts afresh
         if place == REFERENCE:
             if changes.get("remind_at"):
                 raise ValueError(

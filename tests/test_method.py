@@ -399,3 +399,50 @@ def test_a_delegated_loop_reaches_the_review_not_engage():
     assert R.engage(store=kit["store"], now=NOW) == []
     chase = _section(R.review(store=kit["store"], now=NOW), "waiting_to_chase")
     assert _ids(chase) == [made["id"]] and "the parser session" in chase[0]["why"]
+
+
+def test_accepting_a_loop_that_came_back_settles_it_without_a_second_push():
+    kit = _kit()
+    made = R.remind("Call back", in_="1h", now=NOW, **kit)
+    later = NOW + timedelta(hours=2)
+    R.tick(now=later, **kit)
+    agent = R.organise(made["id"], "someday", by="bosun", now=later, **kit)
+    assert (
+        agent["state"] == "input-required"
+    )  # an agent does not settle the owner's loop
+    row = R.organise(made["id"], "next", accepted=True, project="P", now=later, **kit)
+    assert row["state"] == "submitted" and row["remind_at"] is None
+    calls = len(kit["deliver"].calls)
+    for _ in range(3):
+        R.organise(made["id"], "next", accepted=True, now=later, **kit)
+        R.tick(now=later, **kit)
+    assert len(kit["deliver"].calls) == calls  # no second push
+
+
+def test_the_owners_own_capture_is_unclarified_not_a_proposal():
+    assert capture("x", by="owner", now=NOW, id="loop-o").proposed_by is None
+    assert capture("x", by="bosun", now=NOW, id="loop-b").proposed_by == "bosun"
+
+
+def test_zero_minutes_is_kept_and_leaving_waiting_for_clears_it():
+    assert GTD().clarify({"actionable": True, "minutes": 0})["changes"] == {
+        "minutes": 0
+    }
+    loop = organise(
+        L.new_loop("x", now=NOW, id="loop-w"), "waiting", NOW, waiting={"on": "Ann"}
+    )
+    assert organise(loop, "next", NOW).waiting is None
+
+
+def test_remind_onto_waiting_says_on_whom():
+    kit = _kit()
+    row = R.remind("Hear back", now=NOW, place="waiting", waiting={"on": "Ann"}, **kit)
+    assert row["list"] == "waiting" and kit["store"][row["id"]].waiting["on"] == "Ann"
+
+
+def test_the_echo_of_a_time_already_past_says_it_came_back():
+    loop = replace(
+        L.new_loop("x", now=NOW, id="loop-p", remind_at=NOW - timedelta(hours=1)),
+        state="input-required",
+    )
+    assert R._echo(loop, SETTINGS, NOW).startswith("came back")
