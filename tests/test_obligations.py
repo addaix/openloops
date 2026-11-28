@@ -955,7 +955,9 @@ def test_gh_names_a_rate_limit_refusal_as_its_own_kind(monkeypatch):
     def refused(stderr):
         return lambda *a, **k: SimpleNamespace(returncode=1, stderr=stderr, stdout="")
 
-    monkeypatch.setattr(subprocess, "run", refused("gh: HTTP 403\nAPI rate limit exceeded"))
+    monkeypatch.setattr(
+        subprocess, "run", refused("gh: HTTP 403\nAPI rate limit exceeded")
+    )
     with pytest.raises(GhRateLimited):
         _gh(["search", "issues"], timeout=1)
     monkeypatch.setattr(subprocess, "run", refused("HTTP 404: Not Found"))

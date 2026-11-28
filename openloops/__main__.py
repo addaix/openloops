@@ -872,23 +872,29 @@ def method(*, json_out: bool = False):
     if json_out:
         return json.dumps(info, indent=1)
     lines = [
-        f"{info['name']}: lists {', '.join(info['places'])}; captures land on {info['inbox']}",
+        f"{info['name']}: lists {', '.join(info['places'])}; captures land on "
+        f"{info['inbox']}, your own asks on {info['default_place']}",
         "clarify asks (answer as JSON to `ol clarify`):",
     ]
     for q in info["questions"]:
         choices = f" [{'|'.join(q['choices'])}]" if q.get("choices") else ""
         when = f" (if {q['when']})" if q.get("when") else ""
         lines.append(f"  {q['key']:<12} {q['kind']}{choices}{when}: {q['ask']}")
+    lines.append(f"engage chooses by: {', '.join(info['criteria'])}")
     return "\n".join(lines)
 
 
 def clarify(answers: str):
     """Where the method sends an item, from ANSWERS (a JSON object of `ol method`'s questions).
 
-    Nothing is stored: apply the result with `ol organise`. Example:
-    `ol clarify '{"actionable": true, "delegate_to": "the openloops session"}'`.
+    Nothing is stored: apply the result with `ol organise` (or `ol cancel` for trash).
+    Example: `ol clarify '{"actionable": true, "delegate_to": "the openloops session"}'`.
     """
-    return json.dumps(tools.clarify(answers), indent=1)
+    try:
+        parsed = json.loads(answers)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"ANSWERS is a JSON object: {exc.msg}") from None
+    return json.dumps(tools.clarify(parsed), indent=1)
 
 
 def organise(
@@ -898,20 +904,22 @@ def organise(
     project: str = None,
     contexts: str = None,
     energy: str = None,
-    minutes: int = 0,
+    minutes: int = None,
     waiting_on: str = None,
     chase: str = None,
     when: str = None,
     due: str = None,
-    by: str = "owner",
+    accept: bool = False,
+    by: str = None,
     only_source: str = None,
 ):
     """Move loop REF to PLACE (one of `ol method`'s lists), setting what is given.
 
     `--waiting-on WHO` and `--chase WHEN` fill Waiting For; `--when` sets when it comes
     back and `--due` a real deadline (durations or times, as for `ol remind`);
-    `--contexts "@mac @phone"`, `--energy low|medium|high`, `--minutes N`. Organised by
-    the owner (the default `--by`), an agent's proposal is accepted.
+    `--contexts "@mac @phone"`, `--energy low|medium|high`, `--minutes N`. `--accept`
+    turns an agent's proposal into a commitment: only on the owner's own yes. `--by`
+    defaults to OPENLOOPS_AGENT, else the owner.
     """
     row = tools.organise(
         ref,
@@ -919,16 +927,35 @@ def organise(
         project=project,
         contexts=contexts,
         energy=energy,
-        minutes=minutes or None,
+        minutes=minutes,
         waiting_on=waiting_on,
         chase=chase,
         when=when,
         due=due,
+        accept=accept,
         by=by,
         only_source=only_source,
     )
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
-    return f"{row['id']} -> {row['list']}: {row['title']}\n  {row['echo']}{warning}"
+    proposal = "  (still a proposal)" if row.get("proposed_by") else ""
+    return f"{row['id']} -> {row['list']}: {row['title']}{proposal}\n  {row['echo']}{warning}"
+
+
+def capture(title: str, *, by: str = None, source: str = None, quote: str = None):
+    """Capture TITLE for the owner as a proposal on the inbox (GTD: In); never pushed.
+
+    `--source` is where it came from (a URL or a session name), `--quote` the owner's
+    words. The owner accepts it with `ol organise <id> <list> --accept`.
+    """
+    row = tools.capture(title, by=by, source=source, quote=quote)
+    return f"{row['id']}: {row['title']}  (on {row['list']}, a proposal by {row['proposed_by']})"
+
+
+def cancel(ref: str, *, note: str = None, only_source: str = None):
+    """Withdraw loop REF (GTD's trash: not done, no longer wanted); cancels its scheduled push."""
+    row = tools.cancel(ref, note=note, only_source=only_source)
+    warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
+    return f"canceled: {row['id']} {row['title']}{warning}"
 
 
 def review(*, json_out: bool = False):
@@ -937,36 +964,36 @@ def review(*, json_out: bool = False):
     if json_out:
         return json.dumps(packet, indent=1)
     lines = [f"review ({packet['method']}) at {packet['at']}"]
-    for phase in ("get_clear", "get_current", "get_creative"):
-        for section, rows in packet[phase].items():
-            if rows:
-                lines.append(
-                    f"{phase.replace('_', ' ')} / {section.replace('_', ' ')}:"
-                )
-                lines.extend(
-                    f"  {r['id']:<22} {r['title']}  ({r['why']})" for r in rows
-                )
-    counts = ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
+    for section in packet.get("sections", []):
+        if section["rows"]:
+            group = f"{section['group']} / " if section.get("group") else ""
+            lines.append(f"{group}{section['name'].replace('_', ' ')}:")
+            lines.extend(
+                f"  {r['id']:<22} {r['title']}  ({r['why']})" for r in section["rows"]
+            )
     if len(lines) == 1:
         lines.append("nothing needs a decision")
-    lines.append(f"open: {counts}")
+    if packet.get("counts"):
+        lines.append(
+            "open: " + ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
+        )
     return "\n".join(lines)
 
 
 def engage(
     *,
     context: str = None,
-    minutes: int = 0,
+    minutes: int = None,
     energy: str = None,
-    limit: int = 0,
+    limit: int = None,
     json_out: bool = False,
 ):
     """What to do now: Next Actions that fit `--context`, `--minutes` and `--energy`, best first."""
     rows = tools.engage(
         context=context,
-        minutes=minutes or None,
+        minutes=minutes,
         energy=energy,
-        limit=limit or None,
+        limit=limit,
     )["candidates"]
     if json_out:
         return json.dumps(rows, indent=1)
@@ -1173,6 +1200,8 @@ _commands = [
     organise,
     review,
     engage,
+    capture,
+    cancel,
     pile,
     pile_show,
     pile_propose,

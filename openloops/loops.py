@@ -45,7 +45,6 @@ from typing import Any
 __all__ = [
     "STATES",
     "TERMINAL",
-    "LISTS",
     "DFLT_HORIZON",
     "MAX_HORIZON",
     "MIN_SCHEDULE_LEAD",
@@ -122,7 +121,7 @@ class Loop:
     title: str
     created: str
     state: str = "submitted"
-    list: str = "next"
+    list: str = field(default_factory=lambda: _default_place())
     remind_at: str | None = None
     due: str | None = None
     reveal: bool = False
@@ -194,24 +193,24 @@ def new_loop(
     """A new loop, logged as created. ``extra`` takes any other :class:`Loop` field.
 
     ``method`` (default :func:`openloops.method.default_method`, GTD) says where it
-    goes: a loop the owner asked for has been clarified by asking, so it goes where the
-    method sends an actionable item (GTD: ``next``); ``list`` in ``extra`` overrides
-    that, and must be one of the method's places.
+    goes: by default its ``default_place``, where an item the owner asked for directly
+    lands (GTD: ``next``). ``list`` in ``extra`` overrides that and must be one of the
+    method's places; to move a loop *with* the method's rules, use
+    :func:`openloops.method.organise`.
 
     >>> new_loop("x", now=datetime(2026, 11, 28, tzinfo=timezone.utc), list="nowhere")
     Traceback (most recent call last):
     ...
-    ValueError: GTD has no list 'nowhere'; its lists are in, next, waiting, someday, reference
+    ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday, reference
     """
-    if method is None:
-        from openloops.method import default_method
+    from openloops.method import check_place, default_method
 
-        method = default_method()
+    method = method or default_method()
     now = to_utc(now or datetime.now(timezone.utc))
     loop_id = id or f"loop-{now:%Y%m%d}-{secrets.token_hex(3)}"
     if extra.get("list") is None:
-        extra["list"] = method.clarify({"actionable": True})["place"]
-    _check_place(method, extra["list"])
+        extra["list"] = method.default_place
+    check_place(method, extra["list"])
     return Loop(
         id=loop_id,
         title=" ".join(title.split()),
@@ -225,19 +224,23 @@ def new_loop(
     )
 
 
-def _check_place(method: Any, place: str) -> None:
-    check = getattr(method, "check_place", None)
-    if check is not None:
-        check(place)
-    elif place not in method.places:
-        raise ValueError(
-            f"{method.name} has no place {place!r}; its places are {', '.join(method.places)}"
-        )
+def _default_place() -> str:
+    from openloops.method import default_method
+
+    return default_method().default_place
 
 
 def __getattr__(name: str):
     """``LISTS``, kept for old callers: the default method's places, read from it."""
     if name == "LISTS":
+        import warnings
+
+        warnings.warn(
+            "openloops.loops.LISTS is deprecated: ask the method "
+            "(openloops.method.default_method().places); it goes in openloops 0.3",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         from openloops.method import default_method
 
         return tuple(default_method().places)

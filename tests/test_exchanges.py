@@ -187,10 +187,17 @@ def test_several_peer_messages_each_come_back_peer_with_sender_and_message_id():
     recs = [
         user("Fix the parser.", at=stamp(1, 1), uuid="u1"),
         assistant("On it.", at=stamp(1, 2)),
-        user("Status?", at=stamp(1, 3), uuid="u2", isMeta=True, origin=peer("cn", "m1")),
+        user(
+            "Status?", at=stamp(1, 3), uuid="u2", isMeta=True, origin=peer("cn", "m1")
+        ),
         assistant("Half done.", at=stamp(1, 4)),
-        user("Overlap in edits.py?", at=stamp(1, 5), uuid="u3", isMeta=True,
-             origin=peer("identity", "m2")),
+        user(
+            "Overlap in edits.py?",
+            at=stamp(1, 5),
+            uuid="u3",
+            isMeta=True,
+            origin=peer("identity", "m2"),
+        ),
         assistant("No overlap.", at=stamp(1, 6)),
         user("Done?", at=stamp(1, 7), uuid="u4", isMeta=True, origin=peer("cn", "m3")),
         assistant("Yes.", at=stamp(1, 8)),

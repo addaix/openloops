@@ -133,6 +133,8 @@ def test_the_dispatch_list_is_the_public_surface():
         "organise",
         "review",
         "engage",
+        "capture",
+        "cancel",
         "pile",
         "pile_show",
         "pile_propose",

@@ -648,12 +648,15 @@ How loops are organised is a **method**, passed as one keyword argument (`method
 ol method                                            # GTD's lists and its clarify questions
 ol remind "Learn the cello" --place someday          # file on a list other than Next
 ol clarify '{"actionable": true, "delegate_to": "Ann"}'   # where GTD's decision tree sends it (stores nothing)
-ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop; your move accepts an agent's proposal
+ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop, by the method's rules
+ol capture "Book the dentist" --by my-agent          # an agent's capture: a proposal on In, never pushed
+ol organise <id> next --accept                       # accept a proposal (your yes)
+ol cancel <id>                                       # trash: withdrawn, not done
 ol review                                            # the weekly review as exceptions: in, overdue, to chase, stalled projects, someday
 ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
 ```
 
-Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you organise it, and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
+Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (`--accept`), and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
 
 How it survives a sleeping machine: a reminder due within three days is handed to ntfy at once as a *scheduled* message, whose sequence id is the loop's id. ntfy delivers it at the time whatever your laptop is doing. `ol done` and `ol snooze` cancel or replace it under the same id, but ntfy.sh does not honour that today (measured 2026-11-19): the original push may still arrive, and both commands say so when it can. The hourly tick arms reminders as they come within three days (ntfy's limit), records the ones that fired, and delivers late, saying how late, anything that was never armed.
 
