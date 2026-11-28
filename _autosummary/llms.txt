@@ -15,8 +15,10 @@
 - [openloops.dashboard](openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
+- [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
+- [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.obligations](openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.predicate_safety](openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?

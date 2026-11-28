@@ -183,7 +183,7 @@ The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, target_repo=None, issue_body=None, tags=None, reason=None, force=False, repo=None, run_gh=None)
+### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, repo=None, run_gh=None, method=None)
 
 The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 

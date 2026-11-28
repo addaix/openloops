@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=61349712"></script>
+    <script src="_static/documentation_options.js?v=c54c130b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.52" />
+  <meta name="docsearch:version" content="0.1.53" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -993,10 +993,26 @@ ol<span class="w"> </span><span class="k">done</span><span class="w"> </span>&lt
 ol<span class="w"> </span>install-remind-job<span class="w">                      </span><span class="c1"># macOS: the hourly tick (needed for reminders more than 3 days out)</span>
 </pre></div>
 </div>
-<p>A reminder is a <strong>loop</strong>: one record per commitment, kept as a JSON file under <code class="docutils literal notranslate"><span class="pre">~/.local/share/openloops/loops/</span></code>. Its lifecycle uses the same seven A2A state names as the equerry desk’s items (scheduled is <code class="docutils literal notranslate"><span class="pre">submitted</span></code>, fired is <code class="docutils literal notranslate"><span class="pre">input-required</span></code>, done is <code class="docutils literal notranslate"><span class="pre">completed</span></code>), and it already has the fields of a Getting Things Done list item (list, contexts, project, energy, waiting-for), most of them unused for now. The design is <a class="reference external" href="https://github.com/thorwhalen/openloops/blob/HEAD/docs/adr/013-loops-and-reminders.md"><span class="xref myst">ADR-013</span></a>.</p>
+<p>A reminder is a <strong>loop</strong>: one record per commitment, kept as a JSON file under <code class="docutils literal notranslate"><span class="pre">~/.local/share/openloops/loops/</span></code>. Its lifecycle uses the same seven A2A state names as the equerry desk’s items (scheduled is <code class="docutils literal notranslate"><span class="pre">submitted</span></code>, fired is <code class="docutils literal notranslate"><span class="pre">input-required</span></code>, done is <code class="docutils literal notranslate"><span class="pre">completed</span></code>), and it has the fields of a Getting Things Done item (list, contexts, project, energy, waiting-for). The design is <a class="reference external" href="https://github.com/thorwhalen/openloops/blob/HEAD/docs/adr/013-loops-and-reminders.md"><span class="xref myst">ADR-013</span></a>.</p>
+<section id="organising-your-loops-gtd-behind-a-seam">
+<h3>Organising your loops: GTD, behind a seam<a class="headerlink" href="#organising-your-loops-gtd-behind-a-seam" title="Link to this heading">#</a></h3>
+<p>How loops are organised is a <strong>method</strong>, passed as one keyword argument (<code class="docutils literal notranslate"><span class="pre">method=</span></code>); the record does not know which one is in use (<a class="reference external" href="https://github.com/thorwhalen/openloops/blob/HEAD/docs/adr/017-the-organising-method-is-a-seam.md"><span class="xref myst">ADR-017</span></a>). Every method studied (GTD, PARA, Zettelkasten, the Bullet Journal, Personal Kanban, the Eisenhower matrix) does some of five things: capture, clarify, organise, review, engage (<a class="reference external" href="https://github.com/thorwhalen/openloops/blob/HEAD/docs/research/organising-methods-seam.md"><span class="xref myst">the comparison</span></a>). The default, and the only method built, is Getting Things Done:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>method<span class="w">                                            </span><span class="c1"># GTD's lists and its clarify questions</span>
+ol<span class="w"> </span>remind<span class="w"> </span><span class="s2">"Learn the cello"</span><span class="w"> </span>--place<span class="w"> </span>someday<span class="w">          </span><span class="c1"># file on a list other than Next</span>
+ol<span class="w"> </span>clarify<span class="w"> </span><span class="s1">'{"actionable": true, "delegate_to": "Ann"}'</span><span class="w">   </span><span class="c1"># where GTD's decision tree sends it (stores nothing)</span>
+ol<span class="w"> </span>organise<span class="w"> </span>&lt;id&gt;<span class="w"> </span>waiting<span class="w"> </span>--waiting-on<span class="w"> </span>Ann<span class="w"> </span>--chase<span class="w"> </span>3d<span class="w"> </span><span class="c1"># move a loop, by the method's rules</span>
+ol<span class="w"> </span>capture<span class="w"> </span><span class="s2">"Book the dentist"</span><span class="w"> </span>--by<span class="w"> </span>my-agent<span class="w">          </span><span class="c1"># an agent's capture: a proposal on In, never pushed</span>
+ol<span class="w"> </span>organise<span class="w"> </span>&lt;id&gt;<span class="w"> </span>next<span class="w"> </span>--accept<span class="w">                       </span><span class="c1"># accept a proposal (your yes)</span>
+ol<span class="w"> </span>cancel<span class="w"> </span>&lt;id&gt;<span class="w">                                       </span><span class="c1"># trash: withdrawn, not done</span>
+ol<span class="w"> </span>review<span class="w">                                            </span><span class="c1"># the weekly review as exceptions: in, overdue, to chase, stalled projects, someday</span>
+ol<span class="w"> </span>engage<span class="w"> </span>--context<span class="w"> </span>@phone<span class="w"> </span>--minutes<span class="w"> </span><span class="m">20</span><span class="w"> </span>--energy<span class="w"> </span>low<span class="w"> </span><span class="c1"># what to do now: context, time, energy, then priority</span>
+</pre></div>
+</div>
+<p>Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (<code class="docutils literal notranslate"><span class="pre">--accept</span></code>), and a proposal never pushes. Another method is a class with the same five operations (<code class="docutils literal notranslate"><span class="pre">openloops.method.Method</span></code>), passed as <code class="docutils literal notranslate"><span class="pre">method=</span></code>.</p>
 <p>How it survives a sleeping machine: a reminder due within three days is handed to ntfy at once as a <em>scheduled</em> message, whose sequence id is the loop’s id. ntfy delivers it at the time whatever your laptop is doing. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">snooze</span></code> cancel or replace it under the same id, but ntfy.sh does not honour that today (measured 2026-11-19): the original push may still arrive, and both commands say so when it can. The hourly tick arms reminders as they come within three days (ntfy’s limit), records the ones that fired, and delivers late, saying how late, anything that was never armed.</p>
 <p><strong>What the push says.</strong> The topic is correspond’s default ntfy topic (<code class="docutils literal notranslate"><span class="pre">NTFY_TOPIC</span></code>, else the Keychain). ntfy.sh is a public relay, so a push says only “A reminder you set is due” unless the reminder was made with <code class="docutils literal notranslate"><span class="pre">--reveal</span></code>; then the title travels too. Reveal short labels only.</p>
 <p>Settings come from the environment: <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_TZ</span></code> (an IANA zone for reading and echoing times; default this machine’s), <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_CHANNEL</span></code> (a correspond reference, default <code class="docutils literal notranslate"><span class="pre">ntfy:</span></code>), <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_HORIZON_HOURS</span></code> (default 72). The seams (<code class="docutils literal notranslate"><span class="pre">store=</span></code>, <code class="docutils literal notranslate"><span class="pre">deliver=</span></code>, <code class="docutils literal notranslate"><span class="pre">settings=</span></code>) are keyword arguments of <code class="docutils literal notranslate"><span class="pre">openloops.remind</span></code>’s functions.</p>
+</section>
 </section>
 <section id="the-pile-capture-anywhere-clarify-later">
 <span id="the-pile--capture-anywhere-clarify-later"></span><h2>The pile — capture anywhere, clarify later<a class="headerlink" href="#the-pile-capture-anywhere-clarify-later" title="Link to this heading">#</a></h2>
@@ -1217,7 +1233,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-26 17:45 UTC from <a href="https://github.com/thorwhalen/openloops/commit/488cc9dd13268a5456b82ff8b77943f66df9abb7">488cc9d</a> (main) · openloops 0.1.52 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-28 17:51 UTC from <a href="https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a">f0775ef</a> (main) · openloops 0.1.53 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -1286,7 +1302,10 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ol-dashboard-the-same-four-registers-as-one-page"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">dashboard</span></code> — the same four registers as one page</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ol-board-a-task-board-you-can-clear-from-a-phone"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-*</span></code> — a task board you can clear from a phone</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ol-remind-a-reminder-that-fires-while-your-laptop-sleeps"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code> — a reminder that fires while your laptop sleeps</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ol-remind-a-reminder-that-fires-while-your-laptop-sleeps"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code> — a reminder that fires while your laptop sleeps</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#organising-your-loops-gtd-behind-a-seam">Organising your loops: GTD, behind a seam</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-pile-capture-anywhere-clarify-later">The pile — capture anywhere, clarify later</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turning-it-off">Turning it off</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-repositories-all-this-is-about">Which repositories all this is about</a></li>

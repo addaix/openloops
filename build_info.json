@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-26T17:45:29Z",
+  "built_at": "2026-11-28T17:51:18Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.52",
+    "version": "0.1.53",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "488cc9dd13268a5456b82ff8b77943f66df9abb7",
-    "short_commit": "488cc9d",
+    "commit": "f0775effc7796a2d048fa7fece7d22f0408a326a",
+    "short_commit": "f0775ef",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/openloops",
-    "commit_url": "https://github.com/thorwhalen/openloops/commit/488cc9dd13268a5456b82ff8b77943f66df9abb7",
+    "commit_url": "https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/openloops",
-    "sha": "488cc9dd13268a5456b82ff8b77943f66df9abb7",
+    "sha": "f0775effc7796a2d048fa7fece7d22f0408a326a",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "45870168620",
-    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/45870168620",
+    "run_id": "46172524750",
+    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46172524750",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,19 +55,21 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 23,
-    "objects_documented": 327
+    "modules_documented": 25,
+    "objects_documented": 351
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.52",
-    "relation": "same",
+    "latest": "0.1.54",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout 488cc9dd13268a5456b82ff8b77943f66df9abb7\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout f0775effc7796a2d048fa7fece7d22f0408a326a\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.53) is behind the latest release on PyPI (0.1.54): `pip install openloops` gives newer code than these docs describe."
+    ]
   }
 }

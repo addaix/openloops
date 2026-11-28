@@ -1,0 +1,19 @@
+openloops.gtd
+=============
+
+.. automodule:: openloops.gtd
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PLACES
+      ENERGY
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      GTD
+   

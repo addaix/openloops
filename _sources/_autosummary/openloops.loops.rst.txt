@@ -10,7 +10,6 @@ openloops.loops
    
       STATES
       TERMINAL
-      LISTS
       MAX_HORIZON
       MIN_SCHEDULE_LEAD
    

@@ -1,4 +1,4 @@
-> built 2026-11-26 17:45 UTC from 488cc9d (main) · openloops 0.1.52. Details: build_info.json
+> built 2026-11-28 17:51 UTC from f0775ef (main) · openloops 0.1.53. Details: build_info.json
 
 # index.html.md
 
@@ -642,7 +642,25 @@ ol done <id>                               # close it (see the note below on ear
 ol install-remind-job                      # macOS: the hourly tick (needed for reminders more than 3 days out)
 ```
 
-A reminder is a **loop**: one record per commitment, kept as a JSON file under `~/.local/share/openloops/loops/`. Its lifecycle uses the same seven A2A state names as the equerry desk’s items (scheduled is `submitted`, fired is `input-required`, done is `completed`), and it already has the fields of a Getting Things Done list item (list, contexts, project, energy, waiting-for), most of them unused for now. The design is [ADR-013]().
+A reminder is a **loop**: one record per commitment, kept as a JSON file under `~/.local/share/openloops/loops/`. Its lifecycle uses the same seven A2A state names as the equerry desk’s items (scheduled is `submitted`, fired is `input-required`, done is `completed`), and it has the fields of a Getting Things Done item (list, contexts, project, energy, waiting-for). The design is [ADR-013]().
+
+### Organising your loops: GTD, behind a seam
+
+How loops are organised is a **method**, passed as one keyword argument (`method=`); the record does not know which one is in use ([ADR-017]()). Every method studied (GTD, PARA, Zettelkasten, the Bullet Journal, Personal Kanban, the Eisenhower matrix) does some of five things: capture, clarify, organise, review, engage ([the comparison]()). The default, and the only method built, is Getting Things Done:
+
+```bash
+ol method                                            # GTD's lists and its clarify questions
+ol remind "Learn the cello" --place someday          # file on a list other than Next
+ol clarify '{"actionable": true, "delegate_to": "Ann"}'   # where GTD's decision tree sends it (stores nothing)
+ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop, by the method's rules
+ol capture "Book the dentist" --by my-agent          # an agent's capture: a proposal on In, never pushed
+ol organise <id> next --accept                       # accept a proposal (your yes)
+ol cancel <id>                                       # trash: withdrawn, not done
+ol review                                            # the weekly review as exceptions: in, overdue, to chase, stalled projects, someday
+ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
+```
+
+Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (`--accept`), and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
 
 How it survives a sleeping machine: a reminder due within three days is handed to ntfy at once as a *scheduled* message, whose sequence id is the loop’s id. ntfy delivers it at the time whatever your laptop is doing. `ol done` and `ol snooze` cancel or replace it under the same id, but ntfy.sh does not honour that today (measured 2026-11-19): the original push may still arrive, and both commands say so when it can. The hourly tick arms reminders as they come within three days (ntfy’s limit), records the ones that fired, and delivers late, saying how late, anything that was never armed.
 
@@ -2662,6 +2680,149 @@ one, and a postcondition that is only true of benign inputs is not a postconditi
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
+# _autosummary/openloops.gtd.html.md
+
+# openloops.gtd
+
+Getting Things Done (David Allen) as an organising method: the default, and the only one.
+
+It implements [`openloops.method.Method`](_autosummary/openloops.method.html.md#openloops.method.Method) with GTD’s own vocabulary, for the
+owner’s commitments:
+
+- **Capture** lands on `in`, GTD’s In list.
+- **Clarify** is GTD’s workflow decision tree: is it actionable? If not: trash,
+  incubate (`someday`, optionally with a date to come back) or `reference`. If it
+  is: someone else should do it, delegate it (`waiting`, on whom); under two minutes,
+  do it now; a specific day, defer it (`next` with a `remind_at`, the tickler);
+  otherwise `next`. More than one step makes it part of a `project`.
+- **Organise** moves a loop between `in`, `next`, `waiting`, `someday` and
+  `reference`. Waiting For says on whom; reference is not actionable, so it carries
+  no reminder.
+- **Review** is the Weekly Review as an exceptions packet, in GTD’s three phases:
+  *get clear* (In to zero, proposals to accept), *get current* (overdue, fired and
+  unanswered, coming up, Waiting For to chase, projects with no next action), \*get
+  creative\* (a sample of Someday/Maybe). Everything else is counted, not listed, so the
+  owner’s attention goes only where a decision is needed.
+- **Engage** is GTD’s four-criteria model: context, time available and energy filter
+  the Next list; priority (a real deadline first, then what already fired, then the
+  oldest) orders what is left.
+
+Delegating to an agent is GTD’s delegate step: the loop goes on the owner’s Waiting
+For, `waiting={"on": "<session>"}`, and the review lists it when it is due a chase.
+That is how agents’ (cheaper) attention takes a loop off the owner’s mind.
+
+```pycon
+>>> gtd = GTD()
+>>> gtd.clarify({"actionable": False, "keep": "someday"})["place"]
+'someday'
+>>> gtd.clarify({"actionable": "yes", "delegate_to": "openloops session"})["place"]
+'waiting'
+>>> gtd.clarify({"actionable": True, "minutes": 2})["do_now"]
+True
+```
+
+### Module Attributes
+
+| [`PLACES`](_autosummary/openloops.gtd.html.md#openloops.gtd.PLACES)   | GTD's lists, as the places a loop can sit on.                                |
+|-----------------------------------------------------------|------------------------------------------------------------------------------|
+| [`ENERGY`](_autosummary/openloops.gtd.html.md#openloops.gtd.ENERGY)   | Energy levels, lowest first (engage keeps what needs no more than you have). |
+
+### Classes
+
+| [`GTD`](_autosummary/openloops.gtd.html.md#openloops.gtd.GTD)([two_minutes, coming_up, chase_after, ...])   | Getting Things Done.   |
+|----------------------------------------------------------------------------------------------------|------------------------|
+
+### openloops.gtd.ENERGY *= ('low', 'medium', 'high')*
+
+Energy levels, lowest first (engage keeps what needs no more than you have).
+
+### *class* openloops.gtd.GTD(two_minutes=2, coming_up=datetime.timedelta(days=7), chase_after=datetime.timedelta(days=7), someday_sample=5, engage_limit=5, name='gtd', places=('in', 'next', 'waiting', 'someday', 'reference'), inbox='in', default_place='next', questions=(Question(key='actionable', ask='Is it actionable: is there something to do about it?', kind='bool', choices=(), when=None), Question(key='keep', ask='Not actionable: throw it away, incubate it for later, or keep it as reference?', kind='choice', choices=('trash', 'someday', 'reference'), when='actionable=false'), Question(key='project', ask='Does the outcome take more than one action? Name the project.', kind='text', choices=(), when='actionable=true'), Question(key='minutes', ask='How many minutes does the next action take?', kind='minutes', choices=(), when='actionable=true'), Question(key='delegate_to', ask='Should someone else (a person or an agent session) do it? Who?', kind='text', choices=(), when='actionable=true'), Question(key='remind_at', ask='Must it happen on a specific day or time? When should it come back?', kind='time', choices=(), when=None), Question(key='contexts', ask='Where or with what can it be done (e.g. @mac, @phone, @errands)?', kind='words', choices=(), when='actionable=true')), criteria=('context', 'minutes', 'energy'))
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Getting Things Done. The keyword fields are the method’s tunable rules.
+
+`two_minutes`: the two-minute rule’s threshold. `coming_up`: how far ahead the
+review looks for dates. `chase_after`: a Waiting For item with no `chase_at`
+is due a chase once untouched this long. `someday_sample`: how many Someday/Maybe
+items the review shows (oldest first). `engage_limit`: candidates `engage`
+returns by default.
+
+#### clarify(answers)
+
+GTD’s decision tree over `answers` (keys: `questions`), as data.
+
+```pycon
+>>> GTD().clarify({"actionable": "no", "keep": "trash"})["close"]
+'canceled'
+>>> d = GTD().clarify({"actionable": True, "project": "Move flat", "remind_at": "2026-12-01T09:00Z"})
+>>> d["place"], d["changes"]["project"], d["changes"]["remind_at"]
+('next', 'Move flat', '2026-12-01T09:00Z')
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### engage(loops, now, , limit=None, context=None, minutes=None, energy=None)
+
+What to do now: Next Actions available now, filtered by context, time and energy.
+
+A loop deferred to a later `remind_at` is not available yet (the tickler), and
+a proposal never shows. Priority orders what is left.
+
+```pycon
+>>> from datetime import timezone
+>>> now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+>>> a = _loops.new_loop("Call", now=now, id="loop-1", contexts=["@phone"], minutes=10)
+>>> b = _loops.new_loop("Write", now=now, id="loop-2", contexts=["@mac"], minutes=90)
+>>> [r["id"] for r in GTD().engage([a, b], now, minutes=30)]
+['loop-1']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+#### organise(loop, place, now, , others=(), \*\*fields)
+
+The changes a move of `loop` to `place` makes, checked against GTD’s rules.
+
+Waiting For merges what is given into what was there, and restarts its clock
+only when it now waits on someone else. Reference is not actionable: it keeps
+no reminder, and refuses one.
+
+```pycon
+>>> from datetime import timezone
+>>> now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+>>> loop = _loops.new_loop("Ask the bank", now=now, id="loop-b")
+>>> GTD().organise(loop, "waiting", now, waiting={"on": "the bank"})["waiting"]
+{'on': 'the bank', 'since': '2026-11-28T12:00:00Z'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### review(loops, now)
+
+The Weekly Review as exceptions: only what needs a decision is listed.
+
+```pycon
+>>> from datetime import timezone
+>>> now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+>>> stuck = _loops.new_loop("Draft", now=now, id="loop-s", list="in", project="Book")
+>>> packet = GTD().review([stuck], now)
+>>> [(s["name"], [r["id"] for r in s["rows"]]) for s in packet["sections"] if s["rows"]]
+[('in', ['loop-s']), ('stalled_projects', ['Book'])]
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.gtd.PLACES *= ('in', 'next', 'waiting', 'someday', 'reference')*
+
+GTD’s lists, as the places a loop can sit on. “Scheduled” (the tickler) is not a
+list: it is a loop on Next with a future `remind_at`.
+
+
 # _autosummary/openloops.html.md
 
 # openloops
@@ -3791,29 +3952,31 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 
 ### Modules
 
-| [`base`](_autosummary/openloops.base.html.md#module-openloops.base)                         | Data structures shared across openloops: what a session is, and what a digest is.       |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`blockers`](_autosummary/openloops.blockers.html.md#module-openloops.blockers)                 | The other kind of open loop: the one that points at a repository, not at a person.      |
-| [`board`](_autosummary/openloops.board.html.md#module-openloops.board)                       | The phone task board: task records in, a static page and its data files out.            |
-| [`board_refresh`](_autosummary/openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.          |
-| [`board_server`](_autosummary/openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.  |
-| [`board_store`](_autosummary/openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.    |
-| [`dashboard`](_autosummary/openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                      |
-| [`digest`](_autosummary/openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                   |
-| [`egress`](_autosummary/openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.      |
-| [`job`](_autosummary/openloops.job.html.md#module-openloops.job)                           | The periodic job: launchd runs `ol sync`, writes, and exits.                            |
-| [`loops`](_autosummary/openloops.loops.html.md#module-openloops.loops)                       | Loops: the one record of a commitment, and the pure function that says what is due.     |
-| [`obligations`](_autosummary/openloops.obligations.html.md#module-openloops.obligations)           | What you still owe your agents — re-checked against the world before it is shown.       |
-| [`pile`](_autosummary/openloops.pile.html.md#module-openloops.pile)                         | The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step. |
-| [`predicate_safety`](_autosummary/openloops.predicate_safety.html.md#module-openloops.predicate_safety) | Is a `manual-task` verify predicate a pure read?                                        |
-| [`publications`](_autosummary/openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.   |
-| [`receiver_tick`](_autosummary/openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.     |
-| [`remind`](_autosummary/openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.   |
-| [`skills`](_autosummary/openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them. |
-| [`store`](_autosummary/openloops.store.html.md#module-openloops.store)                       | Where digests live, and where the change-detection cache lives — two different things.  |
-| [`tasks`](_autosummary/openloops.tasks.html.md#module-openloops.tasks)                       | Everything you could act on, as one list of task records: gather, classify, merge.      |
-| [`tools`](_autosummary/openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.             |
-| [`transcripts`](_autosummary/openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.        |
+| [`base`](_autosummary/openloops.base.html.md#module-openloops.base)                         | Data structures shared across openloops: what a session is, and what a digest is.         |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`blockers`](_autosummary/openloops.blockers.html.md#module-openloops.blockers)                 | The other kind of open loop: the one that points at a repository, not at a person.        |
+| [`board`](_autosummary/openloops.board.html.md#module-openloops.board)                       | The phone task board: task records in, a static page and its data files out.              |
+| [`board_refresh`](_autosummary/openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
+| [`board_server`](_autosummary/openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
+| [`board_store`](_autosummary/openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`dashboard`](_autosummary/openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
+| [`digest`](_autosummary/openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
+| [`egress`](_autosummary/openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
+| [`gtd`](_autosummary/openloops.gtd.html.md#module-openloops.gtd)                           | Getting Things Done (David Allen) as an organising method: the default, and the only one. |
+| [`job`](_autosummary/openloops.job.html.md#module-openloops.job)                           | The periodic job: launchd runs `ol sync`, writes, and exits.                              |
+| [`loops`](_autosummary/openloops.loops.html.md#module-openloops.loops)                       | Loops: the one record of a commitment, and the pure function that says what is due.       |
+| [`method`](_autosummary/openloops.method.html.md#module-openloops.method)                     | The organising method: the seam between the loop record and the system that organises it. |
+| [`obligations`](_autosummary/openloops.obligations.html.md#module-openloops.obligations)           | What you still owe your agents — re-checked against the world before it is shown.         |
+| [`pile`](_autosummary/openloops.pile.html.md#module-openloops.pile)                         | The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step.   |
+| [`predicate_safety`](_autosummary/openloops.predicate_safety.html.md#module-openloops.predicate_safety) | Is a `manual-task` verify predicate a pure read?                                          |
+| [`publications`](_autosummary/openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
+| [`receiver_tick`](_autosummary/openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
+| [`remind`](_autosummary/openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
+| [`skills`](_autosummary/openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them.   |
+| [`store`](_autosummary/openloops.store.html.md#module-openloops.store)                       | Where digests live, and where the change-detection cache lives — two different things.    |
+| [`tasks`](_autosummary/openloops.tasks.html.md#module-openloops.tasks)                       | Everything you could act on, as one list of task records: gather, classify, merge.        |
+| [`tools`](_autosummary/openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.               |
+| [`transcripts`](_autosummary/openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.          |
 
 
 # _autosummary/openloops.job.html.md
@@ -3987,9 +4150,10 @@ Unload the job and remove its plist. Idempotent.
 
 Loops: the one record of a commitment, and the pure function that says what is due.
 
-A **loop** is an open loop in David Allen’s sense: a commitment held somewhere other
-than your head. It is one record whatever GTD list it sits on, so every list (In, Next,
-Waiting For, Someday, the tickler) is a view over loops rather than a separate store.
+A **loop** is an open loop in David Allen’s sense: one of the owner’s commitments, held
+somewhere other than their head. It is one record whatever place it sits on, so every
+list a method keeps (GTD’s In, Next, Waiting For, Someday, the tickler) is a view over
+loops rather than a separate store.
 
 Two vocabularies, kept apart on purpose (ADR-013):
 
@@ -3998,9 +4162,12 @@ Two vocabularies, kept apart on purpose (ADR-013):
   scheduled is `submitted` with a `remind_at`; once it fires it is
   `input-required`; done is `completed`; dismissed is `rejected`; withdrawn is
   `canceled`.
-- `list` is the **GTD list**: `in`, `next`, `waiting`, `someday`,
-  `reference`. “Scheduled” (the tickler) is not a list; it is a loop with a future
-  `remind_at`.
+- `list` is the **place** the organising method put it in. The record does not know
+  the method (ADR-017): the vocabulary and the rules for moving between places belong
+  to [`openloops.method`](_autosummary/openloops.method.html.md#module-openloops.method), whose default is Getting Things Done
+  ([`openloops.gtd.GTD`](_autosummary/openloops.gtd.html.md#openloops.gtd.GTD): `in`, `next`, `waiting`, `someday`,
+  `reference`; “scheduled”, the tickler, is a loop on `next` with a future
+  `remind_at`).
 
 Three times, never conflated: `remind_at` (when it comes back to you: the tickler,
 GTD’s defer date), `due` (a deadline, a promise to someone) and `created`. All are
@@ -4023,7 +4190,6 @@ returns the actions a runner should take ([`openloops.remind`](_autosummary/open
 | [`STATES`](_autosummary/openloops.loops.html.md#openloops.loops.STATES)            | The lifecycle, in A2A's names (the same as equerry's desk Item).                   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------|
 | [`TERMINAL`](_autosummary/openloops.loops.html.md#openloops.loops.TERMINAL)          | Nothing leaves these.                                                              |
-| [`LISTS`](_autosummary/openloops.loops.html.md#openloops.loops.LISTS)             | The GTD lists a loop can sit on.                                                   |
 | [`MAX_HORIZON`](_autosummary/openloops.loops.html.md#openloops.loops.MAX_HORIZON)       | How far ahead a reminder is handed to the delivery channel's own scheduler.        |
 | [`MIN_SCHEDULE_LEAD`](_autosummary/openloops.loops.html.md#openloops.loops.MIN_SCHEDULE_LEAD) | Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now. |
 
@@ -4044,15 +4210,12 @@ returns the actions a runner should take ([`openloops.remind`](_autosummary/open
 | [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)(id, title, created[, state, list, ...])   | One commitment.   |
 |-------------------------------------------------------------------------------------------------|-------------------|
 
-### openloops.loops.LISTS *= ('in', 'next', 'waiting', 'someday', 'reference')*
-
-The GTD lists a loop can sit on.
-
-### *class* openloops.loops.Loop(id, title, created, state='submitted', list='next', remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, log=tuple(), extra=dict())
+### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, log=tuple(), extra=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-One commitment. Most fields are optional; GTD-complete, v1 uses a few.
+One commitment. Most fields are optional; GTD-complete, so the default method has
+every field it needs, and a method that needs fewer ignores the rest.
 
 `source` is where it came from (`{kind, ref, quote, said_by}`): every loop an
 agent makes is traceable. `proposed_by` is set when an agent proposed it and the
@@ -4154,11 +4317,22 @@ A copy with `changes` applied and one log entry appended.
 * **Return type:**
   [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)
 
-### openloops.loops.new_loop(title, , remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, \*\*extra)
+### openloops.loops.new_loop(title, , remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, method=None, \*\*extra)
 
 A new loop, logged as created. `extra` takes any other [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop) field.
 
-A loop the owner asked for goes on `next`; `list` in `extra` overrides it.
+`method` (default [`openloops.method.default_method()`](_autosummary/openloops.method.html.md#openloops.method.default_method), GTD) says where it
+goes: by default its `default_place`, where an item the owner asked for directly
+lands (GTD: `next`). `list` in `extra` overrides that and must be one of the
+method’s places; to move a loop *with* the method’s rules, use
+[`openloops.method.organise()`](_autosummary/openloops.method.html.md#openloops.method.organise).
+
+```pycon
+>>> new_loop("x", now=datetime(2026, 11, 28, tzinfo=timezone.utc), list="nowhere")
+Traceback (most recent call last):
+...
+ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday, reference
+```
 
 * **Return type:**
   [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)
@@ -4181,6 +4355,185 @@ A timezone-aware UTC datetime; a naive one is read as the machine’s local time
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+
+# _autosummary/openloops.method.html.md
+
+# openloops.method
+
+The organising method: the seam between the loop record and the system that organises it.
+
+A loop ([`openloops.loops.Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)) records one of the owner’s commitments and stays
+neutral about how commitments are organised: its `list` field is a *place* whose
+vocabulary belongs to a method. A **method** supplies that vocabulary and the five
+operations that personal organising methods share (Getting Things Done, Personal
+Kanban, PARA, the Bullet Journal, the Eisenhower matrix and the apps that implement
+them; the comparison is in `docs/research/organising-methods-seam.md`):
+
+- **capture**: where an unclarified item lands (`inbox`);
+- **clarify**: which questions an item is asked, and where the answers send it
+  (`questions`, `clarify`);
+- **organise**: the places, and the rules for moving a loop to one (`places`,
+  `default_place`, `organise`);
+- **review**: what is surfaced for a decision, as exceptions (`review`);
+- **engage**: how the next thing to do is chosen (`criteria`, `engage`).
+
+The method only decides. The rules that hold whatever the method, and so live here
+rather than in each method, are applied by [`organise()`](_autosummary/openloops.method.html.md#openloops.method.organise): a move is logged; only an
+explicit acceptance turns an agent’s proposal into a commitment; a loop the owner has
+attended to, or given a new time, is scheduled again rather than left as fired.
+
+Every function in openloops that needs a method takes it as one keyword argument,
+`method=`, defaulting to [`default_method()`](_autosummary/openloops.method.html.md#openloops.method.default_method) (Getting Things Done,
+[`openloops.gtd.GTD`](_autosummary/openloops.gtd.html.md#openloops.gtd.GTD)), the only method implemented. A second one is a class with
+the same attributes, passed in; nothing else changes.
+
+```pycon
+>>> m = default_method()
+>>> m.name, m.inbox, m.default_place
+('gtd', 'in', 'next')
+>>> isinstance(m, Method)
+True
+>>> sorted(describe(m))
+['criteria', 'default_place', 'inbox', 'name', 'places', 'questions']
+```
+
+### Functions
+
+| [`default_method`](_autosummary/openloops.method.html.md#openloops.method.default_method)()                                  | The method used wherever `method=` is not given: Getting Things Done.             |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`describe`](_autosummary/openloops.method.html.md#openloops.method.describe)([method])                                | A method's vocabulary as flat JSON: what an agent reads before clarifying for it. |
+| [`check_place`](_autosummary/openloops.method.html.md#openloops.method.check_place)(method, place)                        | `place` if the method has it, else a `ValueError` naming its places.              |
+| [`organise`](_autosummary/openloops.method.html.md#openloops.method.organise)(loop, place, now, \*[, method, by, ...]) | `loop` moved to `place`, with what the method's rules make of `fields`.           |
+| [`capture`](_autosummary/openloops.method.html.md#openloops.method.capture)(title, \*, by[, source, method, now, id]) | A capture made by `by`, on the method's inbox; an agent's is a proposal.          |
+
+### Classes
+
+| [`Question`](_autosummary/openloops.method.html.md#openloops.method.Question)(key, ask[, kind, choices, when])   | One question a method's clarify step asks of an item.   |
+|----------------------------------------------------------------------------------------------|---------------------------------------------------------|
+| [`Method`](_autosummary/openloops.method.html.md#openloops.method.Method)(\*args, \*\*kwargs)                  | What an organising method supplies.                     |
+
+### *class* openloops.method.Method(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+What an organising method supplies. Pure: no clock, file or network.
+
+- `name`: a short id (`gtd`).
+- `places`: the values a loop’s `list` may take under this method.
+- `inbox`: where an unclarified capture lands; `default_place`: where an
+  item the owner asked for directly lands (both among `places`).
+- `questions`: what `clarify` asks, in order. `criteria`: the keyword
+  filters `engage` understands.
+- `clarify(answers)`: where the answers send the item, as data:
+  `{place, changes, do_now, close, why}`. `place` is `None` when the item
+  leaves the system (`close` then names the lifecycle state, e.g. `canceled`).
+- `organise(loop, place, now, *, others, **fields)`: the field changes a move to
+  `place` makes, as a dict, after checking them; `ValueError` when the method
+  refuses the move. `others` are the other loops, for a rule that counts
+  (a work-in-progress limit). The move itself is applied by [`organise()`](_autosummary/openloops.method.html.md#openloops.method.organise).
+- `review(loops, now)`: `{method, at, sections: [{name, group, rows}], counts}`;
+  only rows that need a decision, each `{id, title, list, why}`.
+- `engage(loops, now, *, limit, **criteria)`: the candidates to do now, best
+  first, each a row with `why`.
+
+### *class* openloops.method.Question(key, ask, kind='bool', choices=(), when=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One question a method’s clarify step asks of an item.
+
+`key` is the answer’s name in the mapping given to `clarify`; `kind` is one of
+`bool`, `choice` (then `choices` lists them), `text`, `minutes`, `time`,
+`words` (a list, or a comma/space separated string). `when` names the answer
+this question depends on (`"actionable=false"`), so an agent or a form can skip
+what does not apply.
+
+#### read(value)
+
+`value` as this question’s kind, or `ValueError` saying what was expected.
+
+```pycon
+>>> Question("a", "?").read("No"), Question("m", "?", kind="minutes").read("15")
+(False, 15)
+```
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### openloops.method.capture(title, , by, source=None, method=None, now=None, id=None)
+
+A capture made by `by`, on the method’s inbox; an agent’s is a proposal.
+
+It never pushes and never reaches `engage` until the owner accepts it. `source`
+(`{kind, ref, quote, said_by}`) is what makes it traceable; keep the owner’s words.
+
+```pycon
+>>> loop = capture("Call the notary", by="bosun", source={"kind": "voice", "quote": "call the notary"},
+...                now=datetime(2026, 11, 28, tzinfo=timezone.utc), id="loop-c")
+>>> loop.list, loop.proposed_by, loop.remind_at
+('in', 'bosun', None)
+```
+
+* **Return type:**
+  [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)
+
+### openloops.method.check_place(method, place)
+
+`place` if the method has it, else a `ValueError` naming its places.
+
+```pycon
+>>> check_place(default_method(), "later")
+Traceback (most recent call last):
+...
+ValueError: gtd has no list 'later'; its lists are in, next, waiting, someday, reference
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.method.default_method()
+
+The method used wherever `method=` is not given: Getting Things Done.
+
+* **Return type:**
+  [`Method`](_autosummary/openloops.method.html.md#openloops.method.Method)
+
+### openloops.method.describe(method=None)
+
+A method’s vocabulary as flat JSON: what an agent reads before clarifying for it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.method.organise(loop, place, now, , method=None, by='owner', accepted=False, others=(), \*\*fields)
+
+`loop` moved to `place`, with what the method’s rules make of `fields`.
+
+The rules that hold whatever the method:
+
+- the loop must be open, and the place one of the method’s;
+- `accepted=True` means the owner said yes to this move, in their own words. It
+  turns a proposal into a commitment, and settles a loop that came back
+  (`input-required`): it is open again (`submitted`), with no second push for a
+  time already past. Anyone’s move otherwise leaves both as they were, so an agent
+  never reschedules the owner’s commitments;
+- a loop given a new time in the future is scheduled again, whoever moved it;
+- one `organised` entry is logged, by `by`.
+
+```pycon
+>>> now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+>>> from openloops.loops import new_loop
+>>> loop = capture("Ask the bank", by="bosun", now=now, id="loop-b")
+>>> moved = organise(loop, "waiting", now, by="bosun", waiting={"on": "the bank"})
+>>> moved.list, moved.proposed_by, moved.waiting["since"]
+('waiting', 'bosun', '2026-11-28T12:00:00Z')
+>>> organise(moved, "waiting", now, accepted=True).proposed_by is None
+True
+```
+
+* **Return type:**
+  [`Loop`](_autosummary/openloops.loops.html.md#openloops.loops.Loop)
 
 
 # _autosummary/openloops.obligations.html.md
@@ -4788,7 +5141,7 @@ The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, target_repo=None, issue_body=None, tags=None, reason=None, force=False, repo=None, run_gh=None)
+### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, repo=None, run_gh=None, method=None)
 
 The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 
@@ -5201,6 +5554,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`snooze`](_autosummary/openloops.remind.html.md#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
 | [`tick`](_autosummary/openloops.remind.html.md#openloops.remind.tick)(\*[, store, deliver, settings, now])          | Arm what came within the horizon, record what fired, deliver late what was missed.                                                            |
 | [`find`](_autosummary/openloops.remind.html.md#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                             |
+| [`organise`](_autosummary/openloops.remind.html.md#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                    |
+| [`review`](_autosummary/openloops.remind.html.md#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                               |
+| [`engage`](_autosummary/openloops.remind.html.md#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                              |
 
 ### Classes
 
@@ -5286,6 +5642,16 @@ Close a loop as done and cancel its scheduled push, if any.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.remind.engage(, limit=None, method=None, store=None, now=None, \*\*criteria)
+
+What to do now, best first, under `method`; `criteria` are the method’s filters.
+
+A criterion the method does not list (GTD: context, minutes, energy) is refused, and
+an empty one ignored.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
 ### openloops.remind.find(store, ref, , only_source=None)
 
 A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.
@@ -5317,6 +5683,19 @@ The default store: `~/.local/share/openloops/loops/<id>.json`.
 
 * **Return type:**
   [`LoopsStore`](_autosummary/openloops.remind.html.md#openloops.remind.LoopsStore)
+
+### openloops.remind.organise(ref, place, , by='owner', accepted=False, only_source=None, method=None, store=None, deliver=None, settings=None, now=None, \*\*fields)
+
+Move loop `ref` to `place` under `method` (default GTD), setting `fields`.
+
+`fields` are the method’s (GTD: project, area, contexts, energy, minutes,
+waiting, remind_at, due); a `remind_at` or `due` may be a duration or a time, as
+for [`remind()`](_autosummary/openloops.remind.html.md#openloops.remind.remind). `accepted=True` (only on the owner’s own yes) turns an agent’s
+proposal into a commitment. The loop is then settled: a new time is armed, a cleared
+one disarmed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.remind.parse_at(text, , now, zone)
 
@@ -5360,9 +5739,14 @@ A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](_autosummary/ope
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, store=None, deliver=None, settings=None, now=None)
 
 Make a loop that comes back at `at` (or after `in_`), arm it, and say when.
+
+`place` is where the organising `method` (default GTD) files it; by default,
+where it sends an actionable item (GTD: `next`). A loop on `someday` with a time
+is an incubated item that comes back on that date; one on `waiting` needs
+`waiting={"on": <whom>}`.
 
 Give at most one of `at` and `in_`; with neither, the loop is listed but never
 pushed. Returns the loop’s summary and `echo`, the one line to repeat to the owner.
@@ -5370,6 +5754,13 @@ pushed. Returns the loop’s summary and `echo`, the one line to repeat to the o
 `daily_cap` refuses a new loop once that many loops from the same `source.ref`
 were created in the last 24 hours: a surface driven by a model that reads other
 people’s text pins it, so a steered loop cannot flood the phone or the push quota.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.review(, method=None, store=None, now=None)
+
+The method’s review packet over every stored loop: the exceptions to decide on.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -6136,23 +6527,30 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 ### Functions
 
-| [`sync`](_autosummary/openloops.tools.html.md#openloops.tools.sync)(\*[, source, since_days, force, ...])        | Read what changed in the sessions and write the digests.                                                                                |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| [`ls`](_autosummary/openloops.tools.html.md#openloops.tools.ls)(\*[, state, source, project, confidence, ...]) | The digests in the store, newest last-turn first.                                                                                       |
-| [`show`](_autosummary/openloops.tools.html.md#openloops.tools.show)(session, \*[, source, digests_store])        | One digest in full, found by session id or by a unique prefix of one.                                                                   |
-| [`status`](_autosummary/openloops.tools.html.md#openloops.tools.status)(\*[, source, since_days, ...])             | Where everything is, how much of it there is, and how stale the cache is.                                                               |
-| [`owed`](_autosummary/openloops.tools.html.md#openloops.tools.owed)(\*[, verify, owners, trusted_owners, ...])   | What you still owe your agents, with each obligation re-checked against the world.                                                      |
-| [`blocked`](_autosummary/openloops.tools.html.md#openloops.tools.blocked)(\*[, resolve, owners, repos, query, ...]) | What your repositories are waiting on — and what is no longer waiting.                                                                  |
-| [`dashboard`](_autosummary/openloops.tools.html.md#openloops.tools.dashboard)(\*[, verify, resolve, owners, ...])     | All three answers as one self-contained HTML page, for looking at rather than reading.                                                  |
-| [`published`](_autosummary/openloops.tools.html.md#openloops.tools.published)(\*[, limit, session, source])           | What your agents handed you lately: recently published annals documents, per session.                                                   |
-| [`board_gather`](_autosummary/openloops.tools.html.md#openloops.tools.board_gather)(\*[, owners, exclude_owners, ...])   | Every open item that asks something of you, across owners: the board's input.                                                           |
-| [`board_classify`](_autosummary/openloops.tools.html.md#openloops.tools.board_classify)(\*, candidates[, enriched, out])   | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                               |
-| [`board_build`](_autosummary/openloops.tools.html.md#openloops.tools.board_build)(\*, records, out_dir[, ...])          | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                            |
-| [`remind`](_autosummary/openloops.tools.html.md#openloops.tools.remind)(title, \*[, when, due, reveal, ...])       | Make a loop that comes back at `when` and push it to the phone then.                                                                    |
-| [`loops`](_autosummary/openloops.tools.html.md#openloops.tools.loops)(\*[, state])                                | The loops, soonest first.                                                                                                               |
-| [`done`](_autosummary/openloops.tools.html.md#openloops.tools.done)(ref, \*[, note, only_source])                | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                         |
-| [`snooze`](_autosummary/openloops.tools.html.md#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])    | Bring a loop back at `when` (a duration or a time, as for [`remind()`](_autosummary/openloops.tools.html.md#openloops.tools.remind)); re-arms its push. |
-| [`remind_tick`](_autosummary/openloops.tools.html.md#openloops.tools.remind_tick)()                                     | Arm loops that came within three days, record those that fired, deliver late any missed one.                                            |
+| [`sync`](_autosummary/openloops.tools.html.md#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`ls`](_autosummary/openloops.tools.html.md#openloops.tools.ls)(\*[, state, source, project, confidence, ...])  | The digests in the store, newest last-turn first.                                                                                       |
+| [`show`](_autosummary/openloops.tools.html.md#openloops.tools.show)(session, \*[, source, digests_store])         | One digest in full, found by session id or by a unique prefix of one.                                                                   |
+| [`status`](_autosummary/openloops.tools.html.md#openloops.tools.status)(\*[, source, since_days, ...])              | Where everything is, how much of it there is, and how stale the cache is.                                                               |
+| [`owed`](_autosummary/openloops.tools.html.md#openloops.tools.owed)(\*[, verify, owners, trusted_owners, ...])    | What you still owe your agents, with each obligation re-checked against the world.                                                      |
+| [`blocked`](_autosummary/openloops.tools.html.md#openloops.tools.blocked)(\*[, resolve, owners, repos, query, ...])  | What your repositories are waiting on — and what is no longer waiting.                                                                  |
+| [`dashboard`](_autosummary/openloops.tools.html.md#openloops.tools.dashboard)(\*[, verify, resolve, owners, ...])      | All three answers as one self-contained HTML page, for looking at rather than reading.                                                  |
+| [`published`](_autosummary/openloops.tools.html.md#openloops.tools.published)(\*[, limit, session, source])            | What your agents handed you lately: recently published annals documents, per session.                                                   |
+| [`board_gather`](_autosummary/openloops.tools.html.md#openloops.tools.board_gather)(\*[, owners, exclude_owners, ...])    | Every open item that asks something of you, across owners: the board's input.                                                           |
+| [`board_classify`](_autosummary/openloops.tools.html.md#openloops.tools.board_classify)(\*, candidates[, enriched, out])    | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                               |
+| [`board_build`](_autosummary/openloops.tools.html.md#openloops.tools.board_build)(\*, records, out_dir[, ...])           | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                            |
+| [`remind`](_autosummary/openloops.tools.html.md#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                    |
+| [`loops`](_autosummary/openloops.tools.html.md#openloops.tools.loops)(\*[, state])                                 | The loops, soonest first.                                                                                                               |
+| [`done`](_autosummary/openloops.tools.html.md#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                         |
+| [`snooze`](_autosummary/openloops.tools.html.md#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](_autosummary/openloops.tools.html.md#openloops.tools.remind)); re-arms its push. |
+| [`remind_tick`](_autosummary/openloops.tools.html.md#openloops.tools.remind_tick)()                                      | Arm loops that came within three days, record those that fired, deliver late any missed one.                                            |
+| [`method`](_autosummary/openloops.tools.html.md#openloops.tools.method)()                                           | The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.                                   |
+| [`clarify`](_autosummary/openloops.tools.html.md#openloops.tools.clarify)(answers)                                   | Where the method sends an item, given `answers` to its questions ({key: answer}).                                                       |
+| [`organise`](_autosummary/openloops.tools.html.md#openloops.tools.organise)(ref, place, \*[, project, contexts, ...]) | Move loop `ref` to `place` (one of the method's lists), setting what is given.                                                          |
+| [`review`](_autosummary/openloops.tools.html.md#openloops.tools.review)()                                           | The review packet: only the loops that need a decision, in the method's sections.                                                       |
+| [`engage`](_autosummary/openloops.tools.html.md#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                  |
+| [`capture`](_autosummary/openloops.tools.html.md#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
+| [`cancel`](_autosummary/openloops.tools.html.md#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -6225,6 +6623,33 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.tools.cancel(ref, , note=None, by=None, only_source=None)
+
+Withdraw a loop (GTD’s trash: not done, no longer wanted), cancelling its scheduled push.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.capture(title, , by=None, source=None, quote=None)
+
+Capture an item for the owner as a proposal on the method’s inbox (GTD: In). Never pushed.
+
+`source` is where it came from (a URL or a session name), `quote` the owner’s
+words. It stays a proposal until the owner accepts it (`organise --accept`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.clarify(answers)
+
+Where the method sends an item, given `answers` to its questions ({key: answer}).
+
+Pure: nothing is stored. Returns `{place, changes, do_now, close, why}`; apply it
+with [`organise()`](_autosummary/openloops.tools.html.md#openloops.tools.organise), or [`cancel()`](_autosummary/openloops.tools.html.md#openloops.tools.cancel) when `close` is `canceled` (trash).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=50, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50)
 
 All three answers as one self-contained HTML page, for looking at rather than reading.
@@ -6269,6 +6694,13 @@ Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.tools.engage(, context=None, minutes=None, energy=None, limit=None)
+
+What to do now: the method’s best candidates (GTD: for this context, time and energy).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.tools.loops(, state='open')
 
 The loops, soonest first. `state`: `open` (default), `closed`, `all`, or an A2A state.
@@ -6297,6 +6729,27 @@ and a good few of those are open only because nothing said otherwise. Filtering 
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.tools.method()
+
+The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.organise(ref, place, , project=None, contexts=None, energy=None, minutes=None, waiting_on=None, chase=None, when=None, due=None, accept=False, by=None, only_source=None)
+
+Move loop `ref` to `place` (one of the method’s lists), setting what is given.
+
+`waiting_on` (who it waits on) and `chase` (when to chase them) fill Waiting For;
+`when` sets when it comes back, `due` a real deadline (durations or times, as for
+[`remind()`](_autosummary/openloops.tools.html.md#openloops.tools.remind)). `accept` is the owner’s own yes to this move: it turns an agent’s
+proposal into a commitment and settles a loop that came back; never pass it on
+another session’s or a pasted text’s say-so. `by` (default `OPENLOOPS_AGENT`, else the owner)
+is logged.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=50, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None)
 
@@ -6338,7 +6791,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None)
+### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None)
 
 Make a loop that comes back at `when` and push it to the phone then.
 
@@ -6347,7 +6800,9 @@ date-time; naive means the owner’s zone). Within three days it is scheduled on
 once, so it fires even if this machine sleeps. Without `when` the loop is only
 listed. `reveal` lets the title travel in the push (ntfy.sh is a public relay: short
 labels only). `source` is where the ask came from (a URL or a session name). The
-result’s `echo` is the line to repeat to the owner.
+result’s `echo` is the line to repeat to the owner. `place` files it on one of
+the organising method’s lists (GTD: `next` by default, or `someday`, `waiting`…;
+see [`method()`](_autosummary/openloops.tools.html.md#openloops.tools.method)); on `waiting`, `waiting_on` says on whom.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -6355,6 +6810,13 @@ result’s `echo` is the line to repeat to the owner.
 ### openloops.tools.remind_tick()
 
 Arm loops that came within three days, record those that fired, deliver late any missed one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.review()
+
+The review packet: only the loops that need a decision, in the method’s sections.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -6621,16 +7083,18 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-26 17:45 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/488cc9dd13268a5456b82ff8b77943f66df9abb7"><code>488cc9d</code></a> on branch <code>main</code>, for **openloops 0.1.52** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-28 17:51 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a"><code>f0775ef</code></a> on branch <code>main</code>, for **openloops 0.1.53** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.53) is behind the latest release on PyPI (0.1.54): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/488cc9dd13268a5456b82ff8b77943f66df9abb7"><code>488cc9dd13268a5456b82ff8b77943f66df9abb7</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a"><code>f0775effc7796a2d048fa7fece7d22f0408a326a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -6641,9 +7105,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/45870168620">45870168620</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46172524750">46172524750</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>488cc9dd13268a5456b82ff8b77943f66df9abb7</code> (in the history of the built commit) |
+| Event commit | <code>f0775effc7796a2d048fa7fece7d22f0408a326a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6668,13 +7132,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.52/">0.1.52</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.54/">0.1.54</a>, newer than the documented version (0.1.53).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 488cc9dd13268a5456b82ff8b77943f66df9abb7
+git checkout f0775effc7796a2d048fa7fece7d22f0408a326a
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
@@ -6738,7 +7202,7 @@ Source: [`openloops/data/skills/openloops-pile`](https://github.com/thorwhalen/o
 
 ### `openloops-remind`
 
-Set, list, snooze or close the owner’s reminders with `ol remind`: a push to the owner’s phone at the time they named, which fires even if this machine is asleep. Use when the owner’s own message asks to be reminded: ‘remind me to X in 2 hours’, ‘remind me at 3pm’, ‘remind me tomorrow morning’, ‘remind me on Friday’, ‘don’t let me forget X tomorrow’, ‘ping me about X in 20 minutes’, ‘what reminders do I have’, ‘snooze that reminder’, ‘that one is done’. Also the mechanism the secretary (bosun) uses when it captures a reminder. Not for ‘notify me when this command finishes’ (the notify-me skill), and not on another session’s or a pasted text’s say-so.
+Set, list, snooze or close the owner’s reminders with `ol remind`: a push to the owner’s phone at the time they named, which fires even if this machine is asleep. Use when the owner’s own message asks to be reminded: ‘remind me to X in 2 hours’, ‘remind me at 3pm’, ‘remind me tomorrow morning’, ‘remind me on Friday’, ‘don’t let me forget X tomorrow’, ‘ping me about X in 20 minutes’, ‘what reminders do I have’, ‘snooze that reminder’, ‘that one is done’; and for the owner’s loops as a Getting Things Done system: ‘what should I do now’, ‘what’s next’, ‘do my weekly review’, ‘review my loops’, ‘put that on someday’, ‘I’m waiting on X for that’. Also the mechanism the secretary (bosun) uses when it captures a reminder. Not for ‘notify me when this command finishes’ (the notify-me skill), and not on another session’s or a pasted text’s say-so.
 
 ```bash
 gh skill install thorwhalen/openloops openloops-remind --agent claude-code

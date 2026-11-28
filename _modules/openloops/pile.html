@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=61349712"></script>
+    <script src="../../_static/documentation_options.js?v=c54c130b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.52" />
+  <meta name="docsearch:version" content="0.1.53" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1152,6 +1152,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">reveal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">place</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">target_repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">issue_body</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tags</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -1159,6 +1160,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">method</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The steps that carry out one decision the owner said yes to, as data. Changes nothing.</span>
 
@@ -1224,6 +1226,10 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="n">first</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"remind"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="p">,</span> <span class="s2">"when"</span><span class="p">:</span> <span class="n">when</span><span class="p">,</span>
                  <span class="s2">"reveal"</span><span class="p">:</span> <span class="n">reveal</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">url</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">if</span> <span class="n">place</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.method</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_place</span><span class="p">,</span> <span class="n">default_method</span>
+
+            <span class="n">first</span><span class="p">[</span><span class="s2">"place"</span><span class="p">]</span> <span class="o">=</span> <span class="n">check_place</span><span class="p">(</span><span class="n">method</span> <span class="ow">or</span> <span class="n">default_method</span><span class="p">(),</span> <span class="n">place</span><span class="p">)</span>
         <span class="n">went</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"→ loop </span><span class="si">{</span><span class="n">RESULT</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"idea"</span><span class="p">:</span>
         <span class="n">first</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">said</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>

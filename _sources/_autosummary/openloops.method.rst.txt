@@ -1,0 +1,23 @@
+openloops.method
+================
+
+.. automodule:: openloops.method
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_method
+      describe
+      check_place
+      organise
+      capture
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Question
+      Method
+   

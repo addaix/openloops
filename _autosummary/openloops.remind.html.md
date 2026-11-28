@@ -54,6 +54,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
 | [`tick`](#openloops.remind.tick)(\*[, store, deliver, settings, now])          | Arm what came within the horizon, record what fired, deliver late what was missed.                                                            |
 | [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                             |
+| [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                    |
+| [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                               |
+| [`engage`](#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                              |
 
 ### Classes
 
@@ -139,6 +142,16 @@ Close a loop as done and cancel its scheduled push, if any.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.remind.engage(, limit=None, method=None, store=None, now=None, \*\*criteria)
+
+What to do now, best first, under `method`; `criteria` are the method’s filters.
+
+A criterion the method does not list (GTD: context, minutes, energy) is refused, and
+an empty one ignored.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
 ### openloops.remind.find(store, ref, , only_source=None)
 
 A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.
@@ -170,6 +183,19 @@ The default store: `~/.local/share/openloops/loops/<id>.json`.
 
 * **Return type:**
   [`LoopsStore`](#openloops.remind.LoopsStore)
+
+### openloops.remind.organise(ref, place, , by='owner', accepted=False, only_source=None, method=None, store=None, deliver=None, settings=None, now=None, \*\*fields)
+
+Move loop `ref` to `place` under `method` (default GTD), setting `fields`.
+
+`fields` are the method’s (GTD: project, area, contexts, energy, minutes,
+waiting, remind_at, due); a `remind_at` or `due` may be a duration or a time, as
+for [`remind()`](#openloops.remind.remind). `accepted=True` (only on the owner’s own yes) turns an agent’s
+proposal into a commitment. The loop is then settled: a new time is armed, a cleared
+one disarmed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.remind.parse_at(text, , now, zone)
 
@@ -213,9 +239,14 @@ A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](#openloops.remin
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, store=None, deliver=None, settings=None, now=None)
 
 Make a loop that comes back at `at` (or after `in_`), arm it, and say when.
+
+`place` is where the organising `method` (default GTD) files it; by default,
+where it sends an actionable item (GTD: `next`). A loop on `someday` with a time
+is an incubated item that comes back on that date; one on `waiting` needs
+`waiting={"on": <whom>}`.
 
 Give at most one of `at` and `in_`; with neither, the loop is listed but never
 pushed. Returns the loop’s summary and `echo`, the one line to repeat to the owner.
@@ -223,6 +254,13 @@ pushed. Returns the loop’s summary and `echo`, the one line to repeat to the o
 `daily_cap` refuses a new loop once that many loops from the same `source.ref`
 were created in the last 24 hours: a surface driven by a model that reads other
 people’s text pins it, so a steered loop cannot flood the phone or the push quota.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.review(, method=None, store=None, now=None)
+
+The method’s review packet over every stored loop: the exceptions to decide on.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

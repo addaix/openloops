@@ -2,9 +2,10 @@
 
 Loops: the one record of a commitment, and the pure function that says what is due.
 
-A **loop** is an open loop in David Allen’s sense: a commitment held somewhere other
-than your head. It is one record whatever GTD list it sits on, so every list (In, Next,
-Waiting For, Someday, the tickler) is a view over loops rather than a separate store.
+A **loop** is an open loop in David Allen’s sense: one of the owner’s commitments, held
+somewhere other than their head. It is one record whatever place it sits on, so every
+list a method keeps (GTD’s In, Next, Waiting For, Someday, the tickler) is a view over
+loops rather than a separate store.
 
 Two vocabularies, kept apart on purpose (ADR-013):
 
@@ -13,9 +14,12 @@ Two vocabularies, kept apart on purpose (ADR-013):
   scheduled is `submitted` with a `remind_at`; once it fires it is
   `input-required`; done is `completed`; dismissed is `rejected`; withdrawn is
   `canceled`.
-- `list` is the **GTD list**: `in`, `next`, `waiting`, `someday`,
-  `reference`. “Scheduled” (the tickler) is not a list; it is a loop with a future
-  `remind_at`.
+- `list` is the **place** the organising method put it in. The record does not know
+  the method (ADR-017): the vocabulary and the rules for moving between places belong
+  to [`openloops.method`](openloops.method.html.md#module-openloops.method), whose default is Getting Things Done
+  ([`openloops.gtd.GTD`](openloops.gtd.html.md#openloops.gtd.GTD): `in`, `next`, `waiting`, `someday`,
+  `reference`; “scheduled”, the tickler, is a loop on `next` with a future
+  `remind_at`).
 
 Three times, never conflated: `remind_at` (when it comes back to you: the tickler,
 GTD’s defer date), `due` (a deadline, a promise to someone) and `created`. All are
@@ -38,7 +42,6 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 | [`STATES`](#openloops.loops.STATES)            | The lifecycle, in A2A's names (the same as equerry's desk Item).                   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------|
 | [`TERMINAL`](#openloops.loops.TERMINAL)          | Nothing leaves these.                                                              |
-| [`LISTS`](#openloops.loops.LISTS)             | The GTD lists a loop can sit on.                                                   |
 | [`MAX_HORIZON`](#openloops.loops.MAX_HORIZON)       | How far ahead a reminder is handed to the delivery channel's own scheduler.        |
 | [`MIN_SCHEDULE_LEAD`](#openloops.loops.MIN_SCHEDULE_LEAD) | Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now. |
 
@@ -59,15 +62,12 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 | [`Loop`](#openloops.loops.Loop)(id, title, created[, state, list, ...])   | One commitment.   |
 |-------------------------------------------------------------------------------------------------|-------------------|
 
-### openloops.loops.LISTS *= ('in', 'next', 'waiting', 'someday', 'reference')*
-
-The GTD lists a loop can sit on.
-
-### *class* openloops.loops.Loop(id, title, created, state='submitted', list='next', remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, log=tuple(), extra=dict())
+### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, log=tuple(), extra=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-One commitment. Most fields are optional; GTD-complete, v1 uses a few.
+One commitment. Most fields are optional; GTD-complete, so the default method has
+every field it needs, and a method that needs fewer ignores the rest.
 
 `source` is where it came from (`{kind, ref, quote, said_by}`): every loop an
 agent makes is traceable. `proposed_by` is set when an agent proposed it and the
@@ -169,11 +169,22 @@ A copy with `changes` applied and one log entry appended.
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.new_loop(title, , remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, \*\*extra)
+### openloops.loops.new_loop(title, , remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, method=None, \*\*extra)
 
 A new loop, logged as created. `extra` takes any other [`Loop`](#openloops.loops.Loop) field.
 
-A loop the owner asked for goes on `next`; `list` in `extra` overrides it.
+`method` (default [`openloops.method.default_method()`](openloops.method.html.md#openloops.method.default_method), GTD) says where it
+goes: by default its `default_place`, where an item the owner asked for directly
+lands (GTD: `next`). `list` in `extra` overrides that and must be one of the
+method’s places; to move a loop *with* the method’s rules, use
+[`openloops.method.organise()`](openloops.method.html.md#openloops.method.organise).
+
+```pycon
+>>> new_loop("x", now=datetime(2026, 11, 28, tzinfo=timezone.utc), list="nowhere")
+Traceback (most recent call last):
+...
+ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday, reference
+```
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)

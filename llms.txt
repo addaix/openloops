@@ -17,8 +17,10 @@
 - [openloops.dashboard](_autosummary/openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](_autosummary/openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
+- [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](_autosummary/openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
+- [openloops.method](_autosummary/openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.obligations](_autosummary/openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](_autosummary/openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
@@ -31,7 +33,7 @@
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-26 17:45 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-28 17:51 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

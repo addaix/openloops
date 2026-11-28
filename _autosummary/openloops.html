@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=61349712"></script>
+    <script src="../_static/documentation_options.js?v=c54c130b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.52" />
+  <meta name="docsearch:version" content="0.1.53" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -329,8 +329,10 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.predicate_safety.html">openloops.predicate_safety</a></li>
@@ -1746,11 +1748,17 @@ which is what makes it safe to suggest when someone suspects a stale digest.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="openloops.egress.html#module-openloops.egress" title="openloops.egress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">egress</span></code></a></p></td>
 <td><p>The egress choke point: nothing leaves openloops carrying a home path or a secret.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.job.html#module-openloops.job" title="openloops.job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.gtd.html#module-openloops.gtd" title="openloops.gtd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gtd</span></code></a></p></td>
+<td><p>Getting Things Done (David Allen) as an organising method: the default, and the only one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.job.html#module-openloops.job" title="openloops.job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job</span></code></a></p></td>
 <td><p>The periodic job: launchd runs <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">sync</span></code>, writes, and exits.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.loops.html#module-openloops.loops" title="openloops.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.loops.html#module-openloops.loops" title="openloops.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a></p></td>
 <td><p>Loops: the one record of a commitment, and the pure function that says what is due.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.method.html#module-openloops.method" title="openloops.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a></p></td>
+<td><p>The organising method: the seam between the loop record and the system that organises it.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="openloops.obligations.html#module-openloops.obligations" title="openloops.obligations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">obligations</span></code></a></p></td>
 <td><p>What you still owe your agents — re-checked against the world before it is shown.</p></td>

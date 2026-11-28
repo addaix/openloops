@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=61349712"></script>
+    <script src="../../_static/documentation_options.js?v=c54c130b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.52" />
+  <meta name="docsearch:version" content="0.1.53" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -714,9 +714,10 @@ window.runMermaid = runMermaid;</script>
   <h1>Source code for openloops.loops</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Loops: the one record of a commitment, and the pure function that says what is due.</span>
 
-<span class="sd">A **loop** is an open loop in David Allen's sense: a commitment held somewhere other</span>
-<span class="sd">than your head. It is one record whatever GTD list it sits on, so every list (In, Next,</span>
-<span class="sd">Waiting For, Someday, the tickler) is a view over loops rather than a separate store.</span>
+<span class="sd">A **loop** is an open loop in David Allen's sense: one of the owner's commitments, held</span>
+<span class="sd">somewhere other than their head. It is one record whatever place it sits on, so every</span>
+<span class="sd">list a method keeps (GTD's In, Next, Waiting For, Someday, the tickler) is a view over</span>
+<span class="sd">loops rather than a separate store.</span>
 
 <span class="sd">Two vocabularies, kept apart on purpose (ADR-013):</span>
 
@@ -725,9 +726,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  scheduled is ``submitted`` with a ``remind_at``; once it fires it is</span>
 <span class="sd">  ``input-required``; done is ``completed``; dismissed is ``rejected``; withdrawn is</span>
 <span class="sd">  ``canceled``.</span>
-<span class="sd">- ``list`` is the **GTD list**: ``in``, ``next``, ``waiting``, ``someday``,</span>
-<span class="sd">  ``reference``. "Scheduled" (the tickler) is not a list; it is a loop with a future</span>
-<span class="sd">  ``remind_at``.</span>
+<span class="sd">- ``list`` is the **place** the organising method put it in. The record does not know</span>
+<span class="sd">  the method (ADR-017): the vocabulary and the rules for moving between places belong</span>
+<span class="sd">  to :mod:`openloops.method`, whose default is Getting Things Done</span>
+<span class="sd">  (:class:`openloops.gtd.GTD`: ``in``, ``next``, ``waiting``, ``someday``,</span>
+<span class="sd">  ``reference``; "scheduled", the tickler, is a loop on ``next`` with a future</span>
+<span class="sd">  ``remind_at``).</span>
 
 <span class="sd">Three times, never conflated: ``remind_at`` (when it comes back to you: the tickler,</span>
 <span class="sd">GTD's defer date), ``due`` (a deadline, a promise to someone) and ``created``. All are</span>
@@ -758,7 +762,6 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"LISTS"</span><span class="p">,</span>
     <span class="s2">"DFLT_HORIZON"</span><span class="p">,</span>
     <span class="s2">"MAX_HORIZON"</span><span class="p">,</span>
-    <span class="s2">"MAX_HORIZON"</span><span class="p">,</span>
     <span class="s2">"MIN_SCHEDULE_LEAD"</span><span class="p">,</span>
     <span class="s2">"Loop"</span><span class="p">,</span>
     <span class="s2">"new_loop"</span><span class="p">,</span>
@@ -783,8 +786,6 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="c1">#: Nothing leaves these.</span>
 <span class="n">TERMINAL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"completed"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"canceled"</span><span class="p">,</span> <span class="s2">"rejected"</span><span class="p">})</span>
-<span class="c1">#: The GTD lists a loop can sit on.</span>
-<span class="n">LISTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"in"</span><span class="p">,</span> <span class="s2">"next"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"someday"</span><span class="p">,</span> <span class="s2">"reference"</span><span class="p">)</span>
 <span class="c1">#: How far ahead a reminder is handed to the delivery channel's own scheduler. ntfy</span>
 <span class="c1">#: holds a scheduled message for at most three days; an hour's margin absorbs a clock</span>
 <span class="c1">#: that runs ahead of the server's.</span>
@@ -828,7 +829,8 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/openloops.loops.html#openloops.loops.Loop">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Loop</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One commitment. Most fields are optional; GTD-complete, v1 uses a few.</span>
+<span class="w">    </span><span class="sd">"""One commitment. Most fields are optional; GTD-complete, so the default method has</span>
+<span class="sd">    every field it needs, and a method that needs fewer ignores the rest.</span>
 
 <span class="sd">    ``source`` is where it came from (``{kind, ref, quote, said_by}``): every loop an</span>
 <span class="sd">    agent makes is traceable. ``proposed_by`` is set when an agent proposed it and the</span>
@@ -842,7 +844,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">created</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"submitted"</span>
-    <span class="nb">list</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"next"</span>
+    <span class="nb">list</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_default_place</span><span class="p">())</span>
     <span class="n">remind_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">reveal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
@@ -862,14 +864,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">log</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span>
     <span class="c1">#: Keys a newer writer added that this version does not know: kept and written back.</span>
     <span class="n">extra</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-    <span class="c1">#: Keys a newer writer added that this version does not know: kept and written back.</span>
-    <span class="n">extra</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STATES</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown state </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">STATES</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">list</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">LISTS</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown list </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">list</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">LISTS</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">list</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">list</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a loop needs a place (its method's list)"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a loop needs a title"</span><span class="p">)</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"contexts"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">contexts</span><span class="p">))</span>
@@ -916,15 +916,30 @@ window.runMermaid = runMermaid;</script>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">method</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">extra</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Loop</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A new loop, logged as created. ``extra`` takes any other :class:`Loop` field.</span>
 
-<span class="sd">    A loop the owner asked for goes on ``next``; ``list`` in ``extra`` overrides it.</span>
+<span class="sd">    ``method`` (default :func:`openloops.method.default_method`, GTD) says where it</span>
+<span class="sd">    goes: by default its ``default_place``, where an item the owner asked for directly</span>
+<span class="sd">    lands (GTD: ``next``). ``list`` in ``extra`` overrides that and must be one of the</span>
+<span class="sd">    method's places; to move a loop *with* the method's rules, use</span>
+<span class="sd">    :func:`openloops.method.organise`.</span>
+
+<span class="sd">    &gt;&gt;&gt; new_loop("x", now=datetime(2026, 11, 28, tzinfo=timezone.utc), list="nowhere")</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">    ...</span>
+<span class="sd">    ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday, reference</span>
 <span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.method</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_place</span><span class="p">,</span> <span class="n">default_method</span>
+
+    <span class="n">method</span> <span class="o">=</span> <span class="n">method</span> <span class="ow">or</span> <span class="n">default_method</span><span class="p">()</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
     <span class="n">loop_id</span> <span class="o">=</span> <span class="nb">id</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"loop-</span><span class="si">{</span><span class="n">now</span><span class="si">:</span><span class="s2">%Y%m%d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-    <span class="n">extra</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"next"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">extra</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"list"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">extra</span><span class="p">[</span><span class="s2">"list"</span><span class="p">]</span> <span class="o">=</span> <span class="n">method</span><span class="o">.</span><span class="n">default_place</span>
+    <span class="n">check_place</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">extra</span><span class="p">[</span><span class="s2">"list"</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">Loop</span><span class="p">(</span>
         <span class="nb">id</span><span class="o">=</span><span class="n">loop_id</span><span class="p">,</span>
         <span class="n">title</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">title</span><span class="o">.</span><span class="n">split</span><span class="p">()),</span>
@@ -937,6 +952,29 @@ window.runMermaid = runMermaid;</script>
         <span class="o">**</span><span class="n">extra</span><span class="p">,</span>
     <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_place</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.method</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_method</span>
+
+    <span class="k">return</span> <span class="n">default_method</span><span class="p">()</span><span class="o">.</span><span class="n">default_place</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""``LISTS``, kept for old callers: the default method's places, read from it."""</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"LISTS"</span><span class="p">:</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"openloops.loops.LISTS is deprecated: ask the method "</span>
+            <span class="s2">"(openloops.method.default_method().places); it goes in openloops 0.3"</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.method</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_method</span>
+
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">default_method</span><span class="p">()</span><span class="o">.</span><span class="n">places</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"module </span><span class="si">{</span><span class="vm">__name__</span><span class="si">!r}</span><span class="s2"> has no attribute </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="mark">

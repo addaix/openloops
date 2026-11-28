@@ -26,6 +26,9 @@ openloops.remind
       snooze
       tick
       find
+      organise
+      review
+      engage
    
    .. rubric:: Classes
 

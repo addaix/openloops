@@ -30,4 +30,11 @@ openloops.tools
       done
       snooze
       remind_tick
+      method
+      clarify
+      organise
+      review
+      engage
+      capture
+      cancel
    
