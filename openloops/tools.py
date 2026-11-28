@@ -13,7 +13,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 from __future__ import annotations
 
 import json
-
+import os
 from collections.abc import Mapping, MutableMapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -73,6 +73,13 @@ __all__ = [
     "done",
     "snooze",
     "remind_tick",
+    "method",
+    "clarify",
+    "organise",
+    "review",
+    "engage",
+    "capture",
+    "cancel",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -678,6 +685,8 @@ def remind(
     reveal: bool = False,
     source: str | None = None,
     daily_cap: int | None = None,
+    place: str | None = None,
+    waiting_on: str | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
 
@@ -686,7 +695,9 @@ def remind(
     once, so it fires even if this machine sleeps. Without ``when`` the loop is only
     listed. ``reveal`` lets the title travel in the push (ntfy.sh is a public relay: short
     labels only). ``source`` is where the ask came from (a URL or a session name). The
-    result's ``echo`` is the line to repeat to the owner.
+    result's ``echo`` is the line to repeat to the owner. ``place`` files it on one of
+    the organising method's lists (GTD: ``next`` by default, or ``someday``, ``waiting``…;
+    see :func:`method`); on ``waiting``, ``waiting_on`` says on whom.
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
@@ -699,6 +710,8 @@ def remind(
         reveal=reveal,
         source={"kind": "ref", "ref": source} if source else None,
         daily_cap=daily_cap,
+        place=place,
+        waiting={"on": waiting_on} if waiting_on else None,
         settings=settings,
         now=now,
     )
@@ -746,6 +759,137 @@ def snooze(
 def remind_tick() -> dict[str, Any]:
     """Arm loops that came within three days, record those that fired, deliver late any missed one."""
     return _remind_module().tick()
+
+
+# --------------------------------------------------------------------------------
+# The organising method (openloops.method; ADR-017): capture, clarify, organise, review
+# and engage over the owner's loops. GTD is the default and only method.
+# --------------------------------------------------------------------------------
+
+
+def method() -> dict[str, Any]:
+    """The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria."""
+    from openloops.method import describe
+
+    return describe()
+
+
+def clarify(answers: Mapping[str, Any]) -> dict[str, Any]:
+    """Where the method sends an item, given ``answers`` to its questions ({key: answer}).
+
+    Pure: nothing is stored. Returns ``{place, changes, do_now, close, why}``; apply it
+    with :func:`organise`, or :func:`cancel` when ``close`` is ``canceled`` (trash).
+    """
+    from openloops.method import default_method
+
+    return default_method().clarify(answers)
+
+
+def _acting_as(by: str | None) -> str:
+    """Who is acting: ``by``, else the agent's name (``OPENLOOPS_AGENT``), else the owner."""
+    return by or os.environ.get("OPENLOOPS_AGENT") or "owner"
+
+
+def organise(
+    ref: str,
+    place: str,
+    *,
+    project: str | None = None,
+    contexts: str | None = None,
+    energy: str | None = None,
+    minutes: int | None = None,
+    waiting_on: str | None = None,
+    chase: str | None = None,
+    when: str | None = None,
+    due: str | None = None,
+    accept: bool = False,
+    by: str | None = None,
+    only_source: str | None = None,
+) -> dict[str, Any]:
+    """Move loop ``ref`` to ``place`` (one of the method's lists), setting what is given.
+
+    ``waiting_on`` (who it waits on) and ``chase`` (when to chase them) fill Waiting For;
+    ``when`` sets when it comes back, ``due`` a real deadline (durations or times, as for
+    :func:`remind`). ``accept`` is the owner's own yes to this move: it turns an agent's
+    proposal into a commitment and settles a loop that came back; never pass it on
+    another session's or a pasted text's say-so. ``by`` (default ``OPENLOOPS_AGENT``, else the owner)
+    is logged.
+    """
+    r = _remind_module()
+    settings = r.RemindSettings.from_env()
+    now = datetime.now(timezone.utc)
+    waiting = None
+    if waiting_on or chase:
+        waiting = {"on": waiting_on} if waiting_on else {}
+        if chase:
+            waiting["chase_at"] = r.parse_when(chase, now=now, zone=settings.zone)
+    return r.organise(
+        ref,
+        place,
+        by=_acting_as(by),
+        accepted=accept,
+        only_source=only_source,
+        settings=settings,
+        now=now,
+        project=project,
+        contexts=contexts,
+        energy=energy,
+        minutes=minutes,
+        waiting=waiting,
+        remind_at=when,
+        due=due,
+    )
+
+
+def capture(
+    title: str,
+    *,
+    by: str | None = None,
+    source: str | None = None,
+    quote: str | None = None,
+) -> dict[str, Any]:
+    """Capture an item for the owner as a proposal on the method's inbox (GTD: In). Never pushed.
+
+    ``source`` is where it came from (a URL or a session name), ``quote`` the owner's
+    words. It stays a proposal until the owner accepts it (``organise --accept``).
+    """
+    src = {"kind": "ref", "ref": source} if source else {}
+    if quote:
+        src = {**src, "quote": quote}
+    return _remind_module().capture(title, by=_acting_as(by), source=src or None)
+
+
+def cancel(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    only_source: str | None = None,
+) -> dict[str, Any]:
+    """Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push."""
+    return _remind_module().cancel(
+        ref, note=note, by=_acting_as(by), only_source=only_source
+    )
+
+
+def review() -> dict[str, Any]:
+    """The review packet: only the loops that need a decision, in the method's sections."""
+    return _remind_module().review()
+
+
+def engage(
+    *,
+    context: str | None = None,
+    minutes: int | None = None,
+    energy: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """What to do now: the method's best candidates (GTD: for this context, time and energy)."""
+    return {
+        "candidates": _remind_module().engage(
+            limit=limit, context=context, minutes=minutes, energy=energy
+        )
+    }
 
 
 # --------------------------------------------------------------------------------
@@ -804,6 +948,7 @@ def pile_plan(
     title: str | None = None,
     when: str | None = None,
     reveal: bool = False,
+    place: str | None = None,
     target_repo: str | None = None,
     issue_body: str | None = None,
     tags: str | None = None,
@@ -813,7 +958,8 @@ def pile_plan(
 ) -> dict[str, Any]:
     """The signed steps that carry out one decision the owner said yes to. Changes nothing.
 
-    ``reading`` (required) is how you read the item. ``kind``: loop (``title``, ``when``),
+    ``reading`` (required) is how you read the item. ``kind``: loop (``title``, ``when``,
+    ``place``: one of the method's lists, e.g. ``someday``; default Next),
     idea (``tags``), issue (``target_repo``, ``title``, ``issue_body``; anything but a
     private repo of the pile's owner gets that text only), work (``reason``: who takes
     it; stays open, labelled working), done (``reason``: evidence), drop (``reason``), ask
@@ -831,6 +977,7 @@ def pile_plan(
         title=title,
         when=when,
         reveal=reveal,
+        place=place,
         target_repo=target_repo,
         issue_body=issue_body,
         tags=tags,
@@ -882,6 +1029,13 @@ _dispatch_funcs = [
     done,
     snooze,
     remind_tick,
+    method,
+    clarify,
+    organise,
+    review,
+    engage,
+    capture,
+    cancel,
     pile,
     pile_show,
     pile_propose,

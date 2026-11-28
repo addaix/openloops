@@ -638,7 +638,25 @@ ol done <id>                               # close it (see the note below on ear
 ol install-remind-job                      # macOS: the hourly tick (needed for reminders more than 3 days out)
 ```
 
-A reminder is a **loop**: one record per commitment, kept as a JSON file under `~/.local/share/openloops/loops/`. Its lifecycle uses the same seven A2A state names as the equerry desk's items (scheduled is `submitted`, fired is `input-required`, done is `completed`), and it already has the fields of a Getting Things Done list item (list, contexts, project, energy, waiting-for), most of them unused for now. The design is [ADR-013](docs/adr/013-loops-and-reminders.md).
+A reminder is a **loop**: one record per commitment, kept as a JSON file under `~/.local/share/openloops/loops/`. Its lifecycle uses the same seven A2A state names as the equerry desk's items (scheduled is `submitted`, fired is `input-required`, done is `completed`), and it has the fields of a Getting Things Done item (list, contexts, project, energy, waiting-for). The design is [ADR-013](docs/adr/013-loops-and-reminders.md).
+
+### Organising your loops: GTD, behind a seam
+
+How loops are organised is a **method**, passed as one keyword argument (`method=`); the record does not know which one is in use ([ADR-017](docs/adr/017-the-organising-method-is-a-seam.md)). Every method studied (GTD, PARA, Zettelkasten, the Bullet Journal, Personal Kanban, the Eisenhower matrix) does some of five things: capture, clarify, organise, review, engage ([the comparison](docs/research/organising-methods-seam.md)). The default, and the only method built, is Getting Things Done:
+
+```bash
+ol method                                            # GTD's lists and its clarify questions
+ol remind "Learn the cello" --place someday          # file on a list other than Next
+ol clarify '{"actionable": true, "delegate_to": "Ann"}'   # where GTD's decision tree sends it (stores nothing)
+ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop, by the method's rules
+ol capture "Book the dentist" --by my-agent          # an agent's capture: a proposal on In, never pushed
+ol organise <id> next --accept                       # accept a proposal (your yes)
+ol cancel <id>                                       # trash: withdrawn, not done
+ol review                                            # the weekly review as exceptions: in, overdue, to chase, stalled projects, someday
+ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
+```
+
+Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (`--accept`), and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
 
 How it survives a sleeping machine: a reminder due within three days is handed to ntfy at once as a *scheduled* message, whose sequence id is the loop's id. ntfy delivers it at the time whatever your laptop is doing. `ol done` and `ol snooze` cancel or replace it under the same id, but ntfy.sh does not honour that today (measured 2026-11-19): the original push may still arrive, and both commands say so when it can. The hourly tick arms reminders as they come within three days (ntfy's limit), records the ones that fired, and delivers late, saying how late, anything that was never armed.
 

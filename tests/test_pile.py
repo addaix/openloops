@@ -407,3 +407,21 @@ def test_a_day_of_six_hourly_nudges_against_the_real_runner_never_raises():
         if (lp["source"] or {}).get("ref") == P.NUDGE_SOURCE
     ]
     assert len(open_nudges) == 1
+
+
+def test_a_loop_can_be_planned_onto_any_of_the_methods_lists():
+    gh = FakeGh([_issue(3, "learn the cello some day")])
+    plan = P.plan(
+        3,
+        "loop",
+        reading="Someday, not now.",
+        place="someday",
+        repo=REPO,
+        run_gh=gh,
+        **ME,
+    )
+    assert plan["steps"][0]["op"] == "remind" and plan["steps"][0]["place"] == "someday"
+    without = P.plan(3, "loop", reading="Now.", repo=REPO, run_gh=gh, **ME)
+    assert "place" not in without["steps"][0]  # unchanged when not asked for
+    with pytest.raises(ValueError, match="no list 'later'"):
+        P.plan(3, "loop", reading="x", place="later", repo=REPO, run_gh=gh, **ME)

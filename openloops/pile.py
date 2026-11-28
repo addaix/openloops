@@ -403,6 +403,7 @@ def plan(
     title: str | None = None,
     when: str | None = None,
     reveal: bool = False,
+    place: str | None = None,
     target_repo: str | None = None,
     issue_body: str | None = None,
     tags: str | None = None,
@@ -410,6 +411,7 @@ def plan(
     force: bool = False,
     repo: str | None = None,
     run_gh: Callable[..., str] | None = None,
+    method: Any = None,
 ) -> dict[str, Any]:
     """The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 
@@ -475,6 +477,10 @@ def plan(
             )
         first = {"op": "remind", "title": title or item.title, "when": when,
                  "reveal": reveal, "source": item.url}  # fmt: skip
+        if place:
+            from openloops.method import check_place, default_method
+
+            first["place"] = check_place(method or default_method(), place)
         went = f"→ loop {RESULT}"
     elif kind == "idea":
         first = {"op": "idea", "words": item.said or item.title, "title": title,

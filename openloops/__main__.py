@@ -810,6 +810,8 @@ def remind(
     reveal: bool = False,
     source: str = None,
     daily_cap: int = 0,
+    place: str = None,
+    waiting_on: str = None,
 ):
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
 
@@ -820,7 +822,9 @@ def remind(
     only "a reminder is due" unless --reveal: ntfy.sh is a public relay, so reveal short
     labels only, never names, clients or secrets. Prints the one-line echo to repeat.
     `--daily-cap N` refuses a new reminder once N came from the same `--source` in the
-    last 24 hours (a surface a model drives pins it).
+    last 24 hours (a surface a model drives pins it). `--place someday` (or another of
+    `ol method`'s lists) files it there instead of Next; `--place waiting` needs
+    `--waiting-on WHO`.
     """
     row = tools.remind(
         title,
@@ -829,6 +833,8 @@ def remind(
         reveal=reveal,
         source=source,
         daily_cap=daily_cap or None,
+        place=place,
+        waiting_on=waiting_on,
     )
     return f"{row['id']}: {row['title']}\n  {row['echo']}"
 
@@ -861,6 +867,144 @@ def snooze(ref: str, when: str, *, only_source: str = None, max_days: int = 0):
     )
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"snoozed: {row['id']}\n  {row['echo']}{warning}"
+
+
+def method(*, json_out: bool = False):
+    """The organising method in use (Getting Things Done): its lists and clarify questions."""
+    info = tools.method()
+    if json_out:
+        return json.dumps(info, indent=1)
+    lines = [
+        f"{info['name']}: lists {', '.join(info['places'])}; captures land on "
+        f"{info['inbox']}, your own asks on {info['default_place']}",
+        "clarify asks (answer as JSON to `ol clarify`):",
+    ]
+    for q in info["questions"]:
+        choices = f" [{'|'.join(q['choices'])}]" if q.get("choices") else ""
+        when = f" (if {q['when']})" if q.get("when") else ""
+        lines.append(f"  {q['key']:<12} {q['kind']}{choices}{when}: {q['ask']}")
+    lines.append(f"engage chooses by: {', '.join(info['criteria'])}")
+    return "\n".join(lines)
+
+
+def clarify(answers: str):
+    """Where the method sends an item, from ANSWERS (a JSON object of `ol method`'s questions).
+
+    Nothing is stored: apply the result with `ol organise` (or `ol cancel` for trash).
+    Example: `ol clarify '{"actionable": true, "delegate_to": "the openloops session"}'`.
+    """
+    try:
+        parsed = json.loads(answers)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"ANSWERS is a JSON object: {exc.msg}") from None
+    return json.dumps(tools.clarify(parsed), indent=1)
+
+
+def organise(
+    ref: str,
+    place: str,
+    *,
+    project: str = None,
+    contexts: str = None,
+    energy: str = None,
+    minutes: int = None,
+    waiting_on: str = None,
+    chase: str = None,
+    when: str = None,
+    due: str = None,
+    accept: bool = False,
+    by: str = None,
+    only_source: str = None,
+):
+    """Move loop REF to PLACE (one of `ol method`'s lists), setting what is given.
+
+    `--waiting-on WHO` and `--chase WHEN` fill Waiting For; `--when` sets when it comes
+    back and `--due` a real deadline (durations or times, as for `ol remind`);
+    `--contexts "@mac @phone"`, `--energy low|medium|high`, `--minutes N`. `--accept`
+    is the owner's own yes to this move: a proposal becomes a commitment, and a loop
+    that came back is settled. `--by`
+    defaults to OPENLOOPS_AGENT, else the owner.
+    """
+    row = tools.organise(
+        ref,
+        place,
+        project=project,
+        contexts=contexts,
+        energy=energy,
+        minutes=minutes,
+        waiting_on=waiting_on,
+        chase=chase,
+        when=when,
+        due=due,
+        accept=accept,
+        by=by,
+        only_source=only_source,
+    )
+    warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
+    proposal = "  (still a proposal)" if row.get("proposed_by") else ""
+    return f"{row['id']} -> {row['list']}: {row['title']}{proposal}\n  {row['echo']}{warning}"
+
+
+def capture(title: str, *, by: str = None, source: str = None, quote: str = None):
+    """Capture TITLE for the owner as a proposal on the inbox (GTD: In); never pushed.
+
+    `--source` is where it came from (a URL or a session name), `--quote` the owner's
+    words. The owner accepts it with `ol organise <id> <list> --accept`.
+    """
+    row = tools.capture(title, by=by, source=source, quote=quote)
+    return f"{row['id']}: {row['title']}  (on {row['list']}, a proposal by {row['proposed_by']})"
+
+
+def cancel(ref: str, *, note: str = None, by: str = None, only_source: str = None):
+    """Withdraw loop REF (GTD's trash: not done, no longer wanted); cancels its scheduled push."""
+    row = tools.cancel(ref, note=note, by=by, only_source=only_source)
+    warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
+    return f"canceled: {row['id']} {row['title']}{warning}"
+
+
+def review(*, json_out: bool = False):
+    """The review: only the loops that need a decision (GTD's weekly review as exceptions)."""
+    packet = tools.review()
+    if json_out:
+        return json.dumps(packet, indent=1)
+    lines = [f"review ({packet['method']}) at {packet['at']}"]
+    for section in packet.get("sections", []):
+        if section["rows"]:
+            group = f"{section['group']} / " if section.get("group") else ""
+            lines.append(f"{group}{section['name'].replace('_', ' ')}:")
+            lines.extend(
+                f"  {r['id']:<22} {r['title']}  ({r['why']})" for r in section["rows"]
+            )
+    if len(lines) == 1:
+        lines.append("nothing needs a decision")
+    if packet.get("counts"):
+        lines.append(
+            "open: " + ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
+        )
+    return "\n".join(lines)
+
+
+def engage(
+    *,
+    context: str = None,
+    minutes: int = None,
+    energy: str = None,
+    limit: int = None,
+    json_out: bool = False,
+):
+    """What to do now: Next Actions that fit `--context`, `--minutes` and `--energy`, best first."""
+    rows = tools.engage(
+        context=context,
+        minutes=minutes,
+        energy=energy,
+        limit=limit,
+    )["candidates"]
+    if json_out:
+        return json.dumps(rows, indent=1)
+    return (
+        "\n".join(f"{r['id']:<22} {r['title']}  ({r['why']})" for r in rows)
+        or "(nothing available now that fits)"
+    )
 
 
 def remind_tick():
@@ -949,6 +1093,7 @@ def pile_plan(
     title: str = None,
     when: str = None,
     reveal: bool = False,
+    place: str = None,
     target_repo: str = None,
     issue_body: str = None,
     issue_body_file: str = None,
@@ -959,7 +1104,8 @@ def pile_plan(
 ):
     """The signed steps (JSON) that carry out one decision on a pile item. Changes nothing.
 
-    KIND: loop | idea | issue | work | done | drop | ask. `--reading-file` (or `--reading`)
+    KIND: loop | idea | issue | work | done | drop | ask (a loop takes `--when` and
+    `--place`, one of `ol method`'s lists). `--reading-file` (or `--reading`)
     is how you read the dictation; prefer the file forms for anything derived from it.
     `--by` names you (default OPENLOOPS_AGENT); `--session` links your session (default:
     this Claude Code session; `none` for the name alone). Run the steps in order with your
@@ -971,7 +1117,7 @@ def pile_plan(
         tools.pile_plan(
             number, kind, reading=_text_arg(reading, reading_file, "reading"),
             by=by, session=session, title=title, when=when, reveal=reveal,
-            target_repo=target_repo,
+            place=place, target_repo=target_repo,
             issue_body=_text_arg(issue_body, issue_body_file, "issue body"),
             tags=tags, reason=reason, force=force, repo=repo,
         ),
@@ -1053,6 +1199,13 @@ _commands = [
     done,
     snooze,
     remind_tick,
+    method,
+    clarify,
+    organise,
+    review,
+    engage,
+    capture,
+    cancel,
     pile,
     pile_show,
     pile_propose,
