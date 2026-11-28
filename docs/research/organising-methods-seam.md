@@ -98,44 +98,65 @@ One row per method. "—" marks an operation the method does not define.
 ```python
 Role = Literal["inbox", "actionable", "waiting", "incubating", "reference"]
 
+
 @dataclass(frozen=True)
-class Proposal:              # what clarify returns; an agent shows it, the owner accepts
+class Proposal:  # what clarify returns; an agent shows it, the owner accepts
     loop_id: str
     place: str
-    changes: Mapping[str, Any]          # e.g. {"title": "Email X the draft", "contexts": ("@mac",)}
+    changes: Mapping[
+        str, Any
+    ]  # e.g. {"title": "Email X the draft", "contexts": ("@mac",)}
     why: str
-    questions: tuple[str, ...] = ()     # what only the owner can answer
+    questions: tuple[str, ...] = ()  # what only the owner can answer
+
 
 @dataclass(frozen=True)
-class ReviewItem:            # one line of a review packet: something that needs a decision
-    kind: str                # "inbox-not-empty", "stalled-project", "stale-waiting", "carried-too-often"...
+class ReviewItem:  # one line of a review packet: something that needs a decision
+    kind: str  # "inbox-not-empty", "stalled-project", "stale-waiting", "carried-too-often"...
     loop_ids: tuple[str, ...]
-    say: str                 # one sentence for the owner
+    say: str  # one sentence for the owner
     options: tuple[str, ...] = ()
 
+
 @dataclass(frozen=True)
-class Candidate:             # one line of an engage answer
+class Candidate:  # one line of an engage answer
     loop_id: str
     why: str
+
 
 @dataclass(frozen=True)
 class Method:
     name: str
-    places: Mapping[str, Role]                 # bucket name -> neutral role
-    inbox: str                                 # where capture lands; must be in places
-    fields: frozenset[str] = frozenset()       # optional Loop fields this method reads
+    places: Mapping[str, Role]  # bucket name -> neutral role
+    inbox: str  # where capture lands; must be in places
+    fields: frozenset[str] = frozenset()  # optional Loop fields this method reads
     clarify: Callable[[Loop], Proposal | None] = no_clarify
-    organise: Callable[..., Loop] = move_checked          # (loop, place, **changes) -> Loop; raises on a bad move
+    organise: Callable[..., Loop] = (
+        move_checked  # (loop, place, **changes) -> Loop; raises on a bad move
+    )
     review: Callable[[Iterable[Loop], datetime], list[ReviewItem]] = no_review
-    engage: Callable[..., list[Candidate]] = due_then_age  # (loops, now, *, context, minutes, energy, limit)
+    engage: Callable[..., list[Candidate]] = (
+        due_then_age  # (loops, now, *, context, minutes, energy, limit)
+    )
+
 
 GTD = Method(
     name="gtd",
-    places={"in": "inbox", "next": "actionable", "waiting": "waiting",
-            "someday": "incubating", "reference": "reference"},
+    places={
+        "in": "inbox",
+        "next": "actionable",
+        "waiting": "waiting",
+        "someday": "incubating",
+        "reference": "reference",
+    },
     inbox="in",
-    fields=frozenset({"project", "area", "contexts", "energy", "minutes", "waiting", "carried"}),
-    clarify=gtd_clarify, organise=gtd_organise, review=gtd_weekly_review, engage=gtd_four_criteria,
+    fields=frozenset(
+        {"project", "area", "contexts", "energy", "minutes", "waiting", "carried"}
+    ),
+    clarify=gtd_clarify,
+    organise=gtd_organise,
+    review=gtd_weekly_review,
+    engage=gtd_four_criteria,
 )
 ```
 
