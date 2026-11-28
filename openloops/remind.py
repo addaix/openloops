@@ -60,6 +60,9 @@ __all__ = [
     "snooze",
     "tick",
     "find",
+    "organise",
+    "review",
+    "engage",
     "UNCANCELLABLE_NOTE",
 ]
 
@@ -499,12 +502,18 @@ def remind(
     source: Mapping[str, Any] | None = None,
     by: str = "owner",
     daily_cap: int | None = None,
+    place: str | None = None,
+    method: Any = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
     settings: RemindSettings | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``at`` (or after ``in_``), arm it, and say when.
+
+    ``place`` is where the organising ``method`` (default GTD) files it; by default,
+    where it sends an actionable item (GTD: ``next``). A loop on ``someday`` with a time
+    is an incubated item that comes back on that date.
 
     Give at most one of ``at`` and ``in_``; with neither, the loop is listed but never
     pushed. Returns the loop's summary and ``echo``, the one line to repeat to the owner.
@@ -541,7 +550,15 @@ def remind(
     if due is not None:
         due = _as_time(due, now=now, zone=settings.zone)
     loop = _loops.new_loop(
-        title, remind_at=when, due=due, reveal=reveal, source=source, by=by, now=now
+        title,
+        remind_at=when,
+        due=due,
+        reveal=reveal,
+        source=source,
+        by=by,
+        now=now,
+        method=method,
+        list=place,
     )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}
@@ -669,3 +686,95 @@ def tick(
         "failed": failed,
         "skipped": skipped,
     }
+
+
+# --------------------------------------------------------------------------------
+# The organising method's operations over the store (openloops.method; ADR-017). The
+# method is pure; these compose it with the store, the clock and, for organise, the
+# channel (a move can change when a loop comes back).
+# --------------------------------------------------------------------------------
+
+
+def _method(method: Any):
+    if method is None:
+        from openloops.method import default_method
+
+        return default_method()
+    return method
+
+
+def organise(
+    ref: str,
+    place: str,
+    *,
+    by: str = "owner",
+    accepted: bool | None = None,
+    only_source: str | None = None,
+    method: Any = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+    **fields: Any,
+) -> dict[str, Any]:
+    """Move loop ``ref`` to ``place`` under ``method`` (default GTD), setting ``fields``.
+
+    ``fields`` are the method's (GTD: project, area, contexts, energy, minutes,
+    waiting, remind_at, due); a ``remind_at`` or ``due`` may be a duration or a time, as
+    for :func:`remind`. The owner organising a proposal accepts it. The loop is then
+    settled: a new time is armed, a cleared one disarmed.
+    """
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    for key in ("remind_at", "due"):
+        if isinstance(fields.get(key), str):
+            fields[key] = parse_when(fields[key], now=now, zone=settings.zone)
+    before = find(store, ref, only_source=only_source)
+    pending = _pending_push(before, now)
+    loop = _method(method).organise(
+        before, place, now, by=by, accepted=accepted, **fields
+    )
+    loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
+    moved = pending if loop.remind_at != before.remind_at else None
+    return {
+        **_summary(loop),
+        "echo": _echo(loop, settings, now),
+        **_warning(moved, settings),
+    }
+
+
+def review(
+    *,
+    method: Any = None,
+    store: Mapping[str, Loop] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The method's review packet over every stored loop: the exceptions to decide on."""
+    store = loops_store() if store is None else store
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    loops, skipped = _load(store)
+    packet = _method(method).review(loops, now)
+    return {**packet, "skipped": skipped} if skipped else packet
+
+
+def engage(
+    *,
+    context: str | None = None,
+    minutes: int | None = None,
+    energy: str | None = None,
+    limit: int | None = None,
+    method: Any = None,
+    store: Mapping[str, Loop] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """What to do now, best first, under ``method`` (default GTD's four criteria)."""
+    store = loops_store() if store is None else store
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    return _method(method).engage(
+        _load(store)[0],
+        now,
+        context=context,
+        minutes=minutes,
+        energy=energy,
+        limit=limit,
+    )

@@ -73,6 +73,11 @@ __all__ = [
     "done",
     "snooze",
     "remind_tick",
+    "method",
+    "clarify",
+    "organise",
+    "review",
+    "engage",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -678,6 +683,7 @@ def remind(
     reveal: bool = False,
     source: str | None = None,
     daily_cap: int | None = None,
+    place: str | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
 
@@ -686,7 +692,9 @@ def remind(
     once, so it fires even if this machine sleeps. Without ``when`` the loop is only
     listed. ``reveal`` lets the title travel in the push (ntfy.sh is a public relay: short
     labels only). ``source`` is where the ask came from (a URL or a session name). The
-    result's ``echo`` is the line to repeat to the owner.
+    result's ``echo`` is the line to repeat to the owner. ``place`` files it on one of
+    the organising method's lists (GTD: ``next`` by default, or ``someday``, ``waiting``…;
+    see :func:`method`).
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
@@ -699,6 +707,7 @@ def remind(
         reveal=reveal,
         source={"kind": "ref", "ref": source} if source else None,
         daily_cap=daily_cap,
+        place=place,
         settings=settings,
         now=now,
     )
@@ -746,6 +755,106 @@ def snooze(
 def remind_tick() -> dict[str, Any]:
     """Arm loops that came within three days, record those that fired, deliver late any missed one."""
     return _remind_module().tick()
+
+
+# --------------------------------------------------------------------------------
+# The organising method (openloops.method; ADR-017): capture, clarify, organise, review
+# and engage over the owner's loops. GTD is the default and only method.
+# --------------------------------------------------------------------------------
+
+
+def method() -> dict[str, Any]:
+    """The organising method in use: its name, places (lists), inbox and clarify questions."""
+    from openloops.method import describe
+
+    return describe()
+
+
+def clarify(answers: str | Mapping[str, Any]) -> dict[str, Any]:
+    """Where the method sends an item, given ``answers`` to its questions (a JSON object or a dict).
+
+    Pure: nothing is stored. Returns ``{place, changes, do_now, close, why}``; apply it
+    with :func:`organise` (or :func:`done` / a cancel when ``close`` says so).
+    """
+    from openloops.method import default_method
+
+    if isinstance(answers, str):
+        answers = json.loads(answers)
+    return default_method().clarify(answers)
+
+
+def organise(
+    ref: str,
+    place: str,
+    *,
+    project: str | None = None,
+    contexts: str | None = None,
+    energy: str | None = None,
+    minutes: int | None = None,
+    waiting_on: str | None = None,
+    chase: str | None = None,
+    when: str | None = None,
+    due: str | None = None,
+    by: str = "owner",
+    only_source: str | None = None,
+) -> dict[str, Any]:
+    """Move loop ``ref`` to ``place`` (one of the method's lists), setting what is given.
+
+    ``waiting_on`` (who it waits on) and ``chase`` (when to chase them) fill Waiting For;
+    ``when`` sets when it comes back, ``due`` a real deadline (durations or times, as for
+    :func:`remind`). The owner (``by="owner"``) organising an agent's proposal accepts it.
+    """
+    r = _remind_module()
+    settings = r.RemindSettings.from_env()
+    now = datetime.now(timezone.utc)
+    waiting = None
+    if waiting_on or chase:
+        waiting = {"on": waiting_on} if waiting_on else {}
+        if chase:
+            waiting["chase_at"] = _loops_iso(
+                r.parse_when(chase, now=now, zone=settings.zone)
+            )
+    return r.organise(
+        ref,
+        place,
+        by=by,
+        only_source=only_source,
+        settings=settings,
+        now=now,
+        project=project,
+        contexts=contexts,
+        energy=energy,
+        minutes=minutes,
+        waiting=waiting,
+        remind_at=when,
+        due=due,
+    )
+
+
+def review() -> dict[str, Any]:
+    """The review packet: only the loops that need a decision, in the method's sections."""
+    return _remind_module().review()
+
+
+def engage(
+    *,
+    context: str | None = None,
+    minutes: int | None = None,
+    energy: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """What to do now: the method's best candidates for this context, time and energy."""
+    return {
+        "candidates": _remind_module().engage(
+            context=context, minutes=minutes, energy=energy, limit=limit
+        )
+    }
+
+
+def _loops_iso(when) -> str:
+    from openloops.loops import iso
+
+    return iso(when)
 
 
 # --------------------------------------------------------------------------------
@@ -804,6 +913,7 @@ def pile_plan(
     title: str | None = None,
     when: str | None = None,
     reveal: bool = False,
+    place: str | None = None,
     target_repo: str | None = None,
     issue_body: str | None = None,
     tags: str | None = None,
@@ -813,7 +923,8 @@ def pile_plan(
 ) -> dict[str, Any]:
     """The signed steps that carry out one decision the owner said yes to. Changes nothing.
 
-    ``reading`` (required) is how you read the item. ``kind``: loop (``title``, ``when``),
+    ``reading`` (required) is how you read the item. ``kind``: loop (``title``, ``when``,
+    ``place``: one of the method's lists, e.g. ``someday``; default Next),
     idea (``tags``), issue (``target_repo``, ``title``, ``issue_body``; anything but a
     private repo of the pile's owner gets that text only), work (``reason``: who takes
     it; stays open, labelled working), done (``reason``: evidence), drop (``reason``), ask
@@ -831,6 +942,7 @@ def pile_plan(
         title=title,
         when=when,
         reveal=reveal,
+        place=place,
         target_repo=target_repo,
         issue_body=issue_body,
         tags=tags,
@@ -882,6 +994,11 @@ _dispatch_funcs = [
     done,
     snooze,
     remind_tick,
+    method,
+    clarify,
+    organise,
+    review,
+    engage,
     pile,
     pile_show,
     pile_propose,

@@ -33,6 +33,7 @@ The body is raw speech-to-text. **Never edit it**: it is the source. Read it as 
 |---|---|---|
 | a step the owner will do, at a time | `loop` | `--title`, `--when` (the openloops-remind skill's table and `--reveal` rule) |
 | a step the owner will do, no time | `loop` | `--title` (listed on Next, never pushed) |
+| maybe later, or waiting on someone | `loop` | `--place someday` or `--place waiting` (GTD's lists: `ol method`) |
 | work for a repo | `issue` | `--target-repo`, `--title`, `--issue-body` (see privacy) |
 | work an agent should do now | `issue` or `work`, then §4 | `--reason` names who takes it |
 | an idea for later | `idea` | `--tags`; the words go verbatim |
@@ -57,7 +58,7 @@ Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step p
 
 | op | run (each value read from the step with `jq -r`) |
 |---|---|
-| `remind` | `ol remind "$title" [--when "$when"] [--reveal] --source "$source"` → the loop id |
+| `remind` | `ol remind "$title" [--when "$when"] [--reveal] [--place "$place"] --source "$source"` → the loop id |
 | `idea` | `ideadump add "$words" --title "$title" --summary "$summary" --tags "$tags" --source "$source"` → the idea id |
 | `create_issue` | `gh issue create -R "$repo" --title "$title" --body-file body.md` → the URL |
 | `comment` | `gh issue comment "$number" -R "$repo" --body-file body.md` |
