@@ -256,7 +256,7 @@ visible one rather than a silent one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.obligations.gh_issues(, owners, label='manual-task', state='open', limit=50, timeout=30.0)
+### openloops.obligations.gh_issues(, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
 
 The default `issues_source`: the open `manual-task` issues, from `gh`.
 
@@ -265,13 +265,18 @@ and the result is capped — which is the only form of search this package is al
 to use. Walking a whole fleet’s issues through the search API silently returns wrong
 answers past its first thousand results; that job belongs to per-repo listing.
 
+One query per owner, each asking for up to `limit` rows (clamped to GitHub’s
+`SEARCH_CEILING`), so the ceiling applies to an owner, not to the whole fleet.
+An owner whose query returns as many rows as it asked for is named in the result’s
+`saturated` attribute: its count is a floor.
+
 Returns whatever `gh` returned, unparsed and unjudged: a list of dicts with
 `createdAt`, `number`, `repository`, `title`, `url` and `body`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=50, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
+### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
 
 The open `manual-task` obligations, each re-checked against the world.
 

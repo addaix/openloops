@@ -1,4 +1,4 @@
-> built 2026-11-28 17:51 UTC from f0775ef (main) · openloops 0.1.53. Details: build_info.json
+> built 2026-11-30 12:01 UTC from dbfe73c (main) · openloops 0.1.54. Details: build_info.json
 
 # index.html.md
 
@@ -3539,7 +3539,7 @@ A large repository can take longer than `timeout` to paginate; that is a
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.gh_issues(, owners, label='manual-task', state='open', limit=50, timeout=30.0)
+### openloops.gh_issues(, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
 
 The default `issues_source`: the open `manual-task` issues, from `gh`.
 
@@ -3547,6 +3547,11 @@ This is a *filtered* search, not an enumeration — the label is applied server-
 and the result is capped — which is the only form of search this package is allowed
 to use. Walking a whole fleet’s issues through the search API silently returns wrong
 answers past its first thousand results; that job belongs to per-repo listing.
+
+One query per owner, each asking for up to `limit` rows (clamped to GitHub’s
+`SEARCH_CEILING`), so the ceiling applies to an owner, not to the whole fleet.
+An owner whose query returns as many rows as it asked for is named in the result’s
+`saturated` attribute: its count is a floor.
 
 Returns whatever `gh` returned, unparsed and unjudged: a list of dicts with
 `createdAt`, `number`, `repository`, `title`, `url` and `body`.
@@ -3629,7 +3634,7 @@ than writing a secret into a store that may be synced.
 * **Return type:**
   [`Digest`](_autosummary/openloops.base.html.md#openloops.base.Digest)
 
-### openloops.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=50, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
+### openloops.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
 
 The open `manual-task` obligations, each re-checked against the world.
 
@@ -4796,7 +4801,7 @@ visible one rather than a silent one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.obligations.gh_issues(, owners, label='manual-task', state='open', limit=50, timeout=30.0)
+### openloops.obligations.gh_issues(, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
 
 The default `issues_source`: the open `manual-task` issues, from `gh`.
 
@@ -4805,13 +4810,18 @@ and the result is capped — which is the only form of search this package is al
 to use. Walking a whole fleet’s issues through the search API silently returns wrong
 answers past its first thousand results; that job belongs to per-repo listing.
 
+One query per owner, each asking for up to `limit` rows (clamped to GitHub’s
+`SEARCH_CEILING`), so the ceiling applies to an owner, not to the whole fleet.
+An owner whose query returns as many rows as it asked for is named in the result’s
+`saturated` attribute: its count is a floor.
+
 Returns whatever `gh` returned, unparsed and unjudged: a list of dicts with
 `createdAt`, `number`, `repository`, `title`, `url` and `body`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=50, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
+### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
 
 The open `manual-task` obligations, each re-checked against the world.
 
@@ -6650,7 +6660,7 @@ with [`organise()`](_autosummary/openloops.tools.html.md#openloops.tools.organis
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=50, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50)
+### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=1000, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50)
 
 All three answers as one self-contained HTML page, for looking at rather than reading.
 
@@ -6751,7 +6761,7 @@ is logged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=50, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None)
+### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None)
 
 What you still owe your agents, with each obligation re-checked against the world.
 
@@ -7083,18 +7093,16 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-28 17:51 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a"><code>f0775ef</code></a> on branch <code>main</code>, for **openloops 0.1.53** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 12:01 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb"><code>dbfe73c</code></a> on branch <code>main</code>, for **openloops 0.1.54** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.53) is behind the latest release on PyPI (0.1.54): `pip install openloops` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/f0775effc7796a2d048fa7fece7d22f0408a326a"><code>f0775effc7796a2d048fa7fece7d22f0408a326a</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb"><code>dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7105,9 +7113,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46172524750">46172524750</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46414324969">46414324969</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f0775effc7796a2d048fa7fece7d22f0408a326a</code> (in the history of the built commit) |
+| Event commit | <code>dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7132,13 +7140,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.54/">0.1.54</a>, newer than the documented version (0.1.53).
+Latest release: <a href="https://pypi.org/project/openloops/0.1.54/">0.1.54</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout f0775effc7796a2d048fa7fece7d22f0408a326a
+git checkout dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
