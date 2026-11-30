@@ -7,6 +7,7 @@ the property worth checking.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -444,10 +445,73 @@ def test_the_default_listing_is_a_filtered_search_never_an_enumeration(monkeypat
     assert gh_issues(owners=("acme", "widgets"), limit=7) == []
     args = seen["args"]
     assert args[:2] == ["search", "issues"]
-    assert args.count("--owner") == 2
+    assert args.count("--owner") == 1, "one query per owner"
     assert "--label" in args and "manual-task" in args
     assert args[args.index("--limit") + 1] == "7"
     assert "body" in args[args.index("--json") + 1], "the predicate lives in the body"
+
+
+def _fake_gh_with(rows_by_owner, calls=None):
+    def fake_gh(args, *, timeout):
+        owner = args[args.index("--owner") + 1]
+        asked = int(args[args.index("--limit") + 1])
+        if calls is not None:
+            calls.append((owner, asked))
+        return json.dumps(rows_by_owner[owner][:asked])
+
+    return fake_gh
+
+
+def _rows(owner, n):
+    return [
+        {
+            "number": i,
+            "repository": {"nameWithOwner": f"{owner}/r"},
+            "title": f"t{i}",
+            "url": f"https://github.com/{owner}/r/issues/{i}",
+            "createdAt": "",
+            "body": "",
+        }
+        for i in range(1, n + 1)
+    ]
+
+
+def test_more_manual_tasks_than_the_old_cap_of_50_are_all_listed(monkeypatch):
+    """Regression: 70 + 20 issues across two owners were cut at 50 and called a floor."""
+    calls = []
+    monkeypatch.setattr(
+        "openloops.obligations._gh",
+        _fake_gh_with(
+            {"acme": _rows("acme", 70), "widgets": _rows("widgets", 20)}, calls
+        ),
+    )
+    result = owed(owners=("acme", "widgets"), verify=False)
+    assert result["counts"]["total"] == 90
+    assert result["truncated"] is False
+    assert [o for o, _ in calls] == ["acme", "widgets"]
+    assert all(asked <= 1000 for _, asked in calls), "gh refuses --limit above 1000"
+
+
+def test_an_owner_whose_query_hits_githubs_ceiling_is_reported_truncated(monkeypatch):
+    monkeypatch.setattr(
+        "openloops.obligations._gh",
+        _fake_gh_with({"acme": _rows("acme", 1200), "widgets": _rows("widgets", 2)}),
+    )
+    result = owed(owners=("acme", "widgets"), verify=False)
+    assert result["truncated"] is True
+    assert result["counts"]["total"] == 1000  # the report cap
+
+
+def test_an_annals_link_in_the_issue_body_is_carried_on_the_row():
+    link = "https://apps.thorwhalen.com/annals/d/abc12"
+    rows = owed(
+        issues_source=[
+            {**_rows("acme", 1)[0], "body": f"Do the thing.\nReport: {link}"}
+        ],
+        owners=("acme",),
+        verify=False,
+    )["rows"]
+    assert rows[0]["documents"] == [link] or rows[0]["documents"] == (link,)
 
 
 def test_the_default_listing_refuses_to_search_the_whole_of_github():
