@@ -86,6 +86,7 @@
    publications
    receiver_tick
    remind
+   session_page
    skills
    store
    tasks

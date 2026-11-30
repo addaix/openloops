@@ -63,9 +63,13 @@ Where the page template and the default run specs ship, inside the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.board.build_board(records, out_dir, , candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None)
+### openloops.board.build_board(records, out_dir, , candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the board’s five files into `out_dir` and say what went in.
+
+`links` (see `normalise_links()`) puts a row of name-and-address links in the
+page’s header and keeps them in `board.json`. Links only: no card, no fetched
+count. Without links the page and `board.json` are exactly what they were.
 
 `session` is the name of the Claude session that receives the board’s events (the
 page names it in the prompts it copies); `read_only_orgs` are organisations whose

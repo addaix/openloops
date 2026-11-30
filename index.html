@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=aabd07df"></script>
+    <script src="_static/documentation_options.js?v=9d458db5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.55" />
+  <meta name="docsearch:version" content="0.1.56" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1115,11 +1115,22 @@ has to be able to tell “nothing is owed” from “I could not find out”:</p
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">origin</span></code> says who started the turn: <code class="docutils literal notranslate"><span class="pre">human</span></code>, <code class="docutils literal notranslate"><span class="pre">peer</span></code> (another session’s message, <code class="docutils literal notranslate"><span class="pre">sender</span></code> names it) or <code class="docutils literal notranslate"><span class="pre">system</span></code> (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Three more facts say where the answer is and whether anyone came back to it: <code class="docutils literal notranslate"><span class="pre">reply_uuid</span></code> (the id of the record <code class="docutils literal notranslate"><span class="pre">reply</span></code> came from), <code class="docutils literal notranslate"><span class="pre">texts</span></code> (every text of the turn in order, <code class="docutils literal notranslate"><span class="pre">reply</span></code> being the last, so an answer given before further work is not lost) and <code class="docutils literal notranslate"><span class="pre">followed_up_at</span></code> (when a typed prompt next arrived in that session, empty if none did; a notification or another session’s message does not count). All three default to empty and <code class="docutils literal notranslate"><span class="pre">as_dict()</span></code> carries them. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer (<a class="reference external" href="https://github.com/thorwhalen/crowsnest">crowsnest</a> does both).</p>
+<section id="a-session-as-a-page">
+<h3>A session as a page<a class="headerlink" href="#a-session-as-a-page" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">page</span> <span class="pre">&lt;session&gt;</span> <span class="pre">[--focus</span> <span class="pre">&lt;turn&gt;]</span> <span class="pre">[--out</span> <span class="pre">FILE]</span></code> renders one session as a single readable page (ADR-016); <code class="docutils literal notranslate"><span class="pre">openloops.session_page.session_page(records,</span> <span class="pre">focus=None,</span> <span class="pre">sanitizer=...)</span></code> is the pure function behind it (no file read, none written).</p>
+<ul class="simple">
+<li><p>One block per turn of the main thread: the prompt (typed, from another session by name, or from tooling; the sentences that ask something are marked), then every text the session wrote, and each tool call as one line. Tool results, thinking, sub-agent threads and injected text are left out; a compaction summary is labelled.</p></li>
+<li><p><strong>Anchor format: <code class="docutils literal notranslate"><span class="pre">t-&lt;id</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">prompt</span> <span class="pre">record&gt;</span></code></strong> (<code class="docutils literal notranslate"><span class="pre">Exchange.uuid</span></code>; characters outside <code class="docutils literal notranslate"><span class="pre">A-Za-z0-9_-</span></code> become <code class="docutils literal notranslate"><span class="pre">_</span></code>). <code class="docutils literal notranslate"><span class="pre">openloops.session_page.turn_anchor(uuid)</span></code> builds it, so a link is <code class="docutils literal notranslate"><span class="pre">&lt;page</span> <span class="pre">address&gt;#t-&lt;id&gt;</span></code>. The turn the address points at is highlighted by the browser’s <code class="docutils literal notranslate"><span class="pre">:target</span></code> rule; <code class="docutils literal notranslate"><span class="pre">--focus</span> <span class="pre">&lt;id&gt;</span></code> also gives that turn the class <code class="docutils literal notranslate"><span class="pre">focus</span></code>.</p></li>
+<li><p>No script, no external request, no event handler: the page can be served under the strictest content policy.</p></li>
+<li><p>Credential-shaped text is withheld per field, before anything is cut, and the page says “N passages withheld”. Over a size bound the page keeps the turns around <code class="docutils literal notranslate"><span class="pre">--focus</span></code> (the latest turns without one) and counts what it left out.</p></li>
+<li><p><strong>A page is private data</strong>: the words of a session, for the person who ran it. Keep it where only you can read it. The package writes it only where you say, never publishes or uploads it, and a page is never a fixture, a docs example or an attachment to an issue.</p></li>
+</ul>
 <p><code class="docutils literal notranslate"><span class="pre">openloops.tools</span></code> is the single dispatch list every surface goes through — the <code class="docutils literal notranslate"><span class="pre">ol</span></code>
 command today, an MCP server or an HTTP endpoint later. Operations go there, never
 straight into the CLI, which is what stops two surfaces from drifting apart.
 <code class="docutils literal notranslate"><span class="pre">install_skills</span></code> is deliberately <em>not</em> in it: “symlink files into this machine’s agent
 config” is not an operation a remote surface could honestly offer.</p>
+</section>
 </section>
 <section id="the-seams">
 <h2>The seams<a class="headerlink" href="#the-seams" title="Link to this heading">#</a></h2>
@@ -1233,7 +1244,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 12:33 UTC from <a href="https://github.com/thorwhalen/openloops/commit/27ab2a6971d4a8f27277eb4a863d0c6ca09e5980">27ab2a6</a> (main) · openloops 0.1.55 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 13:01 UTC from <a href="https://github.com/thorwhalen/openloops/commit/3906a4ee75d1d88fac02495bfbf89b1ba7e44f62">3906a4e</a> (main) · openloops 0.1.56 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -1309,7 +1320,10 @@ they are the two ways a tool like this becomes a liar.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-pile-capture-anywhere-clarify-later">The pile — capture anywhere, clarify later</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turning-it-off">Turning it off</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-repositories-all-this-is-about">Which repositories all this is about</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python-api">Python API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python-api">Python API</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#a-session-as-a-page">A session as a page</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-seams">The seams</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nothing-leaves-without-being-scrubbed">Nothing leaves without being scrubbed</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#why-not-just-read-the-transcripts-or-use-gh-directly">Why not just read the transcripts, or use <code class="docutils literal notranslate"><span class="pre">gh</span></code> directly?</a></li>

@@ -1,4 +1,4 @@
-> built 2026-11-30 12:33 UTC from 27ab2a6 (main) · openloops 0.1.55. Details: build_info.json
+> built 2026-11-30 13:01 UTC from 3906a4e (main) · openloops 0.1.56. Details: build_info.json
 
 # index.html.md
 
@@ -782,6 +782,16 @@ for e in exchanges(load_records(path)):  # one per prompt, in time order
 
 `origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Three more facts say where the answer is and whether anyone came back to it: `reply_uuid` (the id of the record `reply` came from), `texts` (every text of the turn in order, `reply` being the last, so an answer given before further work is not lost) and `followed_up_at` (when a typed prompt next arrived in that session, empty if none did; a notification or another session’s message does not count). All three default to empty and `as_dict()` carries them. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
 
+### A session as a page
+
+`ol page <session> [--focus <turn>] [--out FILE]` renders one session as a single readable page (ADR-016); `openloops.session_page.session_page(records, focus=None, sanitizer=...)` is the pure function behind it (no file read, none written).
+
+- One block per turn of the main thread: the prompt (typed, from another session by name, or from tooling; the sentences that ask something are marked), then every text the session wrote, and each tool call as one line. Tool results, thinking, sub-agent threads and injected text are left out; a compaction summary is labelled.
+- **Anchor format: `t-<id of the prompt record>`** (`Exchange.uuid`; characters outside `A-Za-z0-9_-` become `_`). `openloops.session_page.turn_anchor(uuid)` builds it, so a link is `<page address>#t-<id>`. The turn the address points at is highlighted by the browser’s `:target` rule; `--focus <id>` also gives that turn the class `focus`.
+- No script, no external request, no event handler: the page can be served under the strictest content policy.
+- Credential-shaped text is withheld per field, before anything is cut, and the page says “N passages withheld”. Over a size bound the page keeps the turns around `--focus` (the latest turns without one) and counts what it left out.
+- **A page is private data**: the words of a session, for the person who ran it. Keep it where only you can read it. The package writes it only where you say, never publishes or uploads it, and a page is never a fixture, a docs example or an attachment to an issue.
+
 `openloops.tools` is the single dispatch list every surface goes through — the `ol`
 command today, an MCP server or an HTTP endpoint later. Operations go there, never
 straight into the CLI, which is what stops two surfaces from drifting apart.
@@ -1515,9 +1525,13 @@ Where the page template and the default run specs ship, inside the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.board.build_board(records, out_dir, , candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None)
+### openloops.board.build_board(records, out_dir, , candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the board’s five files into `out_dir` and say what went in.
+
+`links` (see `normalise_links()`) puts a row of name-and-address links in the
+page’s header and keeps them in `board.json`. Links only: no card, no fetched
+count. Without links the page and `board.json` are exactly what they were.
 
 `session` is the name of the Claude session that receives the board’s events (the
 page names it in the prompts it copies); `read_only_orgs` are organisations whose
@@ -3983,6 +3997,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`publications`](_autosummary/openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
 | [`receiver_tick`](_autosummary/openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](_autosummary/openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
+| [`session_page`](_autosummary/openloops.session_page.html.md#module-openloops.session_page)         | A session, rendered as one page a person can read: pure, script-free, private by rule.    |
 | [`skills`](_autosummary/openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them.   |
 | [`store`](_autosummary/openloops.store.html.md#module-openloops.store)                       | Where digests live, and where the change-detection cache lives — two different things.    |
 | [`tasks`](_autosummary/openloops.tasks.html.md#module-openloops.tasks)                       | Everything you could act on, as one list of task records: gather, classify, merge.        |
@@ -5799,6 +5814,113 @@ hourly). Returns counts per action and the loops whose channel call failed.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/openloops.session_page.html.md
+
+# openloops.session_page
+
+A session, rendered as one page a person can read: pure, script-free, private by rule.
+
+ADR-016. [`session_page()`](_autosummary/openloops.session_page.html.md#openloops.session_page.session_page) takes the records of one transcript (already loaded) and
+returns one self-contained HTML document: one block per turn of the main thread, the
+prompt and then every text the session wrote in that turn. It reads no file and writes
+none; [`openloops.tools.page()`](_autosummary/openloops.tools.html.md#openloops.tools.page) and `ol page` do the reading and the writing.
+
+**The anchor.** Every turn is an element whose `id` is `t-<id of the prompt record>`
+(the id `openloops.exchanges.Exchange.uuid` carries), with any character outside
+`A-Za-z0-9_-` replaced by `_`. [`turn_anchor()`](_autosummary/openloops.session_page.html.md#openloops.session_page.turn_anchor) builds it, so a consumer links to
+`<page address>#t-<id>` without guessing. The turn the address points at is
+highlighted by the browser’s own `:target` rule; `focus=` additionally gives that
+turn the class `focus`, for a page opened without a fragment.
+
+**What the page holds.** The prompt (who it came from: a person, another session by
+name, or tooling; the sentences that ask something are marked), then the session’s texts
+in order, and each tool call as one line (the tool’s name and what it was pointed at).
+Left out: tool results, thinking, sub-agent threads and text the tooling injected. A
+compaction summary is shown and labelled as one.
+
+**Credentials.** Text is cleaned *before* anything is cut: a field holding a
+credential-shaped string is replaced whole by a notice naming the pattern class, never
+the text, and the page says how many passages were withheld. That is
+[`openloops.dashboard.Sanitizer`](_autosummary/openloops.dashboard.html.md#openloops.dashboard.Sanitizer)’s behaviour, not [`openloops.egress.scrub()`](_autosummary/openloops.egress.html.md#openloops.egress.scrub)’s
+(which refuses a whole document on the first match, wrong for a long session).
+
+**A rendered session is private data** (ADR-016, rule 4): the words of a session, for the
+person who ran it. Nothing here publishes or uploads a page, and a page is never a
+fixture, a docs example or an attachment to an issue.
+
+```pycon
+>>> records = [
+...     {"type": "user", "uuid": "p1", "timestamp": "T1",
+...      "message": {"content": "Why is CI slow?"}},
+...     {"type": "assistant", "uuid": "a1", "timestamp": "T2",
+...      "message": {"content": [{"type": "text", "text": "The cache was cold."}]}},
+... ]
+>>> html = session_page(records, focus="p1")
+>>> turn_anchor("p1"), 'id="t-p1"' in html, "<script" in html
+('t-p1', True, False)
+```
+
+### Module Attributes
+
+| [`ANCHOR_PREFIX`](_autosummary/openloops.session_page.html.md#openloops.session_page.ANCHOR_PREFIX)        | What every turn's `id` starts with; the rest is the prompt record's id.               |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`DFLT_MAX_BYTES`](_autosummary/openloops.session_page.html.md#openloops.session_page.DFLT_MAX_BYTES)       | Over this many characters of rendered turns, the page keeps the turns around `focus`. |
+| [`DFLT_MAX_FIELD_CHARS`](_autosummary/openloops.session_page.html.md#openloops.session_page.DFLT_MAX_FIELD_CHARS) | A single text, prompt or tool line longer than this is cut (after it is cleaned).     |
+
+### Functions
+
+| [`session_page`](_autosummary/openloops.session_page.html.md#openloops.session_page.session_page)(records, \*[, focus, sanitizer, ...])   | One self-contained HTML document for a transcript's records.    |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`turn_anchor`](_autosummary/openloops.session_page.html.md#openloops.session_page.turn_anchor)(prompt_uuid)                             | The `id` of the turn whose prompt record has this id: `t-<id>`. |
+
+### openloops.session_page.ANCHOR_PREFIX *= 't-'*
+
+What every turn’s `id` starts with; the rest is the prompt record’s id.
+
+### openloops.session_page.DFLT_MAX_BYTES *= 400000*
+
+Over this many characters of rendered turns, the page keeps the turns around `focus`.
+
+### openloops.session_page.DFLT_MAX_FIELD_CHARS *= 20000*
+
+A single text, prompt or tool line longer than this is cut (after it is cleaned).
+
+### openloops.session_page.session_page(records, , focus=None, sanitizer=None, key='', max_bytes=400000, max_field_chars=20000)
+
+One self-contained HTML document for a transcript’s records. Pure.
+
+`focus` is the id of a turn’s prompt record (`Exchange.uuid`; a leading `t-` is
+accepted too). That turn gets the class `focus` and, when the page is over
+`max_bytes` of rendered turns, is the centre of the turns kept: the rest are
+replaced by a count of what was left out. With no `focus` the latest turns are
+kept. `key` names the session in the header.
+
+`sanitizer=` is the seam (default: a fresh [`openloops.dashboard.Sanitizer`](_autosummary/openloops.dashboard.html.md#openloops.dashboard.Sanitizer),
+so each page counts its own withheld passages); any object with `text(str) -> str`
+(escaped) and a `withheld` list substitutes.
+
+No script, no external request, no event handler. See the module docstring for the
+anchor format, what is left out, and why a rendered session is private data.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.session_page.turn_anchor(prompt_uuid)
+
+The `id` of the turn whose prompt record has this id: `t-<id>`.
+
+A consumer’s link is `<page address>#` + this. Characters outside `A-Za-z0-9_-`
+become `_` (a record id is a UUID in practice, so nothing changes).
+
+```pycon
+>>> turn_anchor("0f3a-91")
+'t-0f3a-91'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/openloops.skills.html.md
 
 # openloops.skills
@@ -6567,6 +6689,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`engage`](_autosummary/openloops.tools.html.md#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                  |
 | [`capture`](_autosummary/openloops.tools.html.md#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
 | [`cancel`](_autosummary/openloops.tools.html.md#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
+| [`page`](_autosummary/openloops.tools.html.md#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                      |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -6597,7 +6720,7 @@ itself failed — must not be readable as “nothing is waiting”.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_build(, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None)
+### openloops.tools.board_build(, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.
 
@@ -6608,6 +6731,8 @@ JSON object keyed by run) overlays deployment-specific prompts and tables. Write
 only into `out_dir`; publishing and the receiving side are the skill’s job.
 `store='http'` with `api` wires the page to a self-hosted board store API
 instead of the claude.ai Artifact store; `moved_to` builds a forwarding page.
+`links` is a JSON file of name-and-address pairs shown as a row in the page’s
+header (and kept in `board.json`); without it the page is unchanged.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -6785,6 +6910,27 @@ itself failed — must not be readable as “nothing owed”.
 >>> report = owed(issues_source=[], run_predicate=lambda command: 0)
 >>> report['listed'], report['counts']['total']
 (True, 0)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.page(session, , focus=None, out=None, transcript_source=None, max_bytes=None)
+
+One session rendered as a single page (ADR-016): read here, written only to `out`.
+
+`session` is a session id or a unique prefix of one; `focus` the id of a turn’s
+prompt record (the page’s anchor is `t-<id>`, see
+[`openloops.session_page.turn_anchor()`](_autosummary/openloops.session_page.html.md#openloops.session_page.turn_anchor)). With `out` the page is written there
+and the result holds no html; without it the result carries `html`. The package
+never publishes a page: it is the words of a session, to be kept where only their
+owner can read it.
+
+```pycon
+>>> page('nope', transcript_source={})
+Traceback (most recent call last):
+...
+KeyError: "no transcript for session 'nope'"
 ```
 
 * **Return type:**
@@ -7099,18 +7245,16 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-30 12:33 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/27ab2a6971d4a8f27277eb4a863d0c6ca09e5980"><code>27ab2a6</code></a> on branch <code>main</code>, for **openloops 0.1.55** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 13:01 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/3906a4ee75d1d88fac02495bfbf89b1ba7e44f62"><code>3906a4e</code></a> on branch <code>main</code>, for **openloops 0.1.56** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.55) is behind the latest release on PyPI (0.1.56): `pip install openloops` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/27ab2a6971d4a8f27277eb4a863d0c6ca09e5980"><code>27ab2a6971d4a8f27277eb4a863d0c6ca09e5980</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/3906a4ee75d1d88fac02495bfbf89b1ba7e44f62"><code>3906a4ee75d1d88fac02495bfbf89b1ba7e44f62</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7121,9 +7265,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46419438557">46419438557</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46423909962">46423909962</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>27ab2a6971d4a8f27277eb4a863d0c6ca09e5980</code> (in the history of the built commit) |
+| Event commit | <code>3e8a969eaa86f266d03861ffc7400035744b7032</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7148,13 +7292,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.56/">0.1.56</a>, newer than the documented version (0.1.55).
+Latest release: <a href="https://pypi.org/project/openloops/0.1.56/">0.1.56</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 27ab2a6971d4a8f27277eb4a863d0c6ca09e5980
+git checkout 3906a4ee75d1d88fac02495bfbf89b1ba7e44f62
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

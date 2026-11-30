@@ -42,6 +42,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`engage`](#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                  |
 | [`capture`](#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
 | [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
+| [`page`](#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                      |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -72,7 +73,7 @@ itself failed — must not be readable as “nothing is waiting”.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_build(, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None)
+### openloops.tools.board_build(, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.
 
@@ -83,6 +84,8 @@ JSON object keyed by run) overlays deployment-specific prompts and tables. Write
 only into `out_dir`; publishing and the receiving side are the skill’s job.
 `store='http'` with `api` wires the page to a self-hosted board store API
 instead of the claude.ai Artifact store; `moved_to` builds a forwarding page.
+`links` is a JSON file of name-and-address pairs shown as a row in the page’s
+header (and kept in `board.json`); without it the page is unchanged.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -260,6 +263,27 @@ itself failed — must not be readable as “nothing owed”.
 >>> report = owed(issues_source=[], run_predicate=lambda command: 0)
 >>> report['listed'], report['counts']['total']
 (True, 0)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.page(session, , focus=None, out=None, transcript_source=None, max_bytes=None)
+
+One session rendered as a single page (ADR-016): read here, written only to `out`.
+
+`session` is a session id or a unique prefix of one; `focus` the id of a turn’s
+prompt record (the page’s anchor is `t-<id>`, see
+[`openloops.session_page.turn_anchor()`](openloops.session_page.html.md#openloops.session_page.turn_anchor)). With `out` the page is written there
+and the result holds no html; without it the result carries `html`. The package
+never publishes a page: it is the words of a session, to be kept where only their
+owner can read it.
+
+```pycon
+>>> page('nope', transcript_source={})
+Traceback (most recent call last):
+...
+KeyError: "no transcript for session 'nope'"
 ```
 
 * **Return type:**

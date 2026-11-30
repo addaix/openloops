@@ -37,4 +37,5 @@ openloops.tools
       engage
       capture
       cancel
+      page
    

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=aabd07df"></script>
+    <script src="../../_static/documentation_options.js?v=9d458db5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.55" />
+  <meta name="docsearch:version" content="0.1.56" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -794,6 +794,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"engage"</span><span class="p">,</span>
     <span class="s2">"capture"</span><span class="p">,</span>
     <span class="s2">"cancel"</span><span class="p">,</span>
+    <span class="s2">"page"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The keys every :func:`ls` row carries, whatever the digest happens to record.</span>
@@ -1076,6 +1077,63 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="page">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.tools.page">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">page</span><span class="p">(</span>
+    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">focus</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">transcript_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One session rendered as a single page (ADR-016): read here, written only to ``out``.</span>
+
+<span class="sd">    ``session`` is a session id or a unique prefix of one; ``focus`` the id of a turn's</span>
+<span class="sd">    prompt record (the page's anchor is ``t-&lt;id&gt;``, see</span>
+<span class="sd">    :func:`openloops.session_page.turn_anchor`). With ``out`` the page is written there</span>
+<span class="sd">    and the result holds no html; without it the result carries ``html``. The package</span>
+<span class="sd">    never publishes a page: it is the words of a session, to be kept where only their</span>
+<span class="sd">    owner can read it.</span>
+
+<span class="sd">    &gt;&gt;&gt; page('nope', transcript_source={})</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">    ...</span>
+<span class="sd">    KeyError: "no transcript for session 'nope'"</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.exchanges</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_records</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.session_page</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_MAX_BYTES</span><span class="p">,</span> <span class="n">session_page</span>
+
+    <span class="n">source</span> <span class="o">=</span> <span class="n">ClaudeCodeTranscripts</span><span class="p">()</span> <span class="k">if</span> <span class="n">transcript_source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">transcript_source</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">source</span> <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="n">session</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[</span>
+        <span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">source</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no transcript for session </span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">session</span><span class="si">!r}</span><span class="s2"> matches </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span><span class="si">}</span><span class="s2"> sessions; give more of the id"</span><span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">keys</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">html</span> <span class="o">=</span> <span class="n">session_page</span><span class="p">(</span>
+        <span class="n">load_records</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">path_of</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span>
+        <span class="n">focus</span><span class="o">=</span><span class="n">focus</span><span class="p">,</span>
+        <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
+        <span class="n">max_bytes</span><span class="o">=</span><span class="n">DFLT_MAX_BYTES</span> <span class="k">if</span> <span class="n">max_bytes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_bytes</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"session"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span>
+        <span class="s2">"focus"</span><span class="p">:</span> <span class="n">focus</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"bytes"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">html</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)),</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">out</span><span class="p">:</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"html"</span><span class="p">]</span> <span class="o">=</span> <span class="n">html</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
+
+
 <div class="viewcode-block" id="blocked">
 <a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.tools.blocked">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">blocked</span><span class="p">(</span>
@@ -1350,6 +1408,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"artifact"</span><span class="p">,</span>
     <span class="n">api</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">moved_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">links</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Write the phone task board (page, ``tasks.json``, ``runs.json``) into ``out_dir``.</span>
 
@@ -1360,6 +1419,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    only into ``out_dir``; publishing and the receiving side are the skill's job.</span>
 <span class="sd">    ``store='http'`` with ``api`` wires the page to a self-hosted board store API</span>
 <span class="sd">    instead of the claude.ai Artifact store; ``moved_to`` builds a forwarding page.</span>
+<span class="sd">    ``links`` is a JSON file of name-and-address pairs shown as a row in the page's</span>
+<span class="sd">    header (and kept in ``board.json``); without it the page is unchanged.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>
         <span class="n">_tasks</span><span class="o">.</span><span class="n">apply_reviews</span><span class="p">(</span>
@@ -1377,6 +1438,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
         <span class="n">api</span><span class="o">=</span><span class="n">api</span><span class="p">,</span>
         <span class="n">moved_to</span><span class="o">=</span><span class="n">moved_to</span><span class="p">,</span>
+        <span class="n">links</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">load_links</span><span class="p">(</span><span class="n">links</span><span class="p">)</span> <span class="k">if</span> <span class="n">links</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 

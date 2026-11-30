@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=aabd07df"></script>
+    <script src="../../_static/documentation_options.js?v=9d458db5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.55" />
+  <meta name="docsearch:version" content="0.1.56" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -750,6 +750,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_html</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
@@ -773,6 +774,77 @@ window.runMermaid = runMermaid;</script>
 <span class="p">]</span>
 
 <span class="n">DFLT_TITLE</span> <span class="o">=</span> <span class="s2">"Phone Task Board"</span>
+
+<span class="c1">#: The element of the page's header that a ``links`` row is placed before.</span>
+<span class="n">_LINKS_ANCHOR</span> <span class="o">=</span> <span class="s1">'&lt;div id="banner" class="banner" hidden&gt;&lt;/div&gt;'</span>
+<span class="n">_LINKS_CSS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"&lt;style&gt;nav.links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;"</span>
+    <span class="s2">"font:400 .85rem var(--f-body)}nav.links a{color:var(--muted);"</span>
+    <span class="s2">"text-underline-offset:2px}&lt;/style&gt;"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">normalise_links</span><span class="p">(</span><span class="n">links</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The board's ``links`` setting as ``[{"name", "url"}, ...]``, checked.</span>
+
+<span class="sd">    Accepts a list of ``{"name", "url"}`` mappings or a mapping of name to address.</span>
+<span class="sd">    An address is ``https://...`` or a path on the same host (``/...``); anything else</span>
+<span class="sd">    (``javascript:``, ``http:``, a bare word) is refused, because the page follows it.</span>
+<span class="sd">    Empty or ``None`` gives ``[]``, which leaves the board as it was without links.</span>
+
+<span class="sd">    &gt;&gt;&gt; normalise_links({"Questions": "/questions/"})</span>
+<span class="sd">    [{'name': 'Questions', 'url': '/questions/'}]</span>
+<span class="sd">    &gt;&gt;&gt; normalise_links(None)</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">links</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">list</span><span class="p">(</span><span class="n">links</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">links</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+        <span class="k">else</span> <span class="p">[(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">))</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">links</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">url</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">:</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="nb">str</span><span class="p">(</span><span class="n">url</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a link needs a name: </span><span class="si">{</span><span class="n">url</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"https://"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"//"</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"link </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: the address must be https://... or a /path, not </span><span class="si">{</span><span class="n">url</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">:</span> <span class="n">url</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_links</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The links setting from a JSON file (see :func:`normalise_links` for its shape)."""</span>
+    <span class="k">return</span> <span class="n">normalise_links</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_links</span><span class="p">(</span><span class="n">page</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">links</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The page with a row of links in its header; the page itself when there are none.</span>
+
+<span class="sd">    &gt;&gt;&gt; with_links('x', []) == 'x'</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">links</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">page</span>
+    <span class="k">if</span> <span class="n">_LINKS_ANCHOR</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">page</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"the board page has no header banner to place the links before"</span>
+        <span class="p">)</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;a href="</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">link</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span><span class="w"> </span><span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">link</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span><span class="si">}</span><span class="s1">&lt;/a&gt;'</span>
+        <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">links</span>
+    <span class="p">)</span>
+    <span class="n">nav</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">_LINKS_CSS</span><span class="si">}</span><span class="s1">&lt;nav class="links" aria-label="Other pages"&gt;</span><span class="si">{</span><span class="n">row</span><span class="si">}</span><span class="s1">&lt;/nav&gt;'</span>
+    <span class="k">return</span> <span class="n">page</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_LINKS_ANCHOR</span><span class="p">,</span> <span class="n">nav</span> <span class="o">+</span> <span class="n">_LINKS_ANCHOR</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+
 <span class="c1">#: Where the page keeps its state: the claude.ai Artifact store, or a self-hosted API.</span>
 <span class="n">STORES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"artifact"</span><span class="p">,</span> <span class="s2">"http"</span><span class="p">)</span>
 <span class="c1">#: Statuses that put an item in the clean-up run rather than in its pattern's run.</span>
@@ -995,8 +1067,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"artifact"</span><span class="p">,</span>
     <span class="n">api</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">moved_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">links</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Write the board's five files into ``out_dir`` and say what went in.</span>
+
+<span class="sd">    ``links`` (see :func:`normalise_links`) puts a row of name-and-address links in the</span>
+<span class="sd">    page's header and keeps them in ``board.json``. Links only: no card, no fetched</span>
+<span class="sd">    count. Without links the page and ``board.json`` are exactly what they were.</span>
 
 <span class="sd">    ``session`` is the name of the Claude session that receives the board's events (the</span>
 <span class="sd">    page names it in the prompts it copies); ``read_only_orgs`` are organisations whose</span>
@@ -1015,6 +1092,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"store 'http' needs the board store API's address (api=)"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">moved_to</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">moved_to</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"https://"</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"moved_to must be an https:// URL, not </span><span class="si">{</span><span class="n">moved_to</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">link_row</span> <span class="o">=</span> <span class="n">normalise_links</span><span class="p">(</span><span class="n">links</span><span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span>
     <span class="n">out</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">tasks</span> <span class="o">=</span> <span class="n">sort_tasks</span><span class="p">(</span>
@@ -1028,6 +1106,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"machine"</span><span class="p">:</span> <span class="n">machine</span><span class="p">,</span>
         <span class="s2">"store"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="n">store</span><span class="p">,</span> <span class="o">**</span><span class="p">({</span><span class="s2">"api"</span><span class="p">:</span> <span class="n">api</span><span class="p">}</span> <span class="k">if</span> <span class="n">store</span> <span class="o">==</span> <span class="s2">"http"</span> <span class="k">else</span> <span class="p">{})},</span>
         <span class="o">**</span><span class="p">({</span><span class="s2">"moved_to"</span><span class="p">:</span> <span class="n">moved_to</span><span class="p">}</span> <span class="k">if</span> <span class="n">moved_to</span> <span class="k">else</span> <span class="p">{}),</span>
+        <span class="o">**</span><span class="p">({</span><span class="s2">"links"</span><span class="p">:</span> <span class="n">link_row</span><span class="p">}</span> <span class="k">if</span> <span class="n">link_row</span> <span class="k">else</span> <span class="p">{}),</span>
     <span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">dump</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
@@ -1040,9 +1119,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">dump</span><span class="p">(</span><span class="s2">"board.json"</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">TEMPLATE_FILES</span><span class="p">:</span>
         <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">board_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">name</span><span class="p">,</span> <span class="n">out</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">store</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">store</span> <span class="o">==</span> <span class="s2">"http"</span> <span class="ow">or</span> <span class="n">link_row</span><span class="p">:</span>
         <span class="n">page</span> <span class="o">=</span> <span class="n">out</span> <span class="o">/</span> <span class="s2">"index.html"</span>
-        <span class="n">page</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">as_document</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">with_links</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">link_row</span><span class="p">)</span>
+        <span class="n">page</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+            <span class="n">as_document</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">store</span> <span class="o">==</span> <span class="s2">"http"</span> <span class="k">else</span> <span class="n">text</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+        <span class="p">)</span>
 
     <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"tier"</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">"status"</span><span class="p">:</span> <span class="p">{}}</span>
     <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="p">:</span>

@@ -778,6 +778,16 @@ for e in exchanges(load_records(path)):  # one per prompt, in time order
 
 `origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Three more facts say where the answer is and whether anyone came back to it: `reply_uuid` (the id of the record `reply` came from), `texts` (every text of the turn in order, `reply` being the last, so an answer given before further work is not lost) and `followed_up_at` (when a typed prompt next arrived in that session, empty if none did; a notification or another session’s message does not count). All three default to empty and `as_dict()` carries them. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
 
+### A session as a page
+
+`ol page <session> [--focus <turn>] [--out FILE]` renders one session as a single readable page (ADR-016); `openloops.session_page.session_page(records, focus=None, sanitizer=...)` is the pure function behind it (no file read, none written).
+
+- One block per turn of the main thread: the prompt (typed, from another session by name, or from tooling; the sentences that ask something are marked), then every text the session wrote, and each tool call as one line. Tool results, thinking, sub-agent threads and injected text are left out; a compaction summary is labelled.
+- **Anchor format: `t-<id of the prompt record>`** (`Exchange.uuid`; characters outside `A-Za-z0-9_-` become `_`). `openloops.session_page.turn_anchor(uuid)` builds it, so a link is `<page address>#t-<id>`. The turn the address points at is highlighted by the browser’s `:target` rule; `--focus <id>` also gives that turn the class `focus`.
+- No script, no external request, no event handler: the page can be served under the strictest content policy.
+- Credential-shaped text is withheld per field, before anything is cut, and the page says “N passages withheld”. Over a size bound the page keeps the turns around `--focus` (the latest turns without one) and counts what it left out.
+- **A page is private data**: the words of a session, for the person who ran it. Keep it where only you can read it. The package writes it only where you say, never publishes or uploads it, and a page is never a fixture, a docs example or an attachment to an issue.
+
 `openloops.tools` is the single dispatch list every surface goes through — the `ol`
 command today, an MCP server or an HTTP endpoint later. Operations go there, never
 straight into the CLI, which is what stops two surfaces from drifting apart.
