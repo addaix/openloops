@@ -41,7 +41,7 @@ import re
 import shlex
 from collections.abc import Iterator, Sequence
 
-__all__ = ["write_effect"]
+__all__ = ["write_effect", "command_names"]
 
 # --------------------------------------------------------------------------------
 # The data: what reads, what writes.
@@ -202,6 +202,50 @@ def write_effect(command: str) -> str:
     'unparseable'
     """
     return _check(command or "", depth=0)
+
+
+def command_names(command: str) -> list[str]:
+    """The program name of every simple command in *command*, ``$(...)`` included.
+
+    Shell keywords and ``VAR=value`` prefixes are skipped. Text that does not parse
+    gives ``[]``: a caller that needs certainty treats that as unknown.
+
+    >>> command_names('cd ~/x && FOO=1 git pull -q | tee log; echo "$(date)"')
+    ['date', 'cd', 'git', 'tee', 'echo']
+    >>> command_names("echo 'unbalanced")
+    []
+    """
+    try:
+        tokens = _tokens(command or "")
+    except ValueError:
+        return []
+    names: list[str] = []
+    for token in tokens:
+        for body in _substitutions(token):
+            names.extend(command_names(body))
+    commands, _ = _simple_commands_lenient(tokens)
+    for words in commands:
+        words = _strip_prefix(words)
+        if words:
+            names.append(os.path.basename(words[0]))
+    return names
+
+
+def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
+    """:func:`_simple_commands`, but a redirect is skipped rather than refused."""
+    commands: list[list[str]] = [[]]
+    stream = iter(tokens)
+    for token in stream:
+        if not _is_operator(token):
+            commands[-1].append(token)
+            continue
+        if (">" in token and ">(" not in token) or ("<" in token and "<(" not in token):
+            next(stream, "")
+            if commands[-1] and commands[-1][-1].isdigit():
+                commands[-1].pop()
+            continue
+        commands.append([])
+    return [words for words in commands if words], ""
 
 
 def _check(command: str, *, depth: int) -> str:

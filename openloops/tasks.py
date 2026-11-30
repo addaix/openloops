@@ -116,6 +116,8 @@ PATTERNS = (
     "other",
 )
 KINDS = ("issue", "pr")
+#: A task card shows the command; a longer one is cut (the issue holds the whole of it).
+MAX_COMMAND_CHARS = 2000
 #: The preference step's vocabularies for :attr:`Task.review`.
 REVIEW_VERDICTS = ("auto", "shown", "logged")
 REVIEW_RISKS = ("low", "medium", "high", "uncalibrated")
@@ -130,7 +132,10 @@ class Task:
     ``decision`` is ``{question, options, recommendation}`` or ``None``; ``links`` are
     ``{label, url}`` with the item itself last; ``prompt`` is a paste-ready request for
     a coding session (session tier). ``source`` says how the item was found and
-    ``created`` when it was opened (``YYYY-MM-DD``).
+    ``created`` when it was opened (``YYYY-MM-DD``). ``command`` is the issue's shell
+    command (its first shell code block outside "What I found", at most
+    :data:`MAX_COMMAND_CHARS`), or ``None``: the board's "Runnable by command" filter
+    and the run plans of ADR-018 key on it.
 
     ``review`` is ``{verdict, disagreement_risk, reason, concerns}`` or ``None``:
     ``verdict`` one of :data:`REVIEW_VERDICTS` (the gate's route),
@@ -165,6 +170,7 @@ class Task:
     source: str | None = None
     created: str | None = None
     review: dict[str, Any] | None = None
+    command: str | None = None
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -197,6 +203,8 @@ class Task:
         task.links = list(task.links or [])
         task.unblocks = list(task.unblocks or [])
         task.review = _clean_review(task.review)
+        if task.command is not None:
+            task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
         return task
 
     def as_dict(self) -> dict[str, Any]:
@@ -727,6 +735,13 @@ _BOT_PR = re.compile(
 )
 
 
+def _first_command(body: str) -> str | None:
+    from openloops.obligations import command_blocks
+
+    blocks = command_blocks(body)
+    return blocks[0] if blocks else None
+
+
 def heuristic_classify(
     candidate: Mapping[str, Any],
     *,
@@ -857,6 +872,7 @@ def heuristic_classify(
             "status": "open",
             "source": candidate.get("src"),
             "created": candidate.get("created"),
+            "command": _first_command(body) if kind == "issue" else None,
         }
     ).as_dict()
 
@@ -895,7 +911,8 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
     Keyed by ``id`` (derived from the URL for a GitHub item, so the two sources agree);
     a record with no id and no URL is dropped. A later record replaces the
     earlier one whole, except that an empty ``url`` or ``created`` is filled from it:
-    the classifier brief reads threads, the gatherer knows dates. A ``review`` is kept
+    the classifier brief reads threads, the gatherer knows dates; a ``command`` is kept
+    when the later record has no ``command`` key. A ``review`` is kept
     when the later record has no ``review`` key and the same ``decision``; a later
     record with the key (even ``null``) replaces it, and a changed decision drops it.
 
@@ -921,6 +938,10 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             for name in ("url", "created"):
                 if earlier and not task[name]:
                     task[name] = earlier[name]
+            # The command comes from the issue body, which the gatherer read: a brief
+            # that says nothing about it (no key) keeps it.
+            if earlier and "command" not in record:
+                task["command"] = earlier["command"]
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it
             # annotated is unchanged.

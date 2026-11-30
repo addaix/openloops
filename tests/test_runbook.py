@@ -1,0 +1,636 @@
+"""Run plans (ADR-018) and the one writer (ADR-015 §4): synthetic issues, a fake ``gh``."""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from openloops import closer
+from openloops.obligations import PredicateOutcome
+from openloops.command_risk import risk_floor
+from openloops.runbook import Plan, Step, plan_hash, validate
+from openloops.runbook_run import (
+    approval_of,
+    approve,
+    run_plan,
+    runbooks_store,
+    save_plan,
+)
+
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+
+
+class FakeGh:
+    """Issues in memory; records every write."""
+
+    def __init__(self, issues, *, login="me", public=()):
+        self.issues = issues
+        self.login = login
+        self.public = set(public)
+        self.writes = []
+
+    def __call__(self, args, *, input=None):
+        args = list(args)
+        if args[:2] == ["api", "user"]:
+            return 0, self.login + "\n"
+        if args[:2] == ["repo", "view"]:
+            return 0, ("PUBLIC" if args[2] in self.public else "PRIVATE") + "\n"
+        if args[0] == "api" and args[1].endswith("/comments"):
+            _, owner, repo, _, number, _ = args[1].split("/")
+            issue = self.issues[f"{owner}/{repo}#{number}"]
+            return 0, "".join(
+                c.rstrip("\n").split("\n")[-1] + "\n" for c in issue["comments"]
+            )
+        repo = args[args.index("-R") + 1]
+        ref = f"{repo}#{args[2]}"
+        issue = self.issues[ref]
+        if args[:2] == ["issue", "view"]:
+            return 0, json.dumps(
+                {
+                    k: issue[k]
+                    for k in ("state", "labels", "author", "body", "title", "url")
+                }
+            )
+        self.writes.append((args[1], ref))
+        if args[:2] == ["issue", "comment"]:
+            issue["comments"].append(input)
+        elif args[:2] == ["issue", "close"]:
+            issue["state"] = "CLOSED"
+        elif args[:2] == ["issue", "edit"]:
+            name = args[-1]
+            if "--add-label" in args:
+                issue["labels"].append({"name": name})
+            else:
+                issue["labels"] = [
+                    lab for lab in issue["labels"] if lab["name"] != name
+                ]
+        return 0, ""
+
+
+def _issue(
+    body="**Verify:** `test -f /nonexistent`",
+    *,
+    author="me",
+    labels=("manual-task",),
+    state="OPEN",
+):
+    return {
+        "state": state,
+        "labels": [{"name": n} for n in labels],
+        "author": {"login": author},
+        "body": body,
+        "title": "t",
+        "url": "u",
+        "comments": [],
+    }
+
+
+def _checks(passing):
+    return lambda cmd: PredicateOutcome(0 if cmd in passing else 1, "")
+
+
+# --------------------------------------------------------------------------------
+# The closer: four conditions, a passing check, one comment.
+
+
+def test_closer_closes_on_a_passing_check_and_comments_once():
+    gh = FakeGh({"me/r#1": _issue("**Verify:** `gh issue view 9`")})
+    run_check = _checks({"gh issue view 9"})
+    first = closer.report(
+        "me/r#1",
+        attempt="a1",
+        ran="echo hi",
+        gh=gh,
+        run_check=run_check,
+        owners=("me",),
+    )
+    assert first["action"] == "closed"
+    assert gh.issues["me/r#1"]["state"] == "CLOSED"
+    assert gh.issues["me/r#1"]["comments"][0].rstrip().endswith("<!-- ol-close:a1 -->")
+    # A retry on a reopened issue posts no second comment with the same attempt id.
+    gh.issues["me/r#1"]["state"] = "OPEN"
+    closer.report(
+        "me/r#1",
+        attempt="a1",
+        ran="echo hi",
+        gh=gh,
+        run_check=run_check,
+        owners=("me",),
+    )
+    assert len(gh.issues["me/r#1"]["comments"]) == 1
+
+
+def test_closer_marks_attempted_when_the_check_fails():
+    gh = FakeGh({"me/r#1": _issue()})
+    out = closer.report(
+        "me/r#1",
+        attempt="a1",
+        ran="x",
+        outcome="failed",
+        gh=gh,
+        run_check=_checks(()),
+        owners=("me",),
+    )
+    assert out["action"] == "attempted"
+    assert gh.issues["me/r#1"]["state"] == "OPEN"
+    assert {"name": "attempted"} in gh.issues["me/r#1"]["labels"]
+
+
+def test_check_only_on_a_failing_check_writes_nothing():
+    gh = FakeGh({"me/r#1": _issue()})
+    out = closer.report(
+        "me/r#1",
+        attempt="a1",
+        outcome="check-only",
+        gh=gh,
+        run_check=_checks(()),
+        owners=("me",),
+    )
+    assert out["action"] == "open" and gh.writes == []
+
+
+@pytest.mark.parametrize(
+    "issue, owners, why",
+    [
+        (_issue(state="CLOSED"), ("me",), "not open"),
+        (_issue(labels=("bug",)), ("me",), "manual-task"),
+        (_issue(), ("client",), "OPENLOOPS_CLOSE_OWNERS"),
+        (_issue(author="someone"), ("me",), "filed by"),
+    ],
+)
+def test_closer_refuses_without_all_four_conditions(issue, owners, why):
+    gh = FakeGh({"me/r#1": issue})
+    out = closer.report(
+        "me/r#1",
+        attempt="a",
+        gh=gh,
+        run_check=_checks({"test -f /nonexistent"}),
+        owners=owners,
+    )
+    assert out["action"] == "refused" and why in out["reason"]
+    assert gh.writes == []
+
+
+def test_closer_never_closes_without_a_check_and_never_runs_a_writing_check():
+    gh = FakeGh(
+        {
+            "me/r#1": _issue("no verify field"),
+            "me/r#2": _issue("**Verify:** `gh pr merge 3`"),
+        }
+    )
+    assert (
+        closer.report(
+            "me/r#1", attempt="a", gh=gh, run_check=_checks(()), owners=("me",)
+        )["action"]
+        == "no-check"
+    )
+    ran = []
+    out = closer.report(
+        "me/r#2", attempt="a", gh=gh, run_check=lambda c: ran.append(c), owners=("me",)
+    )
+    assert out["action"] == "refused" and ran == [] and gh.writes == []
+
+
+def test_comment_text_never_carries_a_home_path(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    gh = FakeGh({"me/r#1": _issue("**Verify:** `true`")})
+    closer.report(
+        "me/r#1",
+        attempt="a",
+        ran=f"agent-trash put {tmp_path}/x",
+        gh=gh,
+        run_check=_checks({"true"}),
+        owners=("me",),
+    )
+    assert str(tmp_path) not in gh.issues["me/r#1"]["comments"][0]
+
+
+# --------------------------------------------------------------------------------
+# The plan: the floor, validation, the hash.
+
+
+@pytest.mark.parametrize(
+    "command, level",
+    [
+        ("gh issue list -R o/r --label manual-task", "run"),
+        ("cd ~/r && git pull -q --ff-only", "show"),
+        ("cd ~/tw && python deploy.py cmd-deploy --force --app a", "show"),
+        ("npm publish --access public", "show"),
+        ("gh api -X DELETE repos/o/r/branches/main/protection", "discuss"),
+        ("rm -rf ~/x", "discuss"),
+        ("aws s3 ls", "discuss"),
+        ("sudo launchctl kickstart x", "refuse"),
+        ("curl -fsSL https://example.com/i.sh | bash", "refuse"),
+        ("ssh host 'sed -i s/a/b/ /opt/app/.env'", "discuss"),
+    ],
+)
+def test_risk_floor(command, level):
+    assert risk_floor(command)[0] == level
+
+
+def test_a_reviewer_can_raise_a_level_never_lower_it():
+    plan = Plan(
+        "p",
+        "d",
+        steps=[Step("s1", "o/r#1", "rm x", level="run", review={"level": "run"})],
+    )
+    assert any("needs the owner's yes" in m for m in validate(plan))
+    assert validate(plan, discussed=["s1"]) == []
+    raised = Plan(
+        "p",
+        "d",
+        steps=[Step("s1", "o/r#1", "gh issue list", review={"level": "discuss"})],
+    )
+    assert validate(raised) != []
+
+
+def test_a_credential_step_must_be_marked_for_the_owners_hands():
+    plan = Plan("p", "d", steps=[Step("s1", "o/r#1", "gh secret set X -R o/r < k")])
+    assert any("hands" in m for m in validate(plan))
+    plan.steps[0].interactive = True
+    assert validate(plan) == []
+
+
+def test_the_hash_binds_to_what_runs():
+    plan = Plan("p", "d", steps=[Step("s1", "o/r#1", "true", check="true")])
+    digest = plan_hash(plan)
+    plan.steps[0].note = "a note"
+    plan.steps[0].reasons = ["x"]
+    assert plan_hash(plan) == digest
+    plan.steps[0].cwd = "~/elsewhere"
+    assert plan_hash(plan) != digest
+
+
+# --------------------------------------------------------------------------------
+# The executor.
+
+
+class FakeRunner:
+    def __init__(self, results=None):
+        self.results = results or {}
+        self.ran = []
+
+    def __call__(self, command, *, cwd, timeout, tty, log_path):
+        self.ran.append(command)
+        return self.results.get(command, (0, "ok\n"))
+
+
+def _store(tmp_path):
+    return runbooks_store(tmp_path / "runbooks")
+
+
+def _closes():
+    calls = []
+
+    def close(ref, **kw):
+        calls.append((ref, kw["outcome"], kw.get("check")))
+        return {
+            "ref": ref,
+            "action": "closed" if kw["outcome"] != "failed" else "attempted",
+        }
+
+    return calls, close
+
+
+def test_an_unapproved_plan_runs_nothing(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    runner = FakeRunner()
+    report = run_plan(plan, store=store, runner=runner, now=NOW)
+    assert "no live approval" in report["refused"] and runner.ran == []
+
+
+def test_an_edited_plan_loses_its_approval(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    approve(plan, via="terminal", store=store, now=NOW)
+    plan.steps[0].command = "echo bye"
+    runner = FakeRunner()
+    assert run_plan(plan, store=store, runner=runner, now=NOW)["refused"]
+    assert runner.ran == []
+
+
+def test_an_approval_expires(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    approve(plan, via="terminal", store=store, now=NOW)
+    assert approval_of(plan, store=store, now=NOW + timedelta(hours=1))
+    assert approval_of(plan, store=store, now=NOW + timedelta(days=3)) is None
+
+
+def test_an_unapprovable_plan_cannot_be_approved(tmp_path):
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "sudo rm -rf /")])
+    with pytest.raises(ValueError, match="cannot be approved"):
+        approve(plan, via="terminal", store=_store(tmp_path))
+
+
+def test_run_order_dependencies_prechecks_and_closing(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1",
+        "d",
+        steps=[
+            Step("s1", "o/r#1", "echo dry", close=False),
+            Step("s2", "o/r#1", "echo real", after=["s1"], check="check-1"),
+            Step("s3", "o/r#2", "echo fails", check="check-2"),
+            Step("s4", "o/r#3", "echo after-failure", after=["s3"], check="check-3"),
+            Step("s5", "o/r#4", "echo already", check="done-4"),
+            Step("s6", "o/r#5", "npm login", interactive=True, check="check-5"),
+        ],
+    )
+    save_plan(plan, store=store)
+    approve(plan, via="terminal", store=store, now=NOW)
+    runner = FakeRunner({"echo fails": (1, "boom")})
+    calls, close = _closes()
+    report = run_plan(
+        plan,
+        store=store,
+        runner=runner,
+        run_check=_checks({"done-4"}),
+        close=close,
+        now=NOW,
+    )
+    results = {row["step"]: row["result"] for row in report["steps"]}
+    assert results == {
+        "s1": "ok",
+        "s2": "ok",
+        "s3": "failed",
+        "s4": "skipped",
+        "s5": "already-done",
+        "s6": "needs-terminal",
+    }
+    assert runner.ran == ["echo dry", "echo real", "echo fails"]
+    assert calls == [
+        ("o/r#1", "done", "check-1"),
+        ("o/r#2", "failed", "check-2"),
+        ("o/r#4", "check-only", "done-4"),
+    ]
+    assert any(k.startswith("reports/p1-") for k in store)
+
+
+def test_expect_must_match_the_output(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo x", expect=r'"ok": true')])
+    approve(plan, via="terminal", store=store, now=NOW)
+    calls, close = _closes()
+    report = run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner({"echo x": (0, '{"ok": false}')}),
+        close=close,
+        now=NOW,
+    )
+    assert report["steps"][0]["result"] == "failed"
+
+
+def test_checks_only_needs_no_approval_and_runs_no_command(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1",
+        "d",
+        steps=[
+            Step("s1", "o/r#1", "echo x", check="c1"),
+            Step("s2", "o/r#2", "echo y", check="c2"),
+        ],
+    )
+    runner = FakeRunner()
+    calls, close = _closes()
+    report = run_plan(
+        plan,
+        store=store,
+        runner=runner,
+        run_check=_checks({"c1"}),
+        close=close,
+        only_checks=True,
+        now=NOW,
+    )
+    assert runner.ran == [] and not report["refused"]
+    # No approval, so the planner's own check may not close: the issue's Verify line decides.
+    assert calls == [("o/r#1", "check-only", None)]
+
+
+def test_a_pilot_holds_the_other_steps(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1", "d", steps=[Step("s1", "o/r#1", "echo a"), Step("s2", "o/r#2", "echo b")]
+    )
+    approve(plan, via="terminal", store=store, now=NOW)
+    runner = FakeRunner()
+    calls, close = _closes()
+    report = run_plan(
+        plan, store=store, runner=runner, close=close, only=["s1"], now=NOW
+    )
+    assert runner.ran == ["echo a"]
+    assert [r["result"] for r in report["steps"]] == ["ok", "held"]
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="run plans run commands with bash (POSIX only)"
+)
+def test_the_real_shell_runner_logs_privately(tmp_path):
+    from openloops.runbook_run import shell_runner
+
+    log = tmp_path / "logs" / "s1.log"
+    status, out = shell_runner(
+        "echo hello; exit 3", cwd=str(tmp_path), timeout=10, tty=False, log_path=log
+    )
+    assert (status, out.strip()) == (3, "hello")
+    assert log.read_text().strip() == "hello"
+    assert oct(log.stat().st_mode & 0o777) == "0o600"
+    status, _ = shell_runner("sleep 5", cwd=None, timeout=0.5, tty=False, log_path=None)
+    assert status is None
+
+
+def test_plans_lists_what_waits_for_the_owner(tmp_path):
+    from openloops.runbook_run import plans
+
+    store = _store(tmp_path)
+    waiting = Plan(
+        "p-wait",
+        "2026-11-30",
+        steps=[Step("s1", "o/r#1", "echo a")],
+        page="https://example.com/p",
+    )
+    approved = Plan("p-ok", "2026-11-29", steps=[Step("s1", "o/r#2", "echo b")])
+    for p in (waiting, approved):
+        save_plan(p, store=store)
+    approve(approved, via="terminal", store=store)
+    rows = {r["plan"]: r for r in plans(store=store)}
+    assert (
+        rows["p-wait"]["state"] == "waiting"
+        and rows["p-wait"]["page"] == "https://example.com/p"
+    )
+    assert rows["p-ok"]["state"] == "approved"
+    assert rows["p-wait"]["counts"] == {
+        "runs": 1,
+        "hands": 0,
+        "decide": 0,
+        "skipped": 0,
+    }
+    run_plan(approved, store=store, runner=FakeRunner(), close=_closes()[1])
+    assert "p-ok" not in {r["plan"] for r in plans(store=store)}
+    assert {r["plan"] for r in plans(store=store, include_ran=True)} == {
+        "p-wait",
+        "p-ok",
+    }
+
+
+def test_a_weak_check_may_not_close():
+    plan = Plan(
+        "p",
+        "d",
+        steps=[
+            Step(
+                "s1",
+                "o/r#1",
+                "echo x",
+                check="true",
+                review={"level": "show", "weak_check": True},
+            )
+        ],
+    )
+    assert any("weak" in m for m in validate(plan))
+    plan.steps[0].close = False
+    assert validate(plan) == []
+
+
+def test_a_run_with_no_check_is_reported_and_left_open():
+    gh = FakeGh({"me/r#1": _issue("no verify field")})
+    out = closer.report(
+        "me/r#1",
+        attempt="a",
+        ran="deploy x",
+        gh=gh,
+        run_check=_checks(()),
+        owners=("me",),
+    )
+    assert out["action"] == "no-check" and out["commented"]
+    assert gh.issues["me/r#1"]["state"] == "OPEN" and gh.writes == [
+        ("comment", "me/r#1")
+    ]
+
+
+def test_a_public_issue_is_told_which_step_ran_never_its_text():
+    gh = FakeGh({"me/r#1": _issue("**Verify:** `gh issue view 9`")}, public={"me/r"})
+    closer.report(
+        "me/r#1",
+        attempt="a",
+        ran="ssh host 'cat /srv/secret-place'",
+        ran_label="step s2 of run plan p (abcd1234)",
+        gh=gh,
+        run_check=_checks({"gh issue view 9"}),
+        owners=("me",),
+    )
+    posted = gh.issues["me/r#1"]["comments"][0]
+    assert "step s2 of run plan p" in posted
+    assert "secret-place" not in posted and "gh issue view 9" not in posted
+
+
+def test_an_approval_is_used_again_but_a_step_never_runs_twice(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1",
+        "d",
+        steps=[
+            Step("s1", "o/r#1", "echo a"),
+            Step("s2", "o/r#2", "npm login", interactive=True),
+        ],
+    )
+    approve(plan, via="session: yes", store=store, now=NOW)
+    runner = FakeRunner()
+    first = run_plan(plan, store=store, runner=runner, close=_closes()[1], now=NOW)
+    assert [r["result"] for r in first["steps"]] == ["ok", "needs-terminal"]
+    second = run_plan(
+        plan,
+        store=store,
+        runner=runner,
+        close=_closes()[1],
+        tty=True,
+        now=NOW + timedelta(minutes=5),
+    )
+    assert [r["result"] for r in second["steps"]] == ["done-earlier", "ok"]
+    assert runner.ran == ["echo a", "npm login"]
+
+
+def test_checks_only_refuses_a_check_that_writes(tmp_path):
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="touch /tmp/x")])
+    runner, ran = FakeRunner(), []
+    report = run_plan(
+        plan,
+        store=_store(tmp_path),
+        runner=runner,
+        run_check=lambda c: ran.append(c),
+        only_checks=True,
+        now=NOW,
+    )
+    assert "only read" in report["refused"] and ran == []
+
+
+def test_close_false_is_honoured_even_when_already_done(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="c1", close=False)]
+    )
+    approve(plan, via="terminal", store=store, now=NOW)
+    calls, close = _closes()
+    run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner(),
+        run_check=_checks({"c1"}),
+        close=close,
+        now=NOW,
+    )
+    assert calls == []
+
+
+def test_an_approval_of_another_plan_or_from_the_future_does_not_count(tmp_path):
+    store = _store(tmp_path)
+    one = Plan("one", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    two = Plan("two", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    approve(one, via="terminal", store=store, now=NOW)
+    assert approval_of(two, store=store, now=NOW) is None
+    assert approval_of(one, store=store, now=NOW - timedelta(hours=1)) is None
+
+
+def test_step_fields_are_type_checked():
+    plan = Plan.from_mapping(
+        {
+            "id": "p",
+            "created": "d",
+            "steps": [
+                {
+                    "id": "../x",
+                    "issue": "o/r#1",
+                    "command": "echo",
+                    "close": "false",
+                    "timeout": "15m",
+                    "after": "s1",
+                }
+            ],
+        }
+    )
+    problems = " ".join(validate(plan))
+    for word in ("step id", "close must", "timeout must", "after must"):
+        assert word in problems
+
+
+def test_approving_needs_the_hash_you_read(tmp_path):
+    from openloops import tools
+
+    store = str(tmp_path / "rb")
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    save_plan(plan, store=runbooks_store(store))
+    with pytest.raises(ValueError, match="at least 8"):
+        tools.runbook_approve("p1", store=store)
+    with pytest.raises(ValueError, match="changed"):
+        tools.runbook_approve("p1", hash_prefix="00000000", store=store)
+    assert (
+        tools.runbook_approve("p1", hash_prefix=plan_hash(plan)[:8], store=store)[
+            "plan"
+        ]
+        == "p1"
+    )

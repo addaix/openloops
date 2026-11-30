@@ -1,0 +1,301 @@
+"""Run plans: the owner's command-line manual tasks, planned by an agent, run without one.
+
+A ``manual-task`` issue often ends in a shell command the owner is asked to paste. With
+dozens of them, pasting becomes mindless, and the safety of running a command yourself
+is lost. A **run plan** puts the judgement back (ADR-018):
+
+- an agent (the ``openloops-runbook`` skill) re-checks each issue, orders the commands,
+  has an independent reviewer rate each one, rewrites them to lower the risk, and
+  writes a :class:`Plan`;
+- the owner approves the plan **once**, by its :func:`plan_hash`;
+- :mod:`openloops.runbook_run` runs exactly the approved commands, with no model in the
+  loop, and closes each issue only on its passing check (ADR-015).
+
+This module is the pure part: the plan record, its hash, the one grammar of an issue
+reference (:func:`parse_ref`), and the checks a plan must pass before it can be approved
+(:func:`validate`). The risk reading of a command is :mod:`openloops.command_risk`. No I/O,
+no network, no model.
+
+>>> p = Plan('p', '2026-11-30', steps=[Step('s1', 'o/r/1', 'gh issue view 1 -R o/r')])
+>>> validate(p), p.steps[0].issue
+([], 'o/r#1')
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any
+
+from openloops.command_risk import LEVELS, combine, interactive_reasons, risk_floor
+from openloops.obligations import command_blocks, is_runnable
+from openloops.predicate_safety import write_effect
+
+__all__ = [
+    "Step",
+    "Plan",
+    "parse_ref",
+    "plan_hash",
+    "validate",
+    "counts",
+]
+
+#: Plan schema version; a reader refuses a newer one rather than guess.
+SCHEMA = 1
+
+#: A step's default time limit, in seconds. Deploys and installs take minutes.
+DFLT_STEP_TIMEOUT = 900
+
+# --------------------------------------------------------------------------------
+# The plan record.
+
+
+@dataclass
+class Step:
+    """One command of a plan, for one issue.
+
+    ``command`` runs as written, in ``cwd`` (``~`` expanded), with ``bash``. ``check`` is
+    the read-only command whose exit 0 means the issue's ask is done (the issue's
+    ``**Verify:**`` field, or one the planner wrote, which the owner approves with the
+    plan); it is run before the command (already done: skip it) and after. ``expect`` is
+    a regular expression the command's output must contain. ``after`` names the steps
+    that must have succeeded first. ``close`` says this is the issue's last step, so a
+    passing check closes the issue. ``rewrites`` records each risk-lowering change as
+    ``{before, after, why}``. ``review`` is the independent reviewer's
+    ``{level, reasons}``; ``level`` and ``reasons`` are the combined verdict.
+    """
+
+    id: str
+    issue: str
+    command: str
+    cwd: str | None = None
+    check: str | None = None
+    expect: str | None = None
+    after: list[str] = field(default_factory=list)
+    close: bool = True
+    timeout: int = DFLT_STEP_TIMEOUT
+    interactive: bool = False
+    level: str = "show"
+    reasons: list[str] = field(default_factory=list)
+    review: dict[str, Any] | None = None
+    rewrites: list[dict[str, str]] = field(default_factory=list)
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        # One stored form for the issue, whichever of the three a planner wrote.
+        try:
+            self.issue = normal_ref(self.issue)
+        except ValueError:
+            pass  # left as written: validate() says what is wrong with it
+
+    @classmethod
+    def from_mapping(cls, record: Mapping[str, Any]) -> Step:
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in record.items() if k in known})
+
+
+@dataclass
+class Plan:
+    """A run plan: the steps that will run, and everything kept out of them.
+
+    ``discuss`` holds what is not in ``steps`` because it needs the owner's word
+    (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
+    (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
+    it (a link). Only ``steps`` is hashed: the approval binds to what runs.
+    """
+
+    id: str
+    created: str
+    steps: list[Step] = field(default_factory=list)
+    discuss: list[dict[str, Any]] = field(default_factory=list)
+    skipped: list[dict[str, Any]] = field(default_factory=list)
+    made_by: str = ""
+    title: str = ""
+    page: str = ""
+    schema: int = SCHEMA
+
+    @classmethod
+    def from_mapping(cls, record: Mapping[str, Any]) -> Plan:
+        schema = int(record.get("schema", SCHEMA))
+        if schema > SCHEMA:
+            raise ValueError(
+                f"plan schema {schema} is newer than this openloops ({SCHEMA}); upgrade it"
+            )
+        known = {f.name for f in fields(cls)}
+        values = {k: v for k, v in record.items() if k in known}
+        values["steps"] = [Step.from_mapping(s) for s in values.get("steps") or ()]
+        return cls(**values)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+#: The step fields an approval binds to. A note or a review text can change without
+#: changing what runs; these cannot.
+HASHED_FIELDS = (
+    "id",
+    "issue",
+    "command",
+    "cwd",
+    "check",
+    "expect",
+    "after",
+    "close",
+    "timeout",
+    "interactive",
+)
+
+
+def plan_hash(plan: Plan | Mapping[str, Any]) -> str:
+    """sha256 over what runs: each step's :data:`HASHED_FIELDS`, in order.
+
+    >>> p = Plan('p', '2026-11-30', steps=[Step('s1', 'o/r#1', 'true')])
+    >>> h = plan_hash(p); len(h)
+    64
+    >>> p.steps[0].note = 'reworded'; plan_hash(p) == h
+    True
+    >>> p.steps[0].command = 'true && false'; plan_hash(p) == h
+    False
+    """
+    if not isinstance(plan, Plan):
+        plan = Plan.from_mapping(plan)
+    canon = [{k: getattr(s, k) for k in HASHED_FIELDS} for s in plan.steps]
+    raw = json.dumps(canon, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+_REF = re.compile(
+    r"^(?:https://github\.com/)?(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)(?:#|/issues/|/)(?P<number>\d+)$"
+)
+
+
+def parse_ref(ref: str) -> tuple[str, str, int]:
+    """``(owner, repo, number)`` from ``o/r#3``, ``o/r/3`` or an issue URL. One grammar.
+
+    >>> parse_ref('acme/widget#12'), parse_ref('acme/widget/12')
+    (('acme', 'widget', 12), ('acme', 'widget', 12))
+    >>> parse_ref('https://github.com/acme/widget/issues/12')
+    ('acme', 'widget', 12)
+    """
+    match = _REF.match((ref or "").strip())
+    if not match:
+        raise ValueError(f"not an issue reference: {ref!r} (want owner/repo#number)")
+    return match["owner"], match["repo"], int(match["number"])
+
+
+def normal_ref(ref: str) -> str:
+    """The stored form, ``owner/repo#number``."""
+    owner, repo, number = parse_ref(ref)
+    return f"{owner}/{repo}#{number}"
+
+
+_STEP_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}")
+
+
+def validate(
+    plan: Plan,
+    *,
+    discussed: Iterable[str] = (),
+    check: Callable[[str], tuple[str, list[str]]] = risk_floor,
+) -> list[str]:
+    """What is wrong with *plan*, as messages; ``[]`` when it may be approved and run.
+
+    The floor is recomputed here, from the text, by ``check`` (ADR-015 §3's seam; the
+    default reads the text, :func:`openloops.command_risk.risk_floor`), so a plan that
+    claims ``run`` for a deploy is caught. A ``discuss`` step is allowed only if its id is in *discussed*
+    (the owner said yes to that step by name); ``refuse`` never is.
+
+    >>> ok = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'gh issue view 1 -R o/r', check='true')])
+    >>> validate(ok)
+    []
+    >>> bad = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'rm -rf ~/x', after=['s9'])])
+    >>> for m in validate(bad): print(m)
+    s1: needs the owner's yes by name (irreversible: deletes files)
+    s1: runs after s9, which is not an earlier step
+    """
+    problems: list[str] = []
+    allowed = set(discussed)
+    seen: set[str] = set()
+    for step in plan.steps:
+        if step.id in seen:
+            problems.append(f"{step.id}: duplicate step id")
+        if not isinstance(step.id, str) or not _STEP_ID.fullmatch(step.id):
+            problems.append(f"{step.id!r}: a step id is letters, digits, '.', '_', '-'")
+        for name in ("close", "interactive"):
+            if not isinstance(getattr(step, name), bool):
+                problems.append(f"{step.id}: {name} must be true or false")
+        if (
+            isinstance(step.timeout, bool)
+            or not isinstance(step.timeout, int)
+            or step.timeout <= 0
+        ):
+            problems.append(f"{step.id}: timeout must be a whole number of seconds")
+        if not isinstance(step.after, list) or not all(
+            isinstance(d, str) for d in step.after
+        ):
+            problems.append(f"{step.id}: after must be a list of step ids")
+        try:
+            parse_ref(step.issue)
+        except ValueError:
+            problems.append(f"{step.id}: issue {step.issue!r} is not owner/repo#number")
+        if not (step.command or "").strip():
+            problems.append(f"{step.id}: empty command")
+        level, reasons = check(step.command)
+        level = combine(level, step.level, (step.review or {}).get("level", "run"))
+        why = ", ".join(reasons) or "the reviewer's level"
+        if level == "refuse":
+            problems.append(f"{step.id}: refused ({why})")
+        elif level == "discuss" and step.id not in allowed:
+            problems.append(f"{step.id}: needs the owner's yes by name ({why})")
+        if step.close and (step.review or {}).get("weak_check"):
+            problems.append(
+                f"{step.id}: the reviewer calls its check weak; it may not close the issue"
+            )
+        if step.check and (effect := write_effect(step.check)):
+            problems.append(
+                f"{step.id}: its check writes ({effect}); a check must only read"
+            )
+        if step.expect:
+            try:
+                re.compile(step.expect)
+            except re.error as exc:
+                problems.append(
+                    f"{step.id}: expect is not a regular expression ({exc})"
+                )
+        for dep in step.after if isinstance(step.after, list) else ():
+            if dep not in seen:
+                problems.append(
+                    f"{step.id}: runs after {dep}, which is not an earlier step"
+                )
+        if interactive_reasons(step.command) and not step.interactive:
+            problems.append(
+                f"{step.id}: needs the owner's hands ({', '.join(interactive_reasons(step.command))})"
+                " but is not marked interactive"
+            )
+        seen.add(step.id)
+    return problems
+
+
+def counts(plan: Plan) -> dict[str, int]:
+    """The one-line summary: steps that run unattended, need hands, wait for a yes; held items.
+
+    >>> counts(Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'npm login', interactive=True)], skipped=[{}]))
+    {'runs': 0, 'hands': 1, 'decide': 0, 'skipped': 1}
+    """
+    return {
+        "runs": sum(1 for s in plan.steps if not s.interactive),
+        "hands": sum(1 for s in plan.steps if s.interactive),
+        "decide": len(plan.discuss),
+        "skipped": len(plan.skipped),
+    }
+
+
+def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
+    """Steps grouped by issue, in plan order."""
+    grouped: dict[str, list[Step]] = {}
+    for step in steps:
+        grouped.setdefault(step.issue, []).append(step)
+    return grouped

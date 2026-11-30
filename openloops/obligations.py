@@ -181,6 +181,8 @@ DFLT_LIST_TIMEOUT = 30.0
 #: Seconds allowed for one predicate. A predicate is a `gh` call or a `curl`; anything
 #: slower than this is a hung network, and a hung network is ``unknown``, not an answer.
 DFLT_PREDICATE_TIMEOUT = 20.0
+#: A check run by the closer or a run plan (ADR-015, ADR-018), not by a listing.
+DFLT_CHECK_TIMEOUT = 120.0
 #: How much of a predicate's own output is kept as evidence. Enough to see what it saw.
 DFLT_EVIDENCE_CHARS = 400
 #: Environment override for the owners to search, comma- or space-separated.
@@ -718,6 +720,12 @@ def shell_predicate(
     return PredicateOutcome(status, _evidence(out, err))
 
 
+def default_run_check(command: str) -> PredicateOutcome:
+    """The one default for running a task's check outside ``ol owed``: :func:`shell_predicate`
+    with :data:`DFLT_CHECK_TIMEOUT` (a deploy check may read a remote; it gets longer)."""
+    return shell_predicate(command, timeout=DFLT_CHECK_TIMEOUT)
+
+
 def _read_text(path: str) -> str:
     """Whatever a predicate wrote, decoded leniently. Unreadable reads as nothing."""
     try:
@@ -1106,3 +1114,43 @@ def owed(
         counts=dict(counts),
         rows=[row.as_dict() for row in sorted(rows, key=_sort_key)],
     )
+
+
+# --------------------------------------------------------------------------------
+# The command an issue asks for (ADR-018).
+
+_FENCE = re.compile(
+    r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[^\n]*\n(?P<code>.*?)^(?P=indent)(?P=fence)[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+_SHELL_LANGS = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
+_DETAILS = re.compile(r"<details>.*?</details>", re.DOTALL | re.IGNORECASE)
+
+
+def command_blocks(body: str) -> list[str]:
+    """The shell code blocks of an issue body, outside any ``<details>`` section.
+
+    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...). What is
+    folded under "What I found" is evidence, not the ask.
+
+    >>> body = "**Ask:** run it\\n\\n```bash\\necho hi\\n```\\n<details>\\n```bash\\nrm x\\n```\\n</details>"
+    >>> command_blocks(body)
+    ['echo hi']
+    """
+    visible = _DETAILS.sub("", body or "")
+    return [
+        m.group("code").strip()
+        for m in _FENCE.finditer(visible)
+        if m.group("lang").lower() in _SHELL_LANGS and m.group("code").strip()
+    ]
+
+
+def is_runnable(body: str) -> bool:
+    """Whether an issue body asks for something a shell command does.
+
+    >>> is_runnable("```bash\\ngh secret set X\\n```")
+    True
+    >>> is_runnable("Click Save in the console.")
+    False
+    """
+    return bool(command_blocks(body))

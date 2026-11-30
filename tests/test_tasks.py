@@ -548,3 +548,36 @@ def test_zero_retries_and_a_negative_count():
     assert report["listed"] is False and slept == []
     with pytest.raises(ValueError):
         tasks.gather(owners=["acme"], run_gh=run, rate_limit_retries=-1)
+
+
+def test_a_task_carries_its_issue_command_and_a_brief_keeps_it():
+    from openloops.tasks import heuristic_classify, merge_records
+
+    body = "**Ask:** run it\n\n```bash\ngh secret set X -R o/r\n```\n\n<details>\n```bash\nrm -rf x\n```\n</details>"
+    record = heuristic_classify(
+        {
+            "url": "https://github.com/o/r/issues/3",
+            "repo": "o/r",
+            "title": "Set X",
+            "body": body,
+        }
+    )
+    assert record["command"] == "gh secret set X -R o/r"
+    brief = [
+        {
+            "id": "o/r#3",
+            "url": "https://github.com/o/r/issues/3",
+            "tier": "mac-only",
+            "ask": "Set X",
+        }
+    ]
+    assert merge_records([record], brief)[0]["command"] == "gh secret set X -R o/r"
+    plain = heuristic_classify(
+        {
+            "url": "https://github.com/o/r/issues/4",
+            "repo": "o/r",
+            "title": "Click",
+            "body": "Click Save.",
+        }
+    )
+    assert plain["command"] is None
