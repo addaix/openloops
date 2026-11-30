@@ -22,6 +22,7 @@ from openloops import job as _job
 from openloops import skills as _skills
 from openloops import tools
 from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
+from openloops.obligations import DFLT_LIMIT
 
 __all__ = ["main"]
 
@@ -198,7 +199,7 @@ def _owed_report(report: dict) -> str:
     return "\n".join(lines)
 
 
-def owed(*, limit: int = 50, no_verify: bool = False, owners: str = None):
+def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None):
     """What you still owe your agents, re-checked before it is shown.
 
     Lists the open `manual-task` issues and runs the `**Verify:**` predicate each one

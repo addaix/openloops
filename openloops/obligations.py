@@ -170,9 +170,12 @@ OBLIGATION_STATES = (OPEN, DISCHARGED, UNKNOWN)
 #: The fleet-wide label whose meaning is "an agent cannot proceed without the human".
 #: The label *is* the record — there is no second copy of it anywhere in openloops.
 DFLT_LABEL = "manual-task"
-#: How many rows to ask for. One more than this is actually requested, so that a result
-#: set which saturates its own cap is *reported* rather than silently truncated.
-DFLT_LIMIT = 50
+#: GitHub's own ceiling on one search query's results (`gh search --limit` accepts 1-1000).
+SEARCH_CEILING = 1000
+#: How many rows to report. The default is GitHub's ceiling, so in practice nothing is
+#: cut: a smaller value is a deliberate cap. One more than this is requested, so that a
+#: result set which saturates its own cap is *reported* rather than silently truncated.
+DFLT_LIMIT = SEARCH_CEILING
 #: Seconds allowed for the listing call.
 DFLT_LIST_TIMEOUT = 30.0
 #: Seconds allowed for one predicate. A predicate is a `gh` call or a `curl`; anything
@@ -377,6 +380,12 @@ def owners_in_gh_alias(
     return ()
 
 
+class IssueRows(list):
+    """The rows ``gh_issues`` returns, plus the owners whose own query hit its cap."""
+
+    saturated: tuple[str, ...] = ()
+
+
 def gh_issues(
     *,
     owners: Sequence[str],
@@ -392,33 +401,49 @@ def gh_issues(
     to use. Walking a whole fleet's issues through the search API silently returns wrong
     answers past its first thousand results; that job belongs to per-repo listing.
 
+    One query per owner, each asking for up to ``limit`` rows (clamped to GitHub's
+    :data:`SEARCH_CEILING`), so the ceiling applies to an owner, not to the whole fleet.
+    An owner whose query returns as many rows as it asked for is named in the result's
+    ``saturated`` attribute: its count is a floor.
+
     Returns whatever ``gh`` returned, unparsed and unjudged: a list of dicts with
     ``createdAt``, ``number``, ``repository``, ``title``, ``url`` and ``body``.
     """
     if not owners:
         raise GhUnavailable(f"no owners to search: set {OWNERS_ENV_VAR}")
-    args = ["search", "issues"]
-    for owner in owners:
-        args += ["--owner", owner]
-    args += [
-        "--label",
-        label,
-        "--state",
-        state,
-        "--limit",
-        str(limit),
-        "--json",
-        ",".join(_ISSUE_FIELDS),
-    ]
-    payload = _gh(args, timeout=timeout)
-    try:
-        rows = json.loads(payload or "[]")
-    except ValueError as exc:
-        raise GhUnavailable(
-            f"`gh search issues` returned no usable JSON: {exc}"
-        ) from None
-    if not isinstance(rows, list):
-        raise GhUnavailable("`gh search issues` returned something other than a list")
+    per_query = max(1, min(limit, SEARCH_CEILING))
+    rows = IssueRows()
+    saturated = []
+    for owner in dict.fromkeys(owners):
+        args = [
+            "search",
+            "issues",
+            "--owner",
+            owner,
+            "--label",
+            label,
+            "--state",
+            state,
+            "--limit",
+            str(per_query),
+            "--json",
+            ",".join(_ISSUE_FIELDS),
+        ]
+        payload = _gh(args, timeout=timeout)
+        try:
+            found = json.loads(payload or "[]")
+        except ValueError as exc:
+            raise GhUnavailable(
+                f"`gh search issues` returned no usable JSON: {exc}"
+            ) from None
+        if not isinstance(found, list):
+            raise GhUnavailable(
+                "`gh search issues` returned something other than a list"
+            )
+        if len(found) >= per_query:
+            saturated.append(owner)
+        rows.extend(found)
+    rows.saturated = tuple(saturated)
     return rows
 
 
@@ -1027,13 +1052,17 @@ def owed(
             issues_source,
             owners=resolved,
             label=label,
-            limit=limit + 1,  # one more than we report: saturation must be visible
+            # One more than we report: saturation must be visible. `gh_issues` clamps to
+            # GitHub's ceiling, and reports a query that reached it as saturated.
+            limit=limit + 1,
             timeout=timeout,
         )
     except GhUnavailable as exc:
         return envelope(listed=False, error=str(exc), owners=list(owners or ()))
 
-    truncated = len(raw) > limit
+    # Truncated when the rows exceed what we report, or when one owner's own query hit
+    # the search ceiling (GitHub would not say more).
+    truncated = len(raw) > limit or bool(getattr(raw, "saturated", ()))
     rows = []
     for issue in raw[:limit]:
         repo = _repo_of(issue)

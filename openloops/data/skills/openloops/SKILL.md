@@ -256,7 +256,7 @@ Two more lines on the same header deserve a glance:
 - `predicates: 3 of 4` — one obligation carries no check and can therefore never be
   observed as done. Worth mentioning once, not every time.
 - `TRUNCATED` — the result set hit its cap, so **the count is a floor**. Re-run with a
-  larger `--limit` before quoting a number.
+  larger `--limit` before quoting a number. It now means one owner has more than 1000 matching issues (GitHub's search ceiling), not the old 50.
 
 ## When to hand this to a subagent
 
