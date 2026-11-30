@@ -659,6 +659,7 @@ def board_build(
     store: str = "artifact",
     api: str | None = None,
     moved_to: str | None = None,
+    links: str | None = None,
 ) -> dict[str, Any]:
     """Write the phone task board (page, ``tasks.json``, ``runs.json``) into ``out_dir``.
 
@@ -669,6 +670,8 @@ def board_build(
     only into ``out_dir``; publishing and the receiving side are the skill's job.
     ``store='http'`` with ``api`` wires the page to a self-hosted board store API
     instead of the claude.ai Artifact store; ``moved_to`` builds a forwarding page.
+    ``links`` is a JSON file of name-and-address pairs shown as a row in the page's
+    header (and kept in ``board.json``); without it the page is unchanged.
     """
     return _board.build_board(
         _tasks.apply_reviews(
@@ -686,6 +689,7 @@ def board_build(
         store=store,
         api=api,
         moved_to=moved_to,
+        links=_board.load_links(links) if links else None,
     )
 
 

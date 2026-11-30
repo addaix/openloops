@@ -36,6 +36,7 @@ data anywhere near the repository: where the board lives is the caller's choice.
 
 from __future__ import annotations
 
+import html as _html
 import json
 import shutil
 from collections import defaultdict
@@ -59,6 +60,77 @@ __all__ = [
 ]
 
 DFLT_TITLE = "Phone Task Board"
+
+#: The element of the page's header that a ``links`` row is placed before.
+_LINKS_ANCHOR = '<div id="banner" class="banner" hidden></div>'
+_LINKS_CSS = (
+    "<style>nav.links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;"
+    "font:400 .85rem var(--f-body)}nav.links a{color:var(--muted);"
+    "text-underline-offset:2px}</style>"
+)
+
+
+def normalise_links(links: Any) -> list[dict[str, str]]:
+    """The board's ``links`` setting as ``[{"name", "url"}, ...]``, checked.
+
+    Accepts a list of ``{"name", "url"}`` mappings or a mapping of name to address.
+    An address is ``https://...`` or a path on the same host (``/...``); anything else
+    (``javascript:``, ``http:``, a bare word) is refused, because the page follows it.
+    Empty or ``None`` gives ``[]``, which leaves the board as it was without links.
+
+    >>> normalise_links({"Questions": "/questions/"})
+    [{'name': 'Questions', 'url': '/questions/'}]
+    >>> normalise_links(None)
+    []
+    """
+    if not links:
+        return []
+    pairs = (
+        list(links.items())
+        if isinstance(links, Mapping)
+        else [(row.get("name"), row.get("url")) for row in links]
+    )
+    out = []
+    for name, url in pairs:
+        name, url = str(name or "").strip(), str(url or "").strip()
+        if not name:
+            raise ValueError(f"a link needs a name: {url!r}")
+        if not (
+            url.startswith("https://")
+            or (url.startswith("/") and not url.startswith("//"))
+        ):
+            raise ValueError(
+                f"link {name!r}: the address must be https://... or a /path, not {url!r}"
+            )
+        out.append({"name": name, "url": url})
+    return out
+
+
+def load_links(path: str | Path) -> list[dict[str, str]]:
+    """The links setting from a JSON file (see :func:`normalise_links` for its shape)."""
+    return normalise_links(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def with_links(page: str, links: Sequence[Mapping[str, str]]) -> str:
+    """The page with a row of links in its header; the page itself when there are none.
+
+    >>> with_links('x', []) == 'x'
+    True
+    """
+    if not links:
+        return page
+    if _LINKS_ANCHOR not in page:
+        raise ValueError(
+            "the board page has no header banner to place the links before"
+        )
+    row = "".join(
+        f'<a href="{_html.escape(link["url"], quote=True)}">{_html.escape(link["name"])}</a>'
+        for link in links
+    )
+    nav = f'{_LINKS_CSS}<nav class="links" aria-label="Other pages">{row}</nav>'
+    return page.replace(_LINKS_ANCHOR, nav + _LINKS_ANCHOR, 1)
+
+
 #: Where the page keeps its state: the claude.ai Artifact store, or a self-hosted API.
 STORES = ("artifact", "http")
 #: Statuses that put an item in the clean-up run rather than in its pattern's run.
@@ -258,8 +330,13 @@ def build_board(
     store: str = "artifact",
     api: str | None = None,
     moved_to: str | None = None,
+    links: Any = None,
 ) -> dict[str, Any]:
     """Write the board's five files into ``out_dir`` and say what went in.
+
+    ``links`` (see :func:`normalise_links`) puts a row of name-and-address links in the
+    page's header and keeps them in ``board.json``. Links only: no card, no fetched
+    count. Without links the page and ``board.json`` are exactly what they were.
 
     ``session`` is the name of the Claude session that receives the board's events (the
     page names it in the prompts it copies); ``read_only_orgs`` are organisations whose
@@ -278,6 +355,7 @@ def build_board(
         raise ValueError("store 'http' needs the board store API's address (api=)")
     if moved_to and not str(moved_to).startswith("https://"):
         raise ValueError(f"moved_to must be an https:// URL, not {moved_to!r}")
+    link_row = normalise_links(links)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     tasks = sort_tasks(
@@ -291,6 +369,7 @@ def build_board(
         "machine": machine,
         "store": {"kind": store, **({"api": api} if store == "http" else {})},
         **({"moved_to": moved_to} if moved_to else {}),
+        **({"links": link_row} if link_row else {}),
     }
 
     def dump(name, data):
@@ -303,9 +382,12 @@ def build_board(
     dump("board.json", config)
     for name in TEMPLATE_FILES:
         shutil.copyfile(board_dir() / name, out / name)
-    if store == "http":
+    if store == "http" or link_row:
         page = out / "index.html"
-        page.write_text(as_document(page.read_text(encoding="utf-8")), encoding="utf-8")
+        text = with_links(page.read_text(encoding="utf-8"), link_row)
+        page.write_text(
+            as_document(text) if store == "http" else text, encoding="utf-8"
+        )
 
     counts: dict[str, dict[str, int]] = {"tier": {}, "status": {}}
     for task in tasks:

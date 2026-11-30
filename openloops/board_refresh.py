@@ -690,6 +690,7 @@ def refresh_board(
                     store=store.get("kind", "artifact"),
                     api=store.get("api"),
                     moved_to=config.get("moved_to"),
+                    links=config.get("links"),
                 )
                 _install_board(Path(tmp), board_dir)
             _write_json(work / CANDIDATES_FILE, dict(report))

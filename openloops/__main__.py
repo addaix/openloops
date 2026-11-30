@@ -761,6 +761,7 @@ def board_build(
     store: str = "artifact",
     api: str = None,
     moved_to: str = None,
+    links: str = None,
 ):
     """Build the phone task board (page + tasks.json + runs.json) into OUT_DIR from RECORDS.
 
@@ -768,7 +769,9 @@ def board_build(
     `--store http --api <base>` serve it yourself beside a board store API (see
     `openloops.board_store`). `--moved-to URL` builds a page that forwards to a new
     board. `--reviews 'batches/rev_*.json'` sets only the `review` of matching records
-    from `{id, review}` files. The `openloops-phone-board` skill covers publishing and the receiving side.
+    from `{id, review}` files. `--links FILE` (JSON: a list of `{"name", "url"}` or a
+    name-to-address object; `https://` or `/path` only) puts a row of links to sibling
+    pages in the header and keeps them in board.json. The `openloops-phone-board` skill covers publishing and the receiving side.
     """
     result = tools.board_build(
         records=list(records),
@@ -784,6 +787,7 @@ def board_build(
         store=store,
         api=api,
         moved_to=moved_to,
+        links=links,
     )
     runs = ", ".join(f"{r['key']} {r['items']}" for r in result["runs"]) or "none"
     return f"wrote {result['tasks']} tasks to {result['out_dir']}\n  runs: {runs}"
