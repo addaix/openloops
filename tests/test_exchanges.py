@@ -209,3 +209,53 @@ def test_several_peer_messages_each_come_back_peer_with_sender_and_message_id():
         (PEER, "identity", "m2", "No overlap."),
         (PEER, "cn", "m3", "Yes."),
     ]
+
+
+def test_the_reply_carries_its_record_id_and_every_text_of_the_turn_in_order():
+    recs = [
+        user("Fix the build.", at=stamp(1, 1), uuid="u1"),
+        assistant("First: the cause is the cache.", at=stamp(1, 2), uuid="a1"),
+        assistant("", at=stamp(1, 3), blocks=[tool_use("Bash", "t1")], uuid="a2"),
+        tool_result("t1", at=stamp(1, 4)),
+        assistant("Fixed.", at=stamp(1, 5), uuid="a3"),
+    ]
+    (only,) = exchanges(recs)
+    assert only.texts == ("First: the cause is the cache.", "Fixed.")
+    assert (only.reply, only.reply_uuid) == (only.texts[-1], "a3")
+
+
+def test_a_turn_without_words_has_no_texts_and_no_reply_id():
+    (only,) = exchanges([user("Hello there.", at=stamp(1, 1), uuid="u1")])
+    assert (only.reply, only.reply_uuid, only.texts) == ("", "", ())
+
+
+def test_followed_up_at_is_when_a_typed_prompt_next_arrived():
+    recs = [
+        user("Why is CI slow?", at=stamp(1, 1), uuid="u1"),
+        assistant("The cache.", at=stamp(1, 2), uuid="a1"),
+        user(
+            "<task-notification>done</task-notification>",
+            at=stamp(1, 3),
+            uuid="u2",
+            origin={"kind": "task-notification"},
+        ),
+        assistant("Finished.", at=stamp(1, 4), uuid="a2"),
+        user("Thanks, merge it.", at=stamp(1, 5), uuid="u3"),
+        assistant("Merged.", at=stamp(1, 6), uuid="a3"),
+    ]
+    asked, woke, thanked = exchanges(recs)
+    # A notification is not the person coming back: the first answer is still unread.
+    assert asked.followed_up_at == stamp(1, 5)
+    assert woke.followed_up_at == stamp(1, 5)
+    assert thanked.followed_up_at == ""
+
+
+def test_the_new_facts_reach_as_dict_as_json_ready_values():
+    recs = [
+        user("Why?", at=stamp(1, 1), uuid="u1"),
+        assistant("Because.", at=stamp(1, 2), uuid="a1"),
+    ]
+    row = exchanges(recs)[0].as_dict()
+    assert row["reply_uuid"] == "a1"
+    assert row["texts"] == ["Because."]
+    assert row["followed_up_at"] == ""

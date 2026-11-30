@@ -1,11 +1,12 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-24
+accepted: 2026-11-30
 ---
 
 # ADR-016 — A session can be rendered as a page: pure, script-free, and private by rule
 
-**Proposed, not accepted. Nothing in this record is built.** It adds a new output made from transcript text, which [ADR-003](003-the-public-private-boundary.md) treats as the most sensitive data this package touches, so it stays `proposed` until the owner of this repository accepts it.
+**Accepted on 2026-11-30 by the maintainer, as asked in the Q&A epic [crowsnest#232](https://github.com/thorwhalen/crowsnest/issues/232), with all five decisions as recommended. Built so far: decision 5 (the three `Exchange` facts); the rest is not yet.** It adds a new output made from transcript text, which [ADR-003](003-the-public-private-boundary.md) treats as the most sensitive data this package touches, so it was held at `proposed` until the owner of this repository accepted it.
 
 ## Context
 

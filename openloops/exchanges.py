@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from openloops.transcripts import (
@@ -109,6 +109,12 @@ class Exchange:
     is still running or ended without words. ``message_id`` is the CLI's id for a peer message (``origin.msg_id``), ``''`` otherwise.
     ``questions`` is filled for a human
     prompt only.
+
+    Three further facts let a reader point at an answer and tell a read one from an
+    unread one (ADR-016, decision 5): ``reply_uuid`` is the id of the record ``reply``
+    came from; ``texts`` is every text of the turn, in order, ``reply`` being the last
+    of them; ``followed_up_at`` is when a typed prompt next arrived in the session, ``''``
+    if none did. All three default to empty.
     """
 
     session: str
@@ -121,10 +127,17 @@ class Exchange:
     sender: str = ""
     message_id: str = ""
     questions: tuple[str, ...] = ()
+    reply_uuid: str = ""
+    texts: tuple[str, ...] = ()
+    followed_up_at: str = ""
 
     def as_dict(self) -> dict:
         """JSON-ready form."""
-        return {**asdict(self), "questions": list(self.questions)}
+        return {
+            **asdict(self),
+            "questions": list(self.questions),
+            "texts": list(self.texts),
+        }
 
 
 def load_records(path: str | Path) -> list[dict]:
@@ -237,14 +250,32 @@ def exchanges(records: Iterable[Mapping], *, key: str = "") -> tuple[Exchange, .
                     else ""
                 ),
                 "questions": question_sentences(text) if origin == HUMAN else (),
+                "texts": (),
             }
         elif current is not None and record.get("type") == "assistant":
             said = _text_of(record)
             if said:
                 current["reply"] = said
                 current["replied_at"] = _stamp(record)
+                current["reply_uuid"] = str(record.get("uuid") or "")
+                current["texts"] = (*current["texts"], said)
     close()
-    return tuple(out)
+    return _with_follow_ups(out)
+
+
+def _with_follow_ups(found: list[Exchange]) -> tuple[Exchange, ...]:
+    """Each exchange with ``followed_up_at`` set to when a typed prompt next arrived.
+
+    Only a human prompt counts: a notification, another session's message or a headless
+    run is not the person coming back.
+    """
+    follow = ""
+    done: list[Exchange] = []
+    for exchange in reversed(found):
+        done.append(replace(exchange, followed_up_at=follow))
+        if exchange.origin == HUMAN:
+            follow = exchange.asked_at
+    return tuple(reversed(done))
 
 
 def _sentences(text: str) -> list[str]:
