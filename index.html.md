@@ -776,7 +776,7 @@ for e in exchanges(load_records(path)):  # one per prompt, in time order
         print(e.questions, "->", e.reply[:80])  # the reply its turn ended with
 ```
 
-`origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
+`origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Three more facts say where the answer is and whether anyone came back to it: `reply_uuid` (the id of the record `reply` came from), `texts` (every text of the turn in order, `reply` being the last, so an answer given before further work is not lost) and `followed_up_at` (when a typed prompt next arrived in that session, empty if none did; a notification or another session’s message does not count). All three default to empty and `as_dict()` carries them. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
 
 `openloops.tools` is the single dispatch list every surface goes through — the `ol`
 command today, an MCP server or an HTTP endpoint later. Operations go there, never

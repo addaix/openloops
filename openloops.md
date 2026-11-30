@@ -1,4 +1,4 @@
-> built 2026-11-30 12:01 UTC from dbfe73c (main) · openloops 0.1.54. Details: build_info.json
+> built 2026-11-30 12:33 UTC from 27ab2a6 (main) · openloops 0.1.55. Details: build_info.json
 
 # index.html.md
 
@@ -780,7 +780,7 @@ for e in exchanges(load_records(path)):  # one per prompt, in time order
         print(e.questions, "->", e.reply[:80])  # the reply its turn ended with
 ```
 
-`origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
+`origin` says who started the turn: `human`, `peer` (another session’s message, `sender` names it) or `system` (a notification or a headless run). Only a human prompt is searched for questions, and requests phrased as questions (“can you fix it?”), tags, headings, quotes and code are skipped. Three more facts say where the answer is and whether anyone came back to it: `reply_uuid` (the id of the record `reply` came from), `texts` (every text of the turn in order, `reply` being the last, so an answer given before further work is not lost) and `followed_up_at` (when a typed prompt next arrived in that session, empty if none did; a notification or another session’s message does not count). All three default to empty and `as_dict()` carries them. Deciding what a doubtful sentence means, or finding an answer given in another session, is left to the consumer ([crowsnest](https://github.com/thorwhalen/crowsnest) does both).
 
 `openloops.tools` is the single dispatch list every surface goes through — the `ol`
 command today, an MCP server or an HTTP endpoint later. Operations go there, never
@@ -3140,7 +3140,7 @@ JSON-ready form (without the markdown body).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=())
+### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=(), reply_uuid='', texts=(), followed_up_at='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3153,6 +3153,12 @@ One prompt a session received and the reply its turn ended with.
 is still running or ended without words. `message_id` is the CLI’s id for a peer message (`origin.msg_id`), `''` otherwise.
 `questions` is filled for a human
 prompt only.
+
+Three further facts let a reader point at an answer and tell a read one from an
+unread one (ADR-016, decision 5): `reply_uuid` is the id of the record `reply`
+came from; `texts` is every text of the turn, in order, `reply` being the last
+of them; `followed_up_at` is when a typed prompt next arrived in the session, `''`
+if none did. All three default to empty.
 
 #### as_dict()
 
@@ -7093,16 +7099,18 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-30 12:01 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb"><code>dbfe73c</code></a> on branch <code>main</code>, for **openloops 0.1.54** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 12:33 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/27ab2a6971d4a8f27277eb4a863d0c6ca09e5980"><code>27ab2a6</code></a> on branch <code>main</code>, for **openloops 0.1.55** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.55) is behind the latest release on PyPI (0.1.56): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb"><code>dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/27ab2a6971d4a8f27277eb4a863d0c6ca09e5980"><code>27ab2a6971d4a8f27277eb4a863d0c6ca09e5980</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7113,9 +7121,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46414324969">46414324969</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46419438557">46419438557</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb</code> (in the history of the built commit) |
+| Event commit | <code>27ab2a6971d4a8f27277eb4a863d0c6ca09e5980</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7140,13 +7148,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.54/">0.1.54</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.56/">0.1.56</a>, newer than the documented version (0.1.55).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout dbfe73c2e0599b828e145ddc1dadef6eae2f8fbb
+git checkout 27ab2a6971d4a8f27277eb4a863d0c6ca09e5980
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

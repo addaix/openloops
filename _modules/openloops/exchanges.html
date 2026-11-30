@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0ec583c6"></script>
+    <script src="../../_static/documentation_options.js?v=aabd07df"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.54" />
+  <meta name="docsearch:version" content="0.1.55" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -740,7 +740,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.transcripts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -825,6 +825,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    is still running or ended without words. ``message_id`` is the CLI's id for a peer message (``origin.msg_id``), ``''`` otherwise.</span>
 <span class="sd">    ``questions`` is filled for a human</span>
 <span class="sd">    prompt only.</span>
+
+<span class="sd">    Three further facts let a reader point at an answer and tell a read one from an</span>
+<span class="sd">    unread one (ADR-016, decision 5): ``reply_uuid`` is the id of the record ``reply``</span>
+<span class="sd">    came from; ``texts`` is every text of the turn, in order, ``reply`` being the last</span>
+<span class="sd">    of them; ``followed_up_at`` is when a typed prompt next arrived in the session, ``''``</span>
+<span class="sd">    if none did. All three default to empty.</span>
 <span class="sd">    """</span>
 
     <span class="n">session</span><span class="p">:</span> <span class="nb">str</span>
@@ -837,12 +843,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">sender</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">questions</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">reply_uuid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">texts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">followed_up_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Exchange.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.html#openloops.Exchange.as_dict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""JSON-ready form."""</span>
-        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="s2">"questions"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">questions</span><span class="p">)}</span></div>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span>
+            <span class="s2">"questions"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">questions</span><span class="p">),</span>
+            <span class="s2">"texts"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">texts</span><span class="p">),</span>
+        <span class="p">}</span></div>
 </div>
 
 
@@ -959,15 +972,33 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">else</span> <span class="s2">""</span>
                 <span class="p">),</span>
                 <span class="s2">"questions"</span><span class="p">:</span> <span class="n">question_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">origin</span> <span class="o">==</span> <span class="n">HUMAN</span> <span class="k">else</span> <span class="p">(),</span>
+                <span class="s2">"texts"</span><span class="p">:</span> <span class="p">(),</span>
             <span class="p">}</span>
         <span class="k">elif</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"assistant"</span><span class="p">:</span>
             <span class="n">said</span> <span class="o">=</span> <span class="n">_text_of</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">said</span><span class="p">:</span>
                 <span class="n">current</span><span class="p">[</span><span class="s2">"reply"</span><span class="p">]</span> <span class="o">=</span> <span class="n">said</span>
                 <span class="n">current</span><span class="p">[</span><span class="s2">"replied_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+                <span class="n">current</span><span class="p">[</span><span class="s2">"reply_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="n">current</span><span class="p">[</span><span class="s2">"texts"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">current</span><span class="p">[</span><span class="s2">"texts"</span><span class="p">],</span> <span class="n">said</span><span class="p">)</span>
     <span class="n">close</span><span class="p">()</span>
-    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_with_follow_ups</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_follow_ups</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Exchange</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Exchange</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Each exchange with ``followed_up_at`` set to when a typed prompt next arrived.</span>
+
+<span class="sd">    Only a human prompt counts: a notification, another session's message or a headless</span>
+<span class="sd">    run is not the person coming back.</span>
+<span class="sd">    """</span>
+    <span class="n">follow</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">done</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Exchange</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">exchange</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
+        <span class="n">done</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">exchange</span><span class="p">,</span> <span class="n">followed_up_at</span><span class="o">=</span><span class="n">follow</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">exchange</span><span class="o">.</span><span class="n">origin</span> <span class="o">==</span> <span class="n">HUMAN</span><span class="p">:</span>
+            <span class="n">follow</span> <span class="o">=</span> <span class="n">exchange</span><span class="o">.</span><span class="n">asked_at</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">done</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

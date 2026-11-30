@@ -313,7 +313,7 @@ JSON-ready form (without the markdown body).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=())
+### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=(), reply_uuid='', texts=(), followed_up_at='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -326,6 +326,12 @@ One prompt a session received and the reply its turn ended with.
 is still running or ended without words. `message_id` is the CLI’s id for a peer message (`origin.msg_id`), `''` otherwise.
 `questions` is filled for a human
 prompt only.
+
+Three further facts let a reader point at an answer and tell a read one from an
+unread one (ADR-016, decision 5): `reply_uuid` is the id of the record `reply`
+came from; `texts` is every text of the turn, in order, `reply` being the last
+of them; `followed_up_at` is when a typed prompt next arrived in the session, `''`
+if none did. All three default to empty.
 
 #### as_dict()
 
