@@ -1,4 +1,4 @@
-> built 2026-11-30 13:01 UTC from 3906a4e (main) · openloops 0.1.56. Details: build_info.json
+> built 2026-11-30 13:03 UTC from 7e84dc2 (main) · openloops 0.1.57. Details: build_info.json
 
 # index.html.md
 
@@ -7245,16 +7245,18 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-30 13:01 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/3906a4ee75d1d88fac02495bfbf89b1ba7e44f62"><code>3906a4e</code></a> on branch <code>main</code>, for **openloops 0.1.56** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 13:03 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e"><code>7e84dc2</code></a> on branch <code>main</code>, for **openloops 0.1.57** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.57) is behind the latest release on PyPI (0.1.58): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/3906a4ee75d1d88fac02495bfbf89b1ba7e44f62"><code>3906a4ee75d1d88fac02495bfbf89b1ba7e44f62</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e"><code>7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7265,9 +7267,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46423909962">46423909962</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46424186893">46424186893</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3e8a969eaa86f266d03861ffc7400035744b7032</code> (in the history of the built commit) |
+| Event commit | <code>3906a4ee75d1d88fac02495bfbf89b1ba7e44f62</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7292,13 +7294,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.56/">0.1.56</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.58/">0.1.58</a>, newer than the documented version (0.1.57).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 3906a4ee75d1d88fac02495bfbf89b1ba7e44f62
+git checkout 7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
