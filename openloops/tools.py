@@ -1068,9 +1068,193 @@ def pile_nudge(
     return p.nudge(stale_days=stale_days or p.DFLT_STALE_DAYS, at=at, repo=repo)
 
 
+# --------------------------------------------------------------------------------
+# Run plans (ADR-018). The executor and the writer are imported only when called, so
+# `import openloops` still writes nothing and reaches no network.
+
+
+def _runbook_run_module():
+    from openloops import runbook_run
+
+    return runbook_run
+
+
+def runbook_floor(command: str) -> dict[str, Any]:
+    """The deterministic risk floor of one command: ``{level, reasons, hands}``. Pure."""
+    from openloops.runbook import interactive_reasons, risk_floor
+
+    level, reasons = risk_floor(command)
+    return {"level": level, "reasons": reasons, "hands": interactive_reasons(command)}
+
+
+def runbook_candidates(
+    *,
+    owners: list[str] | None = None,
+    limit: int = DFLT_LIMIT,
+    timeout: float = DFLT_LIST_TIMEOUT,
+    issues_source: Any = None,
+) -> dict[str, Any]:
+    """Open `manual-task` issues whose body carries a shell command block. Reads only.
+
+    Each row: ``{id, title, url, created, verify, commands, floor, hands}``; ``floor`` is
+    the most cautious level over the issue's command blocks. Nothing is run, not even
+    the Verify line (the planner does that, per issue).
+    """
+    from openloops.obligations import configured_owners, gh_issues, parse_verify
+    from openloops.runbook import (
+        combine,
+        command_blocks,
+        interactive_reasons,
+        risk_floor,
+    )
+
+    owners = owners or list(configured_owners(timeout=timeout))
+    raw = (
+        issues_source
+        if issues_source is not None
+        else gh_issues(owners=owners, limit=limit, timeout=timeout)
+    )
+    rows = []
+    for issue in raw:
+        blocks = command_blocks(issue.get("body") or "")
+        if not blocks:
+            continue
+        repo = (issue.get("repository") or {}).get("nameWithOwner") or ""
+        levels = [risk_floor(b) for b in blocks]
+        rows.append(
+            {
+                "id": f"{repo}#{issue.get('number')}",
+                "title": issue.get("title") or "",
+                "url": issue.get("url") or "",
+                "created": (issue.get("createdAt") or "")[:10],
+                "verify": parse_verify(issue.get("body") or "")[0],
+                "commands": blocks,
+                "floor": combine(*(lv for lv, _ in levels)),
+                "hands": sorted({h for b in blocks for h in interactive_reasons(b)}),
+            }
+        )
+    return {"owners": owners, "count": len(rows), "candidates": rows}
+
+
+def runbook_check(plan: str, *, store: str | None = None) -> dict[str, Any]:
+    """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor."""
+    rr = _runbook_run_module()
+    from openloops.runbook import (
+        combine,
+        interactive_reasons,
+        plan_hash,
+        risk_floor,
+        validate,
+    )
+
+    the_store = rr.runbooks_store(store)
+    p = rr.load_plan(plan, store=the_store)
+    steps = []
+    for step in p.steps:
+        floor, reasons = risk_floor(step.command)
+        steps.append(
+            {
+                "step": step.id,
+                "issue": step.issue,
+                "floor": floor,
+                "level": combine(
+                    floor, step.level, (step.review or {}).get("level", "run")
+                ),
+                "reasons": reasons,
+                "hands": interactive_reasons(step.command),
+                "interactive": step.interactive,
+            }
+        )
+    approval = rr.approval_of(p, store=the_store)
+    return {
+        "plan": p.id,
+        "hash": plan_hash(p),
+        "problems": validate(p, discussed=(approval or {}).get("discussed", ())),
+        "approved": bool(approval),
+        "steps": steps,
+        "discuss": p.discuss,
+        "skipped": p.skipped,
+    }
+
+
+def runbook_save(plan_file: str, *, store: str | None = None) -> dict[str, Any]:
+    """Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``."""
+    import json as _json
+
+    from openloops.runbook import Plan
+
+    rr = _runbook_run_module()
+    with open(plan_file, encoding="utf-8") as handle:
+        p = Plan.from_mapping(_json.load(handle))
+    return {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
+
+
+def runbook_approve(
+    plan: str,
+    *,
+    via: str = "terminal",
+    discussed: list[str] | None = None,
+    hash_prefix: str | None = None,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Record the owner's approval of a plan's current hash.
+
+    ``hash_prefix`` (what the owner read on the plan page) must match the plan's hash,
+    so an approval cannot land on a plan that changed after it was shown.
+    """
+    from openloops.runbook import plan_hash
+
+    rr = _runbook_run_module()
+    the_store = rr.runbooks_store(store)
+    p = rr.load_plan(plan, store=the_store)
+    digest = plan_hash(p)
+    if hash_prefix and not digest.startswith(hash_prefix.lower()):
+        raise ValueError(
+            f"plan {p.id} is now at hash {digest[:12]}, not {hash_prefix}: it changed "
+            "after you read it; read it again before approving"
+        )
+    return rr.approve(p, via=via, discussed=discussed or (), store=the_store)
+
+
+def runbook_run(
+    plan: str,
+    *,
+    tty: bool = False,
+    only_checks: bool = False,
+    only: list[str] | None = None,
+    dry_run: bool = False,
+    approve_hash: str | None = None,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Run an approved plan's steps (see :mod:`openloops.runbook_run`); returns the report.
+
+    ``approve_hash`` approves and runs in one act: the owner typing the hash prefix he
+    read, in his own terminal, is the approval (``via: terminal``).
+    """
+    rr = _runbook_run_module()
+    the_store = rr.runbooks_store(store)
+    p = rr.load_plan(plan, store=the_store)
+    if approve_hash:
+        runbook_approve(plan, via="terminal", hash_prefix=approve_hash, store=store)
+    return rr.run_plan(
+        p,
+        store=the_store,
+        tty=tty,
+        only_checks=only_checks,
+        only=only,
+        dry_run=dry_run,
+    )
+
+
 #: Single source of truth for what every surface exposes. The CLI dispatches this list;
 #: an MCP or HTTP adapter would reference the same names as strings.
 _dispatch_funcs = [
+    runbook_floor,
+    runbook_candidates,
+    runbook_check,
+    runbook_save,
+    runbook_approve,
+    runbook_run,
     sync,
     ls,
     show,

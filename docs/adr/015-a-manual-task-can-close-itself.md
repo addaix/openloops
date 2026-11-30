@@ -1,11 +1,12 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-23
+accepted: 2026-11-30
 ---
 
 # ADR-015 — A manual task can close itself: the act reports, the check decides, one module writes
 
-**Proposed, not accepted. Nothing in this record is built.** It reopens two recorded decisions (below), so it stays `proposed` until the owner of this repository accepts it.
+**Accepted 2026-11-30.** The owner took all six decisions of the design note as recommended (option A on each; recorded on the owner's private tracker). It reopens two recorded decisions (below). What is built so far: the write module of section 4 (`openloops/closer.py`) and its first caller, the run plans of ADR-018; the `ol do` wrapper, the labels of section 7 and the board's buttons (section 6 of the design note) are tracked in the epic's sub-issues.
 
 ## Context
 
@@ -19,7 +20,7 @@ Three things follow from that today.
 
 Two recorded decisions stand in the way of fixing this in the obvious place: openloops never writes to GitHub, and a passing check is evidence, not authority (a human obligation is not closed on a model's reading of an exit status).
 
-## Decision (proposed)
+## Decision
 
 ### 1. A report is a hint; the check is the evidence; the person's own act is the authority
 

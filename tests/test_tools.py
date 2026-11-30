@@ -111,6 +111,12 @@ def test_status_counts_retained_digests_separately(projects_dir):
 def test_the_dispatch_list_is_the_public_surface():
     names = {f.__name__ for f in tools._dispatch_funcs}
     assert names == {
+        "runbook_floor",
+        "runbook_candidates",
+        "runbook_check",
+        "runbook_save",
+        "runbook_approve",
+        "runbook_run",
         "sync",
         "ls",
         "show",

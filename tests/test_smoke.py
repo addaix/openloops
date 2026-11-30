@@ -80,6 +80,27 @@ def test_the_console_script_entry_point_resolves():
     assert scripts.get("ol") == "openloops.__main__:main"
 
 
+#: ADR-015 §4: the one module that may write to GitHub (comment, close, the
+#: ``attempted`` label), under four conditions and a passing check. Every other module
+#: is still checked for write calls.
+WRITERS = frozenset({"closer.py"})
+#: Surfaces that reach the writer: running an owner-approved run plan (ADR-018). Named
+#: here so a new one is a decision, not an accident. None is named for a write.
+WRITING_SURFACES = frozenset()
+
+
+def test_the_writer_is_imported_by_nothing_in_the_core():
+    """`closer` and the run-plan executor load only when a run is asked for."""
+    code = (
+        "import sys, openloops, openloops.tools, openloops.runbook\n"
+        "print('openloops.closer' in sys.modules, 'openloops.runbook_run' in sys.modules)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert out == ["False", "False"]
+
+
 def test_no_surface_exposes_a_mutating_operation():
     """Enforcement by omission (ADR-012 `no-mutating-tools`), made mechanical.
 
@@ -107,7 +128,9 @@ def test_no_surface_exposes_a_mutating_operation():
     exposed = {f.__name__ for f in tools._dispatch_funcs} | {
         f.__name__ for f in _commands
     }
-    named = sorted(n for n in exposed if mutating_name.search(n))
+    named = sorted(
+        n for n in exposed if mutating_name.search(n) and n not in WRITING_SURFACES
+    )
     assert not named, f"a read-only tool exposes a mutating verb: {named}"
 
     mutating_call = re.compile(
@@ -118,6 +141,8 @@ def test_no_surface_exposes_a_mutating_operation():
     package = Path(__file__).resolve().parent.parent / "openloops"
     offenders = []
     for path in sorted(package.rglob("*.py")):
+        if path.name in WRITERS:
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):

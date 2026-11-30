@@ -1207,7 +1207,99 @@ def page(session: str, *, focus: str = None, out: str = None):
 
 
 #: Every verb the CLI exposes, in the order `ol --help` lists them.
+# --------------------------------------------------------------------------------
+# Run plans (ADR-018): the owner's command-line manual tasks, planned once, run by code.
+
+
+def _split(values):
+    return [v for part in (values or "").split(",") for v in [part.strip()] if v]
+
+
+def runbook_floor(command: str):
+    """The deterministic risk floor of COMMAND (JSON): level, reasons, needs-hands."""
+    return json.dumps(tools.runbook_floor(command), indent=1)
+
+
+def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT):
+    """Open manual tasks whose body carries a shell command block (JSON). Runs nothing."""
+    return json.dumps(
+        tools.runbook_candidates(owners=_split(owners) or None, limit=limit), indent=1
+    )
+
+
+def runbook_check(plan: str):
+    """Validate run plan PLAN (an id or a .json file): hash, problems, each step's floor."""
+    return json.dumps(tools.runbook_check(plan), indent=1)
+
+
+def runbook_save(plan_file: str):
+    """Store the plan in PLAN_FILE under its id; prints its id and hash."""
+    row = tools.runbook_save(plan_file)
+    return f"saved {row['plan']} at hash {row['hash'][:12]}"
+
+
+def runbook_approve(
+    plan: str, *, hash: str = None, via: str = "terminal", discussed: str = None
+):
+    """Approve run plan PLAN at its current hash. --hash: the prefix you read (must match).
+
+    --discussed s3,s7 names the steps held for your word that you say yes to.
+    """
+    row = tools.runbook_approve(
+        plan, via=via, discussed=_split(discussed), hash_prefix=hash
+    )
+    return f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+
+
+def _run_report_text(report):
+    if report.get("refused"):
+        return f"refused: {report['refused']}"
+    lines = [f"plan {report['plan']} ({report['hash'][:12]}), {report['mode']}"]
+    for row in report["steps"]:
+        why = f": {row['why']}" if row.get("why") else ""
+        lines.append(f"  {row['step']:<5}{row['result']:<15}{row['issue']}{why}")
+    for row in report["issues"]:
+        lines.append(f"  {row['ref']}: {row['action']} ({row.get('reason', '')})")
+    counts = ", ".join(f"{k} {v}" for k, v in sorted(report.get("counts", {}).items()))
+    lines.append(f"  {counts}")
+    return "\n".join(lines)
+
+
+def runbook_run(
+    plan: str,
+    *,
+    tty: bool = False,
+    approve: str = None,
+    only: str = None,
+    only_checks: bool = False,
+    dry_run: bool = False,
+    json_out: bool = False,
+):
+    """Run approved plan PLAN: exactly its commands, in order; close issues whose check passes.
+
+    --tty: you are at this terminal (logins, 2FA and prompts work; steps marked for your
+    hands run). --approve HASH: approve and run in one act (HASH: the prefix you read).
+    --only s1,s2: a pilot. --only-checks: run no command, close what already passes (no
+    approval needed). --dry-run: say what would run.
+    """
+    report = tools.runbook_run(
+        plan,
+        tty=tty,
+        approve_hash=approve,
+        only=_split(only) or None,
+        only_checks=only_checks,
+        dry_run=dry_run,
+    )
+    return json.dumps(report, indent=1) if json_out else _run_report_text(report)
+
+
 _commands = [
+    runbook_candidates,
+    runbook_floor,
+    runbook_check,
+    runbook_save,
+    runbook_approve,
+    runbook_run,
     brief,
     owed,
     blocked,
