@@ -736,7 +736,7 @@ _BOT_PR = re.compile(
 
 
 def _first_command(body: str) -> str | None:
-    from openloops.runbook import command_blocks
+    from openloops.obligations import command_blocks
 
     blocks = command_blocks(body)
     return blocks[0] if blocks else None

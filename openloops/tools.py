@@ -1081,7 +1081,7 @@ def _runbook_run_module():
 
 def runbook_floor(command: str) -> dict[str, Any]:
     """The deterministic risk floor of one command: ``{level, reasons, hands}``. Pure."""
-    from openloops.runbook import interactive_reasons, risk_floor
+    from openloops.command_risk import interactive_reasons, risk_floor
 
     level, reasons = risk_floor(command)
     return {"level": level, "reasons": reasons, "hands": interactive_reasons(command)}
@@ -1100,12 +1100,12 @@ def runbook_candidates(
     the most cautious level over the issue's command blocks. Nothing is run, not even
     the Verify line (the planner does that, per issue).
     """
-    from openloops.obligations import configured_owners, gh_issues, parse_verify
-    from openloops.runbook import (
-        combine,
+    from openloops.command_risk import combine, interactive_reasons, risk_floor
+    from openloops.obligations import (
         command_blocks,
-        interactive_reasons,
-        risk_floor,
+        configured_owners,
+        gh_issues,
+        parse_verify,
     )
 
     owners = owners or list(configured_owners(timeout=timeout))
@@ -1157,13 +1157,8 @@ def runbook_plans(
 def runbook_check(plan: str, *, store: str | None = None) -> dict[str, Any]:
     """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor."""
     rr = _runbook_run_module()
-    from openloops.runbook import (
-        combine,
-        interactive_reasons,
-        plan_hash,
-        risk_floor,
-        validate,
-    )
+    from openloops.command_risk import combine, interactive_reasons, risk_floor
+    from openloops.runbook import plan_hash, validate
 
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
@@ -1226,7 +1221,12 @@ def runbook_approve(
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
     digest = plan_hash(p)
-    if hash_prefix and not digest.startswith(hash_prefix.lower()):
+    if not hash_prefix or len(hash_prefix) < 8:
+        raise ValueError(
+            f"approve plan {p.id} with the hash you read (at least 8 characters; "
+            f"it is now {digest[:12]})"
+        )
+    if not digest.startswith(hash_prefix.lower()):
         raise ValueError(
             f"plan {p.id} is now at hash {digest[:12]}, not {hash_prefix}: it changed "
             "after you read it; read it again before approving"

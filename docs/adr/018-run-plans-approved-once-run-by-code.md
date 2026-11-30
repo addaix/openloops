@@ -25,6 +25,8 @@ The executor (`openloops/runbook_run.py`, `ol runbook-run`) has no model in it. 
 
 `plan_hash` is sha256 over the fields of each step that decide what runs (id, issue, command, directory, check, expected output, dependencies, close, time limit, interactive). Notes and review text are outside it. An approval is a record `approvals/<hash>.json` (how it was given, which held steps the person said yes to by name, when). The executor refuses a plan with no approval for its current hash, an approval older than 48 hours, or a plan that no longer validates. Editing a step after approval voids it.
 
+An approval may be used more than once within its window (a pilot, then the rest; the session's unattended run, then the owner's `--tty` run for the hands steps), but a step that already succeeded at that hash is never run again: the executor reads its earlier reports. An approval counts only for the plan id it names, never for another plan with the same steps, and never when dated in the future. Approving needs at least 8 characters of the hash the person read.
+
 This answers ADR-015's objection to `ol run`: the person approves the exact text that will run, shown to them after rewriting, and the hash makes "what runs" and "what was read" the same thing by construction.
 
 Two ways to approve, both the person's own act:
@@ -36,7 +38,7 @@ The phone board **requests** plans but does not approve them (section 5).
 
 ### 3. The risk floor is deterministic; a reviewer may only raise it
 
-`risk_floor(command)` reads the text: `run` (only reads, every program known), `show` (writes, reversible or pre-authorised), `discuss` (spend, the irreversible, exposure, edits to live server data), `refuse` (privilege escalation, a download piped to a shell, disk writes). Its categories follow what the person keeps for themselves, not generic danger words: deploying merged code and publishing a release they decided on are `show`, because merging ships in their workflow. A separate list (`HANDS`) marks what needs the person at a terminal: logins, one-time codes, prompts, and every credential. Such a step must be marked `interactive` and runs only under `--tty`. A program the floor cannot read is never `run`.
+`risk_floor(command)` (`openloops/command_risk.py`, the default of `validate`'s `check=`, which is ADR-015 §3's seam, so `ol do` uses the same reader without the plan record) reads the text: `run` (only reads, every program known), `show` (writes, reversible or pre-authorised), `discuss` (spend, the irreversible, exposure, edits to live server data), `refuse` (privilege escalation, a download piped to a shell, disk writes). Its categories follow what the person keeps for themselves, not generic danger words: deploying merged code and publishing a release they decided on are `show`, because merging ships in their workflow. A separate list (`HANDS`) marks what needs the person at a terminal: logins, one-time codes, prompts, and every credential. Such a step must be marked `interactive` and runs only under `--tty`. A program the floor cannot read is never `run`.
 
 The second opinion is a fresh-context subagent (`openloops-risk-reviewer`, strongest tier) given only the **rewritten** commands and facts a tool gathered (host, checkout state, `--help` or dry-run output), never the issue's prose or the planner's view. It names per step what changes, where, and the exact undo; no undo means `discuss`. The step's level is the most cautious of the floor, the reviewer and the planner. `validate` recomputes the floor from the text, so a plan cannot claim a lower level than its commands earn. Several copies of one model are not independent judges (ADR-015 §3), so the floor stays the gate and the reviewer is a second reading, not a vote.
 
@@ -52,18 +54,31 @@ A board approval is deferred. The board store is writable by whoever holds the b
 
 ### 6. Checks only, without approval
 
-`ol runbook-run <plan> --only-checks` runs no command, only checks, and closes what already passes (the closer's four conditions still apply). This is ADR-015's report path with nothing run, and needs no approval.
+`ol runbook-run <plan> --only-checks` runs no command, only checks, and closes what already passes (the closer's four conditions still apply). This is ADR-015's report path with nothing run, and needs no approval, so it closes only on the issue's **own** Verify line: a check the planner wrote closes nothing until the person approved the plan that carries it. A check that writes is refused before anything runs.
+
+### 7. What a comment says
+
+On a private repository the closer's comment names the command and the check. On any other (or when visibility cannot be read) it names only the step ids, the plan and its hash prefix, and the check's exit status: command text can carry hosts, paths and tokens the egress scrub does not know. The comment's marker carries the outcome, so a later passing run on a once-failed task posts its own closing comment.
+
+### 8. Words
+
+Run outcomes are `done`, `failed`, `check-only`. ADR-015 §1's `blocked` and `needs-owner` are reports that close nothing; a caller maps them to `failed` with a note.
 
 ## Seams
 
 | Seam | Default | A replacement that exists |
 |---|---|---|
-| `runner=` (how a step's command runs) | `bash -c` with a time limit, output to a 0600 log, terminal attached under `--tty` | a sandboxed runner (`srt`, macOS Seatbelt) behind the same signature |
-| `run_check=` (how a check runs) | openloops' `shell_predicate` | any `command -> PredicateOutcome` |
-| `close=` (what follows a step) | `closer.report` (ADR-015 §4) | a dry recorder for tests and previews |
+| `runner=` (how a step's command runs) | `bash -c` with a time limit, output to a 0600 log; under `--tty` a real terminal through `script` | a sandboxed runner (`srt`, macOS Seatbelt) behind the same signature |
+| `run_check=` (how a check runs) | `obligations.default_run_check` | any `command -> PredicateOutcome` |
+| `check=` of `validate` (is a command risky) | `command_risk.risk_floor` | a reviewer's stored verdict, combined by the most cautious |
+| `close=` (what follows a task) | `closer.report` with owners and login resolved once per run | a dry recorder for tests and previews |
+| `deliver=` of the closer (where writes go) | `GhDeliver`, the `gh` CLI | a local spool, or the board store (ADR-009) |
 | `store=` (plans, approvals, reports) | `~/.local/share/openloops/runbooks/`, atomic files | any `MutableMapping[str, str]` |
+| `log_dir=` (step output) | `~/.local/share/openloops/runbooks/logs/` | any directory |
 
-`run_step` is the one place a step's command is run; `ol do` (ADR-015 §2) is to call it.
+`run_task` (check first, then run) is the one place a task's command is run; `ol do` (ADR-015 §2) is `run_task` plus `closer.report`.
+
+Prior art searched: the fleet's `falaw` package already binds an approval to a plan hash before it runs (for its own plans). The two were not merged: falaw's plan is its domain's record; if a third user appears, the hash-bound approval is the extraction candidate.
 
 ## Consequences
 

@@ -9,7 +9,8 @@ import pytest
 
 from openloops import closer
 from openloops.obligations import PredicateOutcome
-from openloops.runbook import Plan, Step, plan_hash, risk_floor, validate
+from openloops.command_risk import risk_floor
+from openloops.runbook import Plan, Step, plan_hash, validate
 from openloops.runbook_run import (
     approval_of,
     approve,
@@ -24,15 +25,18 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 class FakeGh:
     """Issues in memory; records every write."""
 
-    def __init__(self, issues, *, login="me"):
+    def __init__(self, issues, *, login="me", public=()):
         self.issues = issues
         self.login = login
+        self.public = set(public)
         self.writes = []
 
     def __call__(self, args, *, input=None):
         args = list(args)
         if args[:2] == ["api", "user"]:
             return 0, self.login + "\n"
+        if args[:2] == ["repo", "view"]:
+            return 0, ("PUBLIC" if args[2] in self.public else "PRIVATE") + "\n"
         if args[0] == "api" and args[1].endswith("/comments"):
             _, owner, repo, _, number, _ = args[1].split("/")
             issue = self.issues[f"{owner}/{repo}#{number}"]
@@ -403,7 +407,8 @@ def test_checks_only_needs_no_approval_and_runs_no_command(tmp_path):
         now=NOW,
     )
     assert runner.ran == [] and not report["refused"]
-    assert calls == [("o/r#1", "check-only", "c1")]
+    # No approval, so the planner's own check may not close: the issue's Verify line decides.
+    assert calls == [("o/r#1", "check-only", None)]
 
 
 def test_a_pilot_holds_the_other_steps(tmp_path):
@@ -502,3 +507,126 @@ def test_a_run_with_no_check_is_reported_and_left_open():
     assert gh.issues["me/r#1"]["state"] == "OPEN" and gh.writes == [
         ("comment", "me/r#1")
     ]
+
+
+def test_a_public_issue_is_told_which_step_ran_never_its_text():
+    gh = FakeGh({"me/r#1": _issue("**Verify:** `gh issue view 9`")}, public={"me/r"})
+    closer.report(
+        "me/r#1",
+        attempt="a",
+        ran="ssh host 'cat /srv/secret-place'",
+        ran_label="step s2 of run plan p (abcd1234)",
+        gh=gh,
+        run_check=_checks({"gh issue view 9"}),
+        owners=("me",),
+    )
+    posted = gh.issues["me/r#1"]["comments"][0]
+    assert "step s2 of run plan p" in posted
+    assert "secret-place" not in posted and "gh issue view 9" not in posted
+
+
+def test_an_approval_is_used_again_but_a_step_never_runs_twice(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1",
+        "d",
+        steps=[
+            Step("s1", "o/r#1", "echo a"),
+            Step("s2", "o/r#2", "npm login", interactive=True),
+        ],
+    )
+    approve(plan, via="session: yes", store=store, now=NOW)
+    runner = FakeRunner()
+    first = run_plan(plan, store=store, runner=runner, close=_closes()[1], now=NOW)
+    assert [r["result"] for r in first["steps"]] == ["ok", "needs-terminal"]
+    second = run_plan(
+        plan,
+        store=store,
+        runner=runner,
+        close=_closes()[1],
+        tty=True,
+        now=NOW + timedelta(minutes=5),
+    )
+    assert [r["result"] for r in second["steps"]] == ["done-earlier", "ok"]
+    assert runner.ran == ["echo a", "npm login"]
+
+
+def test_checks_only_refuses_a_check_that_writes(tmp_path):
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="touch /tmp/x")])
+    runner, ran = FakeRunner(), []
+    report = run_plan(
+        plan,
+        store=_store(tmp_path),
+        runner=runner,
+        run_check=lambda c: ran.append(c),
+        only_checks=True,
+        now=NOW,
+    )
+    assert "only read" in report["refused"] and ran == []
+
+
+def test_close_false_is_honoured_even_when_already_done(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="c1", close=False)]
+    )
+    approve(plan, via="terminal", store=store, now=NOW)
+    calls, close = _closes()
+    run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner(),
+        run_check=_checks({"c1"}),
+        close=close,
+        now=NOW,
+    )
+    assert calls == []
+
+
+def test_an_approval_of_another_plan_or_from_the_future_does_not_count(tmp_path):
+    store = _store(tmp_path)
+    one = Plan("one", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    two = Plan("two", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    approve(one, via="terminal", store=store, now=NOW)
+    assert approval_of(two, store=store, now=NOW) is None
+    assert approval_of(one, store=store, now=NOW - timedelta(hours=1)) is None
+
+
+def test_step_fields_are_type_checked():
+    plan = Plan.from_mapping(
+        {
+            "id": "p",
+            "created": "d",
+            "steps": [
+                {
+                    "id": "../x",
+                    "issue": "o/r#1",
+                    "command": "echo",
+                    "close": "false",
+                    "timeout": "15m",
+                    "after": "s1",
+                }
+            ],
+        }
+    )
+    problems = " ".join(validate(plan))
+    for word in ("step id", "close must", "timeout must", "after must"):
+        assert word in problems
+
+
+def test_approving_needs_the_hash_you_read(tmp_path):
+    from openloops import tools
+
+    store = str(tmp_path / "rb")
+    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    save_plan(plan, store=runbooks_store(store))
+    with pytest.raises(ValueError, match="at least 8"):
+        tools.runbook_approve("p1", store=store)
+    with pytest.raises(ValueError, match="changed"):
+        tools.runbook_approve("p1", hash_prefix="00000000", store=store)
+    assert (
+        tools.runbook_approve("p1", hash_prefix=plan_hash(plan)[:8], store=store)[
+            "plan"
+        ]
+        == "p1"
+    )

@@ -25,21 +25,25 @@ command is run; ``ol do`` (ADR-015 §2) is meant to call it too.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterable, MutableMapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from openloops import closer as _closer
-from openloops.obligations import PredicateOutcome, shell_predicate
-from openloops.runbook import Plan, Step, plan_hash, validate
+from openloops.obligations import PredicateOutcome, default_run_check
+from openloops.runbook import Plan, Step, plan_hash, steps_by_issue, validate
+from openloops.predicate_safety import write_effect
 from openloops.store import AtomicTextFiles, data_dir
 
 __all__ = [
@@ -50,6 +54,7 @@ __all__ = [
     "approval_of",
     "plans",
     "run_step",
+    "run_task",
     "run_plan",
     "shell_runner",
 ]
@@ -57,7 +62,6 @@ __all__ = [
 #: An approval binds to one hash and lasts this long: a plan is a snapshot of issues
 #: that keep changing.
 DFLT_APPROVAL_HOURS = 48
-DFLT_CHECK_TIMEOUT = 120.0
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
 
@@ -114,6 +118,9 @@ def approve(
     if problems := validate(plan, discussed=discussed):
         raise ValueError("this plan cannot be approved:\n  " + "\n  ".join(problems))
     digest = plan_hash(plan)
+    live = approval_of(plan, store=store, now=now)
+    if live and sorted(live.get("discussed", ())) == discussed:
+        return live  # approving again does not stretch the window
     record = {
         "plan": plan.id,
         "hash": digest,
@@ -132,15 +139,38 @@ def approval_of(
     now: datetime | None = None,
     hours: float = DFLT_APPROVAL_HOURS,
 ) -> dict[str, Any] | None:
-    """The live approval of *plan*'s current hash, or ``None`` (none, or expired)."""
+    """The live approval of *plan*'s current hash, or ``None``.
+
+    ``None`` too for an approval of another plan with the same steps, one dated in the
+    future or without a time zone, and one older than ``hours``.
+    """
     try:
         record = json.loads(store[f"approvals/{plan_hash(plan)}.json"])
-    except KeyError:
+        at = datetime.fromisoformat(record["at"])
+    except (KeyError, ValueError, TypeError):
         return None
-    at = datetime.fromisoformat(record["at"])
-    if (now or _now()) - at > timedelta(hours=hours):
+    if record.get("plan") != plan.id or at.tzinfo is None:
+        return None
+    age = (now or _now()) - at
+    if age < -timedelta(minutes=5) or age > timedelta(hours=hours):
         return None
     return record
+
+
+def _reports(
+    store: MutableMapping[str, str], plan: Plan, *, digest: str
+) -> list[dict[str, Any]]:
+    """This plan's stored run reports at hash *digest*, oldest first."""
+    key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
+    rows = []
+    for name in sorted(k for k in store if key.match(k)):
+        try:
+            row = json.loads(store[name])
+        except (ValueError, KeyError):
+            continue
+        if row.get("hash") == digest:
+            rows.append(row)
+    return rows
 
 
 # --------------------------------------------------------------------------------
@@ -170,12 +200,17 @@ def plans(
         except (ValueError, KeyError, TypeError):
             continue
         approval = approval_of(plan, store=store, now=now)
-        reports = sorted(k for k in store if k.startswith(f"reports/{plan.id}-"))
         state = "waiting"
         if approval:
-            stamp = approval["at"].replace("-", "").replace(":", "")[:15]
-            ran = any(k[len(f"reports/{plan.id}-") :][:15] >= stamp for k in reports)
-            state = "ran" if ran else "approved"
+            full_runs = [
+                r
+                for r in _reports(store, plan, digest=plan_hash(plan))
+                if r.get("mode") in ("unattended", "terminal")
+                and not r.get("only")
+                and not r.get("refused")
+                and r.get("started", "") >= approval["at"]
+            ]
+            state = "ran" if full_runs else "approved"
         if state == "ran" and not include_ran:
             continue
         rows.append(
@@ -202,31 +237,73 @@ def shell_runner(
 ) -> tuple[int | None, str]:
     """Run *command* with ``bash``; return ``(exit status, output)``.
 
-    Output goes to *log_path* (created 0600) and, with ``tty``, to this terminal as it
-    comes, with the terminal's input attached so a login prompt can be answered. Without
-    ``tty`` input is closed: a step that waits for input fails instead of hanging.
-    ``None`` is a step that could not run or ran out of time.
+    Output goes to *log_path* (created 0600). With ``tty`` the step gets a real terminal
+    (through ``script``, so a login prompt, a one-time code or an ``isatty`` check behaves
+    as at a prompt) and its output is read back from the log. Without ``tty`` input is
+    closed, so a step that waits for input fails instead of hanging. ``None`` is a step
+    that could not run or ran out of time.
     """
     workdir = os.path.expanduser(cwd) if cwd else None
     if workdir and not os.path.isdir(workdir):
         return None, f"working directory does not exist: {cwd}"
-    log = None
     if log_path is not None:
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        log = os.fdopen(fd, "w", encoding="utf-8")
+        os.close(os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+    if tty:
+        return _tty_run(command, cwd=workdir, timeout=timeout, log_path=log_path)
+    return _piped_run(command, cwd=workdir, timeout=timeout, log_path=log_path)
+
+
+def _tty_run(
+    command: str, *, cwd: str | None, timeout: float, log_path: Path | None
+) -> tuple[int | None, str]:
+    """The step on this terminal: ``script`` gives it a pty and keeps a transcript."""
+    transcript = str(log_path) if log_path is not None else "/dev/null"
+    shell = ["/bin/bash", "-c", command]
+    if shutil.which("script") is None:
+        argv = shell  # no transcript to read back: output is not captured
+    elif sys.platform == "darwin" or "bsd" in sys.platform:
+        argv = ["script", "-q", transcript, *shell]
+    else:
+        argv = ["script", "-q", "-e", "-c", shlex.join(shell), transcript]
+    try:
+        process = subprocess.Popen(argv, cwd=cwd)  # noqa: S603 - the approved command
+    except OSError as exc:
+        return None, f"could not start: {exc}"
+    try:
+        status: int | None = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill(process, group=False)
+        status = None
+    output = ""
+    if log_path is not None and argv is not shell:
+        try:
+            output = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            output = ""
+        output = output.replace("\r\n", "\n").replace("\r", "\n")
+    if status is None:
+        output += f"\n[ol runbook: stopped after {timeout:g}s]\n"
+    return status, output
+
+
+def _piped_run(
+    command: str, *, cwd: str | None, timeout: float, log_path: Path | None
+) -> tuple[int | None, str]:
+    """The step with no terminal: input closed, output captured, its own process group."""
+    log = open(log_path, "a", encoding="utf-8") if log_path is not None else None
     chunks: list[str] = []
     try:
         process = subprocess.Popen(  # noqa: S603 - running the approved command IS the job
             ["/bin/bash", "-c", command],
-            cwd=workdir,
-            stdin=None if tty else subprocess.DEVNULL,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
             errors="replace",
-            start_new_session=not tty,
+            start_new_session=True,
         )
     except OSError as exc:
         if log:
@@ -239,9 +316,6 @@ def shell_runner(
             chunks.append(line)
             if log:
                 log.write(line)
-            if tty:
-                sys.stdout.write(line)
-                sys.stdout.flush()
 
     reader = threading.Thread(target=pump, daemon=True)
     reader.start()
@@ -249,7 +323,7 @@ def shell_runner(
     try:
         status = process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        _kill(process, group=not tty)
+        _kill(process, group=True)
         status = None
         chunks.append(f"\n[ol runbook: stopped after {timeout:g}s]\n")
     reader.join(timeout=5)
@@ -307,6 +381,42 @@ def run_step(
     }
 
 
+def run_task(
+    step: Step,
+    *,
+    runner: Runner = shell_runner,
+    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    tty: bool = False,
+    log_path: Path | None = None,
+    checks_only: bool = False,
+) -> dict[str, Any]:
+    """One task step end to end, short of reporting: check first, then run.
+
+    ``result`` is ``already-done`` (its check passes: the command did not run),
+    ``not-run`` (``checks_only``), ``needs-terminal`` (an interactive step without
+    ``tty``), ``ok`` or ``failed``. ADR-015 §2's ``ol do`` is this plus
+    :func:`openloops.closer.report`.
+    """
+    if step.check and run_check(step.check).status == 0:
+        return {
+            "result": "already-done",
+            "why": "its check already passes; the command did not run",
+        }
+    if checks_only:
+        return {"result": "not-run", "why": "checks only"}
+    if step.interactive and not tty:
+        return {
+            "result": "needs-terminal",
+            "why": "needs the owner at a terminal: run with --tty",
+        }
+    ran = run_step(step, runner=runner, tty=tty, log_path=log_path)
+    row = {"result": "ok" if ran["ok"] else "failed", "status": ran["status"]}
+    row["tail"] = ran["tail"]
+    if ran["why"]:
+        row["why"] = ran["why"]
+    return row
+
+
 # --------------------------------------------------------------------------------
 # Running a plan.
 
@@ -316,8 +426,9 @@ def run_plan(
     *,
     store: MutableMapping[str, str],
     runner: Runner = shell_runner,
-    run_check: Callable[[str], PredicateOutcome] | None = None,
-    close: Callable[..., dict[str, Any]] = _closer.report,
+    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    close: Callable[..., dict[str, Any]] | None = None,
+    log_dir: Path | None = None,
     tty: bool = False,
     only_checks: bool = False,
     only: Iterable[str] | None = None,
@@ -326,32 +437,47 @@ def run_plan(
 ) -> dict[str, Any]:
     """Run *plan*'s approved steps, in order; return the run report (also stored).
 
-    ``only`` limits the run to some step ids (a pilot): the others are ``held``.
-    ``only_checks`` runs no command, needs no approval, and closes what already passes.
-    ``dry_run`` runs nothing and writes nothing: it says what would run.
+    ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an
+    issue with a held step is not reported (it closes when its last step has run).
+    ``only_checks`` runs no command, needs no approval, and closes only on the issue's
+    **own** Verify line (a check the planner wrote needs the owner's approval of the plan).
+    ``dry_run`` runs nothing and writes nothing. ``close`` defaults to
+    :func:`openloops.closer.report` with the owners and login resolved once per run;
+    ``log_dir`` to ``~/.local/share/openloops/runbooks/logs``.
     """
-    run_check = run_check or (
-        lambda cmd: shell_predicate(cmd, timeout=DFLT_CHECK_TIMEOUT)
-    )
     started = now or _now()
     digest = plan_hash(plan)
+    mode = (
+        "checks"
+        if only_checks
+        else "dry-run"
+        if dry_run
+        else "terminal"
+        if tty
+        else "unattended"
+    )
     report: dict[str, Any] = {
         "plan": plan.id,
         "hash": digest,
         "started": started.isoformat(timespec="seconds"),
-        "mode": "checks"
-        if only_checks
-        else ("dry-run" if dry_run else ("terminal" if tty else "unattended")),
+        "mode": mode,
         "steps": [],
         "issues": [],
         "refused": "",
     }
-    if not only_checks:
+    if only_checks:
+        writing = [s.id for s in plan.steps if s.check and write_effect(s.check)]
+        if writing:
+            report["refused"] = (
+                f"checks must only read; these steps' checks write: {', '.join(writing)}"
+            )
+            return report
+    else:
         approval = approval_of(plan, store=store, now=started)
         if approval is None:
             report["refused"] = (
                 f"no live approval for plan {plan.id} at hash {digest[:12]}: "
-                f"approve it first (`ol runbook approve {plan.id}`)"
+                f"approve it first (`ol runbook-approve {plan.id}`)"
             )
             return report
         if problems := validate(plan, discussed=approval.get("discussed", ())):
@@ -360,108 +486,117 @@ def run_plan(
         report["approval"] = approval
 
     selected = set(only) if only is not None else None
-    last_of_issue = {s.issue: s.id for s in plan.steps}
+    if selected is not None:
+        report["only"] = sorted(selected)
+    logs = (log_dir or data_dir() / "runbooks" / "logs") / plan.id
+    # An approval may be used again (a pilot, then the rest; the session's run, then
+    # the owner's --tty run), but a step that already succeeded at this hash never
+    # runs twice.
+    earlier: set[str] = set()
+    if not (only_checks or dry_run):
+        for old in _reports(store, plan, digest=digest):
+            earlier |= {
+                r["step"]
+                for r in old.get("steps", ())
+                if r.get("result") in ("ok", "done-earlier")
+            }
     outcome: dict[str, str] = {}
-    issue_state: dict[str, dict[str, Any]] = {}
-    logs = Path(getattr(store, "root", data_dir() / "runbooks")) / "logs" / plan.id
-
     for step in plan.steps:
         row: dict[str, Any] = {
             "step": step.id,
             "issue": step.issue,
             "command": step.command,
         }
-        state = issue_state.setdefault(
-            step.issue, {"ran": [], "failed": False, "already": False}
-        )
-
-        def done(result: str, **extra: Any) -> None:
-            row.update(result=result, **extra)
-            outcome[step.id] = result
-            report["steps"].append(row)
-
-        if selected is not None and step.id not in selected:
-            done("held")
-            continue
-        blocked = [
-            d for d in step.after if outcome.get(d) not in ("ok", "already-done")
-        ]
-        if blocked:
-            done("skipped", why=f"waits on {', '.join(blocked)}")
-            state["failed"] = True
-            continue
-        if step.check:
-            pre = run_check(step.check)
-            if pre.status == 0:
-                state["already"] = True
-                done(
-                    "already-done",
-                    why="its check already passes; the command did not run",
+        if step.id in earlier:
+            row.update(result="done-earlier", why="succeeded in an earlier run")
+        elif selected is not None and step.id not in selected:
+            row.update(result="held")
+        elif blocked := [
+            d
+            for d in step.after
+            if outcome.get(d) not in ("ok", "already-done", "done-earlier")
+        ]:
+            row.update(result="skipped", why=f"waits on {', '.join(blocked)}")
+        elif dry_run and not only_checks:
+            row.update(result="would-run")
+        else:
+            row.update(
+                run_task(
+                    step,
+                    runner=runner,
+                    run_check=run_check,
+                    tty=tty,
+                    log_path=logs / f"{step.id}.log",
+                    checks_only=only_checks,
                 )
-                continue
-        if only_checks:
-            done("not-run", why="checks only")
-            continue
-        if step.interactive and not tty:
-            done("needs-terminal", why="needs the owner at a terminal: run with --tty")
-            state["failed"] = True
-            continue
-        if dry_run:
-            done("would-run")
-            continue
-        result = run_step(
-            step, runner=runner, tty=tty, log_path=logs / f"{step.id}.log"
-        )
-        state["ran"].append(step.command)
-        if result["ok"]:
-            done("ok", status=result["status"], tail=result["tail"])
-        else:
-            state["failed"] = True
-            done(
-                "failed",
-                status=result["status"],
-                why=result["why"],
-                tail=result["tail"],
             )
+        outcome[step.id] = row["result"]
+        report["steps"].append(row)
 
-    # One report per issue, after its last step, through the one writer.
-    for issue, state in issue_state.items():
-        last = last_of_issue[issue]
-        steps = [s for s in plan.steps if s.issue == issue]
-        if not any(outcome.get(s.id) not in ("held",) for s in steps):
-            continue
-        final = next(s for s in steps if s.id == last)
-        results = {outcome.get(s.id) for s in steps}
-        if dry_run or results <= {"held", "would-run"}:
-            continue
-        check = final.check
-        if state["ran"]:
-            kind = "failed" if state["failed"] else "done"
-        elif state["already"]:
-            kind = "check-only"
-        else:
-            continue  # nothing ran (skipped, needs a terminal): nothing to report
-        if kind == "done" and not final.close:
-            continue
-        closed = close(
-            issue,
-            attempt=f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}",
-            ran=" && ".join(state["ran"]) if state["ran"] else "",
-            outcome=kind,
-            check=check,
-            check_source=f"run plan {digest[:8]}" if check else "",
+    if not dry_run:
+        report["issues"] = _report_issues(
+            plan,
+            outcome,
+            digest=digest,
+            close=close,
             run_check=run_check,
+            only_checks=only_checks,
         )
-        report["issues"].append(closed)
-
     report["finished"] = _now().isoformat(timespec="seconds")
     report["counts"] = _counts(report)
     if not dry_run:
-        stamp = started.strftime("%Y%m%dT%H%M%S")
+        stamp = started.strftime("%Y%m%dT%H%M%S%f")
         store[f"reports/{plan.id}-{stamp}.json"] = json.dumps(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+def _report_issues(
+    plan: Plan,
+    outcome: Mapping[str, str],
+    *,
+    digest: str,
+    close: Callable[..., dict[str, Any]] | None,
+    run_check: Callable[[str], PredicateOutcome],
+    only_checks: bool,
+) -> list[dict[str, Any]]:
+    """One report per issue, through the one writer, once all its steps had their turn."""
+    rows: list[dict[str, Any]] = []
+    for issue, steps in steps_by_issue(plan.steps).items():
+        results = [outcome.get(s.id) for s in steps]
+        final = steps[-1]
+        if "held" in results or not final.close:
+            continue  # a pilot ran part of it, or the plan says this issue stays open
+        ran = [s for s in steps if outcome.get(s.id) in ("ok", "failed")]
+        failed = any(r in ("failed", "skipped", "needs-terminal") for r in results)
+        if ran:
+            kind = "failed" if failed else "done"
+        elif any(r == "already-done" for r in results):
+            kind = "check-only"
+        else:
+            continue  # nothing ran and nothing is done: nothing to say
+        if close is None:
+            owners, login = _closer.who()
+            close = functools.partial(_closer.report, owners=owners, login=login)
+        # Checks-only needs no approval, so it may close only on the issue's own check.
+        check = None if only_checks else final.check
+        rows.append(
+            close(
+                issue,
+                attempt=f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}-{kind}",
+                ran=" && ".join(s.command for s in ran),
+                ran_label=f"step {', '.join(s.id for s in ran)} of run plan "
+                f"{plan.id} ({digest[:8]})"
+                if ran
+                else "",
+                outcome=kind,
+                check=check,
+                check_source=f"run plan {digest[:8]}" if check else "",
+                run_check=run_check,
+            )
+        )
+    return rows
 
 
 def _counts(report: dict[str, Any]) -> dict[str, int]:

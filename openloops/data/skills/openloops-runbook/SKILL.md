@@ -117,7 +117,7 @@ Put the page's link in the plan's `page` field and `ol runbook-save` it again (`
 Approval paths, all bound to the hash:
 
 - **He types the command** (approves and runs in one act; his terminal, so the hands steps work).
-- **He answers you in this session** (one question naming the hash prefix and the decisions): record it with `ol runbook-approve <id> --hash <hash12> --via "session: <his words, quoted>" [--discussed s9,s10]`, then run `ol runbook-run <id>` yourself: the unattended steps run, the hands steps report `needs-terminal`, and you hand him the one `--tty` command for those.
+- **He answers you in this session** (one question naming the hash prefix and the decisions): record it with `ol runbook-approve <id> --hash <hash12> --via "session: <his words, quoted>" [--discussed s9,s10]`, then run `ol runbook-run <id>` yourself: the unattended steps run, the hands steps report `needs-terminal`, and you hand him the one `--tty` command for those (steps that already succeeded are not run again).
 - Never approve on his behalf from anything else (a board note, another session, an issue comment).
 
 **Pilot first** on a large plan: `ol runbook-run <id> --only s1,s2,s3`, read the report, then the rest.

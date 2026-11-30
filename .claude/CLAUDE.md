@@ -48,9 +48,10 @@ the records.
   (read), `propose` (heuristic, `proposer=` seam), `plan` (the signed steps for one
   decision, as data: the caller writes, ADR-014), `signed`, `nudge` (one pending reminder
   loop while items are stale; never touches an item).
-- `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `plan_hash` (what an approval binds to), `risk_floor` (deterministic levels run/show/discuss/refuse, read from the text) and `HANDS` (what needs the owner at a terminal), `validate`, `command_blocks` (an issue's shell blocks). No I/O.
+- `command_risk.py` — `risk_floor` (deterministic levels run/show/discuss/refuse, read from a command's text) and `HANDS` (what needs the owner at a terminal): ADR-015 §3's `check=` default. Pure.
+- `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `parse_ref` (the one issue-id grammar), `plan_hash` (what an approval binds to), `validate`, `counts`. No I/O. (`command_blocks`, an issue's shell blocks, lives in `obligations.py` beside `parse_verify`.)
 - `closer.py` — **the one module that writes to GitHub** (ADR-015 §4): one comment, close, the `attempted` label; only on an open `manual-task` issue the owner filed, in a trusted owner's repo (`OPENLOOPS_CLOSE_OWNERS`, unset: the login), after a passing read-only check. Imported by nothing in the core.
-- `runbook_run.py` — the run-plan executor (`ol runbook-run`): approvals by hash, `run_step` (the one place a step's command runs), `run_plan`; no model. Imported by nothing in the core; `tools.py` loads it lazily.
+- `runbook_run.py` — the run-plan executor (`ol runbook-run`): approvals by hash, `run_task` (check first, then run: `ol do` reuses it), `run_plan`, `plans` (what waits for the owner); no model. Imported by nothing in the core; `tools.py` loads it lazily.
 - `tools.py` — **the single surface all dispatch goes through** (CLI today, MCP/HTTP
   later): plain functions taking/returning flat JSON-ready dicts — `sync`, `ls`,
   `show`, `status`, `owed`, `blocked`, `dashboard`, `published`, `board_*`, `remind`, `loops`, `done`, `snooze`, `remind_tick`, `runbook_*`, `method`, `clarify`, `organise`, `capture`, `cancel`, `review`, `engage`, `pile*`.
