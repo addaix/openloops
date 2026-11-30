@@ -920,3 +920,70 @@ def test_a_refresh_json_value_of_the_wrong_shape_raises(tmp_path, state, match):
     (tmp_path / refresh.STATE_FILE).write_text(json.dumps(state))
     with pytest.raises(ValueError, match=match):
         refresh.refresh_board(tmp_path, gather=_sweep(_item(1)))
+
+
+def test_without_links_the_page_and_board_json_are_exactly_what_they_were(tmp_path):
+    board.build_board([], tmp_path / "a")
+    board.build_board([], tmp_path / "b", links=[])
+    board.build_board([], tmp_path / "c", links=None)
+    template = (board.board_dir() / "index.html").read_bytes()
+    for name in "abc":
+        assert (tmp_path / name / "index.html").read_bytes() == template
+        assert "links" not in json.loads((tmp_path / name / "board.json").read_text())
+    assert (tmp_path / "a" / "board.json").read_bytes() == (
+        tmp_path / "c" / "board.json"
+    ).read_bytes()
+
+
+def test_links_are_a_row_in_the_header_and_kept_in_board_json(tmp_path):
+    links = [
+        {"name": "Questions", "url": "/questions/"},
+        {"name": "A & B", "url": "https://example.org/x?a=1&b=2"},
+    ]
+    board.build_board([], tmp_path, links=links)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    header = page[page.index('<header class="bar">') : page.index("</header>")]
+    assert '<nav class="links" aria-label="Other pages">' in header
+    assert '<a href="/questions/">Questions</a>' in header
+    assert 'href="https://example.org/x?a=1&amp;b=2">A &amp; B</a>' in header
+    assert json.loads((tmp_path / "board.json").read_text())["links"] == links
+    assert (
+        "<script"
+        not in page[
+            page.index('<nav class="links"') : page.index(
+                "</nav>", page.index('<nav class="links"')
+            )
+        ]
+    )
+
+
+def test_links_may_be_a_name_to_address_object_and_survive_a_self_hosted_page(tmp_path):
+    board.build_board([], tmp_path, store="http", api="board-store", links={"Q": "/q/"})
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert page.startswith("<!doctype html>") and '<a href="/q/">Q</a>' in page
+
+
+def test_a_link_the_page_would_follow_unsafely_is_refused_before_anything_is_written(
+    tmp_path,
+):
+    for bad in (
+        [{"name": "x", "url": "javascript:alert(1)"}],
+        [{"name": "x", "url": "http://example.org"}],
+        [{"name": "x", "url": "//evil.example"}],
+        [{"name": "", "url": "/q/"}],
+    ):
+        with pytest.raises(ValueError):
+            board.build_board([], tmp_path / "x", links=bad)
+    assert not (tmp_path / "x").exists()
+
+
+def test_links_come_from_a_file_through_the_cli_and_the_refresh_keeps_them(tmp_path):
+    f = tmp_path / "links.json"
+    f.write_text(json.dumps({"Questions": "/questions/"}))
+    rec = tmp_path / "r.json"
+    rec.write_text("[]")
+    main(["board-build", str(tmp_path / "b"), str(rec), "--links", str(f)])
+    assert json.loads((tmp_path / "b" / "board.json").read_text())["links"] == [
+        {"name": "Questions", "url": "/questions/"}
+    ]
+    assert "Questions" in (tmp_path / "b" / "index.html").read_text(encoding="utf-8")
