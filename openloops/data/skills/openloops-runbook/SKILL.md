@@ -37,7 +37,7 @@ For each issue:
 
 - One step per command block. A block that needs judgement halfway ("read the list, then HOLD x and y") is split: the read-only part is a step, the rest goes to the owner as a decision (§5).
 - **Order**: GitHub's blocked-by edges (`gh api repos/o/r/issues/N/dependencies/blocked_by`), the body's `**Blocks:**` lines, and shared resources. Steps that use the same checkout (every deploy runs in the tw_platform checkout) run in sequence, never interleaved.
-- **Shared checkouts**: before a step switches branch or pulls in a checkout, look at `git -C <dir> status --porcelain -b` and the owner's live sessions (`crowsnest --brief`). A dirty tree or a live session in that checkout: hold the step for the owner (§5) or prefix a guard (`git -C <dir> diff --quiet && ...`).
+- **Shared checkouts**: a plan can run up to 48 hours after you wrote it, so what you see now is advice, not a guarantee. Every step that switches branch or pulls in a checkout **must carry its own run-time guard** as the first part of its command: a clean tree and the branch you expect, e.g. `test -z "$(git -C <dir> status --porcelain)" && [ "$(git -C <dir> branch --show-current)" = main ] && ...` (for a checkout you expect on another branch, name that branch and switch only after the guard). At plan time also look at the owner's live sessions (`crowsnest --brief`): a session working in that checkout means hold the step for the owner (§5).
 - Fill `after` with the ids of steps that must succeed first; a dry run's real step is `after` the dry run.
 
 ## 3. Rewrite to lower the risk
@@ -58,12 +58,12 @@ Never add a step that writes credentials into a file, a plan, a log or a comment
 
 ## 4. The independent review (after rewriting)
 
-Spawn the **`openloops-risk-reviewer`** subagent (strongest model tier) on the **final, rewritten** steps. Give it only:
+Spawn the **`openloops-risk-reviewer`** subagent (strongest model tier) on the **final, rewritten** steps, in **bounded batches**: one fresh reviewer per repository or shared checkout, and never more than about 12 steps per call (judgement thins out as the input grows). Give it only:
 
 - each step's `id`, `command`, `cwd`, `check`;
 - facts a tool gathered, not prose: the host each command reaches (`ssh <host>`), `git -C <cwd> status --porcelain -b` and the remote of each checkout, the first lines of `--help` or of a dry run where it is cheap and read-only.
 
-Not the issue text, not your levels, not your reasons: it is a second opinion only if it has not read yours. It returns per step `{id, level, changes, where, undo, reasons}`. Store it in the step's `review`. The step's `level` is the most cautious of: the deterministic floor (`ol runbook-floor`), the reviewer's, yours. **No undo named means `discuss`.** The floor can only be raised, never lowered: `ol runbook-check` recomputes it.
+Not the issue text, not your levels, not your reasons: it is a second opinion only if it has not read yours. It returns per step `{id, level, changes, where, undo, reasons, weak_check}`. Store it in the step's `review`. A step whose check the reviewer calls **weak** (it would pass without the task being done) may not carry `close: true`: rewrite the check and have it reviewed again, or set `close: false` (the issue then stays open after the run) or move it to `discuss`. `ol runbook-check` refuses `close: true` with `weak_check: true`. The step's `level` is the most cautious of: the deterministic floor (`ol runbook-floor`), the reviewer's, yours. **No undo named means `discuss`.** The floor can only be raised, never lowered: `ol runbook-check` recomputes it.
 
 ## 5. Sort into four lists
 
@@ -124,7 +124,7 @@ Approval paths, all bound to the hash:
 
 ## 8. After the run
 
-The report is printed and stored (`~/.local/share/openloops/runbooks/reports/`; logs under `logs/<plan>/`, mode 600, never posted). Tell him in a few lines: closed N, still open N (`attempted`, with the issue links), needs his terminal N, skipped N. A failed step is never improvised around: write a new plan for it, with the failure as a fact for the reviewer. Record the run in your ledger.
+The report is printed and stored (`~/.local/share/openloops/runbooks/reports/`; logs under `logs/<plan>/`, mode 600, never posted). Tell him in a few lines: closed N, still open N (`attempted`, with the issue links), needs his terminal N, skipped N. A failed step is never improvised around: write a new plan for it, with the failure as a fact for the reviewer. The run's record is the stored report; add one line to your crowsnest ledger when you were dispatched as a worker, otherwise a note beside the plan file in your working folder.
 
 ## Rules
 

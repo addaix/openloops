@@ -467,3 +467,38 @@ def test_plans_lists_what_waits_for_the_owner(tmp_path):
         "p-wait",
         "p-ok",
     }
+
+
+def test_a_weak_check_may_not_close():
+    plan = Plan(
+        "p",
+        "d",
+        steps=[
+            Step(
+                "s1",
+                "o/r#1",
+                "echo x",
+                check="true",
+                review={"level": "show", "weak_check": True},
+            )
+        ],
+    )
+    assert any("weak" in m for m in validate(plan))
+    plan.steps[0].close = False
+    assert validate(plan) == []
+
+
+def test_a_run_with_no_check_is_reported_and_left_open():
+    gh = FakeGh({"me/r#1": _issue("no verify field")})
+    out = closer.report(
+        "me/r#1",
+        attempt="a",
+        ran="deploy x",
+        gh=gh,
+        run_check=_checks(()),
+        owners=("me",),
+    )
+    assert out["action"] == "no-check" and out["commented"]
+    assert gh.issues["me/r#1"]["state"] == "OPEN" and gh.writes == [
+        ("comment", "me/r#1")
+    ]

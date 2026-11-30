@@ -271,6 +271,24 @@ def report(
             action="no-check",
             reason="no check: only the person's own tap closes this task",
         )
+        if ran and outcome in ("done", "failed"):
+            # Say what ran, so the person knows; close nothing, label nothing.
+            body = (
+                f"Ran (owner-approved): `{_safe(ran)}`, outcome **{outcome}**.\n\n"
+                "This task has no check, so it stays open until you close it.\n\n"
+                + _marker(attempt)
+                + "\n"
+            )
+            if dry_run:
+                result["comment"] = body
+            elif not _already_posted(issue, attempt):
+                owner, repo, number = parse_ref(ref)
+                status_c, _ = gh(
+                    ["issue", "comment", str(number), "-R", f"{owner}/{repo}"]
+                    + ["--body-file", "-"],
+                    input=body,
+                )
+                result["commented"] = status_c == 0
         return result
     if effect := write_effect(command):
         result.update(

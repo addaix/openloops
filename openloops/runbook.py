@@ -467,6 +467,10 @@ def validate(plan: Plan, *, discussed: Iterable[str] = ()) -> list[str]:
             problems.append(f"{step.id}: refused ({why})")
         elif level == "discuss" and step.id not in allowed:
             problems.append(f"{step.id}: needs the owner's yes by name ({why})")
+        if step.close and (step.review or {}).get("weak_check"):
+            problems.append(
+                f"{step.id}: the reviewer calls its check weak; it may not close the issue"
+            )
         if step.check and (effect := write_effect(step.check)):
             problems.append(
                 f"{step.id}: its check writes ({effect}); a check must only read"
