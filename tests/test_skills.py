@@ -100,7 +100,9 @@ def test_bundled_lists_the_read_skill_the_capture_skill_and_the_subagent():
         ("skill", "openloops-phone-board"),
         ("skill", "openloops-pile"),
         ("skill", "openloops-remind"),
+        ("skill", "openloops-runbook"),
         ("agent", "openloops-sweep"),
+        ("agent", "openloops-risk-reviewer"),
     }
 
 

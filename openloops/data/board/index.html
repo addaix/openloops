@@ -46,6 +46,9 @@ nav.views a[aria-current="page"] { background: var(--accent); color: var(--accen
 @media (pointer: coarse) { .chip { min-height: 44px } }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 .chip .n { font: 400 .75rem var(--f-mono); opacity: .75; margin-left: 4px }
+.pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 .9rem var(--f-body); cursor: pointer }
+.pick input { width: 22px; height: 22px; accent-color: var(--accent) }
+pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
 main { display: grid; gap: 12px; padding-top: 14px }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; min-width: 0 }
@@ -176,7 +179,11 @@ const inflight = new Set(), draftTimers = {}, acted = new Set(), armed = {};
 /* ---------- browser journal ---------- */
 function load(k, d) { try { const v = localStorage.getItem("ptb:" + k); return v == null ? d : JSON.parse(v) } catch { storageOk = false; return d } }
 function save(k, v) { try { localStorage.setItem("ptb:" + k, JSON.stringify(v)); return true } catch { storageOk = false; return false } }
-const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo" });
+const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo", cmd: false });
+/* "Runnable by command" (ADR-018): the tasks whose issue carries a shell command (`command` in tasks.json), picked here for one run plan.
+   The pick lives on this phone only; "Make a run plan" sends the ids as one event, and an agent plans, has the commands reviewed and asks once. */
+const picked = new Set(load("picked", []));
+const savePicked = () => save("picked", [...picked]);
 /* A link can pre-select the "Opened" filter: `?opened=week` or `?opened=7d`. It means "opened then and still to do", so it also
    selects To do unless the link names a status (`&show=snoozed`). Changing the filter rewrites the address (setOpened), so a
    reload, or a home-screen icon made from the link, never brings back a filter that was switched off. */
@@ -442,6 +449,8 @@ function filtersBar() {
   const chip = (label, on, fn, n) => el("button", { class: "chip", "aria-pressed": String(on), onclick: () => { fn(); acted.clear(); save("ui", ui); render() } }, label, n != null ? el("span", { class: "n" }, n) : null);
   for (const s of SHOWS) f.append(chip(s.label, ui.show === s.k, () => ui.show = s.k, count(s.k)));
   f.append(el("span", { class: "sep" }));
+  f.append(chip("Runnable by command", !!ui.cmd, () => ui.cmd = !ui.cmd, TASKS.filter(t => t.command && stOf(t) === "todo").length));
+  f.append(el("span", { class: "sep" }));
   { const o = OPENED.find(x => x.k === ui.opened) || OPENED[0]; f.append(chip(o.label, !!ui.opened, () => setOpened(ui.opened ? null : o.k))) }
   f.append(el("span", { class: "sep" }));
   for (const tier of TIERS) f.append(chip(TIER_LABEL[tier], ui.tiers.includes(tier), () => ui.tiers = ui.tiers.includes(tier) ? ui.tiers.filter(x => x !== tier) : [...ui.tiers, tier]));
@@ -477,6 +486,10 @@ function card(t) {
       receipt(t.id)),
     el("p", { class: "ask" }, t.ask), el("p", { class: "orig" }, t.title)];
   if (t.note) kids.push(el("p", { class: "note-src" }, t.note));
+  if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
+    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => { e.target.checked ? picked.add(t.id) : picked.delete(t.id); savePicked(); render() } }),
+    "Include in the run plan"));
+  if (ui.cmd && t.command) kids.push(el("pre", { class: "prompt cmd" }, t.command));
   const isOn = st === "done" || st === "skipped" || st === "snoozed";
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
   // A task's own options are its answers: each one is a tap, and the receiver matches it against these same options.
@@ -520,15 +533,35 @@ function viewTasks(m) {
   const tm = TIMES.find(x => x.k === ui.time);
   const op = OPENED.find(x => x.k === ui.opened), since = op?.since();
   const onOrAfter = t => { const d = openedDay(t.created); return !!d && d >= since };
-  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
+  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && (ui.cmd || ui.tiers.includes(t.tier)) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
     .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : (a, b) => score(a) - score(b));
-  if (!since) { m.replaceChildren(...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
+  const head = ui.cmd ? [runPlanBar(list)] : [];
+  if (!since) { m.replaceChildren(...head, ...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
   /* With the "Opened" filter on, the page says which day it counts from and that the order changed; an empty list names the date as the cause. */
   const widen = k => el("button", { class: "btn", onclick: () => { setOpened(k); acted.clear(); save("ui", ui); render() } }, k ? "Show the last 7 days" : "Show all dates");
   const label = SHOWS.find(x => x.k === ui.show)?.label || "this list";
-  m.replaceChildren(...(list.length
+  m.replaceChildren(...head, ...(list.length
     ? [el("p", { class: "small" }, `Opened since ${fmtDay(since)} · ${list.length} · newest first`), ...list.map(card)]
     : [el("div", { class: "empty" }, el("p", {}, `Nothing opened since ${fmtDay(since)} is in ${label}.`), el("p", {}, op.k === "week" ? widen("7d") : null, " ", widen(null)))]));
+}
+
+/* The selection bar of "Runnable by command": select all / clear, and one button that asks an agent for a run plan over the picked tasks.
+   Nothing runs from here: the agent re-checks each issue, has the commands reviewed and rewritten, and asks you once to approve the plan (ADR-018). */
+function runPlanBar(list) {
+  const w = canWrite(), ids = list.map(t => t.id), inList = ids.filter(id => picked.has(id));
+  const last = Object.values(allEvents()).filter(e => e.action === "runbook").sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "")).pop();
+  const lastState = last ? (server.receipts[last.id]?.status ? RECEIPT[server.receipts[last.id].status] || server.receipts[last.id].status : "waiting for Claude") : null;
+  return el("section", { class: "card runbar" },
+    el("p", { class: "small" }, `Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs. ${inList.length} of ${ids.length} picked.`),
+    el("div", { class: "sub" },
+      el("button", { class: "btn", onclick: () => { ids.forEach(id => picked.add(id)); savePicked(); render() } }, "Select all"),
+      el("button", { class: "btn", disabled: !inList.length, onclick: () => { ids.forEach(id => picked.delete(id)); savePicked(); render() } }, "Clear")),
+    el("button", { class: "btn primary", disabled: !w || !inList.length, onclick: () => {
+      if (guard() || !inList.length) return;
+      newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: inList });
+      inList.forEach(id => picked.delete(id)); savePicked(); evCache = null;
+      toast("Saved. An agent writes the plan; you approve it once before anything runs."); render() } }, `Make a run plan (${inList.length})`),
+    lastState ? el("p", { class: "small" }, `Last run-plan request: ${lastState}.`) : null);
 }
 
 function viewDesk(m) {
@@ -607,7 +640,7 @@ function render() {
   for (const k of ["tasks", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   $("#filters").hidden = v !== "tasks";
   const VIEW = { tasks: "Tasks", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
-  const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0);
+  const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0);
   $("#navlabel").textContent = v === "tasks" ? `${VIEW} · ${SHOWS.find(x => x.k === ui.show)?.label || ""}${nf ? ` · ${nf} filter${nf > 1 ? "s" : ""}` : ""}` : VIEW;
   $("#tally").textContent = `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine(); filtersBar();

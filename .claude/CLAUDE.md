@@ -48,9 +48,12 @@ the records.
   (read), `propose` (heuristic, `proposer=` seam), `plan` (the signed steps for one
   decision, as data: the caller writes, ADR-014), `signed`, `nudge` (one pending reminder
   loop while items are stale; never touches an item).
+- `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `plan_hash` (what an approval binds to), `risk_floor` (deterministic levels run/show/discuss/refuse, read from the text) and `HANDS` (what needs the owner at a terminal), `validate`, `command_blocks` (an issue's shell blocks). No I/O.
+- `closer.py` — **the one module that writes to GitHub** (ADR-015 §4): one comment, close, the `attempted` label; only on an open `manual-task` issue the owner filed, in a trusted owner's repo (`OPENLOOPS_CLOSE_OWNERS`, unset: the login), after a passing read-only check. Imported by nothing in the core.
+- `runbook_run.py` — the run-plan executor (`ol runbook-run`): approvals by hash, `run_step` (the one place a step's command runs), `run_plan`; no model. Imported by nothing in the core; `tools.py` loads it lazily.
 - `tools.py` — **the single surface all dispatch goes through** (CLI today, MCP/HTTP
   later): plain functions taking/returning flat JSON-ready dicts — `sync`, `ls`,
-  `show`, `status`, `owed`, `blocked`, `dashboard`, `published`, `board_*`, `remind`, `loops`, `done`, `snooze`, `remind_tick`, `method`, `clarify`, `organise`, `capture`, `cancel`, `review`, `engage`, `pile*`.
+  `show`, `status`, `owed`, `blocked`, `dashboard`, `published`, `board_*`, `remind`, `loops`, `done`, `snooze`, `remind_tick`, `runbook_*`, `method`, `clarify`, `organise`, `capture`, `cancel`, `review`, `engage`, `pile*`.
 - `board_refresh.py` — `refresh_board()`: the model-free board rebuild on a timer (ADR-012; `ol board-refresh`, `ol install-refresh-job`). `merge_refresh()` is the pure merge; the scope and the last-published hash live in `WORK/refresh.json`.
 - `job.py` — the periodic-job (launchd `StartInterval`) design: no daemon, ADR-006; also the board-receiver job (ADR-011).
 - `receiver_tick.py` — run by that job, nothing imports it: a no-model check of the
@@ -84,18 +87,23 @@ pass, or ignore that one failure in a root sandbox.
   exceptions: `receiver_tick.py` (ADR-011), which nothing imports; `remind.py` (ADR-013),
   which writes the loops store and reaches ntfy through correspond, imported by nothing in the core; the `gh` reads of
   `obligations`/`tasks.gather`; and `board_refresh`'s optional `scp` publish to a host
-  the owner names (`--publish-to host:dir`, ADR-012).
+  the owner names (`--publish-to host:dir`, ADR-012); and the run plans (ADR-018):
+  `runbook_run.py` runs owner-approved commands and `closer.py` (ADR-015 §4) is the
+  only module that writes to GitHub. Neither is imported by the core.
+- **What runs is what was approved**: a run plan's approval binds to `plan_hash`; the
+  floor (`risk_floor`) is recomputed at run time and only ever raised by a reviewer.
 - `openloops/data/skills/` and `openloops/data/agents/` are markdown shipped inside
   the wheel; `tests/test_skills.py` builds a wheel and checks they're actually in it.
 
 ## Docs & skills
 
-- ADRs: `docs/adr/001`–`014`, `017` (naming, release scope, public/private boundary, loop
+- ADRs: `docs/adr/001`–`018` (naming, release scope, public/private boundary, loop
   state vs process state, the digest-dated rule, periodic-job design, the two seams,
-  board write side in a skill, self-hosted board store, agents decide what is reversible and clearly recommended, the board receiver as a periodic job, the board rebuild as a free timer job, loops and reminders a channel holds, the pile: openloops reads and plans, the caller writes; 017: the organising method is a seam, GTD the only method). Research behind 013/017: `docs/research/`. ADR-015 is **proposed, not accepted** (a manual task can close itself): do not build from it until its status changes. ADR-016 is accepted and built (a session can be rendered as a private page: the `Exchange` facts, `session_page`, `ol page`).
+  board write side in a skill, self-hosted board store, agents decide what is reversible and clearly recommended, the board receiver as a periodic job, the board rebuild as a free timer job, loops and reminders a channel holds, the pile: openloops reads and plans, the caller writes; 017: the organising method is a seam, GTD the only method; 018: run plans, approved once by hash, run by code). Research behind 013/017: `docs/research/`. ADR-015 is accepted (2026-11-30; a manual task can close itself): its writer `closer.py` is built; `ol do`, the labels and the board buttons are its epic's sub-issues. ADR-016 is accepted and built (a session can be rendered as a private page: the `Exchange` facts, `session_page`, `ol page`).
 - Shipped skills/subagent: `.claude/skills/openloops`, `.claude/skills/openloops-needs-human`,
-  `.claude/skills/openloops-phone-board`, `.claude/skills/openloops-remind`, `.claude/skills/openloops-pile` (triage of the owner's capture pile into loops, ideas and issues),
-  `.claude/agents/openloops-sweep.md` (also documented via `openloops-sweep` skill).
+  `.claude/skills/openloops-phone-board`, `.claude/skills/openloops-remind`, `.claude/skills/openloops-pile` (triage of the owner's capture pile into loops, ideas and issues), `.claude/skills/openloops-runbook` (run plans: plan, approve once, `ol runbook-run`),
+  `.claude/agents/openloops-sweep.md` (also documented via `openloops-sweep` skill),
+  `.claude/agents/openloops-risk-reviewer.md` (the run plan's independent second opinion).
 
 ## Dependents
 
