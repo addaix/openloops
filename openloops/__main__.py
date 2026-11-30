@@ -1227,6 +1227,24 @@ def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT):
     )
 
 
+def runbook_plans(*, all: bool = False, json_out: bool = False):
+    """Run plans waiting for your approval (and approved ones not yet run). --all: with ran ones."""
+    report = tools.runbook_plans(include_ran=all)
+    if json_out:
+        return json.dumps(report, indent=1)
+    if not report["plans"]:
+        return "no run plans waiting"
+    lines = []
+    for r in report["plans"]:
+        c = r["counts"]
+        lines.append(
+            f"{r['state']:<9}{r['plan']}  {r['hash12']}  runs {c['runs']}, hands {c['hands']}, "
+            f"decide {c['decide']}, skipped {c['skipped']}"
+            + (f"\n         {r['page']}" if r["page"] else "")
+        )
+    return "\n".join(lines)
+
+
 def runbook_check(plan: str):
     """Validate run plan PLAN (an id or a .json file): hash, problems, each step's floor."""
     return json.dumps(tools.runbook_check(plan), indent=1)
@@ -1296,6 +1314,7 @@ def runbook_run(
 _commands = [
     runbook_candidates,
     runbook_floor,
+    runbook_plans,
     runbook_check,
     runbook_save,
     runbook_approve,

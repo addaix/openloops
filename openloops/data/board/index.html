@@ -182,8 +182,24 @@ function save(k, v) { try { localStorage.setItem("ptb:" + k, JSON.stringify(v));
 const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo", cmd: false });
 /* "Runnable by command" (ADR-018): the tasks whose issue carries a shell command (`command` in tasks.json), picked here for one run plan.
    The pick lives on this phone only; "Make a run plan" sends the ids as one event, and an agent plans, has the commands reviewed and asks once. */
+/* Selection state lives here and only here, behind the commands below, so a shared select module (or the in-app assistant, through a
+   command registry) can drive it: setCmdFilter(on), selectTasks(ids), unselectTasks(ids), makeRunPlan(ids). */
 const picked = new Set(load("picked", []));
 const savePicked = () => save("picked", [...picked]);
+/* The chip composes with the tier chips: turning it on also shows the Mac-only tier, where most command tasks sit, and turning it off leaves the tiers as they are. */
+function setCmdFilter(on) { ui.cmd = !!on; if (ui.cmd && !ui.tiers.includes("mac-only")) ui.tiers = [...ui.tiers, "mac-only"]; acted.clear(); save("ui", ui); render() }
+function selectTasks(ids) { for (const id of ids) if (TASKS.some(t => t.id === id && t.command)) picked.add(id); savePicked(); render() }
+function unselectTasks(ids) { for (const id of ids) picked.delete(id); savePicked(); render() }
+/* Ask for a run plan over `ids` (tasks that carry a command). Returns the event, or null when nothing was sent. Nothing runs from here. */
+function makeRunPlan(ids) {
+  const chosen = ids.filter(id => TASKS.some(t => t.id === id && t.command));
+  if (!canWrite() || !chosen.length) return null;
+  const ev = newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: chosen });
+  for (const id of chosen) picked.delete(id);
+  savePicked(); evCache = null;
+  toast("Saved. An agent writes the plan; you approve it once before anything runs."); render();
+  return ev;
+}
 /* A link can pre-select the "Opened" filter: `?opened=week` or `?opened=7d`. It means "opened then and still to do", so it also
    selects To do unless the link names a status (`&show=snoozed`). Changing the filter rewrites the address (setOpened), so a
    reload, or a home-screen icon made from the link, never brings back a filter that was switched off. */
@@ -449,7 +465,7 @@ function filtersBar() {
   const chip = (label, on, fn, n) => el("button", { class: "chip", "aria-pressed": String(on), onclick: () => { fn(); acted.clear(); save("ui", ui); render() } }, label, n != null ? el("span", { class: "n" }, n) : null);
   for (const s of SHOWS) f.append(chip(s.label, ui.show === s.k, () => ui.show = s.k, count(s.k)));
   f.append(el("span", { class: "sep" }));
-  f.append(chip("Runnable by command", !!ui.cmd, () => ui.cmd = !ui.cmd, TASKS.filter(t => t.command && stOf(t) === "todo").length));
+  f.append(el("button", { class: "chip", "aria-pressed": String(!!ui.cmd), onclick: () => setCmdFilter(!ui.cmd) }, "Runnable by command", el("span", { class: "n" }, TASKS.filter(t => t.command && stOf(t) === "todo").length)));
   f.append(el("span", { class: "sep" }));
   { const o = OPENED.find(x => x.k === ui.opened) || OPENED[0]; f.append(chip(o.label, !!ui.opened, () => setOpened(ui.opened ? null : o.k))) }
   f.append(el("span", { class: "sep" }));
@@ -487,7 +503,7 @@ function card(t) {
     el("p", { class: "ask" }, t.ask), el("p", { class: "orig" }, t.title)];
   if (t.note) kids.push(el("p", { class: "note-src" }, t.note));
   if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
-    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => { e.target.checked ? picked.add(t.id) : picked.delete(t.id); savePicked(); render() } }),
+    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
     "Include in the run plan"));
   if (ui.cmd && t.command) kids.push(el("pre", { class: "prompt cmd" }, t.command));
   const isOn = st === "done" || st === "skipped" || st === "snoozed";
@@ -533,7 +549,7 @@ function viewTasks(m) {
   const tm = TIMES.find(x => x.k === ui.time);
   const op = OPENED.find(x => x.k === ui.opened), since = op?.since();
   const onOrAfter = t => { const d = openedDay(t.created); return !!d && d >= since };
-  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && (ui.cmd || ui.tiers.includes(t.tier)) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
+  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
     .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : (a, b) => score(a) - score(b));
   const head = ui.cmd ? [runPlanBar(list)] : [];
   if (!since) { m.replaceChildren(...head, ...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
@@ -554,13 +570,9 @@ function runPlanBar(list) {
   return el("section", { class: "card runbar" },
     el("p", { class: "small" }, `Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs. ${inList.length} of ${ids.length} picked.`),
     el("div", { class: "sub" },
-      el("button", { class: "btn", onclick: () => { ids.forEach(id => picked.add(id)); savePicked(); render() } }, "Select all"),
-      el("button", { class: "btn", disabled: !inList.length, onclick: () => { ids.forEach(id => picked.delete(id)); savePicked(); render() } }, "Clear")),
-    el("button", { class: "btn primary", disabled: !w || !inList.length, onclick: () => {
-      if (guard() || !inList.length) return;
-      newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: inList });
-      inList.forEach(id => picked.delete(id)); savePicked(); evCache = null;
-      toast("Saved. An agent writes the plan; you approve it once before anything runs."); render() } }, `Make a run plan (${inList.length})`),
+      el("button", { class: "btn", onclick: () => selectTasks(ids) }, "Select all"),
+      el("button", { class: "btn", disabled: !inList.length, onclick: () => unselectTasks(ids) }, "Clear")),
+    el("button", { class: "btn primary", disabled: !w || !inList.length, onclick: () => { if (!guard()) makeRunPlan(inList) } }, `Make a run plan (${inList.length})`),
     lastState ? el("p", { class: "small" }, `Last run-plan request: ${lastState}.`) : null);
 }
 

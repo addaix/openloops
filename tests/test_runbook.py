@@ -433,3 +433,37 @@ def test_the_real_shell_runner_logs_privately(tmp_path):
     assert oct(log.stat().st_mode & 0o777) == "0o600"
     status, _ = shell_runner("sleep 5", cwd=None, timeout=0.5, tty=False, log_path=None)
     assert status is None
+
+
+def test_plans_lists_what_waits_for_the_owner(tmp_path):
+    from openloops.runbook_run import plans
+
+    store = _store(tmp_path)
+    waiting = Plan(
+        "p-wait",
+        "2026-11-30",
+        steps=[Step("s1", "o/r#1", "echo a")],
+        page="https://example.com/p",
+    )
+    approved = Plan("p-ok", "2026-11-29", steps=[Step("s1", "o/r#2", "echo b")])
+    for p in (waiting, approved):
+        save_plan(p, store=store)
+    approve(approved, via="terminal", store=store)
+    rows = {r["plan"]: r for r in plans(store=store)}
+    assert (
+        rows["p-wait"]["state"] == "waiting"
+        and rows["p-wait"]["page"] == "https://example.com/p"
+    )
+    assert rows["p-ok"]["state"] == "approved"
+    assert rows["p-wait"]["counts"] == {
+        "runs": 1,
+        "hands": 0,
+        "decide": 0,
+        "skipped": 0,
+    }
+    run_plan(approved, store=store, runner=FakeRunner(), close=_closes()[1])
+    assert "p-ok" not in {r["plan"] for r in plans(store=store)}
+    assert {r["plan"] for r in plans(store=store, include_ran=True)} == {
+        "p-wait",
+        "p-ok",
+    }

@@ -112,6 +112,8 @@ He reads on a phone. Publish one page (`annals publish`, the annals-publish skil
 4. The one command, ready to paste:
    `cd ~ && ol runbook-run <id> --tty --approve <hash12>`
 
+Put the page's link in the plan's `page` field and `ol runbook-save` it again (`page` is not hashed): `ol runbook-plans` then lists it as `waiting` with its counts and link, which is how the owner's attention surfaces (the desk, Bosun, the board) see a plan that needs him.
+
 Approval paths, all bound to the hash:
 
 - **He types the command** (approves and runs in one act; his terminal, so the hands steps work).

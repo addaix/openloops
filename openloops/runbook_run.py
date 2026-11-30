@@ -48,6 +48,7 @@ __all__ = [
     "load_plan",
     "approve",
     "approval_of",
+    "plans",
     "run_step",
     "run_plan",
     "shell_runner",
@@ -144,6 +145,51 @@ def approval_of(
 
 # --------------------------------------------------------------------------------
 # Running one step.
+
+
+def plans(
+    *,
+    store: MutableMapping[str, str],
+    now: datetime | None = None,
+    include_ran: bool = False,
+) -> list[dict[str, Any]]:
+    """The stored plans, newest first, each ``{plan, title, hash12, state, counts, page, created}``.
+
+    ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
+    ``approved`` (approved, no run since), or ``ran`` (a report exists since the
+    approval). ``ran`` plans are left out unless ``include_ran``.
+    """
+    from openloops.runbook import counts
+
+    rows = []
+    for key in sorted(
+        k for k in store if k.startswith("plans/") and k.endswith(".json")
+    ):
+        try:
+            plan = Plan.from_mapping(json.loads(store[key]))
+        except (ValueError, KeyError, TypeError):
+            continue
+        approval = approval_of(plan, store=store, now=now)
+        reports = sorted(k for k in store if k.startswith(f"reports/{plan.id}-"))
+        state = "waiting"
+        if approval:
+            stamp = approval["at"].replace("-", "").replace(":", "")[:15]
+            ran = any(k[len(f"reports/{plan.id}-") :][:15] >= stamp for k in reports)
+            state = "ran" if ran else "approved"
+        if state == "ran" and not include_ran:
+            continue
+        rows.append(
+            {
+                "plan": plan.id,
+                "title": plan.title,
+                "hash12": plan_hash(plan)[:12],
+                "state": state,
+                "counts": counts(plan),
+                "page": plan.page,
+                "created": plan.created,
+            }
+        )
+    return sorted(rows, key=lambda r: r["created"] or "", reverse=True)
 
 
 def shell_runner(

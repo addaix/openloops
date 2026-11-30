@@ -368,8 +368,8 @@ class Plan:
 
     ``discuss`` holds what is not in ``steps`` because it needs the owner's word
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
-    (``{issue, why}``: already done, closed, no command). Only ``steps`` is hashed: the
-    approval binds to what runs.
+    (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
+    it (a link). Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -379,6 +379,7 @@ class Plan:
     skipped: list[dict[str, Any]] = field(default_factory=list)
     made_by: str = ""
     title: str = ""
+    page: str = ""
     schema: int = SCHEMA
 
     @classmethod
@@ -529,6 +530,20 @@ def is_runnable(body: str) -> bool:
     False
     """
     return bool(command_blocks(body))
+
+
+def counts(plan: Plan) -> dict[str, int]:
+    """The one-line summary: steps that run unattended, need hands, wait for a yes; held items.
+
+    >>> counts(Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'npm login', interactive=True)], skipped=[{}]))
+    {'runs': 0, 'hands': 1, 'decide': 0, 'skipped': 1}
+    """
+    return {
+        "runs": sum(1 for s in plan.steps if not s.interactive),
+        "hands": sum(1 for s in plan.steps if s.interactive),
+        "decide": len(plan.discuss),
+        "skipped": len(plan.skipped),
+    }
 
 
 def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:

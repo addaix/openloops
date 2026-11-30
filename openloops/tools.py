@@ -1136,6 +1136,24 @@ def runbook_candidates(
     return {"owners": owners, "count": len(rows), "candidates": rows}
 
 
+def runbook_plans(
+    *, include_ran: bool = False, store: str | None = None
+) -> dict[str, Any]:
+    """Run plans waiting for the owner (or approved, not yet run). Reads only.
+
+    Each row: ``{plan, title, hash12, state, counts, page, created}``; ``state`` is
+    ``waiting`` (needs the owner's approval) or ``approved``; ``include_ran`` adds the
+    ones that ran. A ``waiting`` plan is a "needs me" item for any attention surface.
+    """
+    rr = _runbook_run_module()
+    rows = rr.plans(store=rr.runbooks_store(store), include_ran=include_ran)
+    return {
+        "count": len(rows),
+        "waiting": sum(r["state"] == "waiting" for r in rows),
+        "plans": rows,
+    }
+
+
 def runbook_check(plan: str, *, store: str | None = None) -> dict[str, Any]:
     """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor."""
     rr = _runbook_run_module()
@@ -1251,6 +1269,7 @@ def runbook_run(
 _dispatch_funcs = [
     runbook_floor,
     runbook_candidates,
+    runbook_plans,
     runbook_check,
     runbook_save,
     runbook_approve,
