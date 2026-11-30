@@ -39,8 +39,26 @@ cost of a wrong run is a write nobody asked for.
 
 ### Functions
 
-| [`write_effect`](#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.   |
-|--------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`write_effect`](#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.        |
+|--------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`command_names`](#openloops.predicate_safety.command_names)(command)  | The program name of every simple command in *command*, `$(...)` included. |
+
+### openloops.predicate_safety.command_names(command)
+
+The program name of every simple command in *command*, `$(...)` included.
+
+Shell keywords and `VAR=value` prefixes are skipped. Text that does not parse
+gives `[]`: a caller that needs certainty treats that as unknown.
+
+```pycon
+>>> command_names('cd ~/x && FOO=1 git pull -q | tee log; echo "$(date)"')
+['date', 'cd', 'git', 'tee', 'echo']
+>>> command_names("echo 'unbalanced")
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.predicate_safety.write_effect(command)
 

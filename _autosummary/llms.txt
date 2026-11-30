@@ -12,6 +12,8 @@
 - [openloops.board_refresh](openloops.board_refresh.html.md): Keep the phone board within a day of GitHub, without a session remembering to.
 - [openloops.board_server](openloops.board_server.html.md): An optional web app for a self-hosted phone board: the page, its files, its store API.
 - [openloops.board_store](openloops.board_store.html.md): The board store’s rules, for a self-hosted phone board: who may write what, and how.
+- [openloops.closer](openloops.closer.html.md): The one module that writes to GitHub: a manual task closes on its passing check.
+- [openloops.command_risk](openloops.command_risk.html.md): Is a shell command risky to run? A deterministic reading of its text.
 - [openloops.dashboard](openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
@@ -25,6 +27,8 @@
 - [openloops.publications](openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
 - [openloops.receiver_tick](openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
+- [openloops.runbook](openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
+- [openloops.runbook_run](openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.

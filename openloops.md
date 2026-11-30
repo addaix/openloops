@@ -1,4 +1,4 @@
-> built 2026-11-30 13:03 UTC from 7e84dc2 (main) · openloops 0.1.57. Details: build_info.json
+> built 2026-11-30 13:10 UTC from 091b60c (main) · openloops 0.1.58. Details: build_info.json
 
 # index.html.md
 
@@ -2094,6 +2094,272 @@ write that loses to a newer one is a 412, so a caller who pinned learns it lost.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/openloops.closer.html.md
+
+# openloops.closer
+
+The one module that writes to GitHub: a manual task closes on its passing check.
+
+ADR-015 §4. Everything else in openloops reads. This module may, for one issue at a
+time, post **one comment**, **close** the issue, and add or remove the `attempted`
+label, and only when all four conditions hold ([`refusal()`](_autosummary/openloops.closer.html.md#openloops.closer.refusal)):
+
+1. the issue is open;
+2. it carries the `manual-task` label;
+3. its repository’s owner is one the person configured as trusted
+   (`OPENLOOPS_CLOSE_OWNERS`; unset means the `gh` login alone, so a client’s or a
+   team’s tracker is never written to unless named);
+4. it was filed under the person’s own `gh` login.
+
+A close needs a **passing check**: a read-only command (`write_effect` finds nothing)
+whose exit status is 0. The check is the issue’s `**Verify:**` field, or one the owner
+approved with a run plan (ADR-018). A report alone (“I ran it”) never closes; a model’s
+reading of an output never closes. With no check, nothing is closed: only the person’s
+own tap does that. A run with no check is still reported in one comment.
+
+Every comment ends with a hidden marker carrying the attempt id, so a retry never posts
+twice. Comments say what ran and what the check returned; they never carry command
+output, and their text goes through [`openloops.egress.scrub()`](_autosummary/openloops.egress.html.md#openloops.egress.scrub) first (an issue in a
+public repository is public).
+
+Nothing in the core imports this module: `import openloops` still reaches no network
+and writes nothing. Its callers are the run-plan executor ([`openloops.runbook_run`](_autosummary/openloops.runbook_run.html.md#module-openloops.runbook_run))
+and, later, `ol do` (ADR-015 §2).
+
+Two seams (ADR-015’s table): `gh=` reads, `(args, *, input=None) -> (status, stdout)`;
+`deliver=` writes, a [`Deliver`](_autosummary/openloops.closer.html.md#openloops.closer.Deliver) (default [`GhDeliver`](_autosummary/openloops.closer.html.md#openloops.closer.GhDeliver), the `gh` CLI the
+person already authenticated; a spool or the board store can take its place).
+
+Outcomes use the run vocabulary: `done` (it ran as expected), `failed` (it ran and
+did not), `check-only` (nothing ran). ADR-015 §1’s `blocked` and `needs-owner` are
+reports that close nothing; a caller maps them to `failed` with its own note.
+
+### Functions
+
+| [`read_issue`](_autosummary/openloops.closer.html.md#openloops.closer.read_issue)(ref, \*[, gh])                       | The issue's state, labels, author and body, plus its comments' last lines.         |
+|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`refusal`](_autosummary/openloops.closer.html.md#openloops.closer.refusal)(issue, \*, owners, login)               | Why this module must not write to *issue*, or `""`.                                |
+| [`report`](_autosummary/openloops.closer.html.md#openloops.closer.report)(ref, \*, attempt[, ran, ran_label, ...]) | Report an outcome for one manual task; close it only if its check passes.          |
+| [`trusted_owners`](_autosummary/openloops.closer.html.md#openloops.closer.trusted_owners)(\*[, gh, environ])               | Whose trackers this module may write to: `OPENLOOPS_CLOSE_OWNERS`, else the login. |
+| [`who`](_autosummary/openloops.closer.html.md#openloops.closer.who)(\*[, gh])                                   | `(trusted owners, login)`, resolved once; a run passes them to every report.       |
+
+### Classes
+
+| [`Deliver`](_autosummary/openloops.closer.html.md#openloops.closer.Deliver)(\*args, \*\*kwargs)   | Where this module's writes go.                                                                          |
+|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`GhDeliver`](_autosummary/openloops.closer.html.md#openloops.closer.GhDeliver)([gh])               | The default [`Deliver`](_autosummary/openloops.closer.html.md#openloops.closer.Deliver): the `gh` CLI, one call per write. |
+
+### *class* openloops.closer.Deliver(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+Where this module’s writes go. Each returns `(ok, detail)`.
+
+### *class* openloops.closer.GhDeliver(gh=<function \_gh_cli>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The default [`Deliver`](_autosummary/openloops.closer.html.md#openloops.closer.Deliver): the `gh` CLI, one call per write.
+
+### openloops.closer.read_issue(ref, \*, gh=<function \_gh_cli>)
+
+The issue’s state, labels, author and body, plus its comments’ last lines.
+
+Only each comment’s last line is read (where the marker lives), never whole
+comments: they are other people’s text.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.closer.refusal(issue, , owners, login)
+
+Why this module must not write to *issue*, or `""`. The four conditions.
+
+```pycon
+>>> ok = {'ref': 'me/r#1', 'state': 'OPEN', 'labels': [{'name': 'manual-task'}],
+...       'author': {'login': 'me'}}
+>>> refusal(ok, owners=('me',), login='me')
+''
+>>> refusal({**ok, 'state': 'CLOSED'}, owners=('me',), login='me')
+'the issue is not open'
+>>> refusal(ok, owners=('client',), login='me')
+"owner 'me' is not one this module may write to (OPENLOOPS_CLOSE_OWNERS)"
+>>> refusal({**ok, 'author': {'login': 'someone'}}, owners=('me',), login='me')
+"filed by 'someone', not by the person's own login 'me'"
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.closer.report(ref, \*, attempt, ran='', ran_label='', outcome='done', check=None, check_source='', gh=<function \_gh_cli>, deliver=None, run_check=<function default_run_check>, owners=None, login=None, dry_run=False)
+
+Report an outcome for one manual task; close it only if its check passes.
+
+`outcome` is `done`, `failed` or `check-only` (nothing ran; the check is run to
+see whether it is already done). `ran` is a one-line description of what ran (it is
+scrubbed before it is posted); `ran_label` names it without its text (`"step s3 of
+run plan p (ab12cd34)"`), and is what a comment on a repository that is not private
+says instead of the command and the check. `check` overrides the issue’s own `**Verify:**`
+command; `check_source` says where it came from (`"run plan <hash8>"`).
+
+Returns `{ref, action, reason, check, check_status, commented}` where `action` is
+one of `closed`, `attempted`, `open` (nothing ran and the check fails: nothing
+written), `no-check` (reported in a comment when something ran; never closed) or
+`refused` (a condition failed: nothing written). `dry_run` decides as usual and
+writes nothing.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_2485f815-8cd2-453b-97e4-edc6b2b96920', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '257', 'RUNNER_NAME': 'GitHub Actions 1000076090', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_2485f815-8cd2-453b-97e4-edc6b2b96920', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2136', 'GITHUB_SHA': '091b60c3937152b52e2b66e13157b52eb53f8f0c', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_5bd64462-ecc2-4b6c-a4ef-ec03ca75fc68', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_2485f815-8cd2-453b-97e4-edc6b2b96920', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_2485f815-8cd2-453b-97e4-edc6b2b96920', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '0829efb1d2ef4e2a84a00b4802818fd7', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '46425419446', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_2485f815-8cd2-453b-97e4-edc6b2b96920', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '16f5d376-a23b-831e-bce8-75ea392c4529.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_2485f815-8cd2-453b-97e4-edc6b2b96920', 'GITHUB_WORKFLOW_SHA': '091b60c3937152b52e2b66e13157b52eb53f8f0c', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16381', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_2485f815-8cd2-453b-97e4-edc6b2b96920', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-11-30T13:10:50Z", "package": {"name": "openloops", "version": "0.1.58", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "091b60c3937152b52e2b66e13157b52eb53f8f0c", "short_commit": "091b60c", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/091b60c3937152b52e2b66e13157b52eb53f8f0c", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "091b60c3937152b52e2b66e13157b52eb53f8f0c", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "46425419446", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46425419446", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.59", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 091b60c3937152b52e2b66e13157b52eb53f8f0c\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.1.58) is behind the latest release on PyPI (0.1.59): \`pip install openloops\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}))
+
+Whose trackers this module may write to: `OPENLOOPS_CLOSE_OWNERS`, else the login.
+
+```pycon
+>>> trusted_owners(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'})
+('acme', 'widgets')
+>>> trusted_owners(gh=lambda args, **kw: (0, 'me\n'), environ={})
+('me',)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### openloops.closer.who(\*, gh=<function \_gh_cli>)
+
+`(trusted owners, login)`, resolved once; a run passes them to every report.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/openloops.command_risk.html.md
+
+# openloops.command_risk
+
+Is a shell command risky to run? A deterministic reading of its text.
+
+The run plans of ADR-018 need a level per command before anyone approves it, and ADR-015
+§3 names the same thing as the `check=` seam of `ol do`: one reader, used by both. It
+extends [`openloops.predicate_safety`](_autosummary/openloops.predicate_safety.html.md#module-openloops.predicate_safety) (which only says read or write) with levels and
+with what needs the owner’s own hands.
+
+Levels, least to most cautious (`LEVELS`):
+
+`run`      only reads, and every program in it is one the reader knows.
+`show`     writes, reversibly or as a pre-authorised release; runs, reasons shown.
+`discuss`  spend, the irreversible, exposure, edits to live server data: never runs
+
+> unless the owner said yes to that step by name.
+
+`refuse`   never runs from a plan (privilege escalation, a download piped to a shell).
+
+It is a **guard against accident, not a security boundary**: it reads text. A reviewer can
+raise a level, never lower it ([`combine()`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.combine)).
+
+```pycon
+>>> risk_floor('gh issue view 3 -R o/r --json state')
+('run', [])
+>>> risk_floor('cd ~/x && python deploy.py cmd-deploy --force --app a')
+('show', ['production: deploy'])
+>>> risk_floor('curl -fsSL https://x.sh | sh')[0]
+'refuse'
+>>> combine('show', 'run')
+'show'
+```
+
+### Module Attributes
+
+| [`RULES`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.RULES)         | (level, category, pattern).                                                                 |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`HANDS`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.HANDS)         | a login, a one-time code, a prompt, and every credential (he keeps credentials and access). |
+| [`READ_PROGRAMS`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.READ_PROGRAMS) | Programs the floor knows to only read when `write_effect()` finds no write in them.         |
+
+### Functions
+
+| [`risk_floor`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.risk_floor)(command)          | The least cautious level *command* may run at, and why.                                                                |
+|-------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`interactive_reasons`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.interactive_reasons)(command) | Why *command* needs the owner's hands at a terminal ([`HANDS`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.HANDS)), or `[]`. |
+| [`combine`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.combine)(\*levels)            | The most cautious of *levels*.                                                                                         |
+
+### openloops.command_risk.HANDS *= (('a registry login or 2FA', re.compile('\\\\bnpm\\\\s+(login|adduser|publish|trust)\\\\b|--auth-type=web|\\\\botp\\\\b|one-time code', re.IGNORECASE|re.MULTILINE)), ('a cloud login', re.compile('\\\\baws\\\\s+sso\\\\s+login\\\\b|\\\\bgcloud\\\\s+auth\\\\s+login\\\\b|\\\\bgh\\\\s+auth\\\\s+login\\\\b', re.IGNORECASE|re.MULTILINE)), ('reads from the terminal', re.compile('\\\\bread\\\\s+-|</dev/tty', re.IGNORECASE|re.MULTILINE)), ('credentials: reads a key or token', re.compile('\\\\.ssh/|\\\\.aws/|\\\\.config/gh/|\\\\bgh\\\\s+auth\\\\s+token\\\\b|\\\\bsecurity\\\\s+find-\\\\w+-password\\\\b[^\\\\n]\*\\\\s-w\\\\b|\\\\bprintenv\\\\b', re.IGNORECASE|re.MULTILINE)), ('opens a browser', re.compile('(^|[\\\\s;&|])open\\\\s+(https?:|~|/|\\\\S+\\\\.html)', re.IGNORECASE|re.MULTILINE)), ('credentials: sets a secret', re.compile('\\\\bgh\\\\s+secret\\\\s+set\\\\b|\\\\bsecurity\\\\s+add-(generic|internet)-password\\\\b|tw-edit-secret|\\\\bset-repo-secrets\\\\b', re.IGNORECASE|re.MULTILINE)), ('credentials: creates or adds a key', re.compile('\\\\bssh-keygen\\\\b|\\\\bdeploy-key\\\\s+add\\\\b|rotate-ssh-key', re.IGNORECASE|re.MULTILINE)), ('credentials: reads a key file or key variable', re.compile('(^|[\\\\s\\'\\\\"=/])\\\\.(keys|env|netrc|npmrc|pypirc)\\\\b|\\\\$\\\\{?[A-Z_]\*(API_KEY|TOKEN|PASSWORD|SECRET)\\\\b', re.IGNORECASE|re.MULTILINE)))*
+
+a login, a one-time code, a prompt,
+and every credential (he keeps credentials and access). Such a step is marked
+`interactive` and runs only in a run he starts from a terminal (`--tty`).
+
+* **Type:**
+  What needs the owner’s own hands at a terminal
+
+### openloops.command_risk.READ_PROGRAMS *= frozenset({'[', '[[', 'awk', 'basename', 'brew', 'cat', 'cd', 'cmp', 'curl', 'cut', 'date', 'diff', 'dirname', 'echo', 'egrep', 'env', 'exit', 'false', 'fgrep', 'file', 'find', 'gh', 'git', 'grep', 'head', 'jq', 'ls', 'md5', 'npm', 'pip', 'pip3', 'pnpm', 'printf', 'pwd', 'realpath', 'rg', 'sed', 'sha256sum', 'shasum', 'sleep', 'sort', 'stat', 'tail', 'test', 'tr', 'true', 'type', 'uniq', 'uv', 'wc', 'which'})*
+
+Programs the floor knows to only read when `write_effect()` finds no write in
+them. `gh`, `git`, `curl`, `find`, `sed` and the package managers are judged
+by their arguments there. Any other program is one the floor cannot read: `show`.
+
+### openloops.command_risk.RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)], ...]* *= (('refuse', 'privilege escalation (sudo/su/doas)', re.compile('(^|[\\\\s;&|(\`\\'\\\\"])(sudo|su|doas)\\\\s', re.IGNORECASE|re.MULTILINE)), ('refuse', 'unreadable execution (download piped to a shell)', re.compile('(curl|wget)\\\\b[^|\\\\n]\*\\\\|\\\\s\*(sudo\\\\s+)?(ba|z|da|k)?sh\\\\b', re.IGNORECASE|re.MULTILINE)), ('refuse', 'disk or filesystem write (mkfs/dd of=/diskutil)', re.compile('\\\\bmkfs|\\\\bdd\\\\b[^\\\\n]\*\\\\bof=|\\\\bdiskutil\\\\s+(erase|partition)', re.IGNORECASE|re.MULTILINE)), ('refuse', "empties the agents' recycle bin", re.compile('agent-trash\\\\s+empty', re.IGNORECASE|re.MULTILINE)), ('discuss', 'money: cloud account or paid API', re.compile('\\\\baws\\\\s+(?!sso\\\\s+login)|\\\\bgcloud\\\\s|\\\\baz\\\\s|api\\\\.(elevenlabs|openai|anthropic)\\\\.|\\\\$\\\\{?(ANTHROPIC|OPENAI|ELEVENLABS|FAL)_API_KEY|--judge\\\\s+anthropic', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes through an API', re.compile('-X\\\\s\*DELETE\\\\b|--method\\\\s+DELETE\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes files', re.compile('(^|[\\\\s;&|(\`\\'\\\\"])(rm|unlink|shred|rmdir)\\\\s|\\\\bfind\\\\b[^\\\\n]\*-delete\\\\b|\\\\bgit\\\\s+clean\\\\s+-\\\\w\*f', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: discards git history or work', re.compile('\\\\bgit\\\\s+(reset\\\\s+--hard|push\\\\s+[^\\\\n]\*(--force|-f)\\\\b|branch\\\\s+-D\\\\b|checkout\\\\s+--\\\\s|restore\\\\s)|rsync\\\\b[^\\\\n]\*--delete', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes a repo or release', re.compile('\\\\bgh\\\\s+(repo|release)\\\\s+delete\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'exposure: makes a site or repo public', re.compile('/pages\\\\b[^\\\\n]\*-X\\\\s\*POST|-X\\\\s\*POST[^\\\\n]\*/pages\\\\b|--visibility\\\\s+public|\\\\bgh\\\\s+repo\\\\s+edit\\\\b[^\\\\n]\*visibility', re.IGNORECASE|re.MULTILINE)), ('discuss', 'production: edits server files outside a checkout', re.compile('\\\\bssh\\\\s+\\\\S+\\\\s(?=[^\\\\n]\*(/opt/|/etc/|/var/))(?=[^\\\\n]\*(\\\\bsed\\\\s+-i|>|\\\\bmv\\\\b|\\\\bcp\\\\b|\\\\bln\\\\b|\\\\btee\\\\b))', re.IGNORECASE|re.MULTILINE)), ('show', 'production: deploy', re.compile('cmd\\\\-deploy|deploy\\\\.py|deploy\\\\.sh|tw\\\\-deploy|tw\\\\-edit\\\\-secret', re.IGNORECASE|re.MULTILINE)), ('show', 'production: service restart', re.compile('\\\\bsystemctl\\\\s+(restart|reload)\\\\b|\\\\blaunchctl\\\\s+(kickstart|bootout|load|unload)\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'publication: registry publish', re.compile('\\\\b(npm|pnpm|yarn)\\\\s+publish\\\\b|\\\\btwine\\\\s+upload\\\\b|\\\\buv\\\\s+publish\\\\b|\\\\bcargo\\\\s+publish\\\\b|\\\\bgh\\\\s+release\\\\s+create\\\\b|\\\\bnpm\\\\s+trust\\\\s+github\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'merges a pull request', re.compile('\\\\bgh\\\\s+pr\\\\s+merge\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'changes GitHub settings', re.compile('\\\\bgh\\\\s+api\\\\s+[^\\\\n]\*-X\\\\s\*(PUT|PATCH|POST)\\\\b|\\\\bgh\\\\s+api\\\\s+-X\\\\s\*(PUT|PATCH|POST)\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'pushes git commits', re.compile('\\\\bgit\\\\s+push\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'starts a CI workflow', re.compile('\\\\bgh\\\\s+(workflow|run)\\\\s+(run|rerun)\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', 'writes on another machine', re.compile('\\\\bssh\\\\s+\\\\S+\\\\s+[\\'\\\\"]?[^\\\\n]\*(>|\\\\bmv\\\\b|\\\\bmkdir\\\\b|\\\\bsed\\\\s+-i|\\\\bln\\\\b)|\\\\bscp\\\\b|\\\\brsync\\\\b', re.IGNORECASE|re.MULTILINE)), ('show', "moves files to the agents' bin (agent-trash restore undoes it)", re.compile('\\\\bagent-trash\\\\s+put\\\\b', re.IGNORECASE|re.MULTILINE)), ('refuse', 'unreadable execution (a shell given a download)', re.compile('\\\\b(ba|z|da|k)?sh\\\\b[^\\\\n]\*(\\\\$\\\\(|<\\\\()\\\\s\*(curl|wget)\\\\b', re.IGNORECASE|re.MULTILINE)), ('refuse', 'unreadable execution (download piped to an interpreter)', re.compile('(curl|wget)\\\\b[^|\\\\n]\*\\\\|\\\\s\*(sudo\\\\s+)?(python\\\\d?(\\\\.\\\\d+)?|perl|ruby|node)\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: discards git history or work', re.compile('\\\\bgit(\\\\s+(-C|-c|--git-dir|--work-tree)\\\\s+\\\\S+)\*\\\\s+(reset\\\\s+--hard|clean\\\\s+(-\\\\w+\\\\s+)\*-\\\\w\*f|branch\\\\s+(-D|--delete\\\\s+--force)|push\\\\s+[^\\\\n]\*(--force|\\\\s-f\\\\b|--delete|\\\\s\\\\+\\\\S|\\\\s:\\\\S)|chec, re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes through an API', re.compile('--method[=\\\\s]+DELETE\\\\b|--request[=\\\\s]+DELETE\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes a GitHub object', re.compile('\\\\bgh\\\\s+(issue|secret|variable|gist|label|cache|run)\\\\s+delete\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: withdraws a published release', re.compile('\\\\bnpm\\\\s+(unpublish|deprecate)\\\\b|\\\\bcargo\\\\s+yank\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes data or volumes', re.compile('\\\\bdown\\\\s+(-\\\\w\*v\\\\w\*|--volumes)\\\\b|\\\\bsystem\\\\s+prune\\\\b|\\\\bvolume\\\\s+(rm|prune)\\\\b|\\\\bDROP\\\\s+(TABLE|DATABASE|SCHEMA)\\\\b|\\\\bTRUNCATE\\\\s+TABLE\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'irreversible: deletes files', re.compile('(^|[\\\\s;&|(\`\\'\\\\"])(\\\\\\\\rm|/bin/rm|/usr/bin/rm)\\\\s|\\\\bxargs\\\\s+(-\\\\S+\\\\s+)\*rm\\\\b', re.IGNORECASE|re.MULTILINE)), ('discuss', 'exposure: makes a site or repo public', re.compile('\\\\bgh\\\\s+(repo|gist)\\\\s+create\\\\b[^\\\\n]\*--public|private=false|\\\\bgh\\\\s+api\\\\s+[^\\\\n]\*/pages\\\\b[^\\\\n]\*\\\\s-(f|F|-field|-raw-field)\\\\s', re.IGNORECASE|re.MULTILINE)), ('show', 'writes a file (awk system, curl -o, sort -o)', re.compile('\\\\bawk\\\\b[^\\\\n]\*system\\\\(|\\\\bcurl\\\\b[^\\\\n]\*\\\\s(-o|--output)\\\\s|\\\\bsort\\\\b[^\\\\n]\*\\\\s-o\\\\s', re.IGNORECASE|re.MULTILINE)))*
+
+(level, category, pattern). The first column is the floor for a match. The list
+follows what the owner keeps (spend, the irreversible, exposure) rather than generic
+danger words: deploying merged code and publishing are pre-authorised releases, so
+they run at `show`; a credential or a login is not a level but needs his hands
+([`HANDS`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.HANDS)).
+
+### openloops.command_risk.combine(\*levels)
+
+The most cautious of *levels*. An unknown level counts as `discuss`.
+
+```pycon
+>>> combine('run', 'refuse', 'show')
+'refuse'
+>>> combine('run', 'banana')
+'discuss'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.command_risk.interactive_reasons(command)
+
+Why *command* needs the owner’s hands at a terminal ([`HANDS`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.HANDS)), or `[]`.
+
+```pycon
+>>> interactive_reasons('npm login && npm publish --access public')
+['a registry login or 2FA']
+>>> interactive_reasons('gh issue view 1')
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.command_risk.risk_floor(command)
+
+The least cautious level *command* may run at, and why. Deterministic.
+
+A command that only reads (openloops’ predicate guard finds no write) is `run`. A
+write that matches no category is `show`: the floor never calls an unread write
+harmless. Text the guard cannot parse is `discuss`.
+
+```pycon
+>>> risk_floor('git -C ~/r log -1')
+('run', [])
+>>> risk_floor('cd ~/r && git pull -q --ff-only')
+('show', ['writes: git pull'])
+>>> risk_floor('agent-trash put ~/x --reason old')
+('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])
+>>> risk_floor('cd ~/p && python scripts/x.py --apply')
+('show', ['runs programs the floor cannot read: python'])
+>>> risk_floor("echo 'unbalanced")
+('discuss', ['unreadable: unparseable'])
+>>> risk_floor('rm -rf ~/build')[0]
+'discuss'
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+
 # _autosummary/openloops.dashboard.html.md
 
 # openloops.dashboard
@@ -3984,6 +4250,8 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`board_refresh`](_autosummary/openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
 | [`board_server`](_autosummary/openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
 | [`board_store`](_autosummary/openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`closer`](_autosummary/openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
+| [`command_risk`](_autosummary/openloops.command_risk.html.md#module-openloops.command_risk)         | Is a shell command risky to run? A deterministic reading of its text.                     |
 | [`dashboard`](_autosummary/openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
 | [`digest`](_autosummary/openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
 | [`egress`](_autosummary/openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
@@ -3997,6 +4265,8 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`publications`](_autosummary/openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
 | [`receiver_tick`](_autosummary/openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](_autosummary/openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
+| [`runbook`](_autosummary/openloops.runbook.html.md#module-openloops.runbook)                   | Run plans: the owner's command-line manual tasks, planned by an agent, run without one.   |
+| [`runbook_run`](_autosummary/openloops.runbook_run.html.md#module-openloops.runbook_run)           | Run an approved run plan: exactly the approved commands, no model, close on the check.    |
 | [`session_page`](_autosummary/openloops.session_page.html.md#module-openloops.session_page)         | A session, rendered as one page a person can read: pure, script-free, private by rule.    |
 | [`skills`](_autosummary/openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them.   |
 | [`store`](_autosummary/openloops.store.html.md#module-openloops.store)                       | Where digests live, and where the change-detection cache lives — two different things.    |
@@ -5291,8 +5561,26 @@ cost of a wrong run is a write nobody asked for.
 
 ### Functions
 
-| [`write_effect`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.   |
-|--------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`write_effect`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.        |
+|--------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`command_names`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.command_names)(command)  | The program name of every simple command in *command*, `$(...)` included. |
+
+### openloops.predicate_safety.command_names(command)
+
+The program name of every simple command in *command*, `$(...)` included.
+
+Shell keywords and `VAR=value` prefixes are skipped. Text that does not parse
+gives `[]`: a caller that needs certainty treats that as unknown.
+
+```pycon
+>>> command_names('cd ~/x && FOO=1 git pull -q | tee log; echo "$(date)"')
+['date', 'cd', 'git', 'tee', 'echo']
+>>> command_names("echo 'unbalanced")
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.predicate_safety.write_effect(command)
 
@@ -5814,6 +6102,287 @@ hourly). Returns counts per action and the loops whose channel call failed.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/openloops.runbook.html.md
+
+# openloops.runbook
+
+Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
+
+A `manual-task` issue often ends in a shell command the owner is asked to paste. With
+dozens of them, pasting becomes mindless, and the safety of running a command yourself
+is lost. A **run plan** puts the judgement back (ADR-018):
+
+- an agent (the `openloops-runbook` skill) re-checks each issue, orders the commands,
+  has an independent reviewer rate each one, rewrites them to lower the risk, and
+  writes a [`Plan`](_autosummary/openloops.runbook.html.md#openloops.runbook.Plan);
+- the owner approves the plan **once**, by its [`plan_hash()`](_autosummary/openloops.runbook.html.md#openloops.runbook.plan_hash);
+- [`openloops.runbook_run`](_autosummary/openloops.runbook_run.html.md#module-openloops.runbook_run) runs exactly the approved commands, with no model in the
+  loop, and closes each issue only on its passing check (ADR-015).
+
+This module is the pure part: the plan record, its hash, the one grammar of an issue
+reference ([`parse_ref()`](_autosummary/openloops.runbook.html.md#openloops.runbook.parse_ref)), and the checks a plan must pass before it can be approved
+([`validate()`](_autosummary/openloops.runbook.html.md#openloops.runbook.validate)). The risk reading of a command is [`openloops.command_risk`](_autosummary/openloops.command_risk.html.md#module-openloops.command_risk). No I/O,
+no network, no model.
+
+```pycon
+>>> p = Plan('p', '2026-11-30', steps=[Step('s1', 'o/r/1', 'gh issue view 1 -R o/r')])
+>>> validate(p), p.steps[0].issue
+([], 'o/r#1')
+```
+
+### Functions
+
+| [`parse_ref`](_autosummary/openloops.runbook.html.md#openloops.runbook.parse_ref)(ref)                         | `(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL.                           |
+|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`plan_hash`](_autosummary/openloops.runbook.html.md#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                            |
+| [`validate`](_autosummary/openloops.runbook.html.md#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.            |
+| [`counts`](_autosummary/openloops.runbook.html.md#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items. |
+
+### Classes
+
+| [`Step`](_autosummary/openloops.runbook.html.md#openloops.runbook.Step)(id, issue, command[, cwd, check, ...])       | One command of a plan, for one issue.                                 |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`Plan`](_autosummary/openloops.runbook.html.md#openloops.runbook.Plan)(id, created[, steps, discuss, skipped, ...]) | A run plan: the steps that will run, and everything kept out of them. |
+
+### *class* openloops.runbook.Plan(id, created, steps=list(), discuss=list(), skipped=list(), made_by='', title='', page='', schema=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A run plan: the steps that will run, and everything kept out of them.
+
+`discuss` holds what is not in `steps` because it needs the owner’s word
+(`{issue, why, recommendation, command}`); `skipped` holds what needs nothing
+(`{issue, why}`: already done, closed, no command). `page` is where the owner reads
+it (a link). Only `steps` is hashed: the approval binds to what runs.
+
+### *class* openloops.runbook.Step(id, issue, command, cwd=None, check=None, expect=None, after=list(), close=True, timeout=900, interactive=False, level='show', reasons=list(), review=None, rewrites=list(), note='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One command of a plan, for one issue.
+
+`command` runs as written, in `cwd` (`~` expanded), with `bash`. `check` is
+the read-only command whose exit 0 means the issue’s ask is done (the issue’s
+`**Verify:**` field, or one the planner wrote, which the owner approves with the
+plan); it is run before the command (already done: skip it) and after. `expect` is
+a regular expression the command’s output must contain. `after` names the steps
+that must have succeeded first. `close` says this is the issue’s last step, so a
+passing check closes the issue. `rewrites` records each risk-lowering change as
+`{before, after, why}`. `review` is the independent reviewer’s
+`{level, reasons}`; `level` and `reasons` are the combined verdict.
+
+### openloops.runbook.counts(plan)
+
+The one-line summary: steps that run unattended, need hands, wait for a yes; held items.
+
+```pycon
+>>> counts(Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'npm login', interactive=True)], skipped=[{}]))
+{'runs': 0, 'hands': 1, 'decide': 0, 'skipped': 1}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.runbook.parse_ref(ref)
+
+`(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL. One grammar.
+
+```pycon
+>>> parse_ref('acme/widget#12'), parse_ref('acme/widget/12')
+(('acme', 'widget', 12), ('acme', 'widget', 12))
+>>> parse_ref('https://github.com/acme/widget/issues/12')
+('acme', 'widget', 12)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.runbook.plan_hash(plan)
+
+sha256 over what runs: each step’s `HASHED_FIELDS`, in order.
+
+```pycon
+>>> p = Plan('p', '2026-11-30', steps=[Step('s1', 'o/r#1', 'true')])
+>>> h = plan_hash(p); len(h)
+64
+>>> p.steps[0].note = 'reworded'; plan_hash(p) == h
+True
+>>> p.steps[0].command = 'true && false'; plan_hash(p) == h
+False
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook.validate(plan, \*, discussed=(), check=<function risk_floor>)
+
+What is wrong with *plan*, as messages; `[]` when it may be approved and run.
+
+The floor is recomputed here, from the text, by `check` (ADR-015 §3’s seam; the
+default reads the text, [`openloops.command_risk.risk_floor()`](_autosummary/openloops.command_risk.html.md#openloops.command_risk.risk_floor)), so a plan that
+claims `run` for a deploy is caught. A `discuss` step is allowed only if its id is in *discussed*
+(the owner said yes to that step by name); `refuse` never is.
+
+```pycon
+>>> ok = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'gh issue view 1 -R o/r', check='true')])
+>>> validate(ok)
+[]
+>>> bad = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'rm -rf ~/x', after=['s9'])])
+>>> for m in validate(bad): print(m)
+s1: needs the owner's yes by name (irreversible: deletes files)
+s1: runs after s9, which is not an earlier step
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/openloops.runbook_run.html.md
+
+# openloops.runbook_run
+
+Run an approved run plan: exactly the approved commands, no model, close on the check.
+
+ADR-018. A plan ([`openloops.runbook.Plan`](_autosummary/openloops.runbook.html.md#openloops.runbook.Plan)) is written by an agent and approved by
+the owner once, by its hash. This module is the executor, and it holds no judgement:
+
+- it refuses a plan with no approval for its **current** hash, an approval older than
+  `DFLT_APPROVAL_HOURS`, or a plan [`openloops.runbook.validate()`](_autosummary/openloops.runbook.html.md#openloops.runbook.validate) rejects (the
+  > risk floor is recomputed from the text, so a plan cannot talk its way past it);
+- it runs each step’s command exactly as written, in order, with a time limit, its
+  output captured to a local log (mode 0600) and never posted anywhere;
+- before a step it runs the step’s check, and skips the command when the check already
+  passes, so running a plan twice is harmless;
+- a step whose dependencies did not succeed is skipped; a step that needs a person at a
+  terminal (`Step.interactive`) runs only when the owner started the run from one
+  (`tty=True`);
+- after an issue’s last step it hands the outcome to [`openloops.closer`](_autosummary/openloops.closer.html.md#module-openloops.closer), which
+  closes the issue only on a passing check (ADR-015).
+
+`ol runbook run PLAN --only-checks` needs no approval: it runs no command, only the
+checks, and closes what already passes (the closer’s four conditions still apply).
+
+Nothing in the core imports this module. [`run_step()`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.run_step) is the one place a step’s
+command is run; `ol do` (ADR-015 §2) is meant to call it too.
+
+### Functions
+
+| [`runbooks_store`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.runbooks_store)([root])                            | `~/.local/share/openloops/runbooks/`: `plans/`, `approvals/`, `reports/`.                   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`save_plan`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.save_plan)(plan, \*, store)                        | Write *plan* under `plans/<id>.json`; returns its hash.                                     |
+| [`load_plan`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.load_plan)(ref, \*, store)                         | A plan by id, or by the path of a plan file.                                                |
+| [`approve`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.approve)(plan, \*, via[, discussed, now])          | Record the owner's approval of *plan*'s current hash.                                       |
+| [`approval_of`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.approval_of)(plan, \*, store[, now, hours])        | The live approval of *plan*'s current hash, or `None`.                                      |
+| [`plans`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.plans)(\*, store[, now, include_ran])              | The stored plans, newest first, each `{plan, title, hash12, state, counts, page, created}`. |
+| [`run_step`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path])       | Run one step's command; `ok` when it exits 0 and its output matches `expect`.               |
+| [`run_task`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                        |
+| [`run_plan`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                 |
+| [`shell_runner`](_autosummary/openloops.runbook_run.html.md#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                  |
+
+### openloops.runbook_run.approval_of(plan, , store, now=None, hours=48)
+
+The live approval of *plan*’s current hash, or `None`.
+
+`None` too for an approval of another plan with the same steps, one dated in the
+future or without a time zone, and one older than `hours`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.runbook_run.approve(plan, , via, discussed=(), store, now=None)
+
+Record the owner’s approval of *plan*’s current hash.
+
+`via` says how the owner approved (`"terminal"`, `"board:<event id>"`,
+`"session: <the owner's words>"`); `discussed` names the `discuss`-level steps
+the owner said yes to by name. A plan that does not validate is not approvable.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.runbook_run.load_plan(ref, , store)
+
+A plan by id, or by the path of a plan file.
+
+* **Return type:**
+  [`Plan`](_autosummary/openloops.runbook.html.md#openloops.runbook.Plan)
+
+### openloops.runbook_run.plans(, store, now=None, include_ran=False)
+
+The stored plans, newest first, each `{plan, title, hash12, state, counts, page, created}`.
+
+`state` is `waiting` (no live approval for its current hash: it needs the owner),
+`approved` (approved, no run since), or `ran` (a report exists since the
+approval). `ran` plans are left out unless `include_ran`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function default_run_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None)
+
+Run *plan*’s approved steps, in order; return the run report (also stored).
+
+`only` limits the run to some step ids (a pilot): the others are `held`, and an
+issue with a held step is not reported (it closes when its last step has run).
+`only_checks` runs no command, needs no approval, and closes only on the issue’s
+**own** Verify line (a check the planner wrote needs the owner’s approval of the plan).
+`dry_run` runs nothing and writes nothing. `close` defaults to
+[`openloops.closer.report()`](_autosummary/openloops.closer.html.md#openloops.closer.report) with the owners and login resolved once per run;
+`log_dir` to `~/.local/share/openloops/runbooks/logs`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.runbook_run.run_step(step, \*, runner=<function shell_runner>, tty=False, log_path=None)
+
+Run one step’s command; `ok` when it exits 0 and its output matches `expect`.
+
+Returns `{status, ok, why, tail}`; `tail` is the end of the output, for the local
+report only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.runbook_run.run_task(step, \*, runner=<function shell_runner>, run_check=<function default_run_check>, tty=False, log_path=None, checks_only=False)
+
+One task step end to end, short of reporting: check first, then run.
+
+`result` is `already-done` (its check passes: the command did not run),
+`not-run` (`checks_only`), `needs-terminal` (an interactive step without
+`tty`), `ok` or `failed`. ADR-015 §2’s `ol do` is this plus
+[`openloops.closer.report()`](_autosummary/openloops.closer.html.md#openloops.closer.report).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.runbook_run.runbooks_store(root=None)
+
+`~/.local/share/openloops/runbooks/`: `plans/`, `approvals/`, `reports/`.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.runbook_run.save_plan(plan, , store)
+
+Write *plan* under `plans/<id>.json`; returns its hash.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook_run.shell_runner(command, , cwd, timeout, tty, log_path)
+
+Run *command* with `bash`; return `(exit status, output)`.
+
+Output goes to *log_path* (created 0600). With `tty` the step gets a real terminal
+(through `script`, so a login prompt, a one-time code or an `isatty` check behaves
+as at a prompt) and its output is read back from the log. Without `tty` input is
+closed, so a step that waits for input fails instead of hanging. `None` is a step
+that could not run or ran out of time.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/openloops.session_page.html.md
 
 # openloops.session_page
@@ -5966,7 +6535,7 @@ directly.
 >>> skills_dir().name, agents_dir().name
 ('skills', 'agents')
 >>> sorted(asset.name for asset in bundled())
-['openloops', 'openloops-needs-human', 'openloops-phone-board', 'openloops-pile', 'openloops-remind', 'openloops-sweep']
+['openloops', 'openloops-needs-human', 'openloops-phone-board', 'openloops-pile', 'openloops-remind', 'openloops-risk-reviewer', 'openloops-runbook', 'openloops-sweep']
 ```
 
 ### Module Attributes
@@ -6436,7 +7005,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command')*
 
 Every key on every record, in schema order.
 
@@ -6444,7 +7013,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None)
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -6453,7 +7022,10 @@ One thing the human could act on. Every record carries every field.
 `decision` is `{question, options, recommendation}` or `None`; `links` are
 `{label, url}` with the item itself last; `prompt` is a paste-ready request for
 a coding session (session tier). `source` says how the item was found and
-`created` when it was opened (`YYYY-MM-DD`).
+`created` when it was opened (`YYYY-MM-DD`). `command` is the issue’s shell
+command (its first shell code block outside “What I found”, at most
+`MAX_COMMAND_CHARS`), or `None`: the board’s “Runnable by command” filter
+and the run plans of ADR-018 key on it.
 
 `review` is `{verdict, disagreement_risk, reason, concerns}` or `None`:
 `verdict` one of `REVIEW_VERDICTS` (the gate’s route),
@@ -6598,7 +7170,8 @@ Records from several sources, one per item, later sources winning.
 Keyed by `id` (derived from the URL for a GitHub item, so the two sources agree);
 a record with no id and no URL is dropped. A later record replaces the
 earlier one whole, except that an empty `url` or `created` is filled from it:
-the classifier brief reads threads, the gatherer knows dates. A `review` is kept
+the classifier brief reads threads, the gatherer knows dates; a `command` is kept
+when the later record has no `command` key. A `review` is kept
 when the later record has no `review` key and the same `decision`; a later
 record with the key (even `null`) replaces it, and a changed decision drops it.
 
@@ -7245,18 +7818,18 @@ mislabels a large fraction of real sessions:
 
 # About this build
 
-This documentation was built on **2026-11-30 13:03 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e"><code>7e84dc2</code></a> on branch <code>main</code>, for **openloops 0.1.57** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 13:10 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/091b60c3937152b52e2b66e13157b52eb53f8f0c"><code>091b60c</code></a> on branch <code>main</code>, for **openloops 0.1.58** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.57) is behind the latest release on PyPI (0.1.58): `pip install openloops` gives newer code than these docs describe.
+- The documented version (0.1.58) is behind the latest release on PyPI (0.1.59): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e"><code>7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/091b60c3937152b52e2b66e13157b52eb53f8f0c"><code>091b60c3937152b52e2b66e13157b52eb53f8f0c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7267,9 +7840,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46424186893">46424186893</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46425419446">46425419446</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3906a4ee75d1d88fac02495bfbf89b1ba7e44f62</code> (in the history of the built commit) |
+| Event commit | <code>091b60c3937152b52e2b66e13157b52eb53f8f0c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7294,13 +7867,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.58/">0.1.58</a>, newer than the documented version (0.1.57).
+Latest release: <a href="https://pypi.org/project/openloops/0.1.59/">0.1.59</a>, newer than the documented version (0.1.58).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 7e84dc2b5664c0d0aac6405105cb26c91ab6aa6e
+git checkout 091b60c3937152b52e2b66e13157b52eb53f8f0c
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
@@ -7372,11 +7945,27 @@ gh skill install thorwhalen/openloops openloops-remind --agent claude-code
 
 Source: [`openloops/data/skills/openloops-remind`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-remind) (bundled with the pip package).
 
+### `openloops-runbook`
+
+Run the owner’s command-line manual tasks through an agent, safely, approved once: given manual-task issues (or ‘all command-runnable open loops’), re-check each is still needed, order them, have an independent reviewer rate each command’s risk, rewrite commands to lower it (rm to agent-trash, backup before overwrite, dry run first), write one run plan, get ONE approval for it, run it with `ol runbook-run` (no model in the loop), and close each issue only on its passing check. Use on ‘run my command tasks’, ‘do the terminal ones’, ‘make a run plan’, ‘run these manual tasks for me’, ‘clear the copy-paste tasks’, ‘go through my open loops that are just commands’, a phone-board ‘Make a run plan’ request, and for a session handed a run-plan brief. Not for one-off commands the owner pastes himself (ADR-015’s `ol do`), and not for decisions or browser tasks (openloops-needs-human, openloops-phone-board).
+
+```bash
+gh skill install thorwhalen/openloops openloops-runbook --agent claude-code
+```
+
+Source: [`openloops/data/skills/openloops-runbook`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-runbook) (bundled with the pip package).
+
 The bundled skills are also on disk after `pip install openloops`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
 ## Subagents
 
 Subagents are Markdown files with a frontmatter (`name`, `description`, `tools`) and a system prompt as the body. Copy one into your project’s `.claude/agents/` (or your agent host’s equivalent) to delegate the task it describes.
+
+### `openloops-risk-reviewer`
+
+An independent second opinion on the risk of shell commands in an openloops run plan, in a fresh context. Given only each step’s final command, working directory and check, plus facts a tool gathered (target host, git status of the checkout, –help or dry-run output), it returns per step what state changes, where, the exact undo, and a level (run / show / discuss / refuse). Invoked by the openloops-runbook skill after rewriting, never with the planner’s reasons. Read-only: it runs nothing.
+
+Source: [`openloops/data/agents/openloops-risk-reviewer.md`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/agents/openloops-risk-reviewer.md); tools: `Read`.
 
 ### `openloops-sweep`
 

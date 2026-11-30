@@ -9,4 +9,5 @@ openloops.predicate\_safety
    .. autosummary::
    
       write_effect
+      command_names
    

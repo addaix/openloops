@@ -1,0 +1,22 @@
+openloops.runbook
+=================
+
+.. automodule:: openloops.runbook
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      parse_ref
+      plan_hash
+      validate
+      counts
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Step
+      Plan
+   

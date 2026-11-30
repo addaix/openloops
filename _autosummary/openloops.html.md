@@ -1143,6 +1143,8 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`board_refresh`](openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
 | [`board_server`](openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
 | [`board_store`](openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`closer`](openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
+| [`command_risk`](openloops.command_risk.html.md#module-openloops.command_risk)         | Is a shell command risky to run? A deterministic reading of its text.                     |
 | [`dashboard`](openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
 | [`digest`](openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
 | [`egress`](openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
@@ -1156,6 +1158,8 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`publications`](openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
 | [`receiver_tick`](openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
+| [`runbook`](openloops.runbook.html.md#module-openloops.runbook)                   | Run plans: the owner's command-line manual tasks, planned by an agent, run without one.   |
+| [`runbook_run`](openloops.runbook_run.html.md#module-openloops.runbook_run)           | Run an approved run plan: exactly the approved commands, no model, close on the check.    |
 | [`session_page`](openloops.session_page.html.md#module-openloops.session_page)         | A session, rendered as one page a person can read: pure, script-free, private by rule.    |
 | [`skills`](openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them.   |
 | [`store`](openloops.store.html.md#module-openloops.store)                       | Where digests live, and where the change-detection cache lives — two different things.    |

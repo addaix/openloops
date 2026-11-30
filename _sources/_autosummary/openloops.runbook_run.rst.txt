@@ -1,0 +1,21 @@
+openloops.runbook\_run
+======================
+
+.. automodule:: openloops.runbook_run
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      runbooks_store
+      save_plan
+      load_plan
+      approve
+      approval_of
+      plans
+      run_step
+      run_task
+      run_plan
+      shell_runner
+   

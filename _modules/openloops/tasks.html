@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=393d09ac"></script>
+    <script src="../../_static/documentation_options.js?v=d127aa6e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.57" />
+  <meta name="docsearch:version" content="0.1.58" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -830,6 +830,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"other"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">)</span>
+<span class="c1">#: A task card shows the command; a longer one is cut (the issue holds the whole of it).</span>
+<span class="n">MAX_COMMAND_CHARS</span> <span class="o">=</span> <span class="mi">2000</span>
 <span class="c1">#: The preference step's vocabularies for :attr:`Task.review`.</span>
 <span class="n">REVIEW_VERDICTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"shown"</span><span class="p">,</span> <span class="s2">"logged"</span><span class="p">)</span>
 <span class="n">REVIEW_RISKS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"low"</span><span class="p">,</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"high"</span><span class="p">,</span> <span class="s2">"uncalibrated"</span><span class="p">)</span>
@@ -846,7 +848,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``decision`` is ``{question, options, recommendation}`` or ``None``; ``links`` are</span>
 <span class="sd">    ``{label, url}`` with the item itself last; ``prompt`` is a paste-ready request for</span>
 <span class="sd">    a coding session (session tier). ``source`` says how the item was found and</span>
-<span class="sd">    ``created`` when it was opened (``YYYY-MM-DD``).</span>
+<span class="sd">    ``created`` when it was opened (``YYYY-MM-DD``). ``command`` is the issue's shell</span>
+<span class="sd">    command (its first shell code block outside "What I found", at most</span>
+<span class="sd">    :data:`MAX_COMMAND_CHARS`), or ``None``: the board's "Runnable by command" filter</span>
+<span class="sd">    and the run plans of ADR-018 key on it.</span>
 
 <span class="sd">    ``review`` is ``{verdict, disagreement_risk, reason, concerns}`` or ``None``:</span>
 <span class="sd">    ``verdict`` one of :data:`REVIEW_VERDICTS` (the gate's route),</span>
@@ -881,6 +886,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">created</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">review</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="Task.from_mapping">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.Task.from_mapping">[docs]</a>
@@ -915,6 +921,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">task</span><span class="o">.</span><span class="n">links</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">links</span> <span class="ow">or</span> <span class="p">[])</span>
         <span class="n">task</span><span class="o">.</span><span class="n">unblocks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">unblocks</span> <span class="ow">or</span> <span class="p">[])</span>
         <span class="n">task</span><span class="o">.</span><span class="n">review</span> <span class="o">=</span> <span class="n">_clean_review</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">review</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">task</span></div>
 
 
@@ -1465,6 +1473,13 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_command</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span>
+
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">blocks</span> <span class="k">else</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="heuristic_classify">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.heuristic_classify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">heuristic_classify</span><span class="p">(</span>
@@ -1597,6 +1612,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"open"</span><span class="p">,</span>
             <span class="s2">"source"</span><span class="p">:</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"src"</span><span class="p">),</span>
             <span class="s2">"created"</span><span class="p">:</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">),</span>
+            <span class="s2">"command"</span><span class="p">:</span> <span class="n">_first_command</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span></div>
 
@@ -1641,7 +1657,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Keyed by ``id`` (derived from the URL for a GitHub item, so the two sources agree);</span>
 <span class="sd">    a record with no id and no URL is dropped. A later record replaces the</span>
 <span class="sd">    earlier one whole, except that an empty ``url`` or ``created`` is filled from it:</span>
-<span class="sd">    the classifier brief reads threads, the gatherer knows dates. A ``review`` is kept</span>
+<span class="sd">    the classifier brief reads threads, the gatherer knows dates; a ``command`` is kept</span>
+<span class="sd">    when the later record has no ``command`` key. A ``review`` is kept</span>
 <span class="sd">    when the later record has no ``review`` key and the same ``decision``; a later</span>
 <span class="sd">    record with the key (even ``null``) replaces it, and a changed decision drops it.</span>
 
@@ -1667,6 +1684,10 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"url"</span><span class="p">,</span> <span class="s2">"created"</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
                     <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+            <span class="c1"># The command comes from the issue body, which the gatherer read: a brief</span>
+            <span class="c1"># that says nothing about it (no key) keeps it.</span>
+            <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="s2">"command"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
+                <span class="n">task</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span>
             <span class="c1"># A review survives a reclassification only if the later record is silent</span>
             <span class="c1"># about it (no key at all; an explicit null clears) and the decision it</span>
             <span class="c1"># annotated is unchanged.</span>

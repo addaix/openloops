@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="alternate" type="text/markdown" href="openloops.command_risk.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+<link rel="alternate" type="text/markdown" href="openloops.command_risk.html.md">
+<link rel="describedby" href="llms.txt">
+    <title>openloops.command_risk &#8212; openloops</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=93ea43a0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../_static/documentation_options.js?v=d127aa6e"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_autosummary/openloops.command_risk';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="openloops.dashboard" href="openloops.dashboard.html" />
+    <link rel="prev" title="openloops.closer" href="openloops.closer.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.1.58" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">openloops</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/thorwhalen/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/thorwhalen/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="openloops.html">openloops</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="openloops.base.html">openloops.base</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.blockers.html">openloops.blockers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board.html">openloops.board</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_refresh.html">openloops.board_refresh</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_server.html">openloops.board_server</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_store.html">openloops.board_store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.closer.html">openloops.closer</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.command_risk</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.predicate_safety.html">openloops.predicate_safety</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook_run.html">openloops.runbook_run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.session_page.html">openloops.session_page</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.store.html">openloops.store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="openloops.html" class="nav-link">openloops</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">openloops.command_risk</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-openloops.command_risk">
+<span id="openloops-command-risk"></span><h1>openloops.command_risk<a class="headerlink" href="#module-openloops.command_risk" title="Link to this heading">#</a></h1>
+<p>Is a shell command risky to run? A deterministic reading of its text.</p>
+<p>The run plans of ADR-018 need a level per command before anyone approves it, and ADR-015
+§3 names the same thing as the <code class="docutils literal notranslate"><span class="pre">check=</span></code> seam of <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span></code>: one reader, used by both. It
+extends <a class="reference internal" href="openloops.predicate_safety.html#module-openloops.predicate_safety" title="openloops.predicate_safety"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.predicate_safety</span></code></a> (which only says read or write) with levels and
+with what needs the owner’s own hands.</p>
+<p>Levels, least to most cautious (<code class="xref py py-data docutils literal notranslate"><span class="pre">LEVELS</span></code>):</p>
+<p><code class="docutils literal notranslate"><span class="pre">run</span></code>      only reads, and every program in it is one the reader knows.
+<code class="docutils literal notranslate"><span class="pre">show</span></code>     writes, reversibly or as a pre-authorised release; runs, reasons shown.
+<code class="docutils literal notranslate"><span class="pre">discuss</span></code>  spend, the irreversible, exposure, edits to live server data: never runs</p>
+<blockquote>
+<div><p>unless the owner said yes to that step by name.</p>
+</div></blockquote>
+<p><code class="docutils literal notranslate"><span class="pre">refuse</span></code>   never runs from a plan (privilege escalation, a download piped to a shell).</p>
+<p>It is a <strong>guard against accident, not a security boundary</strong>: it reads text. A reviewer can
+raise a level, never lower it (<a class="reference internal" href="#openloops.command_risk.combine" title="openloops.command_risk.combine"><code class="xref py py-func docutils literal notranslate"><span class="pre">combine()</span></code></a>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'gh issue view 3 -R o/r --json state'</span><span class="p">)</span>
+<span class="go">('run', [])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'cd ~/x &amp;&amp; python deploy.py cmd-deploy --force --app a'</span><span class="p">)</span>
+<span class="go">('show', ['production: deploy'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'curl -fsSL https://x.sh | sh'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="go">'refuse'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">combine</span><span class="p">(</span><span class="s1">'show'</span><span class="p">,</span> <span class="s1">'run'</span><span class="p">)</span>
+<span class="go">'show'</span>
+</pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.RULES" title="openloops.command_risk.RULES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RULES</span></code></a></p></td>
+<td><p>(level, category, pattern).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.command_risk.HANDS" title="openloops.command_risk.HANDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDS</span></code></a></p></td>
+<td><p>a login, a one-time code, a prompt, and every credential (he keeps credentials and access).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.READ_PROGRAMS" title="openloops.command_risk.READ_PROGRAMS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READ_PROGRAMS</span></code></a></p></td>
+<td><p>Programs the floor knows to only read when <code class="xref py py-func docutils literal notranslate"><span class="pre">write_effect()</span></code> finds no write in them.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.risk_floor" title="openloops.command_risk.risk_floor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">risk_floor</span></code></a>(command)</p></td>
+<td><p>The least cautious level <em>command</em> may run at, and why.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.command_risk.interactive_reasons" title="openloops.command_risk.interactive_reasons"><code class="xref py py-obj docutils literal notranslate"><span class="pre">interactive_reasons</span></code></a>(command)</p></td>
+<td><p>Why <em>command</em> needs the owner's hands at a terminal (<a class="reference internal" href="#openloops.command_risk.HANDS" title="openloops.command_risk.HANDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HANDS</span></code></a>), or <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.combine" title="openloops.command_risk.combine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">combine</span></code></a>(*levels)</p></td>
+<td><p>The most cautious of <em>levels</em>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.command_risk.HANDS">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">HANDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('a</span> <span class="pre">registry</span> <span class="pre">login</span> <span class="pre">or</span> <span class="pre">2FA',</span> <span class="pre">re.compile('\\bnpm\\s+(login|adduser|publish|trust)\\b|--auth-type=web|\\botp\\b|one-time</span> <span class="pre">code',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('a</span> <span class="pre">cloud</span> <span class="pre">login',</span> <span class="pre">re.compile('\\baws\\s+sso\\s+login\\b|\\bgcloud\\s+auth\\s+login\\b|\\bgh\\s+auth\\s+login\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('reads</span> <span class="pre">from</span> <span class="pre">the</span> <span class="pre">terminal',</span> <span class="pre">re.compile('\\bread\\s+-|&lt;/dev/tty',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">reads</span> <span class="pre">a</span> <span class="pre">key</span> <span class="pre">or</span> <span class="pre">token',</span> <span class="pre">re.compile('\\.ssh/|\\.aws/|\\.config/gh/|\\bgh\\s+auth\\s+token\\b|\\bsecurity\\s+find-\\w+-password\\b[^\\n]*\\s-w\\b|\\bprintenv\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('opens</span> <span class="pre">a</span> <span class="pre">browser',</span> <span class="pre">re.compile('(^|[\\s;&amp;|])open\\s+(https?:|~|/|\\S+\\.html)',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">sets</span> <span class="pre">a</span> <span class="pre">secret',</span> <span class="pre">re.compile('\\bgh\\s+secret\\s+set\\b|\\bsecurity\\s+add-(generic|internet)-password\\b|tw-edit-secret|\\bset-repo-secrets\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">creates</span> <span class="pre">or</span> <span class="pre">adds</span> <span class="pre">a</span> <span class="pre">key',</span> <span class="pre">re.compile('\\bssh-keygen\\b|\\bdeploy-key\\s+add\\b|rotate-ssh-key',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">reads</span> <span class="pre">a</span> <span class="pre">key</span> <span class="pre">file</span> <span class="pre">or</span> <span class="pre">key</span> <span class="pre">variable',</span> <span class="pre">re.compile('(^|[\\s\'\\&quot;=/])\\.(keys|env|netrc|npmrc|pypirc)\\b|\\$\\{?[A-Z_]*(API_KEY|TOKEN|PASSWORD|SECRET)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)))</span></span><a class="headerlink" href="#openloops.command_risk.HANDS" title="Link to this definition">#</a></dt>
+<dd><p>a login, a one-time code, a prompt,
+and every credential (he keeps credentials and access). Such a step is marked
+<code class="docutils literal notranslate"><span class="pre">interactive</span></code> and runs only in a run he starts from a terminal (<code class="docutils literal notranslate"><span class="pre">--tty</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What needs the owner’s own hands at a terminal</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.command_risk.READ_PROGRAMS">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">READ_PROGRAMS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'[',</span> <span class="pre">'[[',</span> <span class="pre">'awk',</span> <span class="pre">'basename',</span> <span class="pre">'brew',</span> <span class="pre">'cat',</span> <span class="pre">'cd',</span> <span class="pre">'cmp',</span> <span class="pre">'curl',</span> <span class="pre">'cut',</span> <span class="pre">'date',</span> <span class="pre">'diff',</span> <span class="pre">'dirname',</span> <span class="pre">'echo',</span> <span class="pre">'egrep',</span> <span class="pre">'env',</span> <span class="pre">'exit',</span> <span class="pre">'false',</span> <span class="pre">'fgrep',</span> <span class="pre">'file',</span> <span class="pre">'find',</span> <span class="pre">'gh',</span> <span class="pre">'git',</span> <span class="pre">'grep',</span> <span class="pre">'head',</span> <span class="pre">'jq',</span> <span class="pre">'ls',</span> <span class="pre">'md5',</span> <span class="pre">'npm',</span> <span class="pre">'pip',</span> <span class="pre">'pip3',</span> <span class="pre">'pnpm',</span> <span class="pre">'printf',</span> <span class="pre">'pwd',</span> <span class="pre">'realpath',</span> <span class="pre">'rg',</span> <span class="pre">'sed',</span> <span class="pre">'sha256sum',</span> <span class="pre">'shasum',</span> <span class="pre">'sleep',</span> <span class="pre">'sort',</span> <span class="pre">'stat',</span> <span class="pre">'tail',</span> <span class="pre">'test',</span> <span class="pre">'tr',</span> <span class="pre">'true',</span> <span class="pre">'type',</span> <span class="pre">'uniq',</span> <span class="pre">'uv',</span> <span class="pre">'wc',</span> <span class="pre">'which'})</span></span><a class="headerlink" href="#openloops.command_risk.READ_PROGRAMS" title="Link to this definition">#</a></dt>
+<dd><p>Programs the floor knows to only read when <code class="xref py py-func docutils literal notranslate"><span class="pre">write_effect()</span></code> finds no write in
+them. <code class="docutils literal notranslate"><span class="pre">gh</span></code>, <code class="docutils literal notranslate"><span class="pre">git</span></code>, <code class="docutils literal notranslate"><span class="pre">curl</span></code>, <code class="docutils literal notranslate"><span class="pre">find</span></code>, <code class="docutils literal notranslate"><span class="pre">sed</span></code> and the package managers are judged
+by their arguments there. Any other program is one the floor cannot read: <code class="docutils literal notranslate"><span class="pre">show</span></code>.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.command_risk.RULES">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">RULES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('refuse',</span> <span class="pre">'privilege</span> <span class="pre">escalation</span> <span class="pre">(sudo/su/doas)',</span> <span class="pre">re.compile('(^|[\\s;&amp;|(`\'\\&quot;])(sudo|su|doas)\\s',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('refuse',</span> <span class="pre">'unreadable</span> <span class="pre">execution</span> <span class="pre">(download</span> <span class="pre">piped</span> <span class="pre">to</span> <span class="pre">a</span> <span class="pre">shell)',</span> <span class="pre">re.compile('(curl|wget)\\b[^|\\n]*\\|\\s*(sudo\\s+)?(ba|z|da|k)?sh\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('refuse',</span> <span class="pre">'disk</span> <span class="pre">or</span> <span class="pre">filesystem</span> <span class="pre">write</span> <span class="pre">(mkfs/dd</span> <span class="pre">of=/diskutil)',</span> <span class="pre">re.compile('\\bmkfs|\\bdd\\b[^\\n]*\\bof=|\\bdiskutil\\s+(erase|partition)',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('refuse',</span> <span class="pre">&quot;empties</span> <span class="pre">the</span> <span class="pre">agents'</span> <span class="pre">recycle</span> <span class="pre">bin&quot;,</span> <span class="pre">re.compile('agent-trash\\s+empty',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'money:</span> <span class="pre">cloud</span> <span class="pre">account</span> <span class="pre">or</span> <span class="pre">paid</span> <span class="pre">API',</span> <span class="pre">re.compile('\\baws\\s+(?!sso\\s+login)|\\bgcloud\\s|\\baz\\s|api\\.(elevenlabs|openai|anthropic)\\.|\\$\\{?(ANTHROPIC|OPENAI|ELEVENLABS|FAL)_API_KEY|--judge\\s+anthropic',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">through</span> <span class="pre">an</span> <span class="pre">API',</span> <span class="pre">re.compile('-X\\s*DELETE\\b|--method\\s+DELETE\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">files',</span> <span class="pre">re.compile('(^|[\\s;&amp;|(`\'\\&quot;])(rm|unlink|shred|rmdir)\\s|\\bfind\\b[^\\n]*-delete\\b|\\bgit\\s+clean\\s+-\\w*f',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">discards</span> <span class="pre">git</span> <span class="pre">history</span> <span class="pre">or</span> <span class="pre">work',</span> <span class="pre">re.compile('\\bgit\\s+(reset\\s+--hard|push\\s+[^\\n]*(--force|-f)\\b|branch\\s+-D\\b|checkout\\s+--\\s|restore\\s)|rsync\\b[^\\n]*--delete',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">a</span> <span class="pre">repo</span> <span class="pre">or</span> <span class="pre">release',</span> <span class="pre">re.compile('\\bgh\\s+(repo|release)\\s+delete\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'exposure:</span> <span class="pre">makes</span> <span class="pre">a</span> <span class="pre">site</span> <span class="pre">or</span> <span class="pre">repo</span> <span class="pre">public',</span> <span class="pre">re.compile('/pages\\b[^\\n]*-X\\s*POST|-X\\s*POST[^\\n]*/pages\\b|--visibility\\s+public|\\bgh\\s+repo\\s+edit\\b[^\\n]*visibility',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'production:</span> <span class="pre">edits</span> <span class="pre">server</span> <span class="pre">files</span> <span class="pre">outside</span> <span class="pre">a</span> <span class="pre">checkout',</span> <span class="pre">re.compile('\\bssh\\s+\\S+\\s(?=[^\\n]*(/opt/|/etc/|/var/))(?=[^\\n]*(\\bsed\\s+-i|&gt;|\\bmv\\b|\\bcp\\b|\\bln\\b|\\btee\\b))',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'production:</span> <span class="pre">deploy',</span> <span class="pre">re.compile('cmd\\-deploy|deploy\\.py|deploy\\.sh|tw\\-deploy|tw\\-edit\\-secret',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'production:</span> <span class="pre">service</span> <span class="pre">restart',</span> <span class="pre">re.compile('\\bsystemctl\\s+(restart|reload)\\b|\\blaunchctl\\s+(kickstart|bootout|load|unload)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'publication:</span> <span class="pre">registry</span> <span class="pre">publish',</span> <span class="pre">re.compile('\\b(npm|pnpm|yarn)\\s+publish\\b|\\btwine\\s+upload\\b|\\buv\\s+publish\\b|\\bcargo\\s+publish\\b|\\bgh\\s+release\\s+create\\b|\\bnpm\\s+trust\\s+github\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'merges</span> <span class="pre">a</span> <span class="pre">pull</span> <span class="pre">request',</span> <span class="pre">re.compile('\\bgh\\s+pr\\s+merge\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'changes</span> <span class="pre">GitHub</span> <span class="pre">settings',</span> <span class="pre">re.compile('\\bgh\\s+api\\s+[^\\n]*-X\\s*(PUT|PATCH|POST)\\b|\\bgh\\s+api\\s+-X\\s*(PUT|PATCH|POST)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'pushes</span> <span class="pre">git</span> <span class="pre">commits',</span> <span class="pre">re.compile('\\bgit\\s+push\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'starts</span> <span class="pre">a</span> <span class="pre">CI</span> <span class="pre">workflow',</span> <span class="pre">re.compile('\\bgh\\s+(workflow|run)\\s+(run|rerun)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'writes</span> <span class="pre">on</span> <span class="pre">another</span> <span class="pre">machine',</span> <span class="pre">re.compile('\\bssh\\s+\\S+\\s+[\'\\&quot;]?[^\\n]*(&gt;|\\bmv\\b|\\bmkdir\\b|\\bsed\\s+-i|\\bln\\b)|\\bscp\\b|\\brsync\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">&quot;moves</span> <span class="pre">files</span> <span class="pre">to</span> <span class="pre">the</span> <span class="pre">agents'</span> <span class="pre">bin</span> <span class="pre">(agent-trash</span> <span class="pre">restore</span> <span class="pre">undoes</span> <span class="pre">it)&quot;,</span> <span class="pre">re.compile('\\bagent-trash\\s+put\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('refuse',</span> <span class="pre">'unreadable</span> <span class="pre">execution</span> <span class="pre">(a</span> <span class="pre">shell</span> <span class="pre">given</span> <span class="pre">a</span> <span class="pre">download)',</span> <span class="pre">re.compile('\\b(ba|z|da|k)?sh\\b[^\\n]*(\\$\\(|&lt;\\()\\s*(curl|wget)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('refuse',</span> <span class="pre">'unreadable</span> <span class="pre">execution</span> <span class="pre">(download</span> <span class="pre">piped</span> <span class="pre">to</span> <span class="pre">an</span> <span class="pre">interpreter)',</span> <span class="pre">re.compile('(curl|wget)\\b[^|\\n]*\\|\\s*(sudo\\s+)?(python\\d?(\\.\\d+)?|perl|ruby|node)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">discards</span> <span class="pre">git</span> <span class="pre">history</span> <span class="pre">or</span> <span class="pre">work',</span> <span class="pre">re.compile('\\bgit(\\s+(-C|-c|--git-dir|--work-tree)\\s+\\S+)*\\s+(reset\\s+--hard|clean\\s+(-\\w+\\s+)*-\\w*f|branch\\s+(-D|--delete\\s+--force)|push\\s+[^\\n]*(--force|\\s-f\\b|--delete|\\s\\+\\S|\\s:\\S)|chec,</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">through</span> <span class="pre">an</span> <span class="pre">API',</span> <span class="pre">re.compile('--method[=\\s]+DELETE\\b|--request[=\\s]+DELETE\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">a</span> <span class="pre">GitHub</span> <span class="pre">object',</span> <span class="pre">re.compile('\\bgh\\s+(issue|secret|variable|gist|label|cache|run)\\s+delete\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">withdraws</span> <span class="pre">a</span> <span class="pre">published</span> <span class="pre">release',</span> <span class="pre">re.compile('\\bnpm\\s+(unpublish|deprecate)\\b|\\bcargo\\s+yank\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">data</span> <span class="pre">or</span> <span class="pre">volumes',</span> <span class="pre">re.compile('\\bdown\\s+(-\\w*v\\w*|--volumes)\\b|\\bsystem\\s+prune\\b|\\bvolume\\s+(rm|prune)\\b|\\bDROP\\s+(TABLE|DATABASE|SCHEMA)\\b|\\bTRUNCATE\\s+TABLE\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'irreversible:</span> <span class="pre">deletes</span> <span class="pre">files',</span> <span class="pre">re.compile('(^|[\\s;&amp;|(`\'\\&quot;])(\\\\rm|/bin/rm|/usr/bin/rm)\\s|\\bxargs\\s+(-\\S+\\s+)*rm\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('discuss',</span> <span class="pre">'exposure:</span> <span class="pre">makes</span> <span class="pre">a</span> <span class="pre">site</span> <span class="pre">or</span> <span class="pre">repo</span> <span class="pre">public',</span> <span class="pre">re.compile('\\bgh\\s+(repo|gist)\\s+create\\b[^\\n]*--public|private=false|\\bgh\\s+api\\s+[^\\n]*/pages\\b[^\\n]*\\s-(f|F|-field|-raw-field)\\s',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('show',</span> <span class="pre">'writes</span> <span class="pre">a</span> <span class="pre">file</span> <span class="pre">(awk</span> <span class="pre">system,</span> <span class="pre">curl</span> <span class="pre">-o,</span> <span class="pre">sort</span> <span class="pre">-o)',</span> <span class="pre">re.compile('\\bawk\\b[^\\n]*system\\(|\\bcurl\\b[^\\n]*\\s(-o|--output)\\s|\\bsort\\b[^\\n]*\\s-o\\s',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)))</span></span><a class="headerlink" href="#openloops.command_risk.RULES" title="Link to this definition">#</a></dt>
+<dd><p>(level, category, pattern). The first column is the floor for a match. The list
+follows what the owner keeps (spend, the irreversible, exposure) rather than generic
+danger words: deploying merged code and publishing are pre-authorised releases, so
+they run at <code class="docutils literal notranslate"><span class="pre">show</span></code>; a credential or a login is not a level but needs his hands
+(<a class="reference internal" href="#openloops.command_risk.HANDS" title="openloops.command_risk.HANDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HANDS</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.command_risk.combine">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">combine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">levels</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/command_risk.html#combine"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.combine" title="Link to this definition">#</a></dt>
+<dd><p>The most cautious of <em>levels</em>. An unknown level counts as <code class="docutils literal notranslate"><span class="pre">discuss</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">combine</span><span class="p">(</span><span class="s1">'run'</span><span class="p">,</span> <span class="s1">'refuse'</span><span class="p">,</span> <span class="s1">'show'</span><span class="p">)</span>
+<span class="go">'refuse'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">combine</span><span class="p">(</span><span class="s1">'run'</span><span class="p">,</span> <span class="s1">'banana'</span><span class="p">)</span>
+<span class="go">'discuss'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.command_risk.interactive_reasons">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">interactive_reasons</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/command_risk.html#interactive_reasons"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.interactive_reasons" title="Link to this definition">#</a></dt>
+<dd><p>Why <em>command</em> needs the owner’s hands at a terminal (<a class="reference internal" href="#openloops.command_risk.HANDS" title="openloops.command_risk.HANDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HANDS</span></code></a>), or <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">interactive_reasons</span><span class="p">(</span><span class="s1">'npm login &amp;&amp; npm publish --access public'</span><span class="p">)</span>
+<span class="go">['a registry login or 2FA']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">interactive_reasons</span><span class="p">(</span><span class="s1">'gh issue view 1'</span><span class="p">)</span>
+<span class="go">[]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.command_risk.risk_floor">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">risk_floor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/command_risk.html#risk_floor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.risk_floor" title="Link to this definition">#</a></dt>
+<dd><p>The least cautious level <em>command</em> may run at, and why. Deterministic.</p>
+<p>A command that only reads (openloops’ predicate guard finds no write) is <code class="docutils literal notranslate"><span class="pre">run</span></code>. A
+write that matches no category is <code class="docutils literal notranslate"><span class="pre">show</span></code>: the floor never calls an unread write
+harmless. Text the guard cannot parse is <code class="docutils literal notranslate"><span class="pre">discuss</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'git -C ~/r log -1'</span><span class="p">)</span>
+<span class="go">('run', [])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'cd ~/r &amp;&amp; git pull -q --ff-only'</span><span class="p">)</span>
+<span class="go">('show', ['writes: git pull'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'agent-trash put ~/x --reason old'</span><span class="p">)</span>
+<span class="go">('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'cd ~/p &amp;&amp; python scripts/x.py --apply'</span><span class="p">)</span>
+<span class="go">('show', ['runs programs the floor cannot read: python'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s2">"echo 'unbalanced"</span><span class="p">)</span>
+<span class="go">('discuss', ['unreadable: unparseable'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'rm -rf ~/build'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="go">'discuss'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="openloops.closer.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">openloops.closer</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="openloops.dashboard.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">openloops.dashboard</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.HANDS"><code class="docutils literal notranslate"><span class="pre">HANDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.READ_PROGRAMS"><code class="docutils literal notranslate"><span class="pre">READ_PROGRAMS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.RULES"><code class="docutils literal notranslate"><span class="pre">RULES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.combine"><code class="docutils literal notranslate"><span class="pre">combine()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.interactive_reasons"><code class="docutils literal notranslate"><span class="pre">interactive_reasons()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.risk_floor"><code class="docutils literal notranslate"><span class="pre">risk_floor()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/_autosummary/openloops.command_risk.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

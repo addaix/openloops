@@ -1,0 +1,23 @@
+openloops.closer
+================
+
+.. automodule:: openloops.closer
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      read_issue
+      refusal
+      report
+      trusted_owners
+      who
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Deliver
+      GhDeliver
+   

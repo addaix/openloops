@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=393d09ac"></script>
+    <script src="_static/documentation_options.js?v=d127aa6e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.57" />
+  <meta name="docsearch:version" content="0.1.58" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -421,12 +421,25 @@ machine-readable copies of this documentation.</p>
 </pre></div>
 </div>
 <p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-remind"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-remind</span></code></a> (bundled with the pip package).</p>
+</section>
+<section id="openloops-runbook">
+<h3><code class="docutils literal notranslate"><span class="pre">openloops-runbook</span></code><a class="headerlink" href="#openloops-runbook" title="Link to this heading">#</a></h3>
+<p>Run the owner’s command-line manual tasks through an agent, safely, approved once: given manual-task issues (or ‘all command-runnable open loops’), re-check each is still needed, order them, have an independent reviewer rate each command’s risk, rewrite commands to lower it (rm to agent-trash, backup before overwrite, dry run first), write one run plan, get ONE approval for it, run it with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-run</span></code> (no model in the loop), and close each issue only on its passing check. Use on ‘run my command tasks’, ‘do the terminal ones’, ‘make a run plan’, ‘run these manual tasks for me’, ‘clear the copy-paste tasks’, ‘go through my open loops that are just commands’, a phone-board ‘Make a run plan’ request, and for a session handed a run-plan brief. Not for one-off commands the owner pastes himself (ADR-015’s <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span></code>), and not for decisions or browser tasks (openloops-needs-human, openloops-phone-board).</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-runbook<span class="w"> </span>--agent<span class="w"> </span>claude-code
+</pre></div>
+</div>
+<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-runbook</span></code></a> (bundled with the pip package).</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">openloops</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
 <section id="subagents">
 <h2>Subagents<a class="headerlink" href="#subagents" title="Link to this heading">#</a></h2>
 <p>Subagents are Markdown files with a frontmatter (<code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code>, <code class="docutils literal notranslate"><span class="pre">tools</span></code>) and a system prompt as the body. Copy one into your project’s <code class="docutils literal notranslate"><span class="pre">.claude/agents/</span></code> (or your agent host’s equivalent) to delegate the task it describes.</p>
+<section id="openloops-risk-reviewer">
+<h3><code class="docutils literal notranslate"><span class="pre">openloops-risk-reviewer</span></code><a class="headerlink" href="#openloops-risk-reviewer" title="Link to this heading">#</a></h3>
+<p>An independent second opinion on the risk of shell commands in an openloops run plan, in a fresh context. Given only each step’s final command, working directory and check, plus facts a tool gathered (target host, git status of the checkout, –help or dry-run output), it returns per step what state changes, where, the exact undo, and a level (run / show / discuss / refuse). Invoked by the openloops-runbook skill after rewriting, never with the planner’s reasons. Read-only: it runs nothing.</p>
+<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/agents/openloops-risk-reviewer.md"><code class="docutils literal notranslate"><span class="pre">openloops/data/agents/openloops-risk-reviewer.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Read</span></code>.</p>
+</section>
 <section id="openloops-sweep">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-sweep</span></code><a class="headerlink" href="#openloops-sweep" title="Link to this heading">#</a></h3>
 <p>Runs the openloops sweep (<code class="docutils literal notranslate"><span class="pre">ol</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code>) in a fresh context and returns a short synthesis of what needs the user’s attention, what is now free to proceed, and what is in flight — never the raw command output. Invoke whenever the user asks what needs their attention, what their agents left open, what they owe, what is blocked or newly unblocked, or for a catch-up across their sessions. Read-only: it never closes, reopens, relabels or comments on anything.</p>
@@ -496,9 +509,11 @@ machine-readable copies of this documentation.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-phone-board"><code class="docutils literal notranslate"><span class="pre">openloops-phone-board</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-pile"><code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-remind"><code class="docutils literal notranslate"><span class="pre">openloops-remind</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops-runbook</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#subagents">Subagents</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-risk-reviewer"><code class="docutils literal notranslate"><span class="pre">openloops-risk-reviewer</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-sweep"><code class="docutils literal notranslate"><span class="pre">openloops-sweep</span></code></a></li>
 </ul>
 </li>

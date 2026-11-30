@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None)
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -128,7 +128,10 @@ One thing the human could act on. Every record carries every field.
 `decision` is `{question, options, recommendation}` or `None`; `links` are
 `{label, url}` with the item itself last; `prompt` is a paste-ready request for
 a coding session (session tier). `source` says how the item was found and
-`created` when it was opened (`YYYY-MM-DD`).
+`created` when it was opened (`YYYY-MM-DD`). `command` is the issue’s shell
+command (its first shell code block outside “What I found”, at most
+`MAX_COMMAND_CHARS`), or `None`: the board’s “Runnable by command” filter
+and the run plans of ADR-018 key on it.
 
 `review` is `{verdict, disagreement_risk, reason, concerns}` or `None`:
 `verdict` one of `REVIEW_VERDICTS` (the gate’s route),
@@ -273,7 +276,8 @@ Records from several sources, one per item, later sources winning.
 Keyed by `id` (derived from the URL for a GitHub item, so the two sources agree);
 a record with no id and no URL is dropped. A later record replaces the
 earlier one whole, except that an empty `url` or `created` is filled from it:
-the classifier brief reads threads, the gatherer knows dates. A `review` is kept
+the classifier brief reads threads, the gatherer knows dates; a `command` is kept
+when the later record has no `command` key. A `review` is kept
 when the later record has no `review` key and the same `decision`; a later
 record with the key (even `null`) replaces it, and a changed decision drops it.
 

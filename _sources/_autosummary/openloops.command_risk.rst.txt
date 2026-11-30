@@ -1,0 +1,22 @@
+openloops.command\_risk
+=======================
+
+.. automodule:: openloops.command_risk
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      RULES
+      HANDS
+      READ_PROGRAMS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      risk_floor
+      interactive_reasons
+      combine
+   

@@ -14,6 +14,8 @@
 - [openloops.board_refresh](_autosummary/openloops.board_refresh.html.md): Keep the phone board within a day of GitHub, without a session remembering to.
 - [openloops.board_server](_autosummary/openloops.board_server.html.md): An optional web app for a self-hosted phone board: the page, its files, its store API.
 - [openloops.board_store](_autosummary/openloops.board_store.html.md): The board store’s rules, for a self-hosted phone board: who may write what, and how.
+- [openloops.closer](_autosummary/openloops.closer.html.md): The one module that writes to GitHub: a manual task closes on its passing check.
+- [openloops.command_risk](_autosummary/openloops.command_risk.html.md): Is a shell command risky to run? A deterministic reading of its text.
 - [openloops.dashboard](_autosummary/openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](_autosummary/openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
@@ -27,6 +29,8 @@
 - [openloops.publications](_autosummary/openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
 - [openloops.receiver_tick](_autosummary/openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](_autosummary/openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
+- [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
+- [openloops.runbook_run](_autosummary/openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
 - [openloops.session_page](_autosummary/openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](_autosummary/openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
@@ -34,7 +38,7 @@
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 13:03 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 13:10 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

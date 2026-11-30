@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=393d09ac"></script>
+    <script src="../../_static/documentation_options.js?v=d127aa6e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.57" />
+  <meta name="docsearch:version" content="0.1.58" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -895,6 +895,8 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Seconds allowed for one predicate. A predicate is a `gh` call or a `curl`; anything</span>
 <span class="c1">#: slower than this is a hung network, and a hung network is ``unknown``, not an answer.</span>
 <span class="n">DFLT_PREDICATE_TIMEOUT</span> <span class="o">=</span> <span class="mf">20.0</span>
+<span class="c1">#: A check run by the closer or a run plan (ADR-015, ADR-018), not by a listing.</span>
+<span class="n">DFLT_CHECK_TIMEOUT</span> <span class="o">=</span> <span class="mf">120.0</span>
 <span class="c1">#: How much of a predicate's own output is kept as evidence. Enough to see what it saw.</span>
 <span class="n">DFLT_EVIDENCE_CHARS</span> <span class="o">=</span> <span class="mi">400</span>
 <span class="c1">#: Environment override for the owners to search, comma- or space-separated.</span>
@@ -1462,6 +1464,12 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">default_run_check</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PredicateOutcome</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one default for running a task's check outside ``ol owed``: :func:`shell_predicate`</span>
+<span class="sd">    with :data:`DFLT_CHECK_TIMEOUT` (a deploy check may read a remote; it gets longer)."""</span>
+    <span class="k">return</span> <span class="n">shell_predicate</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_CHECK_TIMEOUT</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_read_text</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whatever a predicate wrote, decoded leniently. Unreadable reads as nothing."""</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1853,6 +1861,46 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rows</span><span class="o">=</span><span class="p">[</span><span class="n">row</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)],</span>
     <span class="p">)</span></div>
 
+
+
+<span class="c1"># --------------------------------------------------------------------------------</span>
+<span class="c1"># The command an issue asks for (ADR-018).</span>
+
+<span class="n">_FENCE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^(?P&lt;indent&gt;[ \t]*)(?P&lt;fence&gt;`{3,}|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)[^\n]*\n(?P&lt;code&gt;.*?)^(?P=indent)(?P=fence)[ \t]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_SHELL_LANGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"shell-session"</span><span class="p">})</span>
+<span class="n">_DETAILS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;details&gt;.*?&lt;/details&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The shell code blocks of an issue body, outside any ``&lt;details&gt;`` section.</span>
+
+<span class="sd">    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...). What is</span>
+<span class="sd">    folded under "What I found" is evidence, not the ask.</span>
+
+<span class="sd">    &gt;&gt;&gt; body = "**Ask:** run it\\n\\n```bash\\necho hi\\n```\\n&lt;details&gt;\\n```bash\\nrm x\\n```\\n&lt;/details&gt;"</span>
+<span class="sd">    &gt;&gt;&gt; command_blocks(body)</span>
+<span class="sd">    ['echo hi']</span>
+<span class="sd">    """</span>
+    <span class="n">visible</span> <span class="o">=</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">visible</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"lang"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_SHELL_LANGS</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">is_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether an issue body asks for something a shell command does.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_runnable("```bash\\ngh secret set X\\n```")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; is_runnable("Click Save in the console.")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
 </pre></div>
 
                 </article>

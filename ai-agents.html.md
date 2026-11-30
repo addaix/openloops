@@ -60,11 +60,27 @@ gh skill install thorwhalen/openloops openloops-remind --agent claude-code
 
 Source: [`openloops/data/skills/openloops-remind`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-remind) (bundled with the pip package).
 
+### `openloops-runbook`
+
+Run the owner’s command-line manual tasks through an agent, safely, approved once: given manual-task issues (or ‘all command-runnable open loops’), re-check each is still needed, order them, have an independent reviewer rate each command’s risk, rewrite commands to lower it (rm to agent-trash, backup before overwrite, dry run first), write one run plan, get ONE approval for it, run it with `ol runbook-run` (no model in the loop), and close each issue only on its passing check. Use on ‘run my command tasks’, ‘do the terminal ones’, ‘make a run plan’, ‘run these manual tasks for me’, ‘clear the copy-paste tasks’, ‘go through my open loops that are just commands’, a phone-board ‘Make a run plan’ request, and for a session handed a run-plan brief. Not for one-off commands the owner pastes himself (ADR-015’s `ol do`), and not for decisions or browser tasks (openloops-needs-human, openloops-phone-board).
+
+```bash
+gh skill install thorwhalen/openloops openloops-runbook --agent claude-code
+```
+
+Source: [`openloops/data/skills/openloops-runbook`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-runbook) (bundled with the pip package).
+
 The bundled skills are also on disk after `pip install openloops`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
 ## Subagents
 
 Subagents are Markdown files with a frontmatter (`name`, `description`, `tools`) and a system prompt as the body. Copy one into your project’s `.claude/agents/` (or your agent host’s equivalent) to delegate the task it describes.
+
+### `openloops-risk-reviewer`
+
+An independent second opinion on the risk of shell commands in an openloops run plan, in a fresh context. Given only each step’s final command, working directory and check, plus facts a tool gathered (target host, git status of the checkout, –help or dry-run output), it returns per step what state changes, where, the exact undo, and a level (run / show / discuss / refuse). Invoked by the openloops-runbook skill after rewriting, never with the planner’s reasons. Read-only: it runs nothing.
+
+Source: [`openloops/data/agents/openloops-risk-reviewer.md`](https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/agents/openloops-risk-reviewer.md); tools: `Read`.
 
 ### `openloops-sweep`
 

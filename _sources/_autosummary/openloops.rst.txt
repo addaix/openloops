@@ -73,6 +73,8 @@
    board_refresh
    board_server
    board_store
+   closer
+   command_risk
    dashboard
    digest
    egress
@@ -86,6 +88,8 @@
    publications
    receiver_tick
    remind
+   runbook
+   runbook_run
    session_page
    skills
    store
