@@ -243,6 +243,8 @@ def shell_runner(
     closed, so a step that waits for input fails instead of hanging. ``None`` is a step
     that could not run or ran out of time.
     """
+    if not os.path.exists("/bin/bash"):
+        return None, "run plans run their commands with /bin/bash (macOS or Linux)"
     workdir = os.path.expanduser(cwd) if cwd else None
     if workdir and not os.path.isdir(workdir):
         return None, f"working directory does not exist: {cwd}"

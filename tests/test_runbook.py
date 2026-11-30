@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -426,6 +427,9 @@ def test_a_pilot_holds_the_other_steps(tmp_path):
     assert [r["result"] for r in report["steps"]] == ["ok", "held"]
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="run plans run commands with bash (POSIX only)"
+)
 def test_the_real_shell_runner_logs_privately(tmp_path):
     from openloops.runbook_run import shell_runner
 
