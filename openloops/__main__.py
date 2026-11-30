@@ -1184,6 +1184,24 @@ def uninstall_pile_nudge_job():
     return f"removed {result.get('plist', _job.PILE_NUDGE_LABEL)}"
 
 
+def page(session: str, *, focus: str = None, out: str = None):
+    """Render one session as a single readable page (ADR-016); nothing is ever uploaded.
+
+    `session` is a session id or a unique prefix. `--focus` is the id of a turn's prompt
+    record: its block has the anchor `t-<id>` and is highlighted. `--out FILE` writes the
+    page there; without it the page goes to standard output. A page is the words of a
+    session: keep it where only you can read it, and never commit it or attach it to an
+    issue.
+    """
+    result = tools.page(session, focus=focus, out=out)
+    if out:
+        return (
+            f"wrote {result['path']} ({result['bytes']} bytes). "
+            "Private: the words of a session; keep it where only you can read it."
+        )
+    return result["html"]
+
+
 #: Every verb the CLI exposes, in the order `ol --help` lists them.
 _commands = [
     brief,
@@ -1207,6 +1225,7 @@ _commands = [
     engage,
     capture,
     cancel,
+    page,
     pile,
     pile_show,
     pile_propose,

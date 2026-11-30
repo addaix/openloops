@@ -80,6 +80,7 @@ __all__ = [
     "engage",
     "capture",
     "cancel",
+    "page",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -345,6 +346,60 @@ def owed(
         issues_source=issues_source,
         run_predicate=run_predicate,
     )
+
+
+def page(
+    session: str,
+    *,
+    focus: str | None = None,
+    out: str | None = None,
+    transcript_source: Any = None,
+    max_bytes: int | None = None,
+) -> dict[str, Any]:
+    """One session rendered as a single page (ADR-016): read here, written only to ``out``.
+
+    ``session`` is a session id or a unique prefix of one; ``focus`` the id of a turn's
+    prompt record (the page's anchor is ``t-<id>``, see
+    :func:`openloops.session_page.turn_anchor`). With ``out`` the page is written there
+    and the result holds no html; without it the result carries ``html``. The package
+    never publishes a page: it is the words of a session, to be kept where only their
+    owner can read it.
+
+    >>> page('nope', transcript_source={})
+    Traceback (most recent call last):
+    ...
+    KeyError: "no transcript for session 'nope'"
+    """
+    from openloops.exchanges import load_records
+    from openloops.session_page import DFLT_MAX_BYTES, session_page
+
+    source = ClaudeCodeTranscripts() if transcript_source is None else transcript_source
+    keys = [k for k in source if k == session] or [
+        k for k in source if k.startswith(session)
+    ]
+    if not session or not keys:
+        raise KeyError(f"no transcript for session {session!r}")
+    if len(keys) > 1:
+        raise KeyError(f"{session!r} matches {len(keys)} sessions; give more of the id")
+    key = keys[0]
+    html = session_page(
+        load_records(source.path_of(key)),
+        focus=focus,
+        key=key,
+        max_bytes=DFLT_MAX_BYTES if max_bytes is None else max_bytes,
+    )
+    result: dict[str, Any] = {
+        "session": key,
+        "focus": focus or "",
+        "bytes": len(html.encode("utf-8")),
+    }
+    if out:
+        path = Path(out).expanduser()
+        path.write_text(html, encoding="utf-8")
+        result["path"] = str(path)
+    else:
+        result["html"] = html
+    return result
 
 
 def blocked(
