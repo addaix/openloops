@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=d127aa6e"></script>
+    <script src="../../_static/documentation_options.js?v=755f2e77"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.58" />
+  <meta name="docsearch:version" content="0.1.59" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1256,11 +1256,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"done-earlier"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s2">"succeeded in an earlier run"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">selected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">selected</span><span class="p">:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"held"</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">blocked</span> <span class="o">:=</span> <span class="p">[</span>
-            <span class="n">d</span>
-            <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span>
-            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"already-done"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">)</span>
-        <span class="p">]:</span>
+        <span class="c1"># Order guards commands; a check-only pass runs none, so a step whose work is</span>
+        <span class="c1"># already done closes even when the step before it is held or not yet done.</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">only_checks</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">blocked</span> <span class="o">:=</span> <span class="p">[</span>
+                <span class="n">d</span>
+                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span>
+                <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"already-done"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">)</span>
+            <span class="p">]</span>
+        <span class="p">):</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"skipped"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"waits on </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">blocked</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">only_checks</span><span class="p">:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"would-run"</span><span class="p">)</span>
