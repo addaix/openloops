@@ -513,11 +513,15 @@ def run_plan(
             row.update(result="done-earlier", why="succeeded in an earlier run")
         elif selected is not None and step.id not in selected:
             row.update(result="held")
-        elif blocked := [
-            d
-            for d in step.after
-            if outcome.get(d) not in ("ok", "already-done", "done-earlier")
-        ]:
+        # Order guards commands; a check-only pass runs none, so a step whose work is
+        # already done closes even when the step before it is held or not yet done.
+        elif not only_checks and (
+            blocked := [
+                d
+                for d in step.after
+                if outcome.get(d) not in ("ok", "already-done", "done-earlier")
+            ]
+        ):
             row.update(result="skipped", why=f"waits on {', '.join(blocked)}")
         elif dry_run and not only_checks:
             row.update(result="would-run")

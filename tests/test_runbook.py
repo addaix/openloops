@@ -412,6 +412,31 @@ def test_checks_only_needs_no_approval_and_runs_no_command(tmp_path):
     assert calls == [("o/r#1", "check-only", None)]
 
 
+def test_checks_only_closes_a_done_step_whatever_comes_before_it(tmp_path):
+    # A deploy done by hand closes even while the step it was ordered after is held.
+    plan = Plan(
+        "p1",
+        "d",
+        steps=[
+            Step("s1", "o/r#1", "echo a", check="c1"),
+            Step("s2", "o/r#2", "echo b", check="c2", after=["s1"]),
+        ],
+    )
+    calls, close = _closes()
+    report = run_plan(
+        plan,
+        store=_store(tmp_path),
+        runner=FakeRunner(),
+        run_check=_checks({"c2"}),
+        close=close,
+        only_checks=True,
+        only=["s2"],
+        now=NOW,
+    )
+    assert [r["result"] for r in report["steps"]] == ["held", "already-done"]
+    assert calls == [("o/r#2", "check-only", None)]
+
+
 def test_a_pilot_holds_the_other_steps(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
