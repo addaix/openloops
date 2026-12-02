@@ -472,7 +472,11 @@ _USAGE = (
 
 
 def _value(args: list[str], name: str, default: str) -> str:
-    return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+    return (
+        args[args.index(name) + 1]
+        if name in args and args.index(name) + 1 < len(args)
+        else default
+    )
 
 
 def session_command(args: list[str]) -> list[str]:
