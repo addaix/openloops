@@ -424,9 +424,36 @@ def install_skills(
     )
 
 
-def install_job(*, interval: int = _job.DFLT_INTERVAL, dry_run: bool = False):
-    """Install the periodic sync job (macOS launchd). Re-run to change the interval."""
-    result = _job.install(interval=interval, dry_run=dry_run)
+def _whenthen_text(result: dict) -> str | None:
+    """The report for a job that whenthen schedules (its echo line), or ``None`` for launchd."""
+    if result.get("scheduler") != "whenthen":
+        return None
+    prefix = "(dry run, nothing installed) " if result.get("dry_run") else "scheduled by whenthen: "
+    text = prefix + str(result["echo"])
+    if result.get("first_run"):
+        text += f"\n  first run: {result['first_run']}"
+    return text
+
+
+def install_job(
+    *,
+    interval: int = _job.DFLT_INTERVAL,
+    dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-job",
+    quote: str = "",
+):
+    """Install the periodic sync job: a whenthen job when whenthen is installed (the launchd
+    agent is then removed), else a macOS launchd agent. Re-run to change the interval.
+
+    `--use-whenthen false` keeps launchd. `--asked-by` and `--quote` are recorded with a
+    whenthen job: who asked, and the request in the words it was made.
+    """
+    result = _job.install(
+        interval=interval, dry_run=dry_run, use_whenthen=use_whenthen, source=asked_by, quote=quote
+    )
+    if (text := _whenthen_text(result)) is not None:
+        return text
     if dry_run:
         return result["xml"]
     return f"installed {_job.DFLT_LABEL} every {result['interval']}s\n  plist: {result['plist']}\n  log:   {result['log']}"
@@ -444,6 +471,7 @@ def job_status():
     info = _job.job_status()
     return "\n".join(
         [
+            *_whenthen_status_lines(info),
             f"label      {info['label']}",
             f"platform   {'supported' if info['platform_supported'] else 'NOT macOS — see `ol install-job` for the cron form'}",
             f"plist      {info['plist']} ({'present' if info['installed'] else 'ABSENT'})",
@@ -453,6 +481,17 @@ def job_status():
             *_pinned_warning(info),
         ]
     )
+
+
+def _whenthen_status_lines(info: dict) -> list[str]:
+    """One line saying the job is scheduled by whenthen, with its state, next and last run."""
+    job = info.get("whenthen")
+    if not job:
+        return []
+    return [
+        f"scheduler  whenthen: job {job['job']}, {job['state']}, {job['when']}; "
+        f"next {job['next']}; last {job['last']}"
+    ]
 
 
 def _pinned_warning(info: dict) -> list[str]:
@@ -474,8 +513,12 @@ def install_receiver_job(
     max_budget_usd: float = 1.0,
     allowed_tools: str = _job.RECEIVER_TOOLS,
     dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-receiver-job",
+    quote: str = "",
 ):
-    """Install the phone-board receiver job (macOS launchd; ADR-011).
+    """Install the phone-board receiver job (ADR-011): a whenthen job when whenthen is
+    installed (the launchd agent is then removed), else a macOS launchd agent.
 
     Every `interval` seconds it asks the board store, without a model, whether anything
     is pending (and writes the board's heartbeat), and only then starts `claude -p`
@@ -492,7 +535,12 @@ def install_receiver_job(
         max_budget_usd=max_budget_usd,
         allowed_tools=allowed_tools,
         dry_run=dry_run,
+        use_whenthen=use_whenthen,
+        source=asked_by,
+        quote=quote,
     )
+    if (text := _whenthen_text(result)) is not None:
+        return text
     if dry_run:
         return result["xml"]
     missing = result.get("missing_commands")
@@ -521,8 +569,12 @@ def install_refresh_job(
     run_extras: str = None,
     publish_to: str = None,
     dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-refresh-job",
+    quote: str = "",
 ):
-    """Install the phone-board rebuild job (macOS launchd): `ol board-refresh` on a timer.
+    """Install the phone-board rebuild job: `ol board-refresh` on a timer, as a whenthen job when
+    whenthen is installed (the launchd agent is then removed), else a macOS launchd agent.
 
     Every `interval` seconds (default six hours) it runs `ol board-refresh WORK_DIR`, so
     the board stays within a day of GitHub without a session remembering to. The flags
@@ -553,7 +605,12 @@ def install_refresh_job(
             publish_to=publish_to,
         )
         pin_env_scope(work_dir, resolve_owners=default_owners)
-    result = _job.install_refresh(work_dir, interval=interval, dry_run=dry_run)
+    result = _job.install_refresh(
+        work_dir, interval=interval, dry_run=dry_run,
+        use_whenthen=use_whenthen, source=asked_by, quote=quote,
+    )
+    if (text := _whenthen_text(result)) is not None:
+        return text
     if dry_run:
         return result["xml"]
     return (
@@ -588,6 +645,7 @@ def receiver_job_status():
     info = _job.job_status(label=_job.RECEIVER_LABEL)
     return "\n".join(
         [
+            *_whenthen_status_lines(info),
             f"label      {info['label']}",
             f"platform   {'supported' if info['platform_supported'] else 'NOT macOS'}",
             f"plist      {info['plist']} ({'present' if info['installed'] else 'ABSENT'})",
@@ -1031,9 +1089,21 @@ def remind_tick():
     return line
 
 
-def install_remind_job(*, interval: int = _job.REMIND_INTERVAL, dry_run: bool = False):
-    """Install the reminder tick (macOS launchd): `ol remind-tick` every hour."""
-    result = _job.install_remind(interval=interval, dry_run=dry_run)
+def install_remind_job(
+    *,
+    interval: int = _job.REMIND_INTERVAL,
+    dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-remind-job",
+    quote: str = "",
+):
+    """Install the reminder tick: `ol remind-tick` every hour, as a whenthen job when whenthen
+    is installed (the launchd agent is then removed), else a macOS launchd agent."""
+    result = _job.install_remind(
+        interval=interval, dry_run=dry_run, use_whenthen=use_whenthen, source=asked_by, quote=quote
+    )
+    if (text := _whenthen_text(result)) is not None:
+        return text
     if dry_run:
         return result["xml"]
     return (
@@ -1169,11 +1239,18 @@ def install_pile_nudge_job(
     interval: int = _job.PILE_NUDGE_INTERVAL,
     stale_days: float = 3.0,
     dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-pile-nudge-job",
+    quote: str = "",
 ):
-    """Install the pile nudge (macOS launchd): `ol pile-nudge` every six hours."""
+    """Install the pile nudge: `ol pile-nudge` every six hours, as a whenthen job when whenthen
+    is installed (the launchd agent is then removed), else a macOS launchd agent."""
     result = _job.install_pile_nudge(
-        interval=interval, stale_days=stale_days, dry_run=dry_run
+        interval=interval, stale_days=stale_days, dry_run=dry_run,
+        use_whenthen=use_whenthen, source=asked_by, quote=quote,
     )
+    if (text := _whenthen_text(result)) is not None:
+        return text
     if dry_run:
         return result["xml"]
     return (

@@ -1,0 +1,10 @@
+{
+  "key": "openloops-remind-tick",
+  "command": "{python} -m openloops remind-tick",
+  "phrases": [
+    "tick the reminders",
+    "arm and record the reminders"
+  ],
+  "description": "Arm reminders that entered their horizon and record the ones that fired (idempotent, no model). Exit 0: done; 1: something failed.",
+  "contributed_by": "openloops"
+}

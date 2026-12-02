@@ -1,0 +1,10 @@
+{
+  "key": "openloops-pile-nudge",
+  "command": "{python} -m openloops pile-nudge --stale-days {stale_days}",
+  "phrases": [
+    "nudge about the pile",
+    "remind me about the capture pile"
+  ],
+  "description": "Make a reminder for pile items older than `stale_days` days (idempotent). Exit 0: done.",
+  "contributed_by": "openloops"
+}

@@ -73,4 +73,4 @@ ol engage --context @phone --minutes 20 --energy low # what to do now, best firs
 
 - `delivery-failed` in the echo or in `ol loops`: the loop is saved and the hourly tick retries. Say that the push is **not** scheduled yet.
 - `pip install 'openloops[remind]'` in an error means correspond is missing from this interpreter.
-- Reminders more than three days ahead are armed by the hourly tick: check it is installed with `launchctl list | grep openloops.remind-tick`, else run `ol install-remind-job`.
+- Reminders more than three days ahead are armed by the hourly tick: check it is scheduled with `ol job-status` (it names a whenthen job `openloops-remind-tick`, or the launchd agent `openloops.remind-tick`), else run `ol install-remind-job`. Never load the launchd agent by hand when a whenthen job exists: two schedulers would run the tick.

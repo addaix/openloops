@@ -460,12 +460,40 @@ def _same_work_too_soon(
 
 _USAGE = (
     "usage: python -m openloops.receiver_tick [--check-only] [--env-file FILE] "
-    "[--board-json FILE] [-- COMMAND ...]\n"
+    "[--board-json FILE] [-- COMMAND ... | --session --claude PATH [--model M] "
+    "[--max-budget-usd N] [--allowed-tools T]]\n"
     "Asks the board store, with no model, whether the receiver has work, and writes "
     "the board's heartbeat. If there is work, or the check failed for a reason a "
     "session might get past (with an exponential back-off), replaces itself with "
-    "COMMAND. A configuration error starts nothing."
+    "COMMAND. A configuration error starts nothing. With --session the command is "
+    "the packaged one: `claude -p` with the receiver procedure, so a scheduler needs "
+    "no long prompt on its command line."
 )
+
+
+def _value(args: list[str], name: str, default: str) -> str:
+    return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+
+
+def session_command(args: list[str]) -> list[str]:
+    """The packaged receiver session: ``claude -p <procedure>`` with the job's limits.
+
+    ``--claude`` (default ``claude``), ``--model``, ``--max-budget-usd`` and
+    ``--allowed-tools`` as in :func:`openloops.job.receiver_job_spec`.
+    """
+    from openloops import job
+
+    return [
+        _value(args, "--claude", "claude"),
+        "-p",
+        job._receiver_prompt(),
+        "--model",
+        _value(args, "--model", "sonnet"),
+        "--allowedTools",
+        _value(args, "--allowed-tools", job.RECEIVER_TOOLS),
+        "--max-budget-usd",
+        _value(args, "--max-budget-usd", "1.0"),
+    ]
 
 
 def _option(args: list[str], name: str, default: Path) -> Path | None:
@@ -485,6 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     if "--help" in args or "-h" in args:
         print(_USAGE)
         return 0
+    if "--session" in args and not command:
+        command = session_command(args)
     check_only = "--check-only" in args or not command
     env_file = _option(args, "--env-file", DFLT_ENV_FILE)
     board_json = _option(args, "--board-json", DFLT_BOARD_JSON)

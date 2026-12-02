@@ -1,0 +1,10 @@
+{
+  "key": "openloops-sync",
+  "command": "{python} -m openloops sync",
+  "phrases": [
+    "sync the openloops digests",
+    "update the open-loops digests"
+  ],
+  "description": "Write the session digests the open-loops overview reads. Exit 0: done; 1: a retry may help.",
+  "contributed_by": "openloops"
+}
