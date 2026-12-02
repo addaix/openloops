@@ -576,9 +576,15 @@ def install_receiver(
     if _use_whenthen(use_whenthen):
         args = list(spec["program_args"])  # type: ignore[call-overload]
         at = args.index("--") + 1
-        options = {a: args[i + 1] for i, a in enumerate(args) if a in ("--model", "--allowedTools", "--max-budget-usd")}
+        options = {
+            a: args[i + 1]
+            for i, a in enumerate(args)
+            if a in ("--model", "--allowedTools", "--max-budget-usd")
+        }
         if not dry_run:
-            _check_receiver_inputs(Path(str(spec["work_dir"])), Path(str(spec["env_file"])))
+            _check_receiver_inputs(
+                Path(str(spec["work_dir"])), Path(str(spec["env_file"]))
+            )
         return _install_whenthen(
             spec,
             intent="openloops-board-receiver",
@@ -841,7 +847,9 @@ def job_status(
         "scheduled_by": "whenthen" if scheduled is not None else None,
         "whenthen": scheduled,
         "pinned_missing": (
-            _wt.argv_exists(scheduled["argv"]) if scheduled else pinned_missing(plist_path)  # type: ignore[arg-type]
+            _wt.argv_exists(scheduled["argv"])
+            if scheduled
+            else pinned_missing(plist_path)  # type: ignore[arg-type]
         ),
         "loaded": True if scheduled is not None else loaded,
         "log": str(log),
