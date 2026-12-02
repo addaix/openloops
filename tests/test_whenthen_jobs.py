@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import stat
+import sys
 
 import pytest
 
@@ -94,7 +95,8 @@ def test_a_secret_goes_in_a_private_file_not_on_the_command_line(fake, monkeypat
     env_file = tmp_path / "job.env"
     assert _flag(add, "--env-file") == str(env_file)
     assert env_file.read_text() == "NTFY_TOPIC=a-secret-topic\n"
-    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    if sys.platform != "win32":  # Windows has no owner-only mode bits
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
 
 
 def test_a_failed_add_puts_the_agent_back(fake):
@@ -109,6 +111,7 @@ def test_a_dry_run_changes_nothing(fake):
     assert result["dry_run"] == "true" and not fake.adds() and not fake.removed
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the receiver's env file must be mode 600")
 def test_the_receiver_runs_in_its_folder_with_its_limits(fake, tmp_path):
     work = tmp_path / "work"
     (work / "board").mkdir(parents=True)
