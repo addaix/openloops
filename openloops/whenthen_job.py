@@ -149,7 +149,9 @@ def register(
         result["echo"] = added["echo"]
     if run_once:
         _, ran = whenthen("run", name)
-        result["first_run"] = str(ran.get("status")) if isinstance(ran, dict) else str(ran)
+        result["first_run"] = (
+            str(ran.get("status")) if isinstance(ran, dict) else str(ran)
+        )
     return result
 
 

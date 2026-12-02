@@ -428,7 +428,11 @@ def _whenthen_text(result: dict) -> str | None:
     """The report for a job that whenthen schedules (its echo line), or ``None`` for launchd."""
     if result.get("scheduler") != "whenthen":
         return None
-    prefix = "(dry run, nothing installed) " if result.get("dry_run") else "scheduled by whenthen: "
+    prefix = (
+        "(dry run, nothing installed) "
+        if result.get("dry_run")
+        else "scheduled by whenthen: "
+    )
     text = prefix + str(result["echo"])
     if result.get("first_run"):
         text += f"\n  first run: {result['first_run']}"
@@ -450,7 +454,11 @@ def install_job(
     whenthen job: who asked, and the request in the words it was made.
     """
     result = _job.install(
-        interval=interval, dry_run=dry_run, use_whenthen=use_whenthen, source=asked_by, quote=quote
+        interval=interval,
+        dry_run=dry_run,
+        use_whenthen=use_whenthen,
+        source=asked_by,
+        quote=quote,
     )
     if (text := _whenthen_text(result)) is not None:
         return text
@@ -606,8 +614,12 @@ def install_refresh_job(
         )
         pin_env_scope(work_dir, resolve_owners=default_owners)
     result = _job.install_refresh(
-        work_dir, interval=interval, dry_run=dry_run,
-        use_whenthen=use_whenthen, source=asked_by, quote=quote,
+        work_dir,
+        interval=interval,
+        dry_run=dry_run,
+        use_whenthen=use_whenthen,
+        source=asked_by,
+        quote=quote,
     )
     if (text := _whenthen_text(result)) is not None:
         return text
@@ -1100,7 +1112,11 @@ def install_remind_job(
     """Install the reminder tick: `ol remind-tick` every hour, as a whenthen job when whenthen
     is installed (the launchd agent is then removed), else a macOS launchd agent."""
     result = _job.install_remind(
-        interval=interval, dry_run=dry_run, use_whenthen=use_whenthen, source=asked_by, quote=quote
+        interval=interval,
+        dry_run=dry_run,
+        use_whenthen=use_whenthen,
+        source=asked_by,
+        quote=quote,
     )
     if (text := _whenthen_text(result)) is not None:
         return text
@@ -1246,8 +1262,12 @@ def install_pile_nudge_job(
     """Install the pile nudge: `ol pile-nudge` every six hours, as a whenthen job when whenthen
     is installed (the launchd agent is then removed), else a macOS launchd agent."""
     result = _job.install_pile_nudge(
-        interval=interval, stale_days=stale_days, dry_run=dry_run,
-        use_whenthen=use_whenthen, source=asked_by, quote=quote,
+        interval=interval,
+        stale_days=stale_days,
+        dry_run=dry_run,
+        use_whenthen=use_whenthen,
+        source=asked_by,
+        quote=quote,
     )
     if (text := _whenthen_text(result)) is not None:
         return text
