@@ -25,6 +25,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from openloops import whenthen_job as _wt
 from openloops.store import state_dir, sync_state_path
 
 __all__ = [
@@ -36,6 +37,8 @@ __all__ = [
     "RECEIVER_INTERVAL",
     "REMIND_LABEL",
     "REMIND_INTERVAL",
+    "SECRET_ENV",
+    "JOB_ENV_FILE",
     "install",
     "install_remind",
     "remind_job_spec",
@@ -144,6 +147,96 @@ RECEIVER_PASSED_THROUGH = (
 RECEIVER_ENV_FILE = Path("~/.config/openloops/board-receiver.env")
 
 
+#: Variables a job needs that are secret-like. On a whenthen job they never go on the
+#: command line (the job record would hold them): they are written to ``JOB_ENV_FILE``,
+#: which only the owner can read, and the job reads it with ``--env-file``.
+SECRET_ENV = ("NTFY_TOPIC",)
+JOB_ENV_FILE = Path("~/.config/openloops/job.env")
+
+#: A job's usual run is seconds, the receiver's a session of minutes; a hung run is
+#: stopped at these, which the launchd agents never did.
+WHENTHEN_TIMEOUTS = {
+    "openloops.sync": "30m",
+    "openloops.remind-tick": "10m",
+    "openloops.pile-nudge": "10m",
+    "openloops.board-refresh": "1h",
+    "openloops.board-receiver": "30m",
+}
+
+
+def _use_whenthen(use_whenthen: bool | None) -> bool:
+    return _wt.available() if use_whenthen is None else use_whenthen
+
+
+def _write_job_env_file(env: dict[str, str]) -> Path | None:
+    """Write the secret-like variables set in ``env`` to a private file; return it (or ``None``)."""
+    pairs = [(k, env[k]) for k in SECRET_ENV if env.get(k)]
+    path = JOB_ENV_FILE.expanduser()
+    if not pairs:
+        return path if path.exists() else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write("".join(f"{k}={v}\n" for k, v in pairs))
+    os.chmod(path, 0o600)
+    return path
+
+
+def _remove_launchd(label: str) -> None:
+    """Boot out the label's launchd agent and remove its plist (nothing when it is not there)."""
+    if sys.platform != "darwin":
+        return
+    subprocess.run(
+        ["launchctl", "bootout", f"gui/{os.getuid()}/{label}"], capture_output=True
+    )
+    _plist_path(label).unlink(missing_ok=True)
+
+
+def _install_whenthen(
+    spec: dict[str, object],
+    *,
+    intent: str,
+    params: dict[str, str] | None = None,
+    cwd: str | Path | None = None,
+    source: str,
+    quote: str,
+    dry_run: bool,
+    run_once: bool = False,
+) -> dict[str, str]:
+    """Register ``spec`` as a whenthen job and take over from its launchd agent."""
+    label = str(spec["label"])
+    env = {k: v for k, v in dict(spec["env"]).items() if k not in SECRET_ENV}  # type: ignore[arg-type]
+    return _wt.register(
+        label=label,
+        intent_file=_wt.INTENTS_DIR / f"{intent}.json",
+        intent_key=intent,
+        params=params,
+        interval=int(spec["interval"]),  # type: ignore[arg-type]
+        env=env,
+        cwd=cwd,
+        env_file=None if dry_run else _write_job_env_file(dict(spec["env"])),  # type: ignore[arg-type]
+        timeout=WHENTHEN_TIMEOUTS.get(label, "30m"),
+        source=source,
+        quote=quote,
+        take_over=lambda: _remove_launchd(label),
+        restore=lambda: _restore_launchd(spec),
+        dry_run=dry_run,
+        run_once=run_once,
+    )
+
+
+def _restore_launchd(spec: dict[str, object]) -> None:
+    """Install the launchd agent again (a failed whenthen add must not leave no scheduler)."""
+    _bootstrap(
+        str(spec["label"]),
+        Path(str(spec["plist"])),
+        Path(str(spec["log"])),
+        str(spec["xml"]),
+        smoke=[],
+        env=dict(spec["env"]),  # type: ignore[arg-type]
+    )
+
+
 def _esc(s: object) -> str:
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -241,13 +334,41 @@ def _require_macos() -> None:
 
 
 def install(
-    *, label: str = DFLT_LABEL, interval: int = DFLT_INTERVAL, dry_run: bool = False
+    *,
+    label: str = DFLT_LABEL,
+    interval: int = DFLT_INTERVAL,
+    dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-job",
+    quote: str = "",
 ) -> dict[str, str]:
     """Install (or replace) the periodic sync job. Returns the paths it wrote.
 
-    A smoke run follows the bootstrap, because a job that cannot start produces exactly
-    the same silence as a job with nothing to do.
+    A whenthen job when whenthen is installed (``use_whenthen=None`` asks), taking over
+    from the launchd agent; else the launchd agent, with a smoke run after the bootstrap,
+    because a job that cannot start produces exactly the same silence as a job with
+    nothing to do.
     """
+    label = label or DFLT_LABEL
+    if _use_whenthen(use_whenthen):
+        spec = {
+            "label": label,
+            "env": job_environment(),
+            "interval": interval,
+            "plist": str(_plist_path(label)),
+            "log": str(_log_path(label)),
+            "xml": plist_xml(
+                label=label,
+                program_args=[sys.executable, "-m", "openloops", "sync"],
+                env=job_environment(),
+                interval=interval,
+                log_path=_log_path(label),
+            ),
+        }
+        return _install_whenthen(
+            spec, intent="openloops-sync", source=source, quote=quote,
+            dry_run=dry_run, run_once=True,
+        )  # fmt: skip
     _require_macos()
     args = [sys.executable, "-m", "openloops", "sync"]
     env = job_environment()
@@ -439,14 +560,40 @@ def install_receiver(
     work_dir: str | Path,
     *,
     dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-receiver-job",
+    quote: str = "",
     **kwargs: object,
 ) -> dict[str, str]:
     """Install (or replace) the board-receiver job. Returns the paths it wrote.
 
     ``kwargs`` are those of :func:`receiver_job_spec`. A dry run builds and returns the
-    plist without touching launchd and without requiring the credentials file.
+    plist without touching launchd and without requiring the credentials file. As a
+    whenthen job it runs ``receiver_tick --session`` (the packaged ``claude -p`` command)
+    in the working folder, with the same environment, env file and limits.
     """
     spec = receiver_job_spec(work_dir, require_claude=not dry_run, **kwargs)
+    if _use_whenthen(use_whenthen):
+        args = list(spec["program_args"])  # type: ignore[call-overload]
+        at = args.index("--") + 1
+        options = {a: args[i + 1] for i, a in enumerate(args) if a in ("--model", "--allowedTools", "--max-budget-usd")}
+        if not dry_run:
+            _check_receiver_inputs(Path(str(spec["work_dir"])), Path(str(spec["env_file"])))
+        return _install_whenthen(
+            spec,
+            intent="openloops-board-receiver",
+            params={
+                "env_file": str(spec["env_file"]),
+                "claude": str(args[at]),
+                "model": options["--model"],
+                "budget": options["--max-budget-usd"],
+                "allowed_tools": options["--allowedTools"],
+            },
+            cwd=str(spec["work_dir"]),
+            source=source,
+            quote=quote,
+            dry_run=dry_run,
+        )
     if dry_run:
         return {k: str(v) for k, v in spec.items() if k in ("plist", "log", "xml")}
     _check_receiver_inputs(Path(str(spec["work_dir"])), Path(str(spec["env_file"])))
@@ -517,10 +664,22 @@ def refresh_job_spec(
 
 
 def install_refresh(
-    work_dir: str | Path, *, dry_run: bool = False, **kwargs: object
+    work_dir: str | Path,
+    *,
+    dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-refresh-job",
+    quote: str = "",
+    **kwargs: object,
 ) -> dict[str, str]:
     """Install (or replace) the board-rebuild job. ``kwargs`` are :func:`refresh_job_spec`'s."""
     spec = refresh_job_spec(work_dir, **kwargs)  # type: ignore[arg-type]
+    if _use_whenthen(use_whenthen) and not kwargs.get("refresh_args"):
+        work = str(Path(work_dir).expanduser().resolve())
+        return _install_whenthen(
+            spec, intent="openloops-board-refresh", params={"work": work}, cwd=work,
+            source=source, quote=quote, dry_run=dry_run,
+        )  # fmt: skip
     if dry_run:
         return {k: str(v) for k, v in spec.items() if k in ("plist", "log", "xml")}
     _require_macos()
@@ -568,9 +727,21 @@ def remind_job_spec(
     }
 
 
-def install_remind(*, dry_run: bool = False, **kwargs: object) -> dict[str, str]:
+def install_remind(
+    *,
+    dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-remind-job",
+    quote: str = "",
+    **kwargs: object,
+) -> dict[str, str]:
     """Install (or replace) the reminder tick job. ``kwargs`` are :func:`remind_job_spec`'s."""
     spec = remind_job_spec(**kwargs)  # type: ignore[arg-type]
+    if _use_whenthen(use_whenthen):
+        return _install_whenthen(
+            spec, intent="openloops-remind-tick", source=source, quote=quote,
+            dry_run=dry_run, run_once=True,
+        )  # fmt: skip
     if dry_run:
         return {k: str(v) for k, v in spec.items() if k in ("plist", "log", "xml")}
     _require_macos()
@@ -595,7 +766,10 @@ def install_remind(*, dry_run: bool = False, **kwargs: object) -> dict[str, str]
 
 
 def uninstall(*, label: str = DFLT_LABEL) -> dict[str, str]:
-    """Unload the job and remove its plist. Idempotent."""
+    """Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent."""
+    removed_job = _wt.remove(label)
+    if removed_job and sys.platform != "darwin":
+        return {"plist": f"whenthen job {_wt.job_name(label)}", "removed": "true"}
     _require_macos()
     plist_path = _plist_path(label)
     subprocess.run(
@@ -604,7 +778,7 @@ def uninstall(*, label: str = DFLT_LABEL) -> dict[str, str]:
     existed = plist_path.exists()
     if existed:
         plist_path.unlink()
-    return {"plist": str(plist_path), "removed": str(existed).lower()}
+    return {"plist": str(plist_path), "removed": str(existed or removed_job).lower()}
 
 
 def pinned_missing(plist: Path) -> list[str]:
@@ -640,8 +814,9 @@ def job_status(
     last tick that had work (its log).
     """
     plist_path = _plist_path(label)
+    scheduled = _wt.status(label)
     loaded = None
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" and scheduled is None:
         listed = subprocess.run(
             ["launchctl", "list", label], capture_output=True, text=True
         )
@@ -660,11 +835,15 @@ def job_status(
     return {
         "last_check": last_check,
         "label": label,
-        "platform_supported": sys.platform == "darwin",
+        "platform_supported": sys.platform == "darwin" or scheduled is not None,
         "plist": str(plist_path),
-        "installed": plist_path.exists(),
-        "pinned_missing": pinned_missing(plist_path),
-        "loaded": loaded,
+        "installed": plist_path.exists() or scheduled is not None,
+        "scheduled_by": "whenthen" if scheduled is not None else None,
+        "whenthen": scheduled,
+        "pinned_missing": (
+            _wt.argv_exists(scheduled["argv"]) if scheduled else pinned_missing(plist_path)  # type: ignore[arg-type]
+        ),
+        "loaded": True if scheduled is not None else loaded,
         "log": str(log),
         "last_write": evidence,
         "state_dir": str(state_dir()),
@@ -713,9 +892,22 @@ def pile_nudge_job_spec(
     }
 
 
-def install_pile_nudge(*, dry_run: bool = False, **kwargs: object) -> dict[str, str]:
+def install_pile_nudge(
+    *,
+    dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-pile-nudge-job",
+    quote: str = "",
+    **kwargs: object,
+) -> dict[str, str]:
     """Install (or replace) the pile nudge job. ``kwargs`` are :func:`pile_nudge_job_spec`'s."""
     spec = pile_nudge_job_spec(**kwargs)  # type: ignore[arg-type]
+    if _use_whenthen(use_whenthen):
+        stale = spec["program_args"][-1]  # type: ignore[index]
+        return _install_whenthen(
+            spec, intent="openloops-pile-nudge", params={"stale_days": str(stale)},
+            source=source, quote=quote, dry_run=dry_run,
+        )  # fmt: skip
     if dry_run:
         return {k: str(v) for k, v in spec.items() if k in ("plist", "log", "xml")}
     _require_macos()

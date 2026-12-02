@@ -1,0 +1,10 @@
+{
+  "key": "openloops-board-receiver",
+  "command": "{python} -m openloops.receiver_tick --env-file {env_file} --session --claude {claude} --model {model} --max-budget-usd {budget} --allowed-tools {allowed_tools}",
+  "phrases": [
+    "process the phone board",
+    "run the board receiver"
+  ],
+  "description": "Ask the board store whether a tap is waiting, with no model; only then start one `claude -p` receiver session with the packaged procedure, capped by `budget`. Exit 0: done or idle; 2: misconfigured, no session started.",
+  "contributed_by": "openloops"
+}

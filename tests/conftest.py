@@ -36,3 +36,12 @@ def projects_dir(isolated_dirs):
     path = isolated_dirs / "projects"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+@pytest.fixture(autouse=True)
+def no_real_whenthen(monkeypatch):
+    """Never the real whenthen: a test that installs a job would add one to the developer's
+    scheduler and take over their launchd agent. whenthen tests install a fake."""
+    from openloops import whenthen_job
+
+    monkeypatch.setattr(whenthen_job, "available", lambda: False)

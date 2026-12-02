@@ -1,0 +1,10 @@
+{
+  "key": "openloops-board-refresh",
+  "command": "{python} -m openloops board-refresh {work}",
+  "phrases": [
+    "refresh the phone board",
+    "rebuild the task board"
+  ],
+  "description": "Rebuild the phone board in `work` when an item opened, closed or was retitled (no model). Exit 0: done; 1: left as it was.",
+  "contributed_by": "openloops"
+}
