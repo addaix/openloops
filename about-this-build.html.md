@@ -2,20 +2,20 @@
 
 # About this build
 
-This documentation was built on **2026-12-02 18:21 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/8a678e4afdcb6be84c9c849cd4e16fd26539b269"><code>8a678e4</code></a> on branch <code>main</code>, for **openloops 0.1.61** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 18:24 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/7e2c98b83be43dfe24ec546db95569b0858fcf39"><code>7e2c98b</code></a> on branch <code>main</code>, for **openloops 0.1.62** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.61) is behind the latest release on PyPI (0.1.62): `pip install openloops` gives newer code than these docs describe.
+- The documented version (0.1.62) is behind the latest release on PyPI (0.1.63): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/8a678e4afdcb6be84c9c849cd4e16fd26539b269"><code>8a678e4afdcb6be84c9c849cd4e16fd26539b269</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/7e2c98b83be43dfe24ec546db95569b0858fcf39"><code>7e2c98b83be43dfe24ec546db95569b0858fcf39</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
-| Tags at this commit | <code>0.1.61</code>                                                                                                                                         |
+| Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
 | Remote              | <code>https://github.com/thorwhalen/openloops</code>                                                                                                        |
 
@@ -24,7 +24,7 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46938452156">46938452156</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46939175596">46939175596</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
 | Event commit | <code>5b12e0b4ecdb3739ddc9f64717acbcf273bc3619</code> (in the history of the built commit) |
 
@@ -51,13 +51,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.62/">0.1.62</a>, newer than the documented version (0.1.61).
+Latest release: <a href="https://pypi.org/project/openloops/0.1.63/">0.1.63</a>, newer than the documented version (0.1.62).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 8a678e4afdcb6be84c9c849cd4e16fd26539b269
+git checkout 7e2c98b83be43dfe24ec546db95569b0858fcf39
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

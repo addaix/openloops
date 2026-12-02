@@ -1,23 +1,21 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-02T18:21:45Z",
+  "built_at": "2026-12-02T18:24:51Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.61",
+    "version": "0.1.62",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8a678e4afdcb6be84c9c849cd4e16fd26539b269",
-    "short_commit": "8a678e4",
+    "commit": "7e2c98b83be43dfe24ec546db95569b0858fcf39",
+    "short_commit": "7e2c98b",
     "branch": "main",
-    "tags": [
-      "0.1.61"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/openloops",
-    "commit_url": "https://github.com/thorwhalen/openloops/commit/8a678e4afdcb6be84c9c849cd4e16fd26539b269",
+    "commit_url": "https://github.com/thorwhalen/openloops/commit/7e2c98b83be43dfe24ec546db95569b0858fcf39",
     "error": null
   },
   "ci": {
@@ -27,8 +25,8 @@
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "46938452156",
-    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46938452156",
+    "run_id": "46939175596",
+    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46939175596",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.62",
+    "latest": "0.1.63",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout 8a678e4afdcb6be84c9c849cd4e16fd26539b269\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout 7e2c98b83be43dfe24ec546db95569b0858fcf39\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.61) is behind the latest release on PyPI (0.1.62): `pip install openloops` gives newer code than these docs describe."
+      "The documented version (0.1.62) is behind the latest release on PyPI (0.1.63): `pip install openloops` gives newer code than these docs describe."
     ]
   }
 }
