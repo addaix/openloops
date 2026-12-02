@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=755f2e77"></script>
+    <script src="../../_static/documentation_options.js?v=5fe4e9ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.59" />
+  <meta name="docsearch:version" content="0.1.60" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -739,6 +739,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">whenthen_job</span> <span class="k">as</span> <span class="n">_wt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">state_dir</span><span class="p">,</span> <span class="n">sync_state_path</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -750,6 +751,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"RECEIVER_INTERVAL"</span><span class="p">,</span>
     <span class="s2">"REMIND_LABEL"</span><span class="p">,</span>
     <span class="s2">"REMIND_INTERVAL"</span><span class="p">,</span>
+    <span class="s2">"SECRET_ENV"</span><span class="p">,</span>
+    <span class="s2">"JOB_ENV_FILE"</span><span class="p">,</span>
     <span class="s2">"install"</span><span class="p">,</span>
     <span class="s2">"install_remind"</span><span class="p">,</span>
     <span class="s2">"remind_job_spec"</span><span class="p">,</span>
@@ -858,6 +861,96 @@ window.runMermaid = runMermaid;</script>
 <span class="n">RECEIVER_ENV_FILE</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/.config/openloops/board-receiver.env"</span><span class="p">)</span>
 
 
+<span class="c1">#: Variables a job needs that are secret-like. On a whenthen job they never go on the</span>
+<span class="c1">#: command line (the job record would hold them): they are written to ``JOB_ENV_FILE``,</span>
+<span class="c1">#: which only the owner can read, and the job reads it with ``--env-file``.</span>
+<span class="n">SECRET_ENV</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"NTFY_TOPIC"</span><span class="p">,)</span>
+<span class="n">JOB_ENV_FILE</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/.config/openloops/job.env"</span><span class="p">)</span>
+
+<span class="c1">#: A job's usual run is seconds, the receiver's a session of minutes; a hung run is</span>
+<span class="c1">#: stopped at these, which the launchd agents never did.</span>
+<span class="n">WHENTHEN_TIMEOUTS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"openloops.sync"</span><span class="p">:</span> <span class="s2">"30m"</span><span class="p">,</span>
+    <span class="s2">"openloops.remind-tick"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span>
+    <span class="s2">"openloops.pile-nudge"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span>
+    <span class="s2">"openloops.board-refresh"</span><span class="p">:</span> <span class="s2">"1h"</span><span class="p">,</span>
+    <span class="s2">"openloops.board-receiver"</span><span class="p">:</span> <span class="s2">"30m"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">_wt</span><span class="o">.</span><span class="n">available</span><span class="p">()</span> <span class="k">if</span> <span class="n">use_whenthen</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">use_whenthen</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_write_job_env_file</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write the secret-like variables set in ``env`` to a private file; return it (or ``None``)."""</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">k</span><span class="p">,</span> <span class="n">env</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">SECRET_ENV</span> <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)]</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">JOB_ENV_FILE</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">pairs</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">path</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+        <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">))</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remove_launchd</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Boot out the label's launchd agent and remove its plist (nothing when it is not there)."""</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">!=</span> <span class="s2">"darwin"</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+        <span class="p">[</span><span class="s2">"launchctl"</span><span class="p">,</span> <span class="s2">"bootout"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"gui/</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getuid</span><span class="p">()</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    <span class="n">_plist_path</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_install_whenthen</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">run_once</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Register ``spec`` as a whenthen job and take over from its launchd agent."""</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"label"</span><span class="p">])</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env"</span><span class="p">])</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SECRET_ENV</span><span class="p">}</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">return</span> <span class="n">_wt</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+        <span class="n">intent_file</span><span class="o">=</span><span class="n">_wt</span><span class="o">.</span><span class="n">INTENTS_DIR</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span>
+        <span class="n">intent_key</span><span class="o">=</span><span class="n">intent</span><span class="p">,</span>
+        <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+        <span class="n">interval</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"interval"</span><span class="p">]),</span>  <span class="c1"># type: ignore[arg-type]</span>
+        <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+        <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+        <span class="n">env_file</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="n">_write_job_env_file</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env"</span><span class="p">])),</span>  <span class="c1"># type: ignore[arg-type]</span>
+        <span class="n">timeout</span><span class="o">=</span><span class="n">WHENTHEN_TIMEOUTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="s2">"30m"</span><span class="p">),</span>
+        <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+        <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
+        <span class="n">take_over</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_remove_launchd</span><span class="p">(</span><span class="n">label</span><span class="p">),</span>
+        <span class="n">restore</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_restore_launchd</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="n">run_once</span><span class="o">=</span><span class="n">run_once</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_restore_launchd</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Install the launchd agent again (a failed whenthen add must not leave no scheduler)."""</span>
+    <span class="n">_bootstrap</span><span class="p">(</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"plist"</span><span class="p">])),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"log"</span><span class="p">])),</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"xml"</span><span class="p">]),</span>
+        <span class="n">smoke</span><span class="o">=</span><span class="p">[],</span>
+        <span class="n">env</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env"</span><span class="p">]),</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_esc</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&amp;"</span><span class="p">,</span> <span class="s2">"&amp;amp;"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">,</span> <span class="s2">"&amp;lt;"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">,</span> <span class="s2">"&amp;gt;"</span><span class="p">)</span>
 
@@ -960,13 +1053,41 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="install">
 <a class="viewcode-back" href="../../_autosummary/openloops.job.html#openloops.job.install">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">install</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span> <span class="n">interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_INTERVAL</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
+    <span class="n">interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_INTERVAL</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Install (or replace) the periodic sync job. Returns the paths it wrote.</span>
 
-<span class="sd">    A smoke run follows the bootstrap, because a job that cannot start produces exactly</span>
-<span class="sd">    the same silence as a job with nothing to do.</span>
+<span class="sd">    A whenthen job when whenthen is installed (``use_whenthen=None`` asks), taking over</span>
+<span class="sd">    from the launchd agent; else the launchd agent, with a smoke run after the bootstrap,</span>
+<span class="sd">    because a job that cannot start produces exactly the same silence as a job with</span>
+<span class="sd">    nothing to do.</span>
 <span class="sd">    """</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="n">label</span> <span class="ow">or</span> <span class="n">DFLT_LABEL</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">):</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
+            <span class="s2">"env"</span><span class="p">:</span> <span class="n">job_environment</span><span class="p">(),</span>
+            <span class="s2">"interval"</span><span class="p">:</span> <span class="n">interval</span><span class="p">,</span>
+            <span class="s2">"plist"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">_plist_path</span><span class="p">(</span><span class="n">label</span><span class="p">)),</span>
+            <span class="s2">"log"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">_log_path</span><span class="p">(</span><span class="n">label</span><span class="p">)),</span>
+            <span class="s2">"xml"</span><span class="p">:</span> <span class="n">plist_xml</span><span class="p">(</span>
+                <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+                <span class="n">program_args</span><span class="o">=</span><span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">,</span> <span class="s2">"sync"</span><span class="p">],</span>
+                <span class="n">env</span><span class="o">=</span><span class="n">job_environment</span><span class="p">(),</span>
+                <span class="n">interval</span><span class="o">=</span><span class="n">interval</span><span class="p">,</span>
+                <span class="n">log_path</span><span class="o">=</span><span class="n">_log_path</span><span class="p">(</span><span class="n">label</span><span class="p">),</span>
+            <span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span> <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-sync"</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">run_once</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="n">_require_macos</span><span class="p">()</span>
     <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">,</span> <span class="s2">"sync"</span><span class="p">]</span>
     <span class="n">env</span> <span class="o">=</span> <span class="n">job_environment</span><span class="p">()</span>
@@ -1164,14 +1285,40 @@ window.runMermaid = runMermaid;</script>
     <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-receiver-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Install (or replace) the board-receiver job. Returns the paths it wrote.</span>
 
 <span class="sd">    ``kwargs`` are those of :func:`receiver_job_spec`. A dry run builds and returns the</span>
-<span class="sd">    plist without touching launchd and without requiring the credentials file.</span>
+<span class="sd">    plist without touching launchd and without requiring the credentials file. As a</span>
+<span class="sd">    whenthen job it runs ``receiver_tick --session`` (the packaged ``claude -p`` command)</span>
+<span class="sd">    in the working folder, with the same environment, env file and limits.</span>
 <span class="sd">    """</span>
     <span class="n">spec</span> <span class="o">=</span> <span class="n">receiver_job_spec</span><span class="p">(</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">require_claude</span><span class="o">=</span><span class="ow">not</span> <span class="n">dry_run</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">):</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"program_args"</span><span class="p">])</span>  <span class="c1"># type: ignore[call-overload]</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="p">{</span><span class="n">a</span><span class="p">:</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"--model"</span><span class="p">,</span> <span class="s2">"--allowedTools"</span><span class="p">,</span> <span class="s2">"--max-budget-usd"</span><span class="p">)}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
+            <span class="n">_check_receiver_inputs</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"work_dir"</span><span class="p">])),</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env_file"</span><span class="p">])))</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span>
+            <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-board-receiver"</span><span class="p">,</span>
+            <span class="n">params</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"env_file"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env_file"</span><span class="p">]),</span>
+                <span class="s2">"claude"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">]),</span>
+                <span class="s2">"model"</span><span class="p">:</span> <span class="n">options</span><span class="p">[</span><span class="s2">"--model"</span><span class="p">],</span>
+                <span class="s2">"budget"</span><span class="p">:</span> <span class="n">options</span><span class="p">[</span><span class="s2">"--max-budget-usd"</span><span class="p">],</span>
+                <span class="s2">"allowed_tools"</span><span class="p">:</span> <span class="n">options</span><span class="p">[</span><span class="s2">"--allowedTools"</span><span class="p">],</span>
+            <span class="p">},</span>
+            <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"work_dir"</span><span class="p">]),</span>
+            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+            <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plist"</span><span class="p">,</span> <span class="s2">"log"</span><span class="p">,</span> <span class="s2">"xml"</span><span class="p">)}</span>
     <span class="n">_check_receiver_inputs</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"work_dir"</span><span class="p">])),</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env_file"</span><span class="p">])))</span>
@@ -1243,10 +1390,22 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">install_refresh</span><span class="p">(</span>
-    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-refresh-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Install (or replace) the board-rebuild job. ``kwargs`` are :func:`refresh_job_spec`'s."""</span>
     <span class="n">spec</span> <span class="o">=</span> <span class="n">refresh_job_spec</span><span class="p">(</span><span class="n">work_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refresh_args"</span><span class="p">):</span>
+        <span class="n">work</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span> <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-board-refresh"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"work"</span><span class="p">:</span> <span class="n">work</span><span class="p">},</span> <span class="n">cwd</span><span class="o">=</span><span class="n">work</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plist"</span><span class="p">,</span> <span class="s2">"log"</span><span class="p">,</span> <span class="s2">"xml"</span><span class="p">)}</span>
     <span class="n">_require_macos</span><span class="p">()</span>
@@ -1299,9 +1458,21 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="install_remind">
 <a class="viewcode-back" href="../../_autosummary/openloops.job.html#openloops.job.install_remind">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">install_remind</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">install_remind</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-remind-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Install (or replace) the reminder tick job. ``kwargs`` are :func:`remind_job_spec`'s."""</span>
     <span class="n">spec</span> <span class="o">=</span> <span class="n">remind_job_spec</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span> <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-remind-tick"</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">run_once</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plist"</span><span class="p">,</span> <span class="s2">"log"</span><span class="p">,</span> <span class="s2">"xml"</span><span class="p">)}</span>
     <span class="n">_require_macos</span><span class="p">()</span>
@@ -1329,7 +1500,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="uninstall">
 <a class="viewcode-back" href="../../_autosummary/openloops.job.html#openloops.job.uninstall">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">uninstall</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Unload the job and remove its plist. Idempotent."""</span>
+<span class="w">    </span><span class="sd">"""Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent."""</span>
+    <span class="n">removed_job</span> <span class="o">=</span> <span class="n">_wt</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">removed_job</span> <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">!=</span> <span class="s2">"darwin"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"plist"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"whenthen job </span><span class="si">{</span><span class="n">_wt</span><span class="o">.</span><span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"removed"</span><span class="p">:</span> <span class="s2">"true"</span><span class="p">}</span>
     <span class="n">_require_macos</span><span class="p">()</span>
     <span class="n">plist_path</span> <span class="o">=</span> <span class="n">_plist_path</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
     <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
@@ -1338,7 +1512,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">existed</span> <span class="o">=</span> <span class="n">plist_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">existed</span><span class="p">:</span>
         <span class="n">plist_path</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"plist"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">plist_path</span><span class="p">),</span> <span class="s2">"removed"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">existed</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()}</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"plist"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">plist_path</span><span class="p">),</span> <span class="s2">"removed"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">existed</span> <span class="ow">or</span> <span class="n">removed_job</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()}</span></div>
 
 
 
@@ -1377,8 +1551,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    last tick that had work (its log).</span>
 <span class="sd">    """</span>
     <span class="n">plist_path</span> <span class="o">=</span> <span class="n">_plist_path</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+    <span class="n">scheduled</span> <span class="o">=</span> <span class="n">_wt</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
     <span class="n">loaded</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span> <span class="ow">and</span> <span class="n">scheduled</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">listed</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
             <span class="p">[</span><span class="s2">"launchctl"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="n">label</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span>
         <span class="p">)</span>
@@ -1397,11 +1572,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"last_check"</span><span class="p">:</span> <span class="n">last_check</span><span class="p">,</span>
         <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">"platform_supported"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">,</span>
+        <span class="s2">"platform_supported"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span> <span class="ow">or</span> <span class="n">scheduled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"plist"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">plist_path</span><span class="p">),</span>
-        <span class="s2">"installed"</span><span class="p">:</span> <span class="n">plist_path</span><span class="o">.</span><span class="n">exists</span><span class="p">(),</span>
-        <span class="s2">"pinned_missing"</span><span class="p">:</span> <span class="n">pinned_missing</span><span class="p">(</span><span class="n">plist_path</span><span class="p">),</span>
-        <span class="s2">"loaded"</span><span class="p">:</span> <span class="n">loaded</span><span class="p">,</span>
+        <span class="s2">"installed"</span><span class="p">:</span> <span class="n">plist_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">or</span> <span class="n">scheduled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"scheduled_by"</span><span class="p">:</span> <span class="s2">"whenthen"</span> <span class="k">if</span> <span class="n">scheduled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"whenthen"</span><span class="p">:</span> <span class="n">scheduled</span><span class="p">,</span>
+        <span class="s2">"pinned_missing"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">_wt</span><span class="o">.</span><span class="n">argv_exists</span><span class="p">(</span><span class="n">scheduled</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">])</span> <span class="k">if</span> <span class="n">scheduled</span> <span class="k">else</span> <span class="n">pinned_missing</span><span class="p">(</span><span class="n">plist_path</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+        <span class="p">),</span>
+        <span class="s2">"loaded"</span><span class="p">:</span> <span class="kc">True</span> <span class="k">if</span> <span class="n">scheduled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">loaded</span><span class="p">,</span>
         <span class="s2">"log"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">log</span><span class="p">),</span>
         <span class="s2">"last_write"</span><span class="p">:</span> <span class="n">evidence</span><span class="p">,</span>
         <span class="s2">"state_dir"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">state_dir</span><span class="p">()),</span>
@@ -1451,9 +1630,22 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">install_pile_nudge</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">install_pile_nudge</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-pile-nudge-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Install (or replace) the pile nudge job. ``kwargs`` are :func:`pile_nudge_job_spec`'s."""</span>
     <span class="n">spec</span> <span class="o">=</span> <span class="n">pile_nudge_job_spec</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">):</span>
+        <span class="n">stale</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"program_args"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># type: ignore[index]</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span> <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-pile-nudge"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"stale_days"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">stale</span><span class="p">)},</span>
+            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plist"</span><span class="p">,</span> <span class="s2">"log"</span><span class="p">,</span> <span class="s2">"xml"</span><span class="p">)}</span>
     <span class="n">_require_macos</span><span class="p">()</span>

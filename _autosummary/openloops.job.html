@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=755f2e77"></script>
+    <script src="../_static/documentation_options.js?v=5fe4e9ad"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.59" />
+  <meta name="docsearch:version" content="0.1.60" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.whenthen_job.html">openloops.whenthen_job</a></li>
 </ul>
 </details></li>
 </ul>
@@ -449,29 +450,32 @@ the same command, and <a class="reference internal" href="#openloops.job.install
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.REMIND_INTERVAL" title="openloops.job.REMIND_INTERVAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REMIND_INTERVAL</span></code></a></p></td>
 <td><p>a reminder is armed on the channel up to three days ahead, so the tick only needs to catch loops entering that horizon and record the ones that fired.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.SECRET_ENV" title="openloops.job.SECRET_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SECRET_ENV</span></code></a></p></td>
+<td><p>Variables a job needs that are secret-like.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.install" title="openloops.job.install"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install</span></code></a>(*[, label, interval, dry_run])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.install" title="openloops.job.install"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install</span></code></a>(*[, label, interval, dry_run, ...])</p></td>
 <td><p>Install (or replace) the periodic sync job.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.install_remind" title="openloops.job.install_remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_remind</span></code></a>(*[, dry_run])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.install_remind" title="openloops.job.install_remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_remind</span></code></a>(*[, dry_run, use_whenthen, ...])</p></td>
 <td><p>Install (or replace) the reminder tick job.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.remind_job_spec" title="openloops.job.remind_job_spec"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind_job_spec</span></code></a>(*[, interval, label])</p></td>
 <td><p>The reminder tick as data: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">openloops</span> <span class="pre">remind-tick</span></code> every <code class="docutils literal notranslate"><span class="pre">interval</span></code> s.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.install_receiver" title="openloops.job.install_receiver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_receiver</span></code></a>(work_dir, *[, dry_run])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.install_receiver" title="openloops.job.install_receiver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_receiver</span></code></a>(work_dir, *[, dry_run, ...])</p></td>
 <td><p>Install (or replace) the board-receiver job.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.receiver_job_spec" title="openloops.job.receiver_job_spec"><code class="xref py py-obj docutils literal notranslate"><span class="pre">receiver_job_spec</span></code></a>(work_dir, *[, claude, ...])</p></td>
 <td><p>The receiver job as data: program arguments, environment, plist.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.job.uninstall" title="openloops.job.uninstall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uninstall</span></code></a>(*[, label])</p></td>
-<td><p>Unload the job and remove its plist.</p></td>
+<td><p>Unload the job and remove its plist and its whenthen job, whichever exist.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.job.job_status" title="openloops.job.job_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_status</span></code></a>(*[, label, env_file])</p></td>
 <td><p>Installed? loaded? and — the question that matters — when did it last write?</p></td>
@@ -533,12 +537,22 @@ run often; six hours keeps the board within a day of GitHub with margin.</p>
 </dl>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.job.SECRET_ENV">
+<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">SECRET_ENV</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('NTFY_TOPIC',)</span></span><a class="headerlink" href="#openloops.job.SECRET_ENV" title="Link to this definition">#</a></dt>
+<dd><p>Variables a job needs that are secret-like. On a whenthen job they never go on the
+command line (the job record would hold them): they are written to <code class="docutils literal notranslate"><span class="pre">JOB_ENV_FILE</span></code>,
+which only the owner can read, and the job reads it with <code class="docutils literal notranslate"><span class="pre">--env-file</span></code>.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.job.install">
-<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'openloops.sync'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">900</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'openloops.sync'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">900</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_whenthen</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ol</span> <span class="pre">install-job'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install" title="Link to this definition">#</a></dt>
 <dd><p>Install (or replace) the periodic sync job. Returns the paths it wrote.</p>
-<p>A smoke run follows the bootstrap, because a job that cannot start produces exactly
-the same silence as a job with nothing to do.</p>
+<p>A whenthen job when whenthen is installed (<code class="docutils literal notranslate"><span class="pre">use_whenthen=None</span></code> asks), taking over
+from the launchd agent; else the launchd agent, with a smoke run after the bootstrap,
+because a job that cannot start produces exactly the same silence as a job with
+nothing to do.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -548,10 +562,12 @@ the same silence as a job with nothing to do.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.job.install_receiver">
-<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install_receiver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">work_dir</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install_receiver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install_receiver" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install_receiver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">work_dir</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_whenthen</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ol</span> <span class="pre">install-receiver-job'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install_receiver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install_receiver" title="Link to this definition">#</a></dt>
 <dd><p>Install (or replace) the board-receiver job. Returns the paths it wrote.</p>
 <p><code class="docutils literal notranslate"><span class="pre">kwargs</span></code> are those of <a class="reference internal" href="#openloops.job.receiver_job_spec" title="openloops.job.receiver_job_spec"><code class="xref py py-func docutils literal notranslate"><span class="pre">receiver_job_spec()</span></code></a>. A dry run builds and returns the
-plist without touching launchd and without requiring the credentials file.</p>
+plist without touching launchd and without requiring the credentials file. As a
+whenthen job it runs <code class="docutils literal notranslate"><span class="pre">receiver_tick</span> <span class="pre">--session</span></code> (the packaged <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> command)
+in the working folder, with the same environment, env file and limits.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -561,7 +577,7 @@ plist without touching launchd and without requiring the credentials file.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.job.install_remind">
-<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install_remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install_remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install_remind" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">install_remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_whenthen</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ol</span> <span class="pre">install-remind-job'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#install_remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.install_remind" title="Link to this definition">#</a></dt>
 <dd><p>Install (or replace) the reminder tick job. <code class="docutils literal notranslate"><span class="pre">kwargs</span></code> are <a class="reference internal" href="#openloops.job.remind_job_spec" title="openloops.job.remind_job_spec"><code class="xref py py-func docutils literal notranslate"><span class="pre">remind_job_spec()</span></code></a>’s.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -638,7 +654,7 @@ by correspond (<code class="docutils literal notranslate"><span class="pre">NTFY
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.job.uninstall">
 <span class="sig-prename descclassname"><span class="pre">openloops.job.</span></span><span class="sig-name descname"><span class="pre">uninstall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'openloops.sync'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/job.html#uninstall"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.job.uninstall" title="Link to this definition">#</a></dt>
-<dd><p>Unload the job and remove its plist. Idempotent.</p>
+<dd><p>Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -701,6 +717,7 @@ by correspond (<code class="docutils literal notranslate"><span class="pre">NTFY
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.RECEIVER_LABEL"><code class="docutils literal notranslate"><span class="pre">RECEIVER_LABEL</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.REMIND_INTERVAL"><code class="docutils literal notranslate"><span class="pre">REMIND_INTERVAL</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.REMIND_LABEL"><code class="docutils literal notranslate"><span class="pre">REMIND_LABEL</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.SECRET_ENV"><code class="docutils literal notranslate"><span class="pre">SECRET_ENV</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.install"><code class="docutils literal notranslate"><span class="pre">install()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.install_receiver"><code class="docutils literal notranslate"><span class="pre">install_receiver()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.job.install_remind"><code class="docutils literal notranslate"><span class="pre">install_remind()</span></code></a></li>

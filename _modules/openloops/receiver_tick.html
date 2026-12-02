@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=755f2e77"></script>
+    <script src="../../_static/documentation_options.js?v=5fe4e9ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.59" />
+  <meta name="docsearch:version" content="0.1.60" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1189,12 +1189,40 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">_USAGE</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"usage: python -m openloops.receiver_tick [--check-only] [--env-file FILE] "</span>
-    <span class="s2">"[--board-json FILE] [-- COMMAND ...]</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"[--board-json FILE] [-- COMMAND ... | --session --claude PATH [--model M] "</span>
+    <span class="s2">"[--max-budget-usd N] [--allowed-tools T]]</span><span class="se">\n</span><span class="s2">"</span>
     <span class="s2">"Asks the board store, with no model, whether the receiver has work, and writes "</span>
     <span class="s2">"the board's heartbeat. If there is work, or the check failed for a reason a "</span>
     <span class="s2">"session might get past (with an exponential back-off), replaces itself with "</span>
-    <span class="s2">"COMMAND. A configuration error starts nothing."</span>
+    <span class="s2">"COMMAND. A configuration error starts nothing. With --session the command is "</span>
+    <span class="s2">"the packaged one: `claude -p` with the receiver procedure, so a scheduler needs "</span>
+    <span class="s2">"no long prompt on its command line."</span>
 <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">args</span><span class="p">[</span><span class="n">args</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">args</span> <span class="ow">and</span> <span class="n">args</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="n">default</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">session_command</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The packaged receiver session: ``claude -p &lt;procedure&gt;`` with the job's limits.</span>
+
+<span class="sd">    ``--claude`` (default ``claude``), ``--model``, ``--max-budget-usd`` and</span>
+<span class="sd">    ``--allowed-tools`` as in :func:`openloops.job.receiver_job_spec`.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">job</span>
+
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--claude"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">),</span>
+        <span class="s2">"-p"</span><span class="p">,</span>
+        <span class="n">job</span><span class="o">.</span><span class="n">_receiver_prompt</span><span class="p">(),</span>
+        <span class="s2">"--model"</span><span class="p">,</span>
+        <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="s2">"sonnet"</span><span class="p">),</span>
+        <span class="s2">"--allowedTools"</span><span class="p">,</span>
+        <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--allowed-tools"</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">RECEIVER_TOOLS</span><span class="p">),</span>
+        <span class="s2">"--max-budget-usd"</span><span class="p">,</span>
+        <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--max-budget-usd"</span><span class="p">,</span> <span class="s2">"1.0"</span><span class="p">),</span>
+    <span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_option</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1216,6 +1244,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="s2">"--help"</span> <span class="ow">in</span> <span class="n">args</span> <span class="ow">or</span> <span class="s2">"-h"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="n">_USAGE</span><span class="p">)</span>
         <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="s2">"--session"</span> <span class="ow">in</span> <span class="n">args</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
+        <span class="n">command</span> <span class="o">=</span> <span class="n">session_command</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
     <span class="n">check_only</span> <span class="o">=</span> <span class="s2">"--check-only"</span> <span class="ow">in</span> <span class="n">args</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">command</span>
     <span class="n">env_file</span> <span class="o">=</span> <span class="n">_option</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--env-file"</span><span class="p">,</span> <span class="n">DFLT_ENV_FILE</span><span class="p">)</span>
     <span class="n">board_json</span> <span class="o">=</span> <span class="n">_option</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--board-json"</span><span class="p">,</span> <span class="n">DFLT_BOARD_JSON</span><span class="p">)</span>

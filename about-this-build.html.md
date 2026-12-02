@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-01 11:36 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/691166d0cf4120935ed4f2c42362f737142ad515"><code>691166d</code></a> on branch <code>main</code>, for **openloops 0.1.59** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 18:19 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/5b12e0b4ecdb3739ddc9f64717acbcf273bc3619"><code>5b12e0b</code></a> on branch <code>main</code>, for **openloops 0.1.60** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/691166d0cf4120935ed4f2c42362f737142ad515"><code>691166d0cf4120935ed4f2c42362f737142ad515</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/5b12e0b4ecdb3739ddc9f64717acbcf273bc3619"><code>5b12e0b4ecdb3739ddc9f64717acbcf273bc3619</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46637748514">46637748514</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46937798012">46937798012</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>691166d0cf4120935ed4f2c42362f737142ad515</code> (in the history of the built commit) |
+| Event commit | <code>5b12e0b4ecdb3739ddc9f64717acbcf273bc3619</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.59/">0.1.59</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.60/">0.1.60</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 691166d0cf4120935ed4f2c42362f737142ad515
+git checkout 5b12e0b4ecdb3739ddc9f64717acbcf273bc3619
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -433,8 +433,8 @@ Override with `OPENLOOPS_DATA_DIR`, `OPENLOOPS_STATE_DIR`, `OPENLOOPS_SOURCE`.
 ### Keeping it up to date
 
 ```bash
-ol install-job              # a launchd StartInterval agent, every 15 minutes
-ol job-status               # installed? loaded? when did it last actually write?
+ol install-job              # every 15 minutes: a whenthen job when whenthen is installed (it takes over from the launchd agent), else a launchd StartInterval agent
+ol job-status               # scheduled by whom? loaded? when did it last actually write?
 ol uninstall-job
 ```
 
@@ -624,7 +624,7 @@ The taps on the page become GitHub comments, closed issues and dispatched worker
 
 **On your own website.** `ol board-build --store http --api /your/prefix/board-store` wires the page to a small document-store API instead of the Artifact store. `pip install openloops[server]` adds `openloops.board_server.mk_app`, a FastAPI app serving the board files and that API under the store rules of `openloops.board_store` (events immutable, drafts newest-wins, receipts written only by the receiver, which never writes events outside a migration import). It authenticates nobody: put it behind your own login and map each identity to `viewer` (you) or `receiver` (the receiving session’s account) in its `role_of` ([ADR-009]()).
 
-**A receiver on a timer (macOS).** `ol install-receiver-job WORK_DIR` installs a launchd job that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board’s heartbeat. Only when something is waiting does it start `claude -p` with the receiver procedure, capped at `--max-budget-usd` (that tick’s session only, not the workers it dispatches). Credentials stay in `~/.config/openloops/board-receiver.env` (mode 600), never in the job. Check with `python3 -m openloops.receiver_tick --check-only` and `ol receiver-job-status`; remove with `ol uninstall-receiver-job`. This is the one part of openloops that reaches the network or starts a model, and only once you install it ([ADR-011]()).
+**A receiver on a timer (macOS).** `ol install-receiver-job WORK_DIR` installs a job (a whenthen job when whenthen is installed, else a launchd agent) that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board’s heartbeat. Only when something is waiting does it start `claude -p` with the receiver procedure, capped at `--max-budget-usd` (that tick’s session only, not the workers it dispatches). Credentials stay in `~/.config/openloops/board-receiver.env` (mode 600), never in the job. Check with `python3 -m openloops.receiver_tick --check-only` and `ol receiver-job-status`; remove with `ol uninstall-receiver-job`. This is the one part of openloops that reaches the network or starts a model, and only once you install it ([ADR-011]()).
 
 ## `ol remind` — a reminder that fires while your laptop sleeps
 
@@ -905,5 +905,9 @@ These are tests in the suite, not aspirations:
 ## License
 
 Apache-2.0.
+
+## Scheduling: whenthen first
+
+The five installers (`ol install-job`, `install-remind-job`, `install-pile-nudge-job`, `install-receiver-job`, `install-refresh-job`) register a [whenthen](https://pypi.org/project/whenthen/) job named after the launchd label (`openloops-remind-tick` for `openloops.remind-tick`) when `python -m whenthen --help` works, and remove the launchd agent first (it is installed again if the add fails). Without whenthen, or with `--use-whenthen false`, they install the launchd agent as before. Secret-like variables (`NTFY_TOPIC`) go to `~/.config/openloops/job.env` (mode 600) and are read with `--env-file`, never stored in the job. The receiver job runs `python -m openloops.receiver_tick --session`, which builds the packaged `claude -p` command itself. `ol job-status` and `ol receiver-job-status` report the whenthen job first; the uninstall verbs remove it.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="openloops.md">openloops.md</a> (Markdown, for agents).</p>

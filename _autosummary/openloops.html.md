@@ -1166,3 +1166,4 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`tasks`](openloops.tasks.html.md#module-openloops.tasks)                       | Everything you could act on, as one list of task records: gather, classify, merge.        |
 | [`tools`](openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.               |
 | [`transcripts`](openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.          |
+| [`whenthen_job`](openloops.whenthen_job.html.md#module-openloops.whenthen_job)         | Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.  |

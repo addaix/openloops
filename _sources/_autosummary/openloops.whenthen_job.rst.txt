@@ -1,0 +1,18 @@
+openloops.whenthen\_job
+=======================
+
+.. automodule:: openloops.whenthen_job
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      job_name
+      every_flag
+      whenthen
+      available
+      register
+      status
+      remove
+   

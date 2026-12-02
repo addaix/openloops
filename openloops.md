@@ -1,4 +1,4 @@
-> built 2026-12-01 11:36 UTC from 691166d (main) · openloops 0.1.59. Details: build_info.json
+> built 2026-12-02 18:19 UTC from 5b12e0b (main) · openloops 0.1.60. Details: build_info.json
 
 # index.html.md
 
@@ -437,8 +437,8 @@ Override with `OPENLOOPS_DATA_DIR`, `OPENLOOPS_STATE_DIR`, `OPENLOOPS_SOURCE`.
 ### Keeping it up to date
 
 ```bash
-ol install-job              # a launchd StartInterval agent, every 15 minutes
-ol job-status               # installed? loaded? when did it last actually write?
+ol install-job              # every 15 minutes: a whenthen job when whenthen is installed (it takes over from the launchd agent), else a launchd StartInterval agent
+ol job-status               # scheduled by whom? loaded? when did it last actually write?
 ol uninstall-job
 ```
 
@@ -628,7 +628,7 @@ The taps on the page become GitHub comments, closed issues and dispatched worker
 
 **On your own website.** `ol board-build --store http --api /your/prefix/board-store` wires the page to a small document-store API instead of the Artifact store. `pip install openloops[server]` adds `openloops.board_server.mk_app`, a FastAPI app serving the board files and that API under the store rules of `openloops.board_store` (events immutable, drafts newest-wins, receipts written only by the receiver, which never writes events outside a migration import). It authenticates nobody: put it behind your own login and map each identity to `viewer` (you) or `receiver` (the receiving session’s account) in its `role_of` ([ADR-009]()).
 
-**A receiver on a timer (macOS).** `ol install-receiver-job WORK_DIR` installs a launchd job that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board’s heartbeat. Only when something is waiting does it start `claude -p` with the receiver procedure, capped at `--max-budget-usd` (that tick’s session only, not the workers it dispatches). Credentials stay in `~/.config/openloops/board-receiver.env` (mode 600), never in the job. Check with `python3 -m openloops.receiver_tick --check-only` and `ol receiver-job-status`; remove with `ol uninstall-receiver-job`. This is the one part of openloops that reaches the network or starts a model, and only once you install it ([ADR-011]()).
+**A receiver on a timer (macOS).** `ol install-receiver-job WORK_DIR` installs a job (a whenthen job when whenthen is installed, else a launchd agent) that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board’s heartbeat. Only when something is waiting does it start `claude -p` with the receiver procedure, capped at `--max-budget-usd` (that tick’s session only, not the workers it dispatches). Credentials stay in `~/.config/openloops/board-receiver.env` (mode 600), never in the job. Check with `python3 -m openloops.receiver_tick --check-only` and `ol receiver-job-status`; remove with `ol uninstall-receiver-job`. This is the one part of openloops that reaches the network or starts a model, and only once you install it ([ADR-011]()).
 
 ## `ol remind` — a reminder that fires while your laptop sleeps
 
@@ -909,6 +909,10 @@ These are tests in the suite, not aspirations:
 ## License
 
 Apache-2.0.
+
+## Scheduling: whenthen first
+
+The five installers (`ol install-job`, `install-remind-job`, `install-pile-nudge-job`, `install-receiver-job`, `install-refresh-job`) register a [whenthen](https://pypi.org/project/whenthen/) job named after the launchd label (`openloops-remind-tick` for `openloops.remind-tick`) when `python -m whenthen --help` works, and remove the launchd agent first (it is installed again if the add fails). Without whenthen, or with `--use-whenthen false`, they install the launchd agent as before. Secret-like variables (`NTFY_TOPIC`) go to `~/.config/openloops/job.env` (mode 600) and are read with `--env-file`, never stored in the job. The receiver job runs `python -m openloops.receiver_tick --session`, which builds the packaged `claude -p` command itself. `ol job-status` and `ol receiver-job-status` report the whenthen job first; the uninstall verbs remove it.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="openloops.md">openloops.md</a> (Markdown, for agents).</p>
 
@@ -2211,7 +2215,7 @@ writes nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_d862d4e6-8147-4221-b61a-b631d5c025de', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '260', 'RUNNER_NAME': 'GitHub Actions 1000076521', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_d862d4e6-8147-4221-b61a-b631d5c025de', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1960', 'GITHUB_SHA': '691166d0cf4120935ed4f2c42362f737142ad515', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_71f54ac4-6f73-4e4e-abf7-d904840816cd', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_d862d4e6-8147-4221-b61a-b631d5c025de', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_d862d4e6-8147-4221-b61a-b631d5c025de', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '693a1875b6b3492694956b9f3053ff48', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '46637748514', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_d862d4e6-8147-4221-b61a-b631d5c025de', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'f8e0ab7f-b7a1-8b39-8fd8-c43325077488.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_d862d4e6-8147-4221-b61a-b631d5c025de', 'GITHUB_WORKFLOW_SHA': '691166d0cf4120935ed4f2c42362f737142ad515', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12802', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_d862d4e6-8147-4221-b61a-b631d5c025de', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-01T11:36:35Z", "package": {"name": "openloops", "version": "0.1.59", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "691166d0cf4120935ed4f2c42362f737142ad515", "short_commit": "691166d", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/691166d0cf4120935ed4f2c42362f737142ad515", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "691166d0cf4120935ed4f2c42362f737142ad515", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "46637748514", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46637748514", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.59", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 691166d0cf4120935ed4f2c42362f737142ad515\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}))
+### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '263', 'RUNNER_NAME': 'GitHub Actions 1000077137', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2134', 'GITHUB_SHA': '5b12e0b4ecdb3739ddc9f64717acbcf273bc3619', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_fd8f3e1c-9e4c-4fd5-b1bc-fe335dded9fc', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '7619c64ce42e4cb69d3cb90cf20f8ac3', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '46937798012', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '8071b5a1-9d34-8a6f-a429-b470030dd0e5.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'GITHUB_WORKFLOW_SHA': '5b12e0b4ecdb3739ddc9f64717acbcf273bc3619', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17298', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_859a31d7-9cee-4938-a4e4-e1b4dc153a38', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-02T18:19:10Z", "package": {"name": "openloops", "version": "0.1.60", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "5b12e0b4ecdb3739ddc9f64717acbcf273bc3619", "short_commit": "5b12e0b", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/5b12e0b4ecdb3739ddc9f64717acbcf273bc3619", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "5b12e0b4ecdb3739ddc9f64717acbcf273bc3619", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "46937798012", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/46937798012", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.60", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 5b12e0b4ecdb3739ddc9f64717acbcf273bc3619\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}))
 
 Whose trackers this module may write to: `OPENLOOPS_CLOSE_OWNERS`, else the login.
 
@@ -4273,6 +4277,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`tasks`](_autosummary/openloops.tasks.html.md#module-openloops.tasks)                       | Everything you could act on, as one list of task records: gather, classify, merge.        |
 | [`tools`](_autosummary/openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.               |
 | [`transcripts`](_autosummary/openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.          |
+| [`whenthen_job`](_autosummary/openloops.whenthen_job.html.md#module-openloops.whenthen_job)         | Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.  |
 
 
 # _autosummary/openloops.job.html.md
@@ -4304,18 +4309,19 @@ the same command, and [`install()`](_autosummary/openloops.job.html.md#openloops
 | [`RECEIVER_INTERVAL`](_autosummary/openloops.job.html.md#openloops.job.RECEIVER_INTERVAL) | Seconds between receiver ticks.                                                                                                                        |
 | [`REMIND_LABEL`](_autosummary/openloops.job.html.md#openloops.job.REMIND_LABEL)      | no model, so it can run often; six hours keeps the board within a day of GitHub with margin.                                                           |
 | [`REMIND_INTERVAL`](_autosummary/openloops.job.html.md#openloops.job.REMIND_INTERVAL)   | a reminder is armed on the channel up to three days ahead, so the tick only needs to catch loops entering that horizon and record the ones that fired. |
+| [`SECRET_ENV`](_autosummary/openloops.job.html.md#openloops.job.SECRET_ENV)        | Variables a job needs that are secret-like.                                                                                                            |
 
 ### Functions
 
-| [`install`](_autosummary/openloops.job.html.md#openloops.job.install)(\*[, label, interval, dry_run])        | Install (or replace) the periodic sync job.                                      |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`install_remind`](_autosummary/openloops.job.html.md#openloops.job.install_remind)(\*[, dry_run])                  | Install (or replace) the reminder tick job.                                      |
-| [`remind_job_spec`](_autosummary/openloops.job.html.md#openloops.job.remind_job_spec)(\*[, interval, label])         | The reminder tick as data: `python -m openloops remind-tick` every `interval` s. |
-| [`install_receiver`](_autosummary/openloops.job.html.md#openloops.job.install_receiver)(work_dir, \*[, dry_run])      | Install (or replace) the board-receiver job.                                     |
-| [`receiver_job_spec`](_autosummary/openloops.job.html.md#openloops.job.receiver_job_spec)(work_dir, \*[, claude, ...]) | The receiver job as data: program arguments, environment, plist.                 |
-| [`uninstall`](_autosummary/openloops.job.html.md#openloops.job.uninstall)(\*[, label])                         | Unload the job and remove its plist.                                             |
-| [`job_status`](_autosummary/openloops.job.html.md#openloops.job.job_status)(\*[, label, env_file])              | Installed? loaded? and — the question that matters — when did it last write?     |
-| [`plist_xml`](_autosummary/openloops.job.html.md#openloops.job.plist_xml)(\*, label, program_args, env, ...)   | The launchd property list, as text.                                              |
+| [`install`](_autosummary/openloops.job.html.md#openloops.job.install)(\*[, label, interval, dry_run, ...])     | Install (or replace) the periodic sync job.                                      |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`install_remind`](_autosummary/openloops.job.html.md#openloops.job.install_remind)(\*[, dry_run, use_whenthen, ...]) | Install (or replace) the reminder tick job.                                      |
+| [`remind_job_spec`](_autosummary/openloops.job.html.md#openloops.job.remind_job_spec)(\*[, interval, label])           | The reminder tick as data: `python -m openloops remind-tick` every `interval` s. |
+| [`install_receiver`](_autosummary/openloops.job.html.md#openloops.job.install_receiver)(work_dir, \*[, dry_run, ...])   | Install (or replace) the board-receiver job.                                     |
+| [`receiver_job_spec`](_autosummary/openloops.job.html.md#openloops.job.receiver_job_spec)(work_dir, \*[, claude, ...])   | The receiver job as data: program arguments, environment, plist.                 |
+| [`uninstall`](_autosummary/openloops.job.html.md#openloops.job.uninstall)(\*[, label])                           | Unload the job and remove its plist and its whenthen job, whichever exist.       |
+| [`job_status`](_autosummary/openloops.job.html.md#openloops.job.job_status)(\*[, label, env_file])                | Installed? loaded? and — the question that matters — when did it last write?     |
+| [`plist_xml`](_autosummary/openloops.job.html.md#openloops.job.plist_xml)(\*, label, program_args, env, ...)     | The launchd property list, as text.                                              |
 
 ### openloops.job.DFLT_INTERVAL *= 900*
 
@@ -4352,27 +4358,37 @@ run often; six hours keeps the board within a day of GitHub with margin.
 * **Type:**
   The board-rebuild job (`ol board-refresh` on a timer; issue #39)
 
-### openloops.job.install(, label='openloops.sync', interval=900, dry_run=False)
+### openloops.job.SECRET_ENV *= ('NTFY_TOPIC',)*
+
+Variables a job needs that are secret-like. On a whenthen job they never go on the
+command line (the job record would hold them): they are written to `JOB_ENV_FILE`,
+which only the owner can read, and the job reads it with `--env-file`.
+
+### openloops.job.install(, label='openloops.sync', interval=900, dry_run=False, use_whenthen=None, source='ol install-job', quote='')
 
 Install (or replace) the periodic sync job. Returns the paths it wrote.
 
-A smoke run follows the bootstrap, because a job that cannot start produces exactly
-the same silence as a job with nothing to do.
+A whenthen job when whenthen is installed (`use_whenthen=None` asks), taking over
+from the launchd agent; else the launchd agent, with a smoke run after the bootstrap,
+because a job that cannot start produces exactly the same silence as a job with
+nothing to do.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_receiver(work_dir, , dry_run=False, \*\*kwargs)
+### openloops.job.install_receiver(work_dir, , dry_run=False, use_whenthen=None, source='ol install-receiver-job', quote='', \*\*kwargs)
 
 Install (or replace) the board-receiver job. Returns the paths it wrote.
 
 `kwargs` are those of [`receiver_job_spec()`](_autosummary/openloops.job.html.md#openloops.job.receiver_job_spec). A dry run builds and returns the
-plist without touching launchd and without requiring the credentials file.
+plist without touching launchd and without requiring the credentials file. As a
+whenthen job it runs `receiver_tick --session` (the packaged `claude -p` command)
+in the working folder, with the same environment, env file and limits.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_remind(, dry_run=False, \*\*kwargs)
+### openloops.job.install_remind(, dry_run=False, use_whenthen=None, source='ol install-remind-job', quote='', \*\*kwargs)
 
 Install (or replace) the reminder tick job. `kwargs` are [`remind_job_spec()`](_autosummary/openloops.job.html.md#openloops.job.remind_job_spec)’s.
 
@@ -4434,7 +4450,7 @@ by correspond (`NTFY_TOPIC`, else the Keychain), and the owner’s zone by
 
 ### openloops.job.uninstall(, label='openloops.sync')
 
-Unload the job and remove its plist. Idempotent.
+Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -6733,7 +6749,7 @@ worker is killed mid-write or the disk fills, and readers can see a half-written
 a rename never shows either. Keys are POSIX relative paths (`outbox/e1.json`);
 a key that would leave `root` is refused.
 
-### *class* openloops.store.Utf8TextFiles(\*args, delete_func=None, write_open_kwargs=None, write_func=None, \*\*kwargs)
+### *class* openloops.store.Utf8TextFiles(\*args, delete_func=None, write_open_kwargs=None, write_func=None, atomic=False, \*\*kwargs)
 
 Bases: `PrefixRelativizationMixin`, `Store`
 
@@ -7812,13 +7828,104 @@ mislabels a large fraction of real sessions:
   [`Session`](_autosummary/openloops.base.html.md#openloops.base.Session)
 
 
+# _autosummary/openloops.whenthen_job.html.md
+
+# openloops.whenthen_job
+
+Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
+
+whenthen is the fleet’s scheduler (one clock, run records, `whenthen status`). Each job
+this package used to install as a launchd agent (the digest sync, the reminder tick, the
+pile nudge, the board receiver, the board refresh) can instead be a whenthen job; this
+module is the one place that knows how. It is used when `python -m whenthen --help`
+works under the interpreter openloops runs in, and never required: without it the
+installers behave as before.
+
+A job’s name is its launchd label with the dots turned into dashes
+(`openloops.remind-tick` -> `openloops-remind-tick`), so the label still names it.
+
+### Functions
+
+| [`job_name`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.job_name)(label)                              | The whenthen job for a launchd label.                                                   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`every_flag`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.every_flag)(seconds)                          | An interval as whenthen's `--every` value.                                              |
+| [`whenthen`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.whenthen)(\*args)                             | `python -m whenthen <args>` under this interpreter: `(exit code, parsed JSON or text)`. |
+| [`available`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.available)()                                  | Whether whenthen can be run under this interpreter (never a hard dependency).           |
+| [`register`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.register)(\*, label, intent_file, intent_key) | Add the job for `label` and stop its launchd agent (`take_over`).                       |
+| [`status`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.status)(label)                                | The whenthen job's state for `label`; `None` when whenthen or the job is absent.        |
+| [`remove`](_autosummary/openloops.whenthen_job.html.md#openloops.whenthen_job.remove)(label)                                | Remove the whenthen job for `label` if there is one.                                    |
+
+### openloops.whenthen_job.available()
+
+Whether whenthen can be run under this interpreter (never a hard dependency).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.whenthen_job.every_flag(seconds)
+
+An interval as whenthen’s `--every` value.
+
+```pycon
+>>> every_flag(900), every_flag(21600), every_flag(60)
+('15m', '6h', '1m')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.whenthen_job.job_name(label)
+
+The whenthen job for a launchd label.
+
+```pycon
+>>> job_name("openloops.remind-tick")
+'openloops-remind-tick'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.whenthen_job.register(, label, intent_file, intent_key, params=None, interval, env=None, cwd=None, env_file=None, timeout='30m', delay=None, source, quote='', take_over, restore, dry_run=False, run_once=False)
+
+Add the job for `label` and stop its launchd agent (`take_over`).
+
+Order: vocabulary entry, dry run, `take_over`, add. A failed add calls `restore`
+(the old agent installed again) and raises. Returns `scheduler`, `job`, `echo`,
+`interval` and, with `run_once`, `first_run` (its status).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.whenthen_job.remove(label)
+
+Remove the whenthen job for `label` if there is one. True when one was removed.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.whenthen_job.status(label)
+
+The whenthen job’s state for `label`; `None` when whenthen or the job is absent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`object`](https://docs.python.org/3/builtins/functions.html#object)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.whenthen_job.whenthen(\*args)
+
+`python -m whenthen <args>` under this interpreter: `(exit code, parsed JSON or text)`.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`object`](https://docs.python.org/3/builtins/functions.html#object)]
+
+
 # about-this-build.html.md
 
 <!-- generated by epythet -->
 
 # About this build
 
-This documentation was built on **2026-12-01 11:36 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/691166d0cf4120935ed4f2c42362f737142ad515"><code>691166d</code></a> on branch <code>main</code>, for **openloops 0.1.59** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 18:19 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/5b12e0b4ecdb3739ddc9f64717acbcf273bc3619"><code>5b12e0b</code></a> on branch <code>main</code>, for **openloops 0.1.60** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7827,7 +7934,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/691166d0cf4120935ed4f2c42362f737142ad515"><code>691166d0cf4120935ed4f2c42362f737142ad515</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/5b12e0b4ecdb3739ddc9f64717acbcf273bc3619"><code>5b12e0b4ecdb3739ddc9f64717acbcf273bc3619</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -7838,9 +7945,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46637748514">46637748514</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/46937798012">46937798012</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>691166d0cf4120935ed4f2c42362f737142ad515</code> (in the history of the built commit) |
+| Event commit | <code>5b12e0b4ecdb3739ddc9f64717acbcf273bc3619</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7865,13 +7972,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.59/">0.1.59</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.60/">0.1.60</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 691166d0cf4120935ed4f2c42362f737142ad515
+git checkout 5b12e0b4ecdb3739ddc9f64717acbcf273bc3619
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

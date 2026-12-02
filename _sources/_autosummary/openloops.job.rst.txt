@@ -14,6 +14,7 @@ openloops.job
       RECEIVER_INTERVAL
       REMIND_LABEL
       REMIND_INTERVAL
+      SECRET_ENV
    
    .. rubric:: Functions
 

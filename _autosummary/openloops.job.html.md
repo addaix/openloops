@@ -25,18 +25,19 @@ the same command, and [`install()`](#openloops.job.install) says so rather than 
 | [`RECEIVER_INTERVAL`](#openloops.job.RECEIVER_INTERVAL) | Seconds between receiver ticks.                                                                                                                        |
 | [`REMIND_LABEL`](#openloops.job.REMIND_LABEL)      | no model, so it can run often; six hours keeps the board within a day of GitHub with margin.                                                           |
 | [`REMIND_INTERVAL`](#openloops.job.REMIND_INTERVAL)   | a reminder is armed on the channel up to three days ahead, so the tick only needs to catch loops entering that horizon and record the ones that fired. |
+| [`SECRET_ENV`](#openloops.job.SECRET_ENV)        | Variables a job needs that are secret-like.                                                                                                            |
 
 ### Functions
 
-| [`install`](#openloops.job.install)(\*[, label, interval, dry_run])        | Install (or replace) the periodic sync job.                                      |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`install_remind`](#openloops.job.install_remind)(\*[, dry_run])                  | Install (or replace) the reminder tick job.                                      |
-| [`remind_job_spec`](#openloops.job.remind_job_spec)(\*[, interval, label])         | The reminder tick as data: `python -m openloops remind-tick` every `interval` s. |
-| [`install_receiver`](#openloops.job.install_receiver)(work_dir, \*[, dry_run])      | Install (or replace) the board-receiver job.                                     |
-| [`receiver_job_spec`](#openloops.job.receiver_job_spec)(work_dir, \*[, claude, ...]) | The receiver job as data: program arguments, environment, plist.                 |
-| [`uninstall`](#openloops.job.uninstall)(\*[, label])                         | Unload the job and remove its plist.                                             |
-| [`job_status`](#openloops.job.job_status)(\*[, label, env_file])              | Installed? loaded? and — the question that matters — when did it last write?     |
-| [`plist_xml`](#openloops.job.plist_xml)(\*, label, program_args, env, ...)   | The launchd property list, as text.                                              |
+| [`install`](#openloops.job.install)(\*[, label, interval, dry_run, ...])     | Install (or replace) the periodic sync job.                                      |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`install_remind`](#openloops.job.install_remind)(\*[, dry_run, use_whenthen, ...]) | Install (or replace) the reminder tick job.                                      |
+| [`remind_job_spec`](#openloops.job.remind_job_spec)(\*[, interval, label])           | The reminder tick as data: `python -m openloops remind-tick` every `interval` s. |
+| [`install_receiver`](#openloops.job.install_receiver)(work_dir, \*[, dry_run, ...])   | Install (or replace) the board-receiver job.                                     |
+| [`receiver_job_spec`](#openloops.job.receiver_job_spec)(work_dir, \*[, claude, ...])   | The receiver job as data: program arguments, environment, plist.                 |
+| [`uninstall`](#openloops.job.uninstall)(\*[, label])                           | Unload the job and remove its plist and its whenthen job, whichever exist.       |
+| [`job_status`](#openloops.job.job_status)(\*[, label, env_file])                | Installed? loaded? and — the question that matters — when did it last write?     |
+| [`plist_xml`](#openloops.job.plist_xml)(\*, label, program_args, env, ...)     | The launchd property list, as text.                                              |
 
 ### openloops.job.DFLT_INTERVAL *= 900*
 
@@ -73,27 +74,37 @@ run often; six hours keeps the board within a day of GitHub with margin.
 * **Type:**
   The board-rebuild job (`ol board-refresh` on a timer; issue #39)
 
-### openloops.job.install(, label='openloops.sync', interval=900, dry_run=False)
+### openloops.job.SECRET_ENV *= ('NTFY_TOPIC',)*
+
+Variables a job needs that are secret-like. On a whenthen job they never go on the
+command line (the job record would hold them): they are written to `JOB_ENV_FILE`,
+which only the owner can read, and the job reads it with `--env-file`.
+
+### openloops.job.install(, label='openloops.sync', interval=900, dry_run=False, use_whenthen=None, source='ol install-job', quote='')
 
 Install (or replace) the periodic sync job. Returns the paths it wrote.
 
-A smoke run follows the bootstrap, because a job that cannot start produces exactly
-the same silence as a job with nothing to do.
+A whenthen job when whenthen is installed (`use_whenthen=None` asks), taking over
+from the launchd agent; else the launchd agent, with a smoke run after the bootstrap,
+because a job that cannot start produces exactly the same silence as a job with
+nothing to do.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_receiver(work_dir, , dry_run=False, \*\*kwargs)
+### openloops.job.install_receiver(work_dir, , dry_run=False, use_whenthen=None, source='ol install-receiver-job', quote='', \*\*kwargs)
 
 Install (or replace) the board-receiver job. Returns the paths it wrote.
 
 `kwargs` are those of [`receiver_job_spec()`](#openloops.job.receiver_job_spec). A dry run builds and returns the
-plist without touching launchd and without requiring the credentials file.
+plist without touching launchd and without requiring the credentials file. As a
+whenthen job it runs `receiver_tick --session` (the packaged `claude -p` command)
+in the working folder, with the same environment, env file and limits.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_remind(, dry_run=False, \*\*kwargs)
+### openloops.job.install_remind(, dry_run=False, use_whenthen=None, source='ol install-remind-job', quote='', \*\*kwargs)
 
 Install (or replace) the reminder tick job. `kwargs` are [`remind_job_spec()`](#openloops.job.remind_job_spec)’s.
 
@@ -155,7 +166,7 @@ by correspond (`NTFY_TOPIC`, else the Keychain), and the owner’s zone by
 
 ### openloops.job.uninstall(, label='openloops.sync')
 
-Unload the job and remove its plist. Idempotent.
+Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
