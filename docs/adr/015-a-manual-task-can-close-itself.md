@@ -54,7 +54,7 @@ The default is a guard against accident, not a security boundary. A model-based 
 
 ### 4. One module writes, and nothing in the core imports it
 
-The write path is a single new module, in the manner of `remind.py` (ADR-013) and `receiver_tick.py` (ADR-011): nothing in the core imports it, and `import openloops` still reaches no network. It may post one comment and close one issue, and add or remove the `attempted` label, only when all of these hold: the issue is open; it carries `manual-task`; its repository belongs to an owner the person configured as trusted; it was filed under the person's own login. It never edits a body, never touches a pull request, and never writes command output anywhere. Every comment ends with a hidden marker carrying the attempt id, so a retry never posts twice (the board receiver's technique, reused).
+The write path is a single new module, in the manner of `remind.py` (ADR-013) and `receiver_tick.py` (ADR-011): nothing in the core imports it, and `import openloops` still reaches no network. It may post one comment and close one issue, and add or remove the `attempted` label, only when all of these hold: the issue is open; it carries `manual-task`; its repository belongs to an owner the person configured as trusted; it was filed under the person's own login; its repository is not shared (amended 2026-12-03, below). It never edits a body, never touches a pull request, and never writes command output anywhere. Every comment ends with a hidden marker carrying the attempt id, so a retry never posts twice (the board receiver's technique, reused).
 
 `owed()` and `blocked()` stay pure reads. The smoke test that checks the package for write calls keeps checking every other module.
 
@@ -69,6 +69,8 @@ When the periodic pass finds a check passing on an open task that nobody reporte
 ### 7. The body is the record; labels are an index of it
 
 The body's fields say what kind of task it is: options with a recommendation, a command block, a browser prompt. A pure function maps the fields to labels (`do/decide`, `do/run`, `do/browse`, `do/hands`, `needs/secret`, `needs/money`, `irreversible`), so labels are computed at filing time and two agents cannot disagree about them. A task may carry several. A decision's recommendation carries two ordinal words, each set by a rule rather than a number: confidence (`low`, `moderate`, `high`: the lowest of its factors) and impact (`reversible`, `costly`, `irreversible`: the worst item that applies on a fixed checklist, the one ADR-010 already uses). Only `reversible` with `high` is eligible for ADR-010's decide-and-record.
+
+**Amendment (2026-12-03): where the trusted owners come from, and shared repositories.** The trusted owners are a setting in the person's openloops config file (`closer.owners` in `~/.config/openloops/config.json`; `OPENLOOPS_CLOSE_OWNERS` overrides it for one run; neither set means the login alone), so a run line never carries them. Trusting an organisation doesn't make every repository in it the person's own: a client's or a team's repository can sit inside a trusted organisation. So a fifth condition: the repository has no outside collaborators, unless the person listed it under `closer.shared_repos`. When the collaborators can't be read (no admin right), the repository counts as shared and is refused.
 
 ## Seams
 

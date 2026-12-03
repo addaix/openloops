@@ -2,14 +2,17 @@
 
 ADR-015 §4. Everything else in openloops reads. This module may, for one issue at a
 time, post **one comment**, **close** the issue, and add or remove the ``attempted``
-label, and only when all four conditions hold (:func:`refusal`):
+label, and only when all five conditions hold (:func:`refusal`):
 
 1. the issue is open;
 2. it carries the ``manual-task`` label;
-3. its repository's owner is one the person configured as trusted
-   (``OPENLOOPS_CLOSE_OWNERS``; unset means the ``gh`` login alone, so a client's or a
-   team's tracker is never written to unless named);
-4. it was filed under the person's own ``gh`` login.
+3. its repository's owner is one the person configured as trusted (``closer.owners`` in
+   the config file, :func:`close_settings`; ``OPENLOOPS_CLOSE_OWNERS`` overrides it for one
+   run; neither set means the ``gh`` login alone);
+4. it was filed under the person's own ``gh`` login;
+5. its repository is not shared: it has no outside collaborators (a client's or a team's
+   repository inside a trusted organisation), unless the person listed it under
+   ``closer.shared_repos``. When the collaborators cannot be read, it counts as shared.
 
 A close needs a **passing check**: a read-only command (``write_effect`` finds nothing)
 whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner
@@ -43,6 +46,8 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from openloops.egress import CredentialFound, scrub
@@ -54,6 +59,9 @@ __all__ = [
     "MANUAL_TASK_LABEL",
     "ATTEMPTED_LABEL",
     "CLOSE_OWNERS_ENV",
+    "CloseSettings",
+    "close_settings",
+    "config_path",
     "Deliver",
     "GhDeliver",
     "read_issue",
@@ -66,6 +74,7 @@ __all__ = [
 MANUAL_TASK_LABEL = "manual-task"
 ATTEMPTED_LABEL = "attempted"
 CLOSE_OWNERS_ENV = "OPENLOOPS_CLOSE_OWNERS"
+CONFIG_ENV = "OPENLOOPS_CONFIG"
 MARKER_PREFIX = "ol-close:"
 DFLT_GH_TIMEOUT = 60.0
 
@@ -135,28 +144,94 @@ def _login(gh: Gh) -> str:
     return out.strip() if status == 0 else ""
 
 
-def trusted_owners(
-    *, gh: Gh = _gh_cli, environ: Mapping[str, str] = os.environ
-) -> tuple[str, ...]:
-    """Whose trackers this module may write to: ``OPENLOOPS_CLOSE_OWNERS``, else the login.
+def config_path(*, environ: Mapping[str, str] = os.environ) -> Path:
+    """The person's openloops settings file: ``OPENLOOPS_CONFIG``, else
+    ``$XDG_CONFIG_HOME/openloops/config.json`` (``~/.config/openloops/config.json``).
 
-    >>> trusted_owners(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'})
+    >>> config_path(environ={'OPENLOOPS_CONFIG': '/x/c.json'}).as_posix()
+    '/x/c.json'
+    >>> config_path(environ={'XDG_CONFIG_HOME': '/cfg'}).as_posix()
+    '/cfg/openloops/config.json'
+    """
+    if override := environ.get(CONFIG_ENV):
+        return Path(override).expanduser()
+    base = environ.get("XDG_CONFIG_HOME")
+    root = Path(base).expanduser() if base else Path.home() / ".config"
+    return root / "openloops" / "config.json"
+
+
+@dataclass(frozen=True)
+class CloseSettings:
+    """Where the closer may write. ``owners`` empty means the ``gh`` login alone.
+
+    ``shared_repos`` (``owner/name``) are repositories with outside collaborators that
+    the person still lets it close issues in; every other shared repository is refused.
+    """
+
+    owners: tuple[str, ...] = ()
+    shared_repos: tuple[str, ...] = ()
+
+
+def _names(raw: Any) -> tuple[str, ...]:
+    items = re.split(r"[,\s]+", raw) if isinstance(raw, str) else list(raw or ())
+    return tuple(str(p).strip() for p in items if str(p).strip())
+
+
+def close_settings(
+    *, environ: Mapping[str, str] = os.environ, path: Path | None = None
+) -> CloseSettings:
+    """The closer's settings: the ``closer`` section of :func:`config_path`, e.g.
+    ``{"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/a-shared-repo"]}}``.
+
+    ``OPENLOOPS_CLOSE_OWNERS`` (comma-separated), when set, replaces ``owners`` for one
+    run. A missing file means no settings; an unreadable one is an error, never a silent
+    default.
+
+    >>> close_settings(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'},
+    ...                path=Path('/nonexistent/c.json'))
+    CloseSettings(owners=('acme', 'widgets'), shared_repos=())
+    """
+    path = path or config_path(environ=environ)
+    section: Mapping[str, Any] = {}
+    if path.exists():
+        try:
+            section = json.loads(path.read_text(encoding="utf-8")).get("closer") or {}
+        except (OSError, ValueError, AttributeError) as exc:
+            raise ValueError(f"{path}: cannot read the closer settings ({exc})") from exc
+    owners = _names(environ.get(CLOSE_OWNERS_ENV, "")) or _names(section.get("owners"))
+    return CloseSettings(owners=owners, shared_repos=_names(section.get("shared_repos")))
+
+
+def trusted_owners(
+    *,
+    gh: Gh = _gh_cli,
+    environ: Mapping[str, str] = os.environ,
+    settings: CloseSettings | None = None,
+) -> tuple[str, ...]:
+    """Whose trackers this module may write to: the configured owners, else the login.
+
+    >>> trusted_owners(settings=CloseSettings(owners=('acme', 'widgets')))
     ('acme', 'widgets')
-    >>> trusted_owners(gh=lambda args, **kw: (0, 'me\\n'), environ={})
+    >>> trusted_owners(gh=lambda args, **kw: (0, 'me\\n'), settings=CloseSettings())
     ('me',)
     """
-    raw = environ.get(CLOSE_OWNERS_ENV, "")
-    named = tuple(p for p in re.split(r"[,\s]+", raw) if p)
-    if named:
-        return named
+    settings = settings or close_settings(environ=environ)
+    if settings.owners:
+        return settings.owners
     login = _login(gh)
     return (login,) if login else ()
 
 
-def who(*, gh: Gh = _gh_cli) -> tuple[tuple[str, ...], str]:
-    """``(trusted owners, login)``, resolved once; a run passes them to every report."""
+def who(
+    *, gh: Gh = _gh_cli, settings: CloseSettings | None = None
+) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
+    """``(trusted owners, login, shared repos allowed)``, resolved once per run."""
+    settings = settings or close_settings()
     login = _login(gh)
-    return trusted_owners(gh=lambda *a, **k: (0 if login else 1, login)), login
+    owners = trusted_owners(
+        gh=lambda *a, **k: (0 if login else 1, login), settings=settings
+    )
+    return owners, login, settings.shared_repos
 
 
 def read_issue(ref: str, *, gh: Gh = _gh_cli) -> dict[str, Any]:
@@ -197,6 +272,16 @@ def read_issue(ref: str, *, gh: Gh = _gh_cli) -> dict[str, Any]:
         + ["--json", "visibility", "-q", ".visibility"]
     )
     issue["private"] = status == 0 and out.strip().upper() == "PRIVATE"
+    status, out = gh(
+        ["api", f"repos/{issue['ref'].split('#')[0]}/collaborators?affiliation=outside"]
+        + ["--paginate", "--jq", "length"]
+    )
+    # None (unreadable, e.g. no admin right on the repository) counts as shared.
+    try:
+        outside = sum(int(n) for n in out.split()) if status == 0 else None
+    except ValueError:
+        outside = None
+    issue["outside_collaborators"] = outside
     return issue
 
 
@@ -207,8 +292,14 @@ def _label_names(issue: Mapping[str, Any]) -> set[str]:
     }
 
 
-def refusal(issue: Mapping[str, Any], *, owners: Sequence[str], login: str) -> str:
-    """Why this module must not write to *issue*, or ``""``. The four conditions.
+def refusal(
+    issue: Mapping[str, Any],
+    *,
+    owners: Sequence[str],
+    login: str,
+    shared_repos: Sequence[str] = (),
+) -> str:
+    """Why this module must not write to *issue*, or ``""``. The five conditions.
 
     >>> ok = {'ref': 'me/r#1', 'state': 'OPEN', 'labels': [{'name': 'manual-task'}],
     ...       'author': {'login': 'me'}}
@@ -217,9 +308,14 @@ def refusal(issue: Mapping[str, Any], *, owners: Sequence[str], login: str) -> s
     >>> refusal({**ok, 'state': 'CLOSED'}, owners=('me',), login='me')
     'the issue is not open'
     >>> refusal(ok, owners=('client',), login='me')
-    "owner 'me' is not one this module may write to (OPENLOOPS_CLOSE_OWNERS)"
+    "owner 'me' is not one this module may write to (closer.owners)"
     >>> refusal({**ok, 'author': {'login': 'someone'}}, owners=('me',), login='me')
     "filed by 'someone', not by the person's own login 'me'"
+    >>> refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me')
+    'me/r is shared (2 outside collaborators): add it to closer.shared_repos to allow'
+    >>> refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me',
+    ...         shared_repos=('me/r',))
+    ''
     """
     if str(issue.get("state", "")).upper() != "OPEN":
         return "the issue is not open"
@@ -228,11 +324,19 @@ def refusal(issue: Mapping[str, Any], *, owners: Sequence[str], login: str) -> s
     owner = str(issue.get("ref", "")).split("/", 1)[0]
     if owner not in owners:
         return (
-            f"owner {owner!r} is not one this module may write to ({CLOSE_OWNERS_ENV})"
+            f"owner {owner!r} is not one this module may write to (closer.owners)"
         )
     author = (issue.get("author") or {}).get("login", "")
     if not login or author != login:
         return f"filed by {author!r}, not by the person's own login {login!r}"
+    repo = str(issue.get("ref", "")).split("#", 1)[0]
+    outside = issue.get("outside_collaborators", 0)
+    if outside != 0 and repo not in shared_repos:
+        n = "unknown" if outside is None else str(outside)
+        return (
+            f"{repo} is shared ({n} outside collaborators): "
+            "add it to closer.shared_repos to allow"
+        )
     return ""
 
 
@@ -299,6 +403,7 @@ def report(
     run_check: Callable[[str], PredicateOutcome] = default_run_check,
     owners: Sequence[str] | None = None,
     login: str | None = None,
+    shared_repos: Sequence[str] | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Report an outcome for one manual task; close it only if its check passes.
@@ -331,8 +436,13 @@ def report(
         result["reason"] = str(exc)
         return result
     login = _login(gh) if login is None else login
-    owners = trusted_owners(gh=gh) if owners is None else tuple(owners)
-    if why := refusal(issue, owners=owners, login=login):
+    if owners is None or shared_repos is None:
+        settings = close_settings()
+        owners = trusted_owners(gh=gh, settings=settings) if owners is None else owners
+        shared_repos = settings.shared_repos if shared_repos is None else shared_repos
+    if why := refusal(
+        issue, owners=tuple(owners), login=login, shared_repos=tuple(shared_repos)
+    ):
         result["reason"] = why
         return result
 

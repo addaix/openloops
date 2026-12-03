@@ -26,10 +26,11 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 class FakeGh:
     """Issues in memory; records every write."""
 
-    def __init__(self, issues, *, login="me", public=()):
+    def __init__(self, issues, *, login="me", public=(), shared=None):
         self.issues = issues
         self.login = login
         self.public = set(public)
+        self.shared = dict(shared or {})  # repo -> outside collaborators (None: unreadable)
         self.writes = []
 
     def __call__(self, args, *, input=None):
@@ -38,6 +39,9 @@ class FakeGh:
             return 0, self.login + "\n"
         if args[:2] == ["repo", "view"]:
             return 0, ("PUBLIC" if args[2] in self.public else "PRIVATE") + "\n"
+        if args[0] == "api" and "/collaborators?" in args[1]:
+            n = self.shared.get(args[1].split("/")[1] + "/" + args[1].split("/")[2], 0)
+            return (1, "HTTP 403\n") if n is None else (0, f"{n}\n")
         if args[0] == "api" and args[1].endswith("/comments"):
             _, owner, repo, _, number, _ = args[1].split("/")
             issue = self.issues[f"{owner}/{repo}#{number}"]
@@ -157,11 +161,11 @@ def test_check_only_on_a_failing_check_writes_nothing():
     [
         (_issue(state="CLOSED"), ("me",), "not open"),
         (_issue(labels=("bug",)), ("me",), "manual-task"),
-        (_issue(), ("client",), "OPENLOOPS_CLOSE_OWNERS"),
+        (_issue(), ("client",), "closer.owners"),
         (_issue(author="someone"), ("me",), "filed by"),
     ],
 )
-def test_closer_refuses_without_all_four_conditions(issue, owners, why):
+def test_closer_refuses_without_all_five_conditions(issue, owners, why):
     gh = FakeGh({"me/r#1": issue})
     out = closer.report(
         "me/r#1",
@@ -172,6 +176,40 @@ def test_closer_refuses_without_all_four_conditions(issue, owners, why):
     )
     assert out["action"] == "refused" and why in out["reason"]
     assert gh.writes == []
+
+
+@pytest.mark.parametrize("outside", [2, None])
+def test_closer_refuses_a_shared_repo_unless_listed(outside):
+    """A team's or a client's repository inside a trusted owner is refused by default,
+    and so is one whose collaborators cannot be read; listing it allows it."""
+    issue = _issue(body="**Verify:** `true`")
+    gh = FakeGh({"me/r#1": issue}, shared={"me/r": outside})
+    out = closer.report("me/r#1", attempt="a", gh=gh, run_check=_checks({"true"}),
+                        owners=("me",), shared_repos=())
+    assert out["action"] == "refused" and "is shared" in out["reason"]
+    assert gh.writes == []
+    out = closer.report("me/r#1", attempt="a", gh=gh, run_check=_checks({"true"}),
+                        owners=("me",), shared_repos=("me/r",))
+    assert out["action"] == "closed"
+
+
+def test_close_settings_come_from_the_config_file_and_the_env_overrides_them(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "config" / "config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(
+        {"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/team"]}}
+    ))
+    assert closer.close_settings() == closer.CloseSettings(
+        owners=("me", "my-org"), shared_repos=("my-org/team",)
+    )
+    assert closer.who(gh=FakeGh({}))[0] == ("me", "my-org")
+    monkeypatch.setenv("OPENLOOPS_CLOSE_OWNERS", "other")
+    assert closer.close_settings().owners == ("other",)
+    path.write_text("{not json")
+    with pytest.raises(ValueError, match="cannot read the closer settings"):
+        closer.close_settings()
 
 
 def test_closer_never_closes_without_a_check_and_never_runs_a_writing_check():
