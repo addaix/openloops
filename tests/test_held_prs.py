@@ -20,6 +20,9 @@ def test_the_three_hold_markers():
     assert hold_reason(_pr(2, draft=True)) == "draft"
     assert hold_reason(_pr(3, title="Held: secrets page")) == "title: Held: secrets page"
     assert hold_reason(_pr(4, body="Nothing is held here: just words.")) == ""
+    assert hold_reason(_pr(5, title="Held-out validation split")) == ""
+    assert hold_reason(_pr(6, body="Held: none")) == ""
+    assert hold_reason(_pr(7, title="[Held] secrets page")) == "title: [Held] secrets page"
 
 
 def test_held_first_then_stalled_and_fresh_unmarked_prs_are_left_out():

@@ -5,19 +5,20 @@ decision, an outside step (DNS, a team's review), a repository it may not merge.
 PR is a debt of the same kind as a ``manual-task`` issue, but nothing listed it, so it
 waited until someone happened to look.
 
-A PR is **held** when it says so: it is a draft, its body has a line ``Held: <reason>``,
-or its title starts with "Held". That is one marker, read the same way by the
+A PR is **held** when it says so: it is a draft, its body has a line ``Held: <reason>``
+(a reason of "none", "no" or "n/a" is no hold), or its title starts with ``HELD``,
+``Held:`` or ``[Held]``. That is one marker, read the same way by the
 ``landed_leftovers`` Stop hook and by the session reaper. A PR that is not held and has
 not been updated for ``stale_days`` is **stalled**: nobody said why it is open, and a
 person has to decide to land it or close it.
 
 >>> from datetime import datetime, timezone
->>> rows = [{'repository': {'nameWithOwner': 'me/r'}, 'number': 4, 'title': 'Held for DNS',
+>>> rows = [{'repository': {'nameWithOwner': 'me/r'}, 'number': 4, 'title': 'HELD for DNS',
 ...          'url': 'u', 'body': '', 'isDraft': False,
 ...          'createdAt': '2026-11-01T00:00:00Z', 'updatedAt': '2026-11-02T00:00:00Z'}]
 >>> report = held_prs(owners=['me'], prs_source=rows, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
 >>> report['counts'], report['rows'][0]['kind'], report['rows'][0]['reason']
-({'held': 1, 'stalled': 0, 'total': 1}, 'held', 'title: Held for DNS')
+({'held': 1, 'stalled': 0, 'total': 1}, 'held', 'title: HELD for DNS')
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ from openloops.obligations import GhUnavailable, configured_owners, gh_open_prs
 DFLT_STALE_DAYS = 7
 HELD, STALLED = "held", "stalled"
 _HELD_LINE = re.compile(r"^[ \t>*_]*held[*_]*\s*:[*_]*[ \t]*(?P<reason>.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+_NOT_A_REASON = frozenset({"", "no", "none", "n/a", "na", "-"})
+#: Case matters: "Held-out validation split" is a title, not a hold.
+_HELD_TITLE = re.compile(r"^\s*(HELD\b|Held:|\[Held\])")
 
 
 def hold_reason(pr: dict[str, Any]) -> str:
@@ -42,13 +46,14 @@ def hold_reason(pr: dict[str, Any]) -> str:
     >>> hold_reason({'isDraft': True}), hold_reason({'title': 'Fix y'})
     ('draft', '')
     """
-    found = _HELD_LINE.search(pr.get("body") or "")
-    if found:
-        return found.group("reason") or "held"
+    for found in _HELD_LINE.finditer(pr.get("body") or ""):
+        reason = found.group("reason").strip(" .*_")
+        if reason.lower() not in _NOT_A_REASON:
+            return reason
     if pr.get("isDraft"):
         return "draft"
     title = (pr.get("title") or "").strip()
-    if title.lower().startswith("held"):
+    if _HELD_TITLE.match(title):
         return f"title: {title}"
     return ""
 

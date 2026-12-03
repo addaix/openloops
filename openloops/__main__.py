@@ -227,7 +227,7 @@ def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None
     be checked, which is never the same as nothing being owed.
 
     Then the pull requests you opened that wait on you: held ones (a draft, a body line
-    `Held: <reason>`, or a title starting "Held") and stalled ones (no marker, untouched
+    `Held: <reason>`, or a title starting HELD, "Held:" or "[Held]") and stalled ones (no marker, untouched
     for `--stale-days`, 7). `--no-prs` leaves them out.
 
     Running a predicate executes a command out of an issue body, so it happens only for
