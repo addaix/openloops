@@ -41,7 +41,7 @@ import re
 import shlex
 from collections.abc import Iterator, Sequence
 
-__all__ = ["write_effect", "command_names"]
+__all__ = ["write_effect", "command_names", "simple_commands"]
 
 # --------------------------------------------------------------------------------
 # The data: what reads, what writes.
@@ -229,6 +229,26 @@ def command_names(command: str) -> list[str]:
         if words:
             names.append(os.path.basename(words[0]))
     return names
+
+
+def simple_commands(command: str) -> list[list[str]]:
+    """The words of every simple command in *command*, ``$(...)`` bodies included, with
+    shell keywords and ``VAR=value`` prefixes dropped. Text that does not parse gives ``[]``.
+
+    >>> simple_commands('cd ~/x && FOO=1 git pull -q; echo "$(date -u)"')
+    [['date', '-u'], ['cd', '~/x'], ['git', 'pull', '-q'], ['echo', '$(date -u)']]
+    """
+    try:
+        tokens = _tokens(command or "")
+    except ValueError:
+        return []
+    out: list[list[str]] = []
+    for token in tokens:
+        for body in _substitutions(token):
+            out.extend(simple_commands(body))
+    commands, _ = _simple_commands_lenient(tokens)
+    out.extend(list(w) for w in (_strip_prefix(words) for words in commands) if w)
+    return out
 
 
 def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], str]:

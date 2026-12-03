@@ -1155,8 +1155,32 @@ def runbook_plans(
     }
 
 
-def runbook_check(plan: str, *, store: str | None = None) -> dict[str, Any]:
-    """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor."""
+def _syntax(p: Any, *, help_of: Any = None) -> list[str]:
+    """Each step's flags its program's ``--help`` does not know, as problem lines."""
+    from openloops.command_syntax import help_text, unknown_flags
+
+    out = []
+    for step in p.steps:
+        for what, text, cwd in (
+            ("command", step.command, step.cwd),
+            ("check", step.check, None),
+        ):
+            for finding in unknown_flags(
+                text or "", cwd=cwd, help_of=help_of or help_text
+            ):
+                if finding["unknown"]:
+                    out.append(
+                        f"{step.id}: its {what} passes {', '.join(finding['unknown'])}, "
+                        f"which `{finding['command']} --help` does not list"
+                    )
+    return out
+
+
+def runbook_check(
+    plan: str, *, store: str | None = None, help_of: Any = None
+) -> dict[str, Any]:
+    """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,
+    and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
     rr = _runbook_run_module()
     from openloops.command_risk import combine, interactive_reasons, risk_floor
     from openloops.runbook import plan_hash, validate
@@ -1185,14 +1209,26 @@ def runbook_check(plan: str, *, store: str | None = None) -> dict[str, Any]:
         "hash": plan_hash(p),
         "problems": validate(p, discussed=(approval or {}).get("discussed", ())),
         "approved": bool(approval),
+        "syntax": _syntax(p, help_of=help_of),
         "steps": steps,
         "discuss": p.discuss,
         "skipped": p.skipped,
     }
 
 
-def runbook_save(plan_file: str, *, store: str | None = None) -> dict[str, Any]:
-    """Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``."""
+def runbook_save(
+    plan_file: str,
+    *,
+    store: str | None = None,
+    allow_unknown_flags: bool = False,
+    help_of: Any = None,
+) -> dict[str, Any]:
+    """Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``.
+
+    Refuses a plan whose commands pass a flag their program's ``--help`` does not list
+    (a step that would die on its first word), unless ``allow_unknown_flags``: the help
+    of some programs omits flags they take, and the planner then says so on the page.
+    """
     import json as _json
 
     from openloops.runbook import Plan
@@ -1200,7 +1236,14 @@ def runbook_save(plan_file: str, *, store: str | None = None) -> dict[str, Any]:
     rr = _runbook_run_module()
     with open(plan_file, encoding="utf-8") as handle:
         p = Plan.from_mapping(_json.load(handle))
-    return {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
+    syntax = _syntax(p, help_of=help_of)
+    if syntax and not allow_unknown_flags:
+        raise ValueError(
+            "not saved: " + "; ".join(syntax) + " (fix the command, or pass "
+            "--allow-unknown-flags if the help is the one that is wrong)"
+        )
+    out = {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
+    return {**out, "syntax": syntax} if syntax else out
 
 
 def runbook_approve(

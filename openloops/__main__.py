@@ -1384,10 +1384,15 @@ def runbook_check(plan: str):
     return json.dumps(tools.runbook_check(plan), indent=1)
 
 
-def runbook_save(plan_file: str):
-    """Store the plan in PLAN_FILE under its id; prints its id and hash."""
-    row = tools.runbook_save(plan_file)
-    return f"saved {row['plan']} at hash {row['hash'][:12]}"
+def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False):
+    """Store the plan in PLAN_FILE under its id; prints its id and hash.
+
+    Refused when a command passes a flag its program's --help does not list;
+    --allow-unknown-flags saves it anyway (when that program's help is incomplete).
+    """
+    row = tools.runbook_save(plan_file, allow_unknown_flags=allow_unknown_flags)
+    warn = "".join(f"\n  warning: {line}" for line in row.get("syntax", ()))
+    return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
 def runbook_approve(
