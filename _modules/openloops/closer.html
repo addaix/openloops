@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=cc64e7de"></script>
+    <script src="../../_static/documentation_options.js?v=681c63c7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.62" />
+  <meta name="docsearch:version" content="0.1.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -716,14 +716,17 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">ADR-015 §4. Everything else in openloops reads. This module may, for one issue at a</span>
 <span class="sd">time, post **one comment**, **close** the issue, and add or remove the ``attempted``</span>
-<span class="sd">label, and only when all four conditions hold (:func:`refusal`):</span>
+<span class="sd">label, and only when all five conditions hold (:func:`refusal`):</span>
 
 <span class="sd">1. the issue is open;</span>
 <span class="sd">2. it carries the ``manual-task`` label;</span>
-<span class="sd">3. its repository's owner is one the person configured as trusted</span>
-<span class="sd">   (``OPENLOOPS_CLOSE_OWNERS``; unset means the ``gh`` login alone, so a client's or a</span>
-<span class="sd">   team's tracker is never written to unless named);</span>
-<span class="sd">4. it was filed under the person's own ``gh`` login.</span>
+<span class="sd">3. its repository's owner is one the person configured as trusted (``closer.owners`` in</span>
+<span class="sd">   the config file, :func:`close_settings`; ``OPENLOOPS_CLOSE_OWNERS`` overrides it for one</span>
+<span class="sd">   run; neither set means the ``gh`` login alone);</span>
+<span class="sd">4. it was filed under the person's own ``gh`` login;</span>
+<span class="sd">5. its repository is not shared: it has no outside collaborators (a client's or a team's</span>
+<span class="sd">   repository inside a trusted organisation), unless the person listed it under</span>
+<span class="sd">   ``closer.shared_repos``. When the collaborators cannot be read, it counts as shared.</span>
 
 <span class="sd">A close needs a **passing check**: a read-only command (``write_effect`` finds nothing)</span>
 <span class="sd">whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner</span>
@@ -757,6 +760,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span><span class="p">,</span> <span class="n">scrub</span>
@@ -768,6 +773,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"MANUAL_TASK_LABEL"</span><span class="p">,</span>
     <span class="s2">"ATTEMPTED_LABEL"</span><span class="p">,</span>
     <span class="s2">"CLOSE_OWNERS_ENV"</span><span class="p">,</span>
+    <span class="s2">"CloseSettings"</span><span class="p">,</span>
+    <span class="s2">"close_settings"</span><span class="p">,</span>
+    <span class="s2">"config_path"</span><span class="p">,</span>
     <span class="s2">"Deliver"</span><span class="p">,</span>
     <span class="s2">"GhDeliver"</span><span class="p">,</span>
     <span class="s2">"read_issue"</span><span class="p">,</span>
@@ -780,6 +788,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">MANUAL_TASK_LABEL</span> <span class="o">=</span> <span class="s2">"manual-task"</span>
 <span class="n">ATTEMPTED_LABEL</span> <span class="o">=</span> <span class="s2">"attempted"</span>
 <span class="n">CLOSE_OWNERS_ENV</span> <span class="o">=</span> <span class="s2">"OPENLOOPS_CLOSE_OWNERS"</span>
+<span class="n">CONFIG_ENV</span> <span class="o">=</span> <span class="s2">"OPENLOOPS_CONFIG"</span>
 <span class="n">MARKER_PREFIX</span> <span class="o">=</span> <span class="s2">"ol-close:"</span>
 <span class="n">DFLT_GH_TIMEOUT</span> <span class="o">=</span> <span class="mf">60.0</span>
 
@@ -855,22 +864,91 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
 
 
+<div class="viewcode-block" id="config_path">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.config_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">config_path</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The person's openloops settings file: ``OPENLOOPS_CONFIG``, else</span>
+<span class="sd">    ``$XDG_CONFIG_HOME/openloops/config.json`` (``~/.config/openloops/config.json``).</span>
+
+<span class="sd">    &gt;&gt;&gt; config_path(environ={'OPENLOOPS_CONFIG': '/x/c.json'}).as_posix()</span>
+<span class="sd">    '/x/c.json'</span>
+<span class="sd">    &gt;&gt;&gt; config_path(environ={'XDG_CONFIG_HOME': '/cfg'}).as_posix()</span>
+<span class="sd">    '/cfg/openloops/config.json'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">override</span> <span class="o">:=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CONFIG_ENV</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">override</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"XDG_CONFIG_HOME"</span><span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">base</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".config"</span>
+    <span class="k">return</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"openloops"</span> <span class="o">/</span> <span class="s2">"config.json"</span></div>
+
+
+
+<div class="viewcode-block" id="CloseSettings">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.CloseSettings">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CloseSettings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where the closer may write. ``owners`` empty means the ``gh`` login alone.</span>
+
+<span class="sd">    ``shared_repos`` (``owner/name``) are repositories with outside collaborators that</span>
+<span class="sd">    the person still lets it close issues in; every other shared repository is refused.</span>
+<span class="sd">    """</span>
+
+    <span class="n">owners</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_names</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[,\s]+"</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">raw</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
+<div class="viewcode-block" id="close_settings">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.close_settings">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">close_settings</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CloseSettings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The closer's settings: the ``closer`` section of :func:`config_path`, e.g.</span>
+<span class="sd">    ``{"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/a-shared-repo"]}}``.</span>
+
+<span class="sd">    ``OPENLOOPS_CLOSE_OWNERS`` (comma-separated), when set, replaces ``owners`` for one</span>
+<span class="sd">    run. A missing file means no settings; an unreadable one is an error, never a silent</span>
+<span class="sd">    default.</span>
+
+<span class="sd">    &gt;&gt;&gt; close_settings(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'},</span>
+<span class="sd">    ...                path=Path('/nonexistent/c.json'))</span>
+<span class="sd">    CloseSettings(owners=('acme', 'widgets'), shared_repos=())</span>
+<span class="sd">    """</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">path</span> <span class="ow">or</span> <span class="n">config_path</span><span class="p">(</span><span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">)</span>
+    <span class="n">section</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">section</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closer"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: cannot read the closer settings (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">owners</span> <span class="o">=</span> <span class="n">_names</span><span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLOSE_OWNERS_ENV</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="ow">or</span> <span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">CloseSettings</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">shared_repos</span><span class="o">=</span><span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shared_repos"</span><span class="p">)))</span></div>
+
+
+
 <div class="viewcode-block" id="trusted_owners">
 <a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.trusted_owners">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">trusted_owners</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span>
+    <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">CloseSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Whose trackers this module may write to: ``OPENLOOPS_CLOSE_OWNERS``, else the login.</span>
+<span class="w">    </span><span class="sd">"""Whose trackers this module may write to: the configured owners, else the login.</span>
 
-<span class="sd">    &gt;&gt;&gt; trusted_owners(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'})</span>
+<span class="sd">    &gt;&gt;&gt; trusted_owners(settings=CloseSettings(owners=('acme', 'widgets')))</span>
 <span class="sd">    ('acme', 'widgets')</span>
-<span class="sd">    &gt;&gt;&gt; trusted_owners(gh=lambda args, **kw: (0, 'me\\n'), environ={})</span>
+<span class="sd">    &gt;&gt;&gt; trusted_owners(gh=lambda args, **kw: (0, 'me\\n'), settings=CloseSettings())</span>
 <span class="sd">    ('me',)</span>
 <span class="sd">    """</span>
-    <span class="n">raw</span> <span class="o">=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLOSE_OWNERS_ENV</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-    <span class="n">named</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[,\s]+"</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">named</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">named</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">close_settings</span><span class="p">(</span><span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">settings</span><span class="o">.</span><span class="n">owners</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">settings</span><span class="o">.</span><span class="n">owners</span>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">login</span><span class="p">,)</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="p">()</span></div>
 
@@ -878,10 +956,16 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="who">
 <a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.who">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">who</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""``(trusted owners, login)``, resolved once; a run passes them to every report."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">who</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">CloseSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(trusted owners, login, shared repos allowed)``, resolved once per run."""</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">close_settings</span><span class="p">()</span>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="k">lambda</span> <span class="o">*</span><span class="n">a</span><span class="p">,</span> <span class="o">**</span><span class="n">k</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span> <span class="n">login</span><span class="p">)),</span> <span class="n">login</span></div>
+    <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span>
+        <span class="n">gh</span><span class="o">=</span><span class="k">lambda</span> <span class="o">*</span><span class="n">a</span><span class="p">,</span> <span class="o">**</span><span class="n">k</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span> <span class="n">login</span><span class="p">),</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="p">,</span> <span class="n">settings</span><span class="o">.</span><span class="n">shared_repos</span></div>
 
 
 
@@ -925,6 +1009,16 @@ window.runMermaid = runMermaid;</script>
         <span class="o">+</span> <span class="p">[</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"visibility"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">".visibility"</span><span class="p">]</span>
     <span class="p">)</span>
     <span class="n">issue</span><span class="p">[</span><span class="s2">"private"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"PRIVATE"</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'#'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">/collaborators?affiliation=outside"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="p">[</span><span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">"length"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="c1"># None (unreadable, e.g. no admin right on the repository) counts as shared.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">outside</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">outside</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">issue</span><span class="p">[</span><span class="s2">"outside_collaborators"</span><span class="p">]</span> <span class="o">=</span> <span class="n">outside</span>
     <span class="k">return</span> <span class="n">issue</span></div>
 
 
@@ -938,8 +1032,14 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="refusal">
 <a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.refusal">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">refusal</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Why this module must not write to *issue*, or ``""``. The four conditions.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">refusal</span><span class="p">(</span>
+    <span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why this module must not write to *issue*, or ``""``. The five conditions.</span>
 
 <span class="sd">    &gt;&gt;&gt; ok = {'ref': 'me/r#1', 'state': 'OPEN', 'labels': [{'name': 'manual-task'}],</span>
 <span class="sd">    ...       'author': {'login': 'me'}}</span>
@@ -948,9 +1048,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; refusal({**ok, 'state': 'CLOSED'}, owners=('me',), login='me')</span>
 <span class="sd">    'the issue is not open'</span>
 <span class="sd">    &gt;&gt;&gt; refusal(ok, owners=('client',), login='me')</span>
-<span class="sd">    "owner 'me' is not one this module may write to (OPENLOOPS_CLOSE_OWNERS)"</span>
+<span class="sd">    "owner 'me' is not one this module may write to (closer.owners)"</span>
 <span class="sd">    &gt;&gt;&gt; refusal({**ok, 'author': {'login': 'someone'}}, owners=('me',), login='me')</span>
 <span class="sd">    "filed by 'someone', not by the person's own login 'me'"</span>
+<span class="sd">    &gt;&gt;&gt; refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me')</span>
+<span class="sd">    'me/r is shared (2 outside collaborators): add it to closer.shared_repos to allow'</span>
+<span class="sd">    &gt;&gt;&gt; refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me',</span>
+<span class="sd">    ...         shared_repos=('me/r',))</span>
+<span class="sd">    ''</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"OPEN"</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"the issue is not open"</span>
@@ -959,11 +1064,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">owner</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">owner</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"owner </span><span class="si">{</span><span class="n">owner</span><span class="si">!r}</span><span class="s2"> is not one this module may write to (</span><span class="si">{</span><span class="n">CLOSE_OWNERS_ENV</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="sa">f</span><span class="s2">"owner </span><span class="si">{</span><span class="n">owner</span><span class="si">!r}</span><span class="s2"> is not one this module may write to (closer.owners)"</span>
         <span class="p">)</span>
     <span class="n">author</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">login</span> <span class="ow">or</span> <span class="n">author</span> <span class="o">!=</span> <span class="n">login</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"filed by </span><span class="si">{</span><span class="n">author</span><span class="si">!r}</span><span class="s2">, not by the person's own login </span><span class="si">{</span><span class="n">login</span><span class="si">!r}</span><span class="s2">"</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">outside</span> <span class="o">=</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outside_collaborators"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">outside</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">repo</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_repos</span><span class="p">:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="s2">"unknown"</span> <span class="k">if</span> <span class="n">outside</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">outside</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is shared (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> outside collaborators): "</span>
+            <span class="s2">"add it to closer.shared_repos to allow"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="s2">""</span></div>
 
 
@@ -1033,6 +1146,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run_check</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">PredicateOutcome</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_run_check</span><span class="p">,</span>
     <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Report an outcome for one manual task; close it only if its check passes.</span>
@@ -1065,8 +1179,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
-    <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">refusal</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">settings</span> <span class="o">=</span> <span class="n">close_settings</span><span class="p">()</span>
+        <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">owners</span>
+        <span class="n">shared_repos</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">shared_repos</span> <span class="k">if</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shared_repos</span>
+    <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">refusal</span><span class="p">(</span>
+        <span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">shared_repos</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">shared_repos</span><span class="p">)</span>
+    <span class="p">):</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">why</span>
         <span class="k">return</span> <span class="n">result</span>
 

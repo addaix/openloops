@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=cc64e7de"></script>
+    <script src="../../_static/documentation_options.js?v=681c63c7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.62" />
+  <meta name="docsearch:version" content="0.1.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1327,8 +1327,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">continue</span>  <span class="c1"># nothing ran and nothing is done: nothing to say</span>
         <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">owners</span><span class="p">,</span> <span class="n">login</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">()</span>
-            <span class="n">close</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_closer</span><span class="o">.</span><span class="n">report</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span>
+            <span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="p">,</span> <span class="n">shared</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">()</span>
+            <span class="n">close</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span>
+                <span class="n">_closer</span><span class="o">.</span><span class="n">report</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">shared_repos</span><span class="o">=</span><span class="n">shared</span>
+            <span class="p">)</span>
         <span class="c1"># Checks-only needs no approval, so it may close only on the issue's own check.</span>
         <span class="n">check</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">only_checks</span> <span class="k">else</span> <span class="n">final</span><span class="o">.</span><span class="n">check</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
