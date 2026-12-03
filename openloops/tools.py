@@ -26,6 +26,7 @@ from openloops.dashboard import (
     headline_counts,
     render_dashboard,
 )
+from openloops.held_prs import held_prs  # noqa: F401 - the facade `ol owed` calls, so tests can stub it
 from openloops.blockers import (
     DFLT_CANDIDATE_LIMIT,
     DFLT_QUERY,

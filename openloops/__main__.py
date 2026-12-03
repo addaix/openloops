@@ -23,6 +23,7 @@ from openloops import skills as _skills
 from openloops import tools
 from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
 from openloops.obligations import DFLT_LIMIT
+from openloops.held_prs import DFLT_STALE_DAYS
 
 __all__ = ["main"]
 
@@ -199,7 +200,25 @@ def _owed_report(report: dict) -> str:
     return "\n".join(lines)
 
 
-def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None):
+def _held_prs_report(report: dict) -> str:
+    """Render :func:`openloops.held_prs.held_prs`: the PRs that wait on you."""
+    if not report["listed"]:
+        return f"PRs ?  could not check - {report['error']}"
+    counts = report["counts"]
+    head = (f"PRs: {counts['held']} held for you, {counts['stalled']} stalled "
+            f"(open {report['stale_days']}d+ with no Held: line or draft)")
+    if report["truncated"]:
+        head += "  |  TRUNCATED: a floor"
+    lines = [head]
+    for row in report["rows"]:
+        where = f"{row['repo']}#{row['number']}"
+        lines.append(f"{row['kind']:<8}{row['age_days']:>4}d  {where:<26} {row['title']}")
+        lines.append(f"          why: {row['reason']}")
+    return "\n".join(lines)
+
+
+def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None,
+         no_prs: bool = False, stale_days: int = DFLT_STALE_DAYS):
     """What you still owe your agents, re-checked before it is shown.
 
     Lists the open `manual-task` issues and runs the `**Verify:**` predicate each one
@@ -207,16 +226,18 @@ def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None
     is merely still open; nothing here ever closes it for you. `?` means nothing could
     be checked, which is never the same as nothing being owed.
 
+    Then the pull requests you opened that wait on you: held ones (a draft, a body line
+    `Held: <reason>`, or a title starting HELD, "Held:" or "[Held]") and stalled ones (no marker, untouched
+    for `--stale-days`, 7). `--no-prs` leaves them out.
+
     Running a predicate executes a command out of an issue body, so it happens only for
     the owners you configured. `--no-verify` lists without executing anything.
     """
-    return _owed_report(
-        tools.owed(
-            verify=not no_verify,
-            limit=limit,
-            owners=[o for o in (owners or "").replace(",", " ").split()] or None,
-        )
-    )
+    owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
+    text = _owed_report(tools.owed(verify=not no_verify, limit=limit, owners=owner_list))
+    if no_prs:
+        return text
+    return text + "\n\n" + _held_prs_report(tools.held_prs(owners=owner_list, stale_days=stale_days))
 
 
 #: How the cross-repo states print. ASCII again, and the words are the actions: a

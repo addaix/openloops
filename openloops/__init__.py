@@ -121,6 +121,7 @@ from openloops.dashboard import headline_counts, render_dashboard
 from openloops.digest import make_digest, render
 from openloops.egress import CredentialFound, scrub
 from openloops.exchanges import Exchange, exchanges, question_sentences
+from openloops.held_prs import hold_reason, held_prs
 from openloops.obligations import (
     DISCHARGED,
     OBLIGATION_FIELDS,
@@ -190,6 +191,8 @@ __all__ = [
     "ls",
     "make_digest",
     "owed",
+    "held_prs",
+    "hold_reason",
     "parse_session",
     "parse_verify",
     "render",
