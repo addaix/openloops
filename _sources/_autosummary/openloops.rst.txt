@@ -26,6 +26,8 @@
       ls
       make_digest
       owed
+      held_prs
+      hold_reason
       parse_session
       parse_verify
       render

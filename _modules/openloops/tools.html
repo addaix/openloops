@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=681c63c7"></script>
+    <script src="../../_static/documentation_options.js?v=a395f30a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.63" />
+  <meta name="docsearch:version" content="0.1.64" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -740,6 +740,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">headline_counts</span><span class="p">,</span>
     <span class="n">render_dashboard</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.held_prs</span><span class="w"> </span><span class="kn">import</span> <span class="n">held_prs</span>  <span class="c1"># noqa: F401 - the facade `ol owed` calls, so tests can stub it</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.blockers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DFLT_CANDIDATE_LIMIT</span><span class="p">,</span>
     <span class="n">DFLT_QUERY</span><span class="p">,</span>

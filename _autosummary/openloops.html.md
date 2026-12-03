@@ -122,6 +122,8 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 | `ls`(\*[, state, source, project, confidence, ...])                                                 | The digests in the store, newest last-turn first.                                                                     |
 | [`make_digest`](#openloops.make_digest)(session, verdict, \*, source[, ...])   | Render, scrub, and key one digest.                                                                                    |
 | [`owed`](#openloops.owed)(\*[, verify, owners, trusted_owners, ...])    | The open `manual-task` obligations, each re-checked against the world.                                                |
+| [`held_prs`](#openloops.held_prs)(\*[, owners, stale_days, now, ...])       | The open PRs you opened that are held, or stalled for `stale_days`, in one envelope.                                  |
+| [`hold_reason`](#openloops.hold_reason)(pr)                                    | Why `pr` is held, or `""` when it is not: a `Held:` line, a draft, a title starting "Held".                           |
 | [`parse_session`](#openloops.parse_session)(records, \*[, key])                  | Read one transcript's records into a [`Session`](openloops.base.html.md#openloops.base.Session). |
 | [`parse_verify`](#openloops.parse_verify)(body)                                 | `(predicate, verify_text)` for an issue body.                                                                         |
 | [`render`](#openloops.render)(session, verdict, \*, source)               | The markdown for one digest.                                                                                          |
@@ -753,6 +755,32 @@ True
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### openloops.held_prs(, owners=None, stale_days=7, now=None, prs_source=None)
+
+The open PRs you opened that are held, or stalled for `stale_days`, in one envelope.
+
+`prs_source` is the seam: a callable taking `owners=` (default:
+`openloops.obligations.gh_open_prs()`) or the rows themselves. As with
+[`openloops.obligations.owed()`](openloops.obligations.html.md#openloops.obligations.owed), a listing that failed is `listed: False` with
+an `error`, never an empty list. Rows are held first, then stalled, oldest first.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.hold_reason(pr)
+
+Why `pr` is held, or `""` when it is not: a `Held:` line, a draft, a title starting “Held”.
+
+```pycon
+>>> hold_reason({'body': 'Adds X.\n\nHeld: waits on the owner (a design call)'})
+'waits on the owner (a design call)'
+>>> hold_reason({'isDraft': True}), hold_reason({'title': 'Fix y'})
+('draft', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### openloops.install_skills(, target=None, only=None, copy=False, force=False, dry_run=False)
 
