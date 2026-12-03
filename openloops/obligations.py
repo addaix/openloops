@@ -449,7 +449,16 @@ def gh_issues(
     return rows
 
 
-_PR_FIELDS = ("createdAt", "updatedAt", "number", "repository", "title", "url", "body", "isDraft")
+_PR_FIELDS = (
+    "createdAt",
+    "updatedAt",
+    "number",
+    "repository",
+    "title",
+    "url",
+    "body",
+    "isDraft",
+)
 
 
 def gh_open_prs(
@@ -472,13 +481,27 @@ def gh_open_prs(
     rows = IssueRows()
     saturated = []
     for owner in dict.fromkeys(owners):
-        args = ["search", "prs", "--owner", owner, "--author", author, "--state", "open",
-                "--limit", str(per_query), "--json", ",".join(_PR_FIELDS)]
+        args = [
+            "search",
+            "prs",
+            "--owner",
+            owner,
+            "--author",
+            author,
+            "--state",
+            "open",
+            "--limit",
+            str(per_query),
+            "--json",
+            ",".join(_PR_FIELDS),
+        ]
         payload = _gh(args, timeout=timeout)
         try:
             found = json.loads(payload or "[]")
         except ValueError as exc:
-            raise GhUnavailable(f"`gh search prs` returned no usable JSON: {exc}") from None
+            raise GhUnavailable(
+                f"`gh search prs` returned no usable JSON: {exc}"
+            ) from None
         if not isinstance(found, list):
             raise GhUnavailable("`gh search prs` returned something other than a list")
         if len(found) >= per_query:

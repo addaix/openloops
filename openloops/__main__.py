@@ -205,20 +205,30 @@ def _held_prs_report(report: dict) -> str:
     if not report["listed"]:
         return f"PRs ?  could not check - {report['error']}"
     counts = report["counts"]
-    head = (f"PRs: {counts['held']} held for you, {counts['stalled']} stalled "
-            f"(open {report['stale_days']}d+ with no Held: line or draft)")
+    head = (
+        f"PRs: {counts['held']} held for you, {counts['stalled']} stalled "
+        f"(open {report['stale_days']}d+ with no Held: line or draft)"
+    )
     if report["truncated"]:
         head += "  |  TRUNCATED: a floor"
     lines = [head]
     for row in report["rows"]:
         where = f"{row['repo']}#{row['number']}"
-        lines.append(f"{row['kind']:<8}{row['age_days']:>4}d  {where:<26} {row['title']}")
+        lines.append(
+            f"{row['kind']:<8}{row['age_days']:>4}d  {where:<26} {row['title']}"
+        )
         lines.append(f"          why: {row['reason']}")
     return "\n".join(lines)
 
 
-def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None,
-         no_prs: bool = False, stale_days: int = DFLT_STALE_DAYS):
+def owed(
+    *,
+    limit: int = DFLT_LIMIT,
+    no_verify: bool = False,
+    owners: str = None,
+    no_prs: bool = False,
+    stale_days: int = DFLT_STALE_DAYS,
+):
     """What you still owe your agents, re-checked before it is shown.
 
     Lists the open `manual-task` issues and runs the `**Verify:**` predicate each one
@@ -234,10 +244,16 @@ def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None
     the owners you configured. `--no-verify` lists without executing anything.
     """
     owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
-    text = _owed_report(tools.owed(verify=not no_verify, limit=limit, owners=owner_list))
+    text = _owed_report(
+        tools.owed(verify=not no_verify, limit=limit, owners=owner_list)
+    )
     if no_prs:
         return text
-    return text + "\n\n" + _held_prs_report(tools.held_prs(owners=owner_list, stale_days=stale_days))
+    return (
+        text
+        + "\n\n"
+        + _held_prs_report(tools.held_prs(owners=owner_list, stale_days=stale_days))
+    )
 
 
 #: How the cross-repo states print. ASCII again, and the words are the actions: a
