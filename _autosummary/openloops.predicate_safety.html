@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=a395f30a"></script>
+    <script src="../_static/documentation_options.js?v=07ed7713"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="openloops.publications" href="openloops.publications.html" />
+    <link rel="next" title="openloops.provenance" href="openloops.provenance.html" />
     <link rel="prev" title="openloops.pile" href="openloops.pile.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.64" />
+  <meta name="docsearch:version" content="0.1.65" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -328,6 +328,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.board_store.html">openloops.board_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.closer.html">openloops.closer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.command_risk.html">openloops.command_risk</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.command_syntax.html">openloops.command_syntax</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
@@ -338,6 +339,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.predicate_safety</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
@@ -458,6 +460,9 @@ cost of a wrong run is a write nobody asked for.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.predicate_safety.command_names" title="openloops.predicate_safety.command_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_names</span></code></a>(command)</p></td>
 <td><p>The program name of every simple command in <em>command</em>, <code class="docutils literal notranslate"><span class="pre">$(...)</span></code> included.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.predicate_safety.simple_commands" title="openloops.predicate_safety.simple_commands"><code class="xref py py-obj docutils literal notranslate"><span class="pre">simple_commands</span></code></a>(command)</p></td>
+<td><p>The words of every simple command in <em>command</em>, <code class="docutils literal notranslate"><span class="pre">$(...)</span></code> bodies included, with shell keywords and <code class="docutils literal notranslate"><span class="pre">VAR=value</span></code> prefixes dropped.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -476,6 +481,22 @@ gives <code class="docutils literal notranslate"><span class="pre">[]</span></co
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.predicate_safety.simple_commands">
+<span class="sig-prename descclassname"><span class="pre">openloops.predicate_safety.</span></span><span class="sig-name descname"><span class="pre">simple_commands</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/predicate_safety.html#simple_commands"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.predicate_safety.simple_commands" title="Link to this definition">#</a></dt>
+<dd><p>The words of every simple command in <em>command</em>, <code class="docutils literal notranslate"><span class="pre">$(...)</span></code> bodies included, with
+shell keywords and <code class="docutils literal notranslate"><span class="pre">VAR=value</span></code> prefixes dropped. Text that does not parse gives <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">simple_commands</span><span class="p">(</span><span class="s1">'cd ~/x &amp;&amp; FOO=1 git pull -q; echo "$(date -u)"'</span><span class="p">)</span>
+<span class="go">[['date', '-u'], ['cd', '~/x'], ['git', 'pull', '-q'], ['echo', '$(date -u)']]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -525,11 +546,11 @@ gives <code class="docutils literal notranslate"><span class="pre">[]</span></co
       </div>
     </a>
     <a class="right-next"
-       href="openloops.publications.html"
+       href="openloops.provenance.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">openloops.publications</p>
+        <p class="prev-next-title">openloops.provenance</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -553,6 +574,7 @@ gives <code class="docutils literal notranslate"><span class="pre">[]</span></co
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.predicate_safety.command_names"><code class="docutils literal notranslate"><span class="pre">command_names()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.predicate_safety.simple_commands"><code class="docutils literal notranslate"><span class="pre">simple_commands()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.predicate_safety.write_effect"><code class="docutils literal notranslate"><span class="pre">write_effect()</span></code></a></li>
 </ul>
   </nav></div>

@@ -10,4 +10,5 @@ openloops.predicate\_safety
    
       write_effect
       command_names
+      simple_commands
    

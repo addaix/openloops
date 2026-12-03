@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=a395f30a"></script>
+    <script src="../_static/documentation_options.js?v=07ed7713"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.64" />
+  <meta name="docsearch:version" content="0.1.65" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -328,6 +328,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.board_store.html">openloops.board_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.closer.html">openloops.closer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.command_risk.html">openloops.command_risk</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.command_syntax.html">openloops.command_syntax</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
@@ -338,6 +339,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.predicate_safety.html">openloops.predicate_safety</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
@@ -508,6 +510,9 @@ two surfaces is a sign that there are two implementations, and there is one here
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.page" title="openloops.tools.page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page</span></code></a>(session, *[, focus, out, ...])</p></td>
 <td><p>One session rendered as a single page (ADR-016): read here, written only to <code class="docutils literal notranslate"><span class="pre">out</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
+<td><p>The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</p></td>
 </tr>
 </tbody>
 </table>
@@ -921,6 +926,26 @@ the cache alone writes the fixture’s revisions into the caller’s real one.</
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.who_made">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">who_made</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provenance_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digests_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#who_made"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.who_made" title="Link to this definition">#</a></dt>
+<dd><p>The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</p>
+<p><code class="docutils literal notranslate"><span class="pre">target</span></code> is a PR URL, <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>, or a branch name. Each row adds the
+session’s digest title when there is one, so the answer reads without a second call.
+Reads no transcript: the index is what <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">sync</span></code> wrote.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">prov</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'m/s1.json'</span><span class="p">:</span> <span class="s1">'{"session": "s1", "source": "m", "refs": '</span>
+<span class="gp">... </span>        <span class="s1">'[{"kind": "pr", "ref": "o/r#7", "role": "created", "at": "T", "cwd": ""}]}'</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s1">'session'</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">who_made</span><span class="p">(</span><span class="s1">'o/r#7'</span><span class="p">,</span> <span class="n">provenance_store</span><span class="o">=</span><span class="n">prov</span><span class="p">,</span> <span class="n">digests_store</span><span class="o">=</span><span class="p">{})]</span>
+<span class="go">['s1']</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -995,6 +1020,7 @@ the cache alone writes the fixture’s revisions into the caller’s real one.</
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.snooze"><code class="docutils literal notranslate"><span class="pre">snooze()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.who_made"><code class="docutils literal notranslate"><span class="pre">who_made()</span></code></a></li>
 </ul>
   </nav></div>
 

@@ -1,0 +1,29 @@
+openloops.provenance
+====================
+
+.. automodule:: openloops.provenance
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ROLE_RANK
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      extract_refs
+      normalize_pr
+      provenance_key
+      provenance_store
+      record_refs
+      who_made
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Ref
+   

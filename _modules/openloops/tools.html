@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=a395f30a"></script>
+    <script src="../../_static/documentation_options.js?v=07ed7713"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.64" />
+  <meta name="docsearch:version" content="0.1.65" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -796,6 +796,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"capture"</span><span class="p">,</span>
     <span class="s2">"cancel"</span><span class="p">,</span>
     <span class="s2">"page"</span><span class="p">,</span>
+    <span class="s2">"who_made"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The keys every :func:`ls` row carries, whatever the digest happens to record.</span>
@@ -978,6 +979,43 @@ window.runMermaid = runMermaid;</script>
     <span class="n">key</span> <span class="o">=</span> <span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span> <span class="o">**</span><span class="n">_front_matter</span><span class="p">(</span><span class="n">text</span><span class="p">)}</span></div>
+
+
+
+<div class="viewcode-block" id="who_made">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.tools.who_made">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">who_made</span><span class="p">(</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+    <span class="n">provenance_store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">digests_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</span>
+
+<span class="sd">    ``target`` is a PR URL, ``owner/repo#N``, or a branch name. Each row adds the</span>
+<span class="sd">    session's digest title when there is one, so the answer reads without a second call.</span>
+<span class="sd">    Reads no transcript: the index is what ``ol sync`` wrote.</span>
+
+<span class="sd">    &gt;&gt;&gt; prov = {'m/s1.json': '{"session": "s1", "source": "m", "refs": '</span>
+<span class="sd">    ...         '[{"kind": "pr", "ref": "o/r#7", "role": "created", "at": "T", "cwd": ""}]}'}</span>
+<span class="sd">    &gt;&gt;&gt; [r['session'] for r in who_made('o/r#7', provenance_store=prov, digests_store={})]</span>
+<span class="sd">    ['s1']</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.provenance</span><span class="w"> </span><span class="kn">import</span> <span class="n">who_made</span> <span class="k">as</span> <span class="n">_who_made</span>
+
+    <span class="n">hits</span> <span class="o">=</span> <span class="n">_who_made</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">provenance_store</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+    <span class="n">digests</span> <span class="o">=</span> <span class="n">_resolve_store</span><span class="p">(</span><span class="n">digests_store</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">hit</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"open"</span><span class="p">,</span> <span class="s2">"archive"</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">digests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hit</span><span class="p">[</span><span class="s1">'source'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">hit</span><span class="p">[</span><span class="s1">'session'</span><span class="p">]</span><span class="si">}</span><span class="s2">.md"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">text</span><span class="p">:</span>
+                <span class="n">fm</span> <span class="o">=</span> <span class="n">_front_matter</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="n">hit</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fm</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="n">hit</span><span class="p">[</span><span class="s2">"project"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fm</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="k">break</span>
+    <span class="k">return</span> <span class="n">hits</span></div>
 
 
 
@@ -1941,8 +1979,32 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">runbook_check</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_syntax</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Each step's flags its program's ``--help`` does not know, as problem lines."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_syntax</span><span class="w"> </span><span class="kn">import</span> <span class="n">help_text</span><span class="p">,</span> <span class="n">unknown_flags</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">what</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">cwd</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">cwd</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"check"</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">check</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">for</span> <span class="n">finding</span> <span class="ow">in</span> <span class="n">unknown_flags</span><span class="p">(</span>
+                <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span> <span class="ow">or</span> <span class="n">help_text</span>
+            <span class="p">):</span>
+                <span class="k">if</span> <span class="n">finding</span><span class="p">[</span><span class="s2">"unknown"</span><span class="p">]:</span>
+                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: its </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> passes </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">finding</span><span class="p">[</span><span class="s1">'unknown'</span><span class="p">])</span><span class="si">}</span><span class="s2">, "</span>
+                        <span class="sa">f</span><span class="s2">"which `</span><span class="si">{</span><span class="n">finding</span><span class="p">[</span><span class="s1">'command'</span><span class="p">]</span><span class="si">}</span><span class="s2"> --help` does not list"</span>
+                    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_check</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,</span>
+<span class="sd">    and ``syntax``: flags a step passes that its program's ``--help`` does not list."""</span>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span><span class="p">,</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">validate</span>
@@ -1971,14 +2033,26 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"hash"</span><span class="p">:</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">p</span><span class="p">),</span>
         <span class="s2">"problems"</span><span class="p">:</span> <span class="n">validate</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">discussed</span><span class="o">=</span><span class="p">(</span><span class="n">approval</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discussed"</span><span class="p">,</span> <span class="p">())),</span>
         <span class="s2">"approved"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">approval</span><span class="p">),</span>
+        <span class="s2">"syntax"</span><span class="p">:</span> <span class="n">_syntax</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span><span class="p">),</span>
         <span class="s2">"steps"</span><span class="p">:</span> <span class="n">steps</span><span class="p">,</span>
         <span class="s2">"discuss"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">discuss</span><span class="p">,</span>
         <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">skipped</span><span class="p">,</span>
     <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">runbook_save</span><span class="p">(</span><span class="n">plan_file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_save</span><span class="p">(</span>
+    <span class="n">plan_file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">allow_unknown_flags</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``.</span>
+
+<span class="sd">    Refuses a plan whose commands pass a flag their program's ``--help`` does not list</span>
+<span class="sd">    (a step that would die on its first word), unless ``allow_unknown_flags``: the help</span>
+<span class="sd">    of some programs omits flags they take, and the planner then says so on the page.</span>
+<span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_json</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span>
@@ -1986,7 +2060,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">plan_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
         <span class="n">p</span> <span class="o">=</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">_json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">handle</span><span class="p">))</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"plan"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"hash"</span><span class="p">:</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">))}</span>
+    <span class="n">syntax</span> <span class="o">=</span> <span class="n">_syntax</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">syntax</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_unknown_flags</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"not saved: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">syntax</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" (fix the command, or pass "</span>
+            <span class="s2">"--allow-unknown-flags if the help is the one that is wrong)"</span>
+        <span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"plan"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"hash"</span><span class="p">:</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">))}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"syntax"</span><span class="p">:</span> <span class="n">syntax</span><span class="p">}</span> <span class="k">if</span> <span class="n">syntax</span> <span class="k">else</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">runbook_approve</span><span class="p">(</span>

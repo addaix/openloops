@@ -43,6 +43,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`capture`](#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
 | [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
 | [`page`](#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                      |
+| [`who_made`](#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                  |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -387,3 +388,21 @@ the cache alone writes the fixture’s revisions into the caller’s real one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.who_made(target, , source=None, limit=10, provenance_store=None, digests_store=None)
+
+The sessions that made, pushed or mentioned a pull request or branch, likeliest first.
+
+`target` is a PR URL, `owner/repo#N`, or a branch name. Each row adds the
+session’s digest title when there is one, so the answer reads without a second call.
+Reads no transcript: the index is what `ol sync` wrote.
+
+```pycon
+>>> prov = {'m/s1.json': '{"session": "s1", "source": "m", "refs": '
+...         '[{"kind": "pr", "ref": "o/r#7", "role": "created", "at": "T", "cwd": ""}]}'}
+>>> [r['session'] for r in who_made('o/r#7', provenance_store=prov, digests_store={})]
+['s1']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

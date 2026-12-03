@@ -39,9 +39,10 @@ cost of a wrong run is a write nobody asked for.
 
 ### Functions
 
-| [`write_effect`](#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.        |
-|--------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`command_names`](#openloops.predicate_safety.command_names)(command)  | The program name of every simple command in *command*, `$(...)` included. |
+| [`write_effect`](#openloops.predicate_safety.write_effect)(command)    | Why *command* is refused as a predicate, or `""` if it only reads.                                                              |
+|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| [`command_names`](#openloops.predicate_safety.command_names)(command)   | The program name of every simple command in *command*, `$(...)` included.                                                       |
+| [`simple_commands`](#openloops.predicate_safety.simple_commands)(command) | The words of every simple command in *command*, `$(...)` bodies included, with shell keywords and `VAR=value` prefixes dropped. |
 
 ### openloops.predicate_safety.command_names(command)
 
@@ -59,6 +60,19 @@ gives `[]`: a caller that needs certainty treats that as unknown.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.predicate_safety.simple_commands(command)
+
+The words of every simple command in *command*, `$(...)` bodies included, with
+shell keywords and `VAR=value` prefixes dropped. Text that does not parse gives `[]`.
+
+```pycon
+>>> simple_commands('cd ~/x && FOO=1 git pull -q; echo "$(date -u)"')
+[['date', '-u'], ['cd', '~/x'], ['git', 'pull', '-q'], ['echo', '$(date -u)']]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### openloops.predicate_safety.write_effect(command)
 

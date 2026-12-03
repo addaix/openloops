@@ -14,6 +14,7 @@
 - [openloops.board_store](openloops.board_store.html.md): The board store’s rules, for a self-hosted phone board: who may write what, and how.
 - [openloops.closer](openloops.closer.html.md): The one module that writes to GitHub: a manual task closes on its passing check.
 - [openloops.command_risk](openloops.command_risk.html.md): Is a shell command risky to run? A deterministic reading of its text.
+- [openloops.command_syntax](openloops.command_syntax.html.md): Does each command of a run plan use only flags its program knows? (ADR-018)
 - [openloops.dashboard](openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
@@ -24,6 +25,7 @@
 - [openloops.obligations](openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.predicate_safety](openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
+- [openloops.provenance](openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by &#96;ol sync&#96;.
 - [openloops.publications](openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
 - [openloops.receiver_tick](openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.

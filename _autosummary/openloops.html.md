@@ -411,7 +411,7 @@ difference between an answer and the absence of one.
 (0, 'timed out')
 ```
 
-### *class* openloops.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=())
+### *class* openloops.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=(), refs=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -428,6 +428,9 @@ not a record owned by one.
 #### as_dict()
 
 JSON-ready form (`asdict` already flattens the nested locators).
+
+`refs` is left out: it is unbounded and belongs to the provenance index, not
+to anything rendered from a session.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -467,6 +470,11 @@ Claude Code’s own end-of-turn recap (its `away_summary` record) — one to thr
 sentences it wrote itself, usually naming what it thought came next. Reading it
 is retention, not duplication: it was generated and billed once already, and it
 disappears with the transcript.
+
+#### refs *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]* *= ()*
+
+Every pull request and branch the transcript refers to, unbounded, for the
+reverse index in [`openloops.provenance`](openloops.provenance.html.md#module-openloops.provenance). Not rendered into the digest.
 
 ### *class* openloops.Verdict(state, reason, cues=(), at='', confidence='high')
 
@@ -1138,12 +1146,17 @@ it elsewhere means “clear the cache” can never be mistyped into “delete th
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.sync(, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False)
+### openloops.sync(, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False, provenance_store=None)
 
 Bring the digest store up to date with the sessions, and say what changed.
 
 `force` ignores the cache and re-derives everything; the result must be identical,
 which is what makes it safe to suggest when someone suspects a stale digest.
+
+`provenance_store` receives each session’s pull requests and branches (the reverse
+index [`openloops.provenance.who_made()`](openloops.provenance.html.md#openloops.provenance.who_made) reads). It defaults to the real store only
+when `digests_store` does too, so a caller that redirects the digests (a test, a
+fixture) never writes provenance into the real data directory by accident.
 
 ```pycon
 >>> from openloops.base import STATES, Session
@@ -1173,6 +1186,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`board_store`](openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
 | [`closer`](openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
 | [`command_risk`](openloops.command_risk.html.md#module-openloops.command_risk)         | Is a shell command risky to run? A deterministic reading of its text.                     |
+| [`command_syntax`](openloops.command_syntax.html.md#module-openloops.command_syntax)     | Does each command of a run plan use only flags its program knows? (ADR-018)               |
 | [`dashboard`](openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
 | [`digest`](openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
 | [`egress`](openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
@@ -1183,6 +1197,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`obligations`](openloops.obligations.html.md#module-openloops.obligations)           | What you still owe your agents — re-checked against the world before it is shown.         |
 | [`pile`](openloops.pile.html.md#module-openloops.pile)                         | The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step.   |
 | [`predicate_safety`](openloops.predicate_safety.html.md#module-openloops.predicate_safety) | Is a `manual-task` verify predicate a pure read?                                          |
+| [`provenance`](openloops.provenance.html.md#module-openloops.provenance)             | Which session made this pull request or branch? A reverse index, kept by `ol sync`.       |
 | [`publications`](openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
 | [`receiver_tick`](openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |

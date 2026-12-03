@@ -1,4 +1,4 @@
-> built 2026-12-03 15:15 UTC from 1655a27 (main) · openloops 0.1.64. Details: build_info.json
+> built 2026-12-03 15:21 UTC from 0ae3ac7 (main) · openloops 0.1.65. Details: build_info.json
 
 # index.html.md
 
@@ -323,6 +323,7 @@ ol ls --state all           # every digest, newest first
 ol ls --confidence high     # drop the ones open only because nothing said otherwise
 ol show 2b1f                # one digest, by session id or a unique prefix
 ol status                   # where the digests are, how many, how stale the cache is
+ol who-made owner/repo#12   # which session opened this PR (or a branch name): likeliest first
 ol dashboard --out b.html   # all three answers as one self-contained HTML page
 ol install-job              # run the digest sync every 15 minutes (macOS launchd)
 ```
@@ -1003,7 +1004,7 @@ the session’s own last word left something for the human.
 
 The two loop states, in the order they are shown.
 
-### *class* openloops.base.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=())
+### *class* openloops.base.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=(), refs=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1020,6 +1021,9 @@ not a record owned by one.
 #### as_dict()
 
 JSON-ready form (`asdict` already flattens the nested locators).
+
+`refs` is left out: it is unbounded and belongs to the provenance index, not
+to anything rendered from a session.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1059,6 +1063,11 @@ Claude Code’s own end-of-turn recap (its `away_summary` record) — one to thr
 sentences it wrote itself, usually naming what it thought came next. Reading it
 is retention, not duplication: it was generated and billed once already, and it
 disappears with the transcript.
+
+#### refs *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]* *= ()*
+
+Every pull request and branch the transcript refers to, unbounded, for the
+reverse index in [`openloops.provenance`](_autosummary/openloops.provenance.html.md#module-openloops.provenance). Not rendered into the digest.
 
 ### *class* openloops.base.Verdict(state, reason, cues=(), at='', confidence='high')
 
@@ -2180,7 +2189,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The default [`Deliver`](_autosummary/openloops.closer.html.md#openloops.closer.Deliver): the `gh` CLI, one call per write.
 
-### openloops.closer.close_settings(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '277', 'RUNNER_NAME': 'GitHub Actions 1000077590', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1967', 'GITHUB_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_27cb8200-eee2-4cd9-a814-691b7c8ce242', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_b3fa4815-0195-4732-9b34-286e1cd05b18', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'ecbebf4c343b4dc595954bfadee3143d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47135866609', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_b3fa4815-0195-4732-9b34-286e1cd05b18', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a2c958b4-c48d-8622-b184-12ecb8eadf49.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_WORKFLOW_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16356', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_b3fa4815-0195-4732-9b34-286e1cd05b18', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:15:09Z", "package": {"name": "openloops", "version": "0.1.64", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "1655a2771c2bafe278efab25e68c097ebb104d48", "short_commit": "1655a27", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/1655a2771c2bafe278efab25e68c097ebb104d48", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "1655a2771c2bafe278efab25e68c097ebb104d48", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47135866609", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47135866609", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.64", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 1655a2771c2bafe278efab25e68c097ebb104d48\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), path=None)
+### openloops.closer.close_settings(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '282', 'RUNNER_NAME': 'GitHub Actions 1000077626', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2155', 'GITHUB_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_19b5f288-dc05-4101-8f30-be0760cff87b', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c935dda2-d7b6-488c-9a08-e0085182c02c', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '66baa7a4402948538ebcfc00813fa21d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47137058105', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c935dda2-d7b6-488c-9a08-e0085182c02c', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '5ef0c902-4d6e-87d3-8c94-48d028fd0940.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_WORKFLOW_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13276', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c935dda2-d7b6-488c-9a08-e0085182c02c', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:21:11Z", "package": {"name": "openloops", "version": "0.1.65", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "short_commit": "0ae3ac7", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "be0dddb8b46a21703cfe1f80f678e309c67cc525", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47137058105", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47137058105", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.65", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), path=None)
 
 The closer’s settings: the `closer` section of [`config_path()`](_autosummary/openloops.closer.html.md#openloops.closer.config_path), e.g.
 `{"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/a-shared-repo"]}}`.
@@ -2198,7 +2207,7 @@ CloseSettings(owners=('acme', 'widgets'), shared_repos=())
 * **Return type:**
   [`CloseSettings`](_autosummary/openloops.closer.html.md#openloops.closer.CloseSettings)
 
-### openloops.closer.config_path(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '277', 'RUNNER_NAME': 'GitHub Actions 1000077590', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1967', 'GITHUB_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_27cb8200-eee2-4cd9-a814-691b7c8ce242', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_b3fa4815-0195-4732-9b34-286e1cd05b18', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'ecbebf4c343b4dc595954bfadee3143d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47135866609', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_b3fa4815-0195-4732-9b34-286e1cd05b18', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a2c958b4-c48d-8622-b184-12ecb8eadf49.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_WORKFLOW_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16356', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_b3fa4815-0195-4732-9b34-286e1cd05b18', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:15:09Z", "package": {"name": "openloops", "version": "0.1.64", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "1655a2771c2bafe278efab25e68c097ebb104d48", "short_commit": "1655a27", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/1655a2771c2bafe278efab25e68c097ebb104d48", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "1655a2771c2bafe278efab25e68c097ebb104d48", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47135866609", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47135866609", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.64", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 1655a2771c2bafe278efab25e68c097ebb104d48\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}))
+### openloops.closer.config_path(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '282', 'RUNNER_NAME': 'GitHub Actions 1000077626', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2155', 'GITHUB_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_19b5f288-dc05-4101-8f30-be0760cff87b', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c935dda2-d7b6-488c-9a08-e0085182c02c', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '66baa7a4402948538ebcfc00813fa21d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47137058105', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c935dda2-d7b6-488c-9a08-e0085182c02c', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '5ef0c902-4d6e-87d3-8c94-48d028fd0940.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_WORKFLOW_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13276', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c935dda2-d7b6-488c-9a08-e0085182c02c', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:21:11Z", "package": {"name": "openloops", "version": "0.1.65", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "short_commit": "0ae3ac7", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "be0dddb8b46a21703cfe1f80f678e309c67cc525", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47137058105", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47137058105", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.65", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}))
 
 The person’s openloops settings file: `OPENLOOPS_CONFIG`, else
 `$XDG_CONFIG_HOME/openloops/config.json` (`~/.config/openloops/config.json`).
@@ -2268,7 +2277,7 @@ writes nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '277', 'RUNNER_NAME': 'GitHub Actions 1000077590', 'GRADLE_HOME': '/usr/share/gradle-9.9.2', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1967', 'GITHUB_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_27cb8200-eee2-4cd9-a814-691b7c8ce242', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_b3fa4815-0195-4732-9b34-286e1cd05b18', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'ecbebf4c343b4dc595954bfadee3143d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47135866609', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_b3fa4815-0195-4732-9b34-286e1cd05b18', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a2c958b4-c48d-8622-b184-12ecb8eadf49.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261122.9.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_b3fa4815-0195-4732-9b34-286e1cd05b18', 'GITHUB_WORKFLOW_SHA': '1655a2771c2bafe278efab25e68c097ebb104d48', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16356', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_b3fa4815-0195-4732-9b34-286e1cd05b18', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:15:09Z", "package": {"name": "openloops", "version": "0.1.64", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "1655a2771c2bafe278efab25e68c097ebb104d48", "short_commit": "1655a27", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/1655a2771c2bafe278efab25e68c097ebb104d48", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "1655a2771c2bafe278efab25e68c097ebb104d48", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47135866609", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47135866609", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.64", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 1655a2771c2bafe278efab25e68c097ebb104d48\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), settings=None)
+### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '282', 'RUNNER_NAME': 'GitHub Actions 1000077626', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '1906276', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2155', 'GITHUB_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_WORKFLOW_REF': 'thorwhalen/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_19b5f288-dc05-4101-8f30-be0760cff87b', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c935dda2-d7b6-488c-9a08-e0085182c02c', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '66baa7a4402948538ebcfc00813fa21d', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47137058105', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c935dda2-d7b6-488c-9a08-e0085182c02c', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '5ef0c902-4d6e-87d3-8c94-48d028fd0940.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c935dda2-d7b6-488c-9a08-e0085182c02c', 'GITHUB_WORKFLOW_SHA': 'be0dddb8b46a21703cfe1f80f678e309c67cc525', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'thorwhalen/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13276', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'thorwhalen', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c935dda2-d7b6-488c-9a08-e0085182c02c', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-03T15:21:11Z", "package": {"name": "openloops", "version": "0.1.65", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "short_commit": "0ae3ac7", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/thorwhalen/openloops", "commit_url": "https://github.com/thorwhalen/openloops/commit/0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1", "error": null}, "ci": {"provider": "github", "repository": "thorwhalen/openloops", "sha": "be0dddb8b46a21703cfe1f80f678e309c67cc525", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47137058105", "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47137058105", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.25", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.65", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\\\\ngit checkout 0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1\\\\npip install \\\\"epythet==0.2.25\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), settings=None)
 
 Whose trackers this module may write to: the configured owners, else the login.
 
@@ -2415,6 +2424,121 @@ harmless. Text the guard cannot parse is `discuss`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+
+# _autosummary/openloops.command_syntax.html.md
+
+# openloops.command_syntax
+
+Does each command of a run plan use only flags its program knows? (ADR-018)
+
+A plan is checked before it is saved, so a step that would die on its first word
+(`unrecognized arguments: --trust`) is caught by the planner, not by the owner at run
+time. The check is cheap and read-only: for every simple command that passes long flags,
+it asks the program for its help text (`<program> [<subcommand>...] --help`, no stdin,
+pagers off, a short timeout) and reports the long flags the help never mentions.
+
+It is a warning, not a proof. Help text that cannot be had (a program that does not
+answer `--help`, BSD tools) is reported as such, and a program whose help omits some
+flags gives false alarms; the planner reads each one. What it cannot see at all is a
+requirement that depends on run-time state (“revive requires –cwd” when there is
+nothing to resume): the runbook skill covers that by asking for every argument the
+fallback path needs.
+
+One seam: `help_of=`, `(argv) -> str` (empty when no help could be had), default
+[`help_text()`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.help_text).
+
+### Module Attributes
+
+| [`SKIP_PROGRAMS`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.SKIP_PROGRAMS)   | Shell builtins and small tools whose flags are not worth a `--help` round trip (and whose BSD versions answer `--help` with an error).   |
+|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| [`LEAD_OPTIONS`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.LEAD_OPTIONS)    | Options a program takes before its subcommand, each with how many values follow it.                                                      |
+| [`LAUNCHERS`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.LAUNCHERS)       | Programs that run a script or module named next, whose own subcommands follow it.                                                        |
+
+### Functions
+
+| [`help_text`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.help_text)(argv[, cwd, timeout])                  | `argv --help`'s output (run in *cwd*), or `""` when the program gives none (missing, an error without a usage line, a timeout, no option named) or when asking could run it (`_answers_help()`).   |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`long_flags`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.long_flags)(words)                                | The `--long` options in *words* (values after `=` dropped), in order, once each.                                                                                                                   |
+| [`subcommand_path`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.subcommand_path)(words, \*[, depth])              | The program and up to *depth* subcommand-looking words after it.                                                                                                                                   |
+| [`unknown_flags`](_autosummary/openloops.command_syntax.html.md#openloops.command_syntax.unknown_flags)(command, \*[, cwd, help_of, skip]) | Per simple command with long flags: the flags its help text never mentions.                                                                                                                        |
+
+### openloops.command_syntax.LAUNCHERS *= frozenset({'bun', 'deno', 'node', 'python', 'python3'})*
+
+Programs that run a script or module named next, whose own subcommands follow it.
+
+### openloops.command_syntax.LEAD_OPTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]]* *= {'gh': {'--repo': 1, '-R': 1}, 'git': {'--no-pager': 0, '-C': 1, '-P': 0, '-c': 1}}*
+
+Options a program takes before its subcommand, each with how many values follow it.
+
+### openloops.command_syntax.SKIP_PROGRAMS *= frozenset({'.', '[', '[[', 'awk', 'basename', 'cat', 'cd', 'chmod', 'command', 'cp', 'cut', 'date', 'dirname', 'echo', 'env', 'eval', 'exec', 'exit', 'export', 'false', 'find', 'grep', 'head', 'ln', 'ls', 'mkdir', 'mv', 'printf', 'read', 'return', 'rmdir', 'sed', 'seq', 'set', 'shift', 'sleep', 'sort', 'source', 'stat', 'tail', 'tee', 'test', 'touch', 'tr', 'true', 'type', 'uniq', 'unset', 'wait', 'wc', 'xargs'})*
+
+Shell builtins and small tools whose flags are not worth a `--help` round trip
+(and whose BSD versions answer `--help` with an error).
+
+### openloops.command_syntax.help_text(argv, cwd=None, , timeout=20.0)
+
+`argv --help`’s output (run in *cwd*), or `""` when the program gives none
+(missing, an error without a usage line, a timeout, no option named) or when asking
+could run it (`_answers_help()`).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.command_syntax.long_flags(words)
+
+The `--long` options in *words* (values after `=` dropped), in order, once each.
+
+```pycon
+>>> long_flags(['crowsnest', 'revive', 'x', '--trust', '--cwd=/a', '--', '--not'])
+['--trust', '--cwd']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.command_syntax.subcommand_path(words, , depth=2)
+
+The program and up to *depth* subcommand-looking words after it.
+
+```pycon
+>>> subcommand_path(['crowsnest', 'revive', 'yoga', '--trust'])
+['crowsnest', 'revive', 'yoga']
+>>> subcommand_path(['gh', 'issue', 'comment', '46', '-R', 'o/r'])
+['gh', 'issue', 'comment']
+>>> subcommand_path(['git', '-C', 'x', 'pull', '-q', '--ff-only'])
+['git', 'pull']
+>>> subcommand_path(['python', '-m', 'desk', 'pin-passkeys', '--name', 'jobs'])
+['python', '-m', 'desk', 'pin-passkeys']
+>>> subcommand_path(['python', 'deploy.py', 'cmd-deploy', '--app', 'x'])
+['python', 'deploy.py', 'cmd-deploy']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.command_syntax.unknown_flags(command, \*, cwd=None, help_of=<function help_text>, skip=frozenset({'.', '[', '[[', 'awk', 'basename', 'cat', 'cd', 'chmod', 'command', 'cp', 'cut', 'date', 'dirname', 'echo', 'env', 'eval', 'exec', 'exit', 'export', 'false', 'find', 'grep', 'head', 'ln', 'ls', 'mkdir', 'mv', 'printf', 'read', 'return', 'rmdir', 'sed', 'seq', 'set', 'shift', 'sleep', 'sort', 'source', 'stat', 'tail', 'tee', 'test', 'touch', 'tr', 'true', 'type', 'uniq', 'unset', 'wait', 'wc', 'xargs'}))
+
+Per simple command with long flags: the flags its help text never mentions.
+
+Help is asked in the folder the command would be in: *cwd*, then each `cd DIR`
+met along the way (a `cd` to a computed path leaves the folder unknown).
+
+Each finding is `{"command": "<program subcommand>", "unknown": [...]}`, or
+`{"command": ..., "unknown": [], "no_help": True}` when no help could be had.
+
+```pycon
+>>> helps = {('crowsnest', 'revive', 'yoga'): 'usage: revive [--cwd CWD] [--home HOME]'}
+>>> unknown_flags('crowsnest revive yoga --trust', help_of=lambda a, c: helps.get(tuple(a), ''))
+[{'command': 'crowsnest revive yoga', 'unknown': ['--trust']}]
+>>> unknown_flags('crowsnest revive yoga --cwd x', help_of=lambda a, c: helps.get(tuple(a), ''))
+[]
+>>> unknown_flags('cd ~/x && ls --color', help_of=lambda a, c: '')
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 
 # _autosummary/openloops.dashboard.html.md
@@ -3575,7 +3699,7 @@ difference between an answer and the absence of one.
 (0, 'timed out')
 ```
 
-### *class* openloops.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=())
+### *class* openloops.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=(), refs=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3592,6 +3716,9 @@ not a record owned by one.
 #### as_dict()
 
 JSON-ready form (`asdict` already flattens the nested locators).
+
+`refs` is left out: it is unbounded and belongs to the provenance index, not
+to anything rendered from a session.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3631,6 +3758,11 @@ Claude Code’s own end-of-turn recap (its `away_summary` record) — one to thr
 sentences it wrote itself, usually naming what it thought came next. Reading it
 is retention, not duplication: it was generated and billed once already, and it
 disappears with the transcript.
+
+#### refs *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]* *= ()*
+
+Every pull request and branch the transcript refers to, unbounded, for the
+reverse index in [`openloops.provenance`](_autosummary/openloops.provenance.html.md#module-openloops.provenance). Not rendered into the digest.
 
 ### *class* openloops.Verdict(state, reason, cues=(), at='', confidence='high')
 
@@ -4302,12 +4434,17 @@ it elsewhere means “clear the cache” can never be mistyped into “delete th
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.sync(, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False)
+### openloops.sync(, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False, provenance_store=None)
 
 Bring the digest store up to date with the sessions, and say what changed.
 
 `force` ignores the cache and re-derives everything; the result must be identical,
 which is what makes it safe to suggest when someone suspects a stale digest.
+
+`provenance_store` receives each session’s pull requests and branches (the reverse
+index [`openloops.provenance.who_made()`](_autosummary/openloops.provenance.html.md#openloops.provenance.who_made) reads). It defaults to the real store only
+when `digests_store` does too, so a caller that redirects the digests (a test, a
+fixture) never writes provenance into the real data directory by accident.
 
 ```pycon
 >>> from openloops.base import STATES, Session
@@ -4337,6 +4474,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`board_store`](_autosummary/openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
 | [`closer`](_autosummary/openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
 | [`command_risk`](_autosummary/openloops.command_risk.html.md#module-openloops.command_risk)         | Is a shell command risky to run? A deterministic reading of its text.                     |
+| [`command_syntax`](_autosummary/openloops.command_syntax.html.md#module-openloops.command_syntax)     | Does each command of a run plan use only flags its program knows? (ADR-018)               |
 | [`dashboard`](_autosummary/openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
 | [`digest`](_autosummary/openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
 | [`egress`](_autosummary/openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
@@ -4347,6 +4485,7 @@ which is what makes it safe to suggest when someone suspects a stale digest.
 | [`obligations`](_autosummary/openloops.obligations.html.md#module-openloops.obligations)           | What you still owe your agents — re-checked against the world before it is shown.         |
 | [`pile`](_autosummary/openloops.pile.html.md#module-openloops.pile)                         | The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step.   |
 | [`predicate_safety`](_autosummary/openloops.predicate_safety.html.md#module-openloops.predicate_safety) | Is a `manual-task` verify predicate a pure read?                                          |
+| [`provenance`](_autosummary/openloops.provenance.html.md#module-openloops.provenance)             | Which session made this pull request or branch? A reverse index, kept by `ol sync`.       |
 | [`publications`](_autosummary/openloops.publications.html.md#module-openloops.publications)         | What your agents handed you lately: recently published annals documents, per session.     |
 | [`receiver_tick`](_autosummary/openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](_autosummary/openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
@@ -5658,9 +5797,10 @@ cost of a wrong run is a write nobody asked for.
 
 ### Functions
 
-| [`write_effect`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.write_effect)(command)   | Why *command* is refused as a predicate, or `""` if it only reads.        |
-|--------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`command_names`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.command_names)(command)  | The program name of every simple command in *command*, `$(...)` included. |
+| [`write_effect`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.write_effect)(command)    | Why *command* is refused as a predicate, or `""` if it only reads.                                                              |
+|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| [`command_names`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.command_names)(command)   | The program name of every simple command in *command*, `$(...)` included.                                                       |
+| [`simple_commands`](_autosummary/openloops.predicate_safety.html.md#openloops.predicate_safety.simple_commands)(command) | The words of every simple command in *command*, `$(...)` bodies included, with shell keywords and `VAR=value` prefixes dropped. |
 
 ### openloops.predicate_safety.command_names(command)
 
@@ -5678,6 +5818,19 @@ gives `[]`: a caller that needs certainty treats that as unknown.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.predicate_safety.simple_commands(command)
+
+The words of every simple command in *command*, `$(...)` bodies included, with
+shell keywords and `VAR=value` prefixes dropped. Text that does not parse gives `[]`.
+
+```pycon
+>>> simple_commands('cd ~/x && FOO=1 git pull -q; echo "$(date -u)"')
+[['date', '-u'], ['cd', '~/x'], ['git', 'pull', '-q'], ['echo', '$(date -u)']]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### openloops.predicate_safety.write_effect(command)
 
@@ -5698,6 +5851,191 @@ Why *command* is refused as a predicate, or `""` if it only reads.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/openloops.provenance.html.md
+
+# openloops.provenance
+
+Which session made this pull request or branch? A reverse index, kept by `ol sync`.
+
+A digest keeps a dozen pull-request links per session, because a digest is meant to be
+read. Tracing a pull request back to the session that opened it needs the opposite: every
+link and every pushed branch, none dropped, and a lookup that reads no transcript. This
+module is that index.
+
+Three facts about real transcripts shape it.
+
+- \*\*Claude Code’s own `pr-link` record is not written for every pull request.\*\* A PR
+  opened by `gh pr create` inside a script, a loop or a background shell reaches the
+  transcript only as text in a tool result, sometimes minutes later, when the session
+  reads the script’s log. So every GitHub pull-request URL in a tool result or in the
+  assistant’s text is collected, not only the `pr-link` records.
+- **Many sessions mention a PR; one made it.** Each reference carries a `role`:
+  `created` (the URL printed by the very command that ran `gh pr create`, quoted text
+  and heredocs ignored), `linked` (Claude Code’s `pr-link` record, which it writes for
+  any session that works on a PR, a merge included, so it is not evidence of making it),
+  `pushed` / `branched` for branches, and `seen` for anything else.
+  [`who_made()`](_autosummary/openloops.provenance.html.md#openloops.provenance.who_made) ranks `created` first and then the earliest sighting, whatever its
+  > role, which for a PR opened by a script is the session that ran the script.
+- **The public-repo trailer is stripped.** `Claude-Session:` is removed from commits
+  and PR bodies on public repositories, so the transcript is the only link left.
+
+The store is a `MutableMapping[str, str]` of JSON documents keyed
+`{source}/{session}.json` (one per session, derived and rebuildable, like a digest), so
+several machines write into one place without colliding and a lookup is a scan of small
+files.
+
+```pycon
+>>> recs = [
+...     {"type": "assistant", "timestamp": "T1", "cwd": "/w/r", "message": {"content": [
+...         {"type": "tool_use", "id": "u1", "name": "Bash", "input": {"command":
+...          "git push -u origin fix-x && gh pr create --head fix-x --title t"}}]}},
+...     {"type": "user", "timestamp": "T2", "message": {"content": [
+...         {"type": "tool_result", "tool_use_id": "u1",
+...          "content": "https://github.com/o/r/pull/7"}]}},
+... ]
+>>> [(r.kind, r.ref, r.role) for r in extract_refs(recs)]
+[('branch', 'fix-x', 'pushed'), ('pr', 'o/r#7', 'created')]
+>>> store = {}
+>>> record_refs(store, 'mac', 's1', extract_refs(recs))
+True
+>>> [(h['session'], h['role']) for h in who_made('https://github.com/o/r/pull/7', store=store)]
+[('s1', 'created')]
+>>> [(h['session'], h['role']) for h in who_made('fix-x', store=store)]
+[('s1', 'pushed')]
+```
+
+A command that only searches for the words does not make a PR:
+
+```pycon
+>>> recs[0]["message"]["content"][0]["input"]["command"] = 'rg -l "gh pr create" .'
+>>> [(r.kind, r.ref, r.role) for r in extract_refs(recs)]
+[('pr', 'o/r#7', 'seen')]
+```
+
+### Module Attributes
+
+| [`ROLE_RANK`](_autosummary/openloops.provenance.html.md#openloops.provenance.ROLE_RANK)   | Lower ranks first.   |
+|--------------------------------------------------------------|----------------------|
+
+### Functions
+
+| [`extract_refs`](_autosummary/openloops.provenance.html.md#openloops.provenance.extract_refs)(records)                        | Every PR and branch the transcript refers to, first sighting each, by strongest role.   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`normalize_pr`](_autosummary/openloops.provenance.html.md#openloops.provenance.normalize_pr)(text)                           | `owner/repo#N` from a PR URL or a short reference, lower-cased; else `""`.              |
+| [`provenance_key`](_autosummary/openloops.provenance.html.md#openloops.provenance.provenance_key)(source, session)              | The store key for one session's refs.                                                   |
+| [`provenance_store`](_autosummary/openloops.provenance.html.md#openloops.provenance.provenance_store)([rootdir])                  | The default store: `{source}/{session}.json` files under the data root.                 |
+| [`record_refs`](_autosummary/openloops.provenance.html.md#openloops.provenance.record_refs)(store, source, session, refs)    | Add one session's refs to the index; returns whether the stored document changed.       |
+| [`who_made`](_autosummary/openloops.provenance.html.md#openloops.provenance.who_made)(target, \*[, store, source, limit]) | The sessions that referred to a PR (URL or `owner/repo#N`) or a branch name.            |
+
+### Classes
+
+| [`Ref`](_autosummary/openloops.provenance.html.md#openloops.provenance.Ref)(kind, ref, role[, at, cwd, origin])   | One thing a session referred to: a pull request or a branch, and how.   |
+|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+
+### openloops.provenance.ROLE_RANK *= {'branched': 2, 'created': 0, 'linked': 3, 'on': 5, 'pushed': 1, 'seen': 4}*
+
+Lower ranks first. `created` is the strongest evidence a session made the thing.
+
+### *class* openloops.provenance.Ref(kind, ref, role, at='', cwd='', origin='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing a session referred to: a pull request or a branch, and how.
+
+`ref` is normalized: `owner/repo#N` (lower-cased) for a PR, the bare name for a
+branch. `at` is the first time the session referred to it, `cwd` where it was.
+
+#### as_dict()
+
+JSON-ready form.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### origin *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+a live hook writes
+e.g. `hook:<account>@<host>` here. Passed through by [`who_made()`](_autosummary/openloops.provenance.html.md#openloops.provenance.who_made).
+
+* **Type:**
+  Who recorded it, when not `ol sync` reading a transcript
+
+### openloops.provenance.extract_refs(records)
+
+Every PR and branch the transcript refers to, first sighting each, by strongest role.
+
+Pure: the same records give the same refs. Order is by first sighting.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Ref`](_autosummary/openloops.provenance.html.md#openloops.provenance.Ref), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### openloops.provenance.normalize_pr(text)
+
+`owner/repo#N` from a PR URL or a short reference, lower-cased; else `""`.
+
+```pycon
+>>> normalize_pr('https://github.com/Addaix/aix/pull/70/files')
+'addaix/aix#70'
+>>> normalize_pr('addaix/aix#70'), normalize_pr('fix-x')
+('addaix/aix#70', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.provenance.provenance_key(source, session)
+
+The store key for one session’s refs.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.provenance.provenance_store(rootdir=None)
+
+The default store: `{source}/{session}.json` files under the data root.
+
+Any `MutableMapping[str, str]` works in its place (a `dict` in tests).
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.provenance.record_refs(store, source, session, refs)
+
+Add one session’s refs to the index; returns whether the stored document changed.
+
+Merges with what is stored rather than replacing it, so a ref recorded by another
+writer (a live hook) or read from an earlier, longer copy of the transcript is never
+lost, and an empty read never erases a good one.
+
+```pycon
+>>> store = {}
+>>> record_refs(store, 'm', 's', [Ref('pr', 'o/r#1', 'created', 'T2', origin='hook')])
+True
+>>> record_refs(store, 'm', 's', [Ref('pr', 'o/r#1', 'seen', 'T1')])
+True
+>>> record_refs(store, 'm', 's', [])
+False
+>>> json.loads(store['m/s.json'])['refs'][0]['role'], json.loads(store['m/s.json'])['refs'][0]['at']
+('created', 'T1')
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.provenance.who_made(target, , store=None, source=None, limit=10)
+
+The sessions that referred to a PR (URL or `owner/repo#N`) or a branch name.
+
+Ranked: `created` rows first, then every other row by its first sighting, earliest
+first. The first row is the likeliest maker; a row other than `created` at the top
+means no session recorded making it, and the earliest sighting is the best guess (a
+PR opened by a script is first seen when its log is read; later sessions that merge
+or fix it come after).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/openloops.publications.html.md
@@ -7360,6 +7698,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`capture`](_autosummary/openloops.tools.html.md#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
 | [`cancel`](_autosummary/openloops.tools.html.md#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
 | [`page`](_autosummary/openloops.tools.html.md#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                      |
+| [`who_made`](_autosummary/openloops.tools.html.md#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                  |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -7705,6 +8044,24 @@ the cache alone writes the fixture’s revisions into the caller’s real one.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.tools.who_made(target, , source=None, limit=10, provenance_store=None, digests_store=None)
+
+The sessions that made, pushed or mentioned a pull request or branch, likeliest first.
+
+`target` is a PR URL, `owner/repo#N`, or a branch name. Each row adds the
+session’s digest title when there is one, so the answer reads without a second call.
+Reads no transcript: the index is what `ol sync` wrote.
+
+```pycon
+>>> prov = {'m/s1.json': '{"session": "s1", "source": "m", "refs": '
+...         '[{"kind": "pr", "ref": "o/r#7", "role": "created", "at": "T", "cwd": ""}]}'}
+>>> [r['session'] for r in who_made('o/r#7', provenance_store=prov, digests_store={})]
+['s1']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
 
 # _autosummary/openloops.transcripts.html.md
 
@@ -8006,7 +8363,7 @@ The whenthen job’s state for `label`; `None` when whenthen or the job is absen
 
 # About this build
 
-This documentation was built on **2026-12-03 15:15 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/1655a2771c2bafe278efab25e68c097ebb104d48"><code>1655a27</code></a> on branch <code>main</code>, for **openloops 0.1.64** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 15:21 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1"><code>0ae3ac7</code></a> on branch <code>main</code>, for **openloops 0.1.65** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8015,7 +8372,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                             |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/1655a2771c2bafe278efab25e68c097ebb104d48"><code>1655a2771c2bafe278efab25e68c097ebb104d48</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1"><code>0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1</code></a> |
 | Branch              | <code>main</code>                                                                                                                                           |
 | Tags at this commit | none                                                                                                                                                        |
 | Working tree        | clean                                                                                                                                                       |
@@ -8026,9 +8383,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/47135866609">47135866609</a> |
+| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/47137058105">47137058105</a> |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>1655a2771c2bafe278efab25e68c097ebb104d48</code> (in the history of the built commit) |
+| Event commit | <code>be0dddb8b46a21703cfe1f80f678e309c67cc525</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8053,13 +8410,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.64/">0.1.64</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.65/">0.1.65</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 1655a2771c2bafe278efab25e68c097ebb104d48
+git checkout 0ae3ac7fcc67b7f5f208ed68dc4682f20f7adba1
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

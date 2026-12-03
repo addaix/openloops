@@ -1,0 +1,23 @@
+openloops.command\_syntax
+=========================
+
+.. automodule:: openloops.command_syntax
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SKIP_PROGRAMS
+      LEAD_OPTIONS
+      LAUNCHERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      help_text
+      long_flags
+      subcommand_path
+      unknown_flags
+   

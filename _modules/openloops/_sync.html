@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=a395f30a"></script>
+    <script src="../../_static/documentation_options.js?v=07ed7713"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.64" />
+  <meta name="docsearch:version" content="0.1.65" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -744,6 +744,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops._classify</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.digest</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_digest</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.provenance</span><span class="w"> </span><span class="kn">import</span> <span class="n">provenance_key</span><span class="p">,</span> <span class="n">record_refs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">default_source</span><span class="p">,</span>
     <span class="n">digest_key</span><span class="p">,</span>
@@ -774,11 +775,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">state_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">provenance_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Bring the digest store up to date with the sessions, and say what changed.</span>
 
 <span class="sd">    ``force`` ignores the cache and re-derives everything; the result must be identical,</span>
 <span class="sd">    which is what makes it safe to suggest when someone suspects a stale digest.</span>
+
+<span class="sd">    ``provenance_store`` receives each session's pull requests and branches (the reverse</span>
+<span class="sd">    index :func:`openloops.provenance.who_made` reads). It defaults to the real store only</span>
+<span class="sd">    when ``digests_store`` does too, so a caller that redirects the digests (a test, a</span>
+<span class="sd">    fixture) never writes provenance into the real data directory by accident.</span>
 
 <span class="sd">    &gt;&gt;&gt; from openloops.base import STATES, Session</span>
 <span class="sd">    &gt;&gt;&gt; sessions = {'s1': Session(key='s1',</span>
@@ -797,6 +804,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">transcript_source</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="k">else</span> <span class="n">transcript_source</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">provenance_store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">digests_store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.provenance</span><span class="w"> </span><span class="kn">import</span> <span class="n">provenance_store</span> <span class="k">as</span> <span class="n">_default_provenance</span>
+
+        <span class="n">provenance_store</span> <span class="o">=</span> <span class="n">_default_provenance</span><span class="p">()</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">default_digests_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">digests_store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">digests_store</span>
     <span class="n">source</span> <span class="o">=</span> <span class="n">default_source</span><span class="p">()</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">source</span>
 
@@ -815,7 +826,15 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># only written at the end.</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"problem"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"unreadable: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">})</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">revision</span> <span class="ow">and</span> <span class="n">_has_digest</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">force</span>
+            <span class="ow">and</span> <span class="n">cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">revision</span>
+            <span class="ow">and</span> <span class="n">_has_digest</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">provenance_store</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="n">provenance_key</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="ow">in</span> <span class="n">provenance_store</span>
+            <span class="p">)</span>
+        <span class="p">):</span>
             <span class="n">unchanged</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">continue</span>
 
@@ -849,6 +868,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">updated</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">continue</span>
 
+        <span class="k">if</span> <span class="n">provenance_store</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># After the credential and empty guards, like the digest: a transcript that</span>
+            <span class="c1"># read as nothing must not stand in for one that read as something.</span>
+            <span class="n">record_refs</span><span class="p">(</span><span class="n">provenance_store</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">session</span><span class="o">.</span><span class="n">refs</span><span class="p">)</span>
         <span class="n">stale</span> <span class="o">=</span> <span class="n">digest_key</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">other_state</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">state</span><span class="p">),</span> <span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">stale</span> <span class="ow">in</span> <span class="n">store</span><span class="p">:</span>
             <span class="k">del</span> <span class="n">store</span><span class="p">[</span><span class="n">stale</span><span class="p">]</span>

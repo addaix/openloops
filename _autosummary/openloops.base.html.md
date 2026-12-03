@@ -82,7 +82,7 @@ the session’s own last word left something for the human.
 
 The two loop states, in the order they are shown.
 
-### *class* openloops.base.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=())
+### *class* openloops.base.Session(key, title='', ai_title='', cwd='', project='', git_branches=(), started_at='', ended_at='', last_turn_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', recap='', recap_at='', compaction='', compaction_at='', turn_count=0, model='', ended_mid_turn=False, ended_with_error=False, locators=(), refs=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -99,6 +99,9 @@ not a record owned by one.
 #### as_dict()
 
 JSON-ready form (`asdict` already flattens the nested locators).
+
+`refs` is left out: it is unbounded and belongs to the provenance index, not
+to anything rendered from a session.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -138,6 +141,11 @@ Claude Code’s own end-of-turn recap (its `away_summary` record) — one to thr
 sentences it wrote itself, usually naming what it thought came next. Reading it
 is retention, not duplication: it was generated and billed once already, and it
 disappears with the transcript.
+
+#### refs *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Any](https://docs.python.org/3/library/typing.html#typing.Any), ...]* *= ()*
+
+Every pull request and branch the transcript refers to, unbounded, for the
+reverse index in [`openloops.provenance`](openloops.provenance.html.md#module-openloops.provenance). Not rendered into the digest.
 
 ### *class* openloops.base.Verdict(state, reason, cues=(), at='', confidence='high')
 
