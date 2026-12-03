@@ -33,7 +33,7 @@ header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 h1 { font: 700 1.35rem/1.1 var(--f-display); margin: 0; letter-spacing: -.01em }
 h2 { font: 700 1.15rem/1.2 var(--f-display); margin: 0; text-wrap: balance }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px }
-.navtoggle { font: 700 1.05rem var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 40px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.navtoggle { min-height: 44px; font: 700 1.05rem var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 40px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .navtoggle[aria-expanded="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 #navpanel { padding-top: 4px }
 .tally { font: 400 .85rem var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums }
@@ -111,7 +111,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 .88rem var(--f-body); cursor: pointer }
 .segb[aria-pressed="true"] { background: var(--fg); color: var(--bg) }
 .segb .n, .pick .n { font: 400 .75rem var(--f-mono); opacity: .75; margin-left: 6px }
-.sumline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.sumline { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; scrollbar-width: none }
+.sumline > * { flex: none }
 .pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 .8rem var(--f-body); min-height: 36px; cursor: pointer }
 .conn { font: 400 .78rem var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
@@ -133,7 +134,7 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .sumline .pill { min-height: 44px }
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
-.idtext { font: 600 .9rem var(--f-mono); overflow-wrap: anywhere }
+.idtext { font: 600 .85rem var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .openlink { display: inline-flex; align-items: center; justify-content: center; text-decoration: none }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
