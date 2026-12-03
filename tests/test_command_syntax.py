@@ -54,6 +54,10 @@ def test_a_script_that_ignores_help_is_never_run(tmp_path):
     assert not marker.exists()
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="plan commands are bash; a Windows path does not survive shell parsing",
+)
 def test_an_argparse_script_answers_and_its_flags_are_checked(tmp_path):
     _script(
         tmp_path,

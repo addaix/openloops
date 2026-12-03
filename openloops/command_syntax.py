@@ -20,6 +20,7 @@ One seam: ``help_of=``, ``(argv) -> str`` (empty when no help could be had), def
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import subprocess
 from collections.abc import Callable, Sequence
@@ -58,7 +59,7 @@ _PYTHON = re.compile(r"^python[0-9.]*$")
 
 
 def _is_launcher(program: str) -> bool:
-    name = os.path.basename(program)
+    name = os.path.basename(program).lower().removesuffix(".exe")
     return name in LAUNCHERS or bool(_PYTHON.match(name))
 
 
@@ -209,7 +210,8 @@ def unknown_flags(
             here = (
                 None
                 if "$" in target
-                else os.path.join(
+                # the commands are bash: join the POSIX way on every platform
+                else posixpath.join(
                     os.path.expanduser(here or "~"), os.path.expanduser(target)
                 )
             )
