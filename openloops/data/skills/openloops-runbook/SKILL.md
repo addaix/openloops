@@ -56,6 +56,8 @@ Record every change in the step's `rewrites` as `{before, after, why}`; the owne
 
 Never add a step that writes credentials into a file, a plan, a log or a comment.
 
+**Every command must parse before the plan is saved.** `ol runbook-save` asks each program for its `--help`, in the folder the step would be in, and refuses a step that passes a long flag the help doesn't list. It doesn't run a script that would ignore `--help`, and it doesn't ask `python -m` modules at all. `ol runbook-check` lists these findings under `syntax`. Fix the command; pass `--allow-unknown-flags` only when that program's help is incomplete, and say so on the page. The help can't show a requirement that depends on what the program finds at run time, so for a command that does one thing or another (`crowsnest revive NAME` resumes, *else* starts and then needs `--cwd`), give every argument both paths need: `crowsnest revive NAME --home <account> --cwd <dir>`, both read from the session's transcript. Where a dry run exists, run it while planning and put its output in the reviewer's facts.
+
 ## 4. The independent review (after rewriting)
 
 Spawn the **`openloops-risk-reviewer`** subagent (strongest model tier) on the **final, rewritten** steps, in **bounded batches**: one fresh reviewer per repository or shared checkout, and never more than about 12 steps per call (judgement thins out as the input grows). Give it only:
@@ -97,7 +99,7 @@ A JSON file (schema: `openloops/runbook.py`, `Plan` and `Step`):
 
 ```bash
 ol runbook-save plan.json        # stores it under its id; prints the hash
-ol runbook-check <id>            # problems must be empty, apart from the discuss steps
+ol runbook-check <id>            # problems must be empty, apart from the discuss steps; syntax empty
 ```
 
 Steps marked `discuss` belong in `steps` only if you expect the owner's yes; otherwise keep them in `discuss` alone. Keep the plan file in your working folder too (`$PP/_agent_work/<corpus>/<date>-<topic>/`), never in a repo.
