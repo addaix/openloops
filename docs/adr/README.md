@@ -25,6 +25,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-016](016-a-session-can-be-rendered-as-a-private-page.md) | A session can be rendered as a page: pure, script-free, and private by rule | accepted |
 | [ADR-017](017-the-organising-method-is-a-seam.md) | The organising method is a seam; GTD is the only method built | accepted |
 | [ADR-018](018-run-plans-approved-once-run-by-code.md) | Run plans: an agent plans the commands, the owner approves the plan once, code runs it | accepted |
+| [ADR-019](019-board-facets-and-split-plans.md) | The board's facets are derived, and a run plan splits into what runs without you and what needs you | accepted |
 
 ## Where these came from
 

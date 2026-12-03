@@ -34,6 +34,7 @@ the records.
 - `tasks.py` — the phone board's read side: the `Task` record schema (SSOT),
   `gather()` (multi-owner `gh search`, no 50 cap, exclusions), `heuristic_classify()`
   (no model; `classifier=` seam), `merge_records()` for classifier-brief records.
+- `facets.py` — the board's facet families as data (`FAMILIES`) and `task_facets()`: presence, ready, where, risk, touches, org, time, each derived from the task (its command through `command_risk`, its `blocked_by`, org, minutes); ADR-019. Pure.
 - `board.py` — `build_board()`: tasks.json, runs.json (run specs are data:
   `openloops/data/board/runs.json`), board.json, and the page template shipped in
   `openloops/data/board/`. The write side is the `openloops-phone-board` skill (ADR-008).
@@ -50,7 +51,7 @@ the records.
   loop while items are stale; never touches an item).
 - `command_risk.py` — `risk_floor` (deterministic levels run/show/discuss/refuse, read from a command's text) and `HANDS` (what needs the owner at a terminal): ADR-015 §3's `check=` default. Pure.
 - `command_syntax.py` — `unknown_flags`: each long flag a command passes that its program's `--help` does not list (asked in the step's folder; never runs a script that would ignore `--help`). `ol runbook-save` refuses a plan with one; `ol runbook-check` reports them as `syntax`.
-- `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `parse_ref` (the one issue-id grammar), `plan_hash` (what an approval binds to), `validate`, `counts`. No I/O. (`command_blocks`, an issue's shell blocks, lives in `obligations.py` beside `parse_verify`.)
+- `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `parse_ref` (the one issue-id grammar), `plan_hash` (what an approval binds to), `validate`, `counts`, `split` (an unattended half and a terminal half, ADR-019). No I/O. (`command_blocks`, an issue's shell blocks, lives in `obligations.py` beside `parse_verify`.)
 - `closer.py` — **the one module that writes to GitHub** (ADR-015 §4): one comment, close, the `attempted` label; only on an open `manual-task` issue the owner filed, in a trusted owner's repo (`closer.owners` in `~/.config/openloops/config.json`, `close_settings()`; unset: the login) that has no outside collaborators (unless in `closer.shared_repos`), after a passing read-only check. Imported by nothing in the core.
 - `runbook_run.py` — the run-plan executor (`ol runbook-run`): approvals by hash, `run_task` (check first, then run: `ol do` reuses it), `run_plan`, `plans` (what waits for the owner); no model. Imported by nothing in the core; `tools.py` loads it lazily.
 - `tools.py` — **the single surface all dispatch goes through** (CLI today, MCP/HTTP
@@ -99,7 +100,7 @@ pass, or ignore that one failure in a root sandbox.
 
 ## Docs & skills
 
-- ADRs: `docs/adr/001`–`018` (naming, release scope, public/private boundary, loop
+- ADRs: `docs/adr/001`–`019` (naming, release scope, public/private boundary, loop
   state vs process state, the digest-dated rule, periodic-job design, the two seams,
   board write side in a skill, self-hosted board store, agents decide what is reversible and clearly recommended, the board receiver as a periodic job, the board rebuild as a free timer job, loops and reminders a channel holds, the pile: openloops reads and plans, the caller writes; 017: the organising method is a seam, GTD the only method; 018: run plans, approved once by hash, run by code). Research behind 013/017: `docs/research/`. ADR-015 is accepted (2026-11-30; a manual task can close itself): its writer `closer.py` is built; `ol do`, the labels and the board buttons are its epic's sub-issues. ADR-016 is accepted and built (a session can be rendered as a private page: the `Exchange` facts, `session_page`, `ol page`).
 - Shipped skills/subagent: `.claude/skills/openloops`, `.claude/skills/openloops-needs-human`,

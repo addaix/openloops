@@ -30,7 +30,13 @@ class FakeWhenthen:
         if verb == "show":
             if args[1] not in self.jobs:
                 return 1, "no such job"
-            return 0, {"state": "active", "when": "every 1m", "next": "n", "last": "ok", "job": {"task": {"argv": ["/no/such/python", "-m", "x"]}}}
+            return 0, {
+                "state": "active",
+                "when": "every 1m",
+                "next": "n",
+                "last": "ok",
+                "job": {"task": {"argv": ["/no/such/python", "-m", "x"]}},
+            }
         if verb == "rm":
             self.jobs.pop(args[1], None)
         if verb == "run":
@@ -60,14 +66,23 @@ def _flag(call, name):
 
 def test_job_name_and_interval_flags():
     assert wt.job_name("openloops.board-receiver") == "openloops-board-receiver"
-    assert [wt.every_flag(s) for s in (60, 900, 3600, 21600, 90)] == ["1m", "15m", "1h", "6h", "90s"]
+    assert [wt.every_flag(s) for s in (60, 900, 3600, 21600, 90)] == [
+        "1m",
+        "15m",
+        "1h",
+        "6h",
+        "90s",
+    ]
 
 
 def test_every_intent_file_is_valid():
     keys = {json.loads(p.read_text())["key"] for p in wt.INTENTS_DIR.glob("*.json")}
     assert keys == {
-        "openloops-sync", "openloops-remind-tick", "openloops-pile-nudge",
-        "openloops-board-refresh", "openloops-board-receiver",
+        "openloops-sync",
+        "openloops-remind-tick",
+        "openloops-pile-nudge",
+        "openloops-board-refresh",
+        "openloops-board-receiver",
     }
 
 
@@ -76,10 +91,16 @@ def test_every_intent_file_is_valid():
     [
         (lambda **k: job.install(**k), "openloops.sync", "15m"),
         (lambda **k: job.install_remind(**k), "openloops.remind-tick", "1h"),
-        (lambda **k: job.install_pile_nudge(stale_days=3, **k), "openloops.pile-nudge", "6h"),
+        (
+            lambda **k: job.install_pile_nudge(stale_days=3, **k),
+            "openloops.pile-nudge",
+            "6h",
+        ),
     ],
 )
-def test_each_simple_job_is_one_whenthen_job_and_the_agent_is_removed(fake, install, label, every):
+def test_each_simple_job_is_one_whenthen_job_and_the_agent_is_removed(
+    fake, install, label, every
+):
     result = install(source="s", quote="q")
     (add,) = fake.adds()
     assert add[1] == wt.job_name(label) and _flag(add, "--every") == every
@@ -87,7 +108,9 @@ def test_each_simple_job_is_one_whenthen_job_and_the_agent_is_removed(fake, inst
     assert fake.removed == [label] and result["scheduler"] == "whenthen"
 
 
-def test_a_secret_goes_in_a_private_file_not_on_the_command_line(fake, monkeypatch, tmp_path):
+def test_a_secret_goes_in_a_private_file_not_on_the_command_line(
+    fake, monkeypatch, tmp_path
+):
     monkeypatch.setenv("NTFY_TOPIC", "a-secret-topic")
     job.install_remind()
     (add,) = fake.adds()
@@ -111,7 +134,9 @@ def test_a_dry_run_changes_nothing(fake):
     assert result["dry_run"] == "true" and not fake.adds() and not fake.removed
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the receiver's env file must be mode 600")
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="the receiver's env file must be mode 600"
+)
 def test_the_receiver_runs_in_its_folder_with_its_limits(fake, tmp_path):
     work = tmp_path / "work"
     (work / "board").mkdir(parents=True)
@@ -121,15 +146,26 @@ def test_the_receiver_runs_in_its_folder_with_its_limits(fake, tmp_path):
     env.chmod(0o600)
     job.install_receiver(work, claude="/bin/echo", env_file=env, max_budget_usd=2.0)
     (add,) = fake.adds()
-    assert add[1] == "openloops-board-receiver" and _flag(add, "--cwd") == str(work.resolve())
-    params = [a for a in add if a.startswith(("env_file=", "claude=", "budget=", "model="))]
-    assert f"env_file={env}" in params and "budget=2.0" in params and "model=sonnet" in params
+    assert add[1] == "openloops-board-receiver" and _flag(add, "--cwd") == str(
+        work.resolve()
+    )
+    params = [
+        a for a in add if a.startswith(("env_file=", "claude=", "budget=", "model="))
+    ]
+    assert (
+        f"env_file={env}" in params
+        and "budget=2.0" in params
+        and "model=sonnet" in params
+    )
 
 
 def test_the_refresh_job_runs_in_the_board_folder(fake, tmp_path):
     job.install_refresh(tmp_path)
     (add,) = fake.adds()
-    assert _flag(add, "--cwd") == str(tmp_path.resolve()) and f"work={tmp_path.resolve()}" in add
+    assert (
+        _flag(add, "--cwd") == str(tmp_path.resolve())
+        and f"work={tmp_path.resolve()}" in add
+    )
 
 
 def test_status_reads_the_job(fake):
@@ -155,7 +191,17 @@ def test_without_whenthen_the_installers_behave_as_before(monkeypatch):
 def test_the_receiver_tick_builds_the_packaged_session_command():
     from openloops.receiver_tick import session_command
 
-    command = session_command(["--session", "--claude", "/x/claude", "--model", "opus", "--max-budget-usd", "3"])
+    command = session_command(
+        [
+            "--session",
+            "--claude",
+            "/x/claude",
+            "--model",
+            "opus",
+            "--max-budget-usd",
+            "3",
+        ]
+    )
     assert command[:2] == ["/x/claude", "-p"] and "receiver.md" in command[2]
     assert command[command.index("--model") + 1] == "opus"
     assert command[-1] == "3"

@@ -1281,6 +1281,37 @@ def runbook_save(
     return {**out, "syntax": syntax} if syntax else out
 
 
+def runbook_split(plan_file: str, *, out_dir: str | None = None) -> dict[str, Any]:
+    """Split a plan JSON file in two (:func:`openloops.runbook.split`): what runs without
+    the owner, and what needs him at the terminal. Writes ``<id>-auto.json`` and
+    ``<id>-terminal.json`` beside it (or in ``out_dir``); a half with no step is not
+    written. Returns ``{auto, terminal}``, each ``{plan, path, steps}`` or ``None``.
+    Nothing is saved to the store: each half is checked and saved on its own.
+    """
+    import json as _json
+    from dataclasses import asdict
+
+    from openloops.runbook import Plan, split
+
+    source = Path(plan_file).expanduser()
+    p = Plan.from_mapping(_json.loads(source.read_text(encoding="utf-8")))
+    target = Path(out_dir).expanduser() if out_dir else source.parent
+    target.mkdir(parents=True, exist_ok=True)
+    out: dict[str, Any] = {}
+    for key, half in zip(("auto", "terminal"), split(p)):
+        if not half.steps:
+            out[key] = None
+            continue
+        path = target / f"{half.id}.json"
+        path.write_text(_json.dumps(asdict(half), indent=1), encoding="utf-8")
+        out[key] = {
+            "plan": half.id,
+            "path": str(path),
+            "steps": [s.id for s in half.steps],
+        }
+    return out
+
+
 def runbook_approve(
     plan: str,
     *,
@@ -1351,6 +1382,7 @@ _dispatch_funcs = [
     runbook_plans,
     runbook_check,
     runbook_save,
+    runbook_split,
     runbook_approve,
     runbook_run,
     sync,

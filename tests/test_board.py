@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from openloops import board, job, tools
+from openloops import board
+from openloops import job, tools
+from openloops.facets import families_payload
 from openloops import board_refresh as refresh
 from openloops.__main__ import main
 
@@ -118,7 +120,9 @@ def test_build_writes_the_five_files_sorted_and_dated(tmp_path):
         "read_only_orgs": ["ro-org"],
         "machine": "box",
         "store": {"kind": "artifact"},
+        "facets": families_payload(),
     }
+    assert all("facets" in t for t in written), "every card carries its facets"
     assert result["tasks"] == 2 and result["counts"]["tier"] == {"tap": 1, "session": 1}
 
 

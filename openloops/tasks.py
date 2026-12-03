@@ -137,6 +137,11 @@ class Task:
     :data:`MAX_COMMAND_CHARS`), or ``None``: the board's "Runnable by command" filter
     and the run plans of ADR-018 key on it.
 
+    ``blocked_by`` lists the open issues this one waits on (GitHub's ``blocked_by``
+    edges, ``owner/name#number``): ``[]`` when none, ``None`` when they were not read
+    (never rounded into "ready"). ``facets`` is computed at board build
+    (:func:`openloops.facets.task_facets`); a source's value is replaced there.
+
     ``review`` is ``{verdict, disagreement_risk, reason, concerns}`` or ``None``:
     ``verdict`` one of :data:`REVIEW_VERDICTS` (the gate's route),
     ``disagreement_risk`` one of :data:`REVIEW_RISKS`, ``reason`` a string and
@@ -171,6 +176,8 @@ class Task:
     created: str | None = None
     review: dict[str, Any] | None = None
     command: str | None = None
+    blocked_by: list[str] | None = None
+    facets: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -202,6 +209,13 @@ class Task:
             task.kind = "pr" if "/pull/" in (task.url or "") else "issue"
         task.links = list(task.links or [])
         task.unblocks = list(task.unblocks or [])
+        if task.blocked_by is not None:
+            task.blocked_by = [str(r) for r in task.blocked_by if str(r).strip()]
+        task.facets = {
+            str(k): [str(v) for v in vs]
+            for k, vs in (task.facets or {}).items()
+            if isinstance(vs, (list, tuple))
+        }
         task.review = _clean_review(task.review)
         if task.command is not None:
             task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
@@ -942,6 +956,9 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             # that says nothing about it (no key) keeps it.
             if earlier and "command" not in record:
                 task["command"] = earlier["command"]
+            # Dependency edges are read by the refresh, not by a brief: same rule.
+            if earlier and "blocked_by" not in record:
+                task["blocked_by"] = earlier["blocked_by"]
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it
             # annotated is unchanged.

@@ -41,6 +41,7 @@ __all__ = [
     "plan_hash",
     "validate",
     "counts",
+    "split",
 ]
 
 #: Plan schema version; a reader refuses a newer one rather than guess.
@@ -299,3 +300,74 @@ def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
     for step in steps:
         grouped.setdefault(step.issue, []).append(step)
     return grouped
+
+
+def split(plan: Plan) -> tuple[Plan, Plan]:
+    """The plan as two: what runs without the owner, then what needs him at the terminal.
+
+    A step goes to the terminal plan when it is ``interactive`` or waits (``after``,
+    transitively) on a step that is, so nothing unattended ever waits on a 2FA prompt.
+    The unattended plan runs first: a terminal step's ``after`` on an unattended step is
+    satisfied by that order and is dropped from the terminal plan, and its ``note`` says
+    so. ``discuss`` and ``skipped`` stay with the unattended plan. Ids are the plan's
+    with ``-auto`` and ``-terminal``; each half is hashed and approved on its own.
+
+    >>> p = Plan('p', '2026-12-03', steps=[
+    ...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),
+    ...     Step('c', 'o/r#3', 'true', after=['b']), Step('d', 'o/r#4', 'true', after=['a'])])
+    >>> auto, term = split(p)
+    >>> [s.id for s in auto.steps], [s.id for s in term.steps]
+    (['a', 'd'], ['b', 'c'])
+    >>> auto.id, term.id
+    ('p-auto', 'p-terminal')
+    """
+    attended: set[str] = set()
+    changed = True
+    while changed:  # the closure of "waits on a step that needs him"
+        changed = False
+        for step in plan.steps:
+            if step.id not in attended and (
+                step.interactive or any(a in attended for a in step.after)
+            ):
+                attended.add(step.id)
+                changed = True
+
+    def half(suffix: str, keep: Callable[[Step], bool], **extra: Any) -> Plan:
+        steps = []
+        for step in plan.steps:
+            if not keep(step):
+                continue
+            ours = [a for a in step.after if keep_ids(keep, a)]
+            gone = [a for a in step.after if a not in ours]
+            note = step.note
+            if gone:
+                note = (note + " " if note else "") + (
+                    f"Runs after the unattended plan's {', '.join(gone)}."
+                )
+            steps.append(
+                Step.from_mapping({**asdict(step), "after": ours, "note": note})
+            )
+        return Plan(
+            id=f"{plan.id}-{suffix}",
+            created=plan.created,
+            steps=steps,
+            made_by=plan.made_by,
+            title=f"{plan.title} ({'without you' if suffix == 'auto' else 'at your terminal'})"
+            if plan.title
+            else "",
+            **extra,
+        )
+
+    by_id = {s.id: s for s in plan.steps}
+
+    def keep_ids(keep: Callable[[Step], bool], sid: str) -> bool:
+        return sid in by_id and keep(by_id[sid])
+
+    auto = half(
+        "auto",
+        lambda s: s.id not in attended,
+        discuss=list(plan.discuss),
+        skipped=list(plan.skipped),
+    )
+    terminal = half("terminal", lambda s: s.id in attended)
+    return auto, terminal
