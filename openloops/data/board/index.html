@@ -129,9 +129,12 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .selbar .btn.primary { flex: none }
 main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
-.idlink { font: 600 .9rem var(--f-mono); color: var(--accent); overflow-wrap: anywhere }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
-@media (pointer: coarse) { .pill { min-height: 44px } }
+.sumline .pill { min-height: 44px }
+.sheetfoot .btn { min-height: 44px }
+.pickrow .pick { flex: 1; min-width: 0 }
+.idtext { font: 600 .9rem var(--f-mono); overflow-wrap: anywhere }
+.openlink { display: inline-flex; align-items: center; justify-content: center; text-decoration: none }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
 
@@ -678,9 +681,9 @@ function summaryLine() {
   const list = runList();
   return el("div", { class: "sumline" },
     el("button", { class: "btn", "aria-expanded": String(run.sheet), onclick: () => { run.sheet = true; render() } }, `Filters ▾${active ? ` (${active})` : ""}`),
-    ...parts,
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
-    list.length ? el("button", { class: "linkbtn", onclick: () => selectTasks(list.map(t => t.id)) }, "Select all") : null);
+    list.length ? el("button", { class: "linkbtn", onclick: () => selectTasks(list.map(t => t.id)) }, "Select all") : null,
+    ...parts);
 }
 
 /* --- the filter sheet: one section per family, checkboxes with conjunctive counts --- */
@@ -725,15 +728,17 @@ function runCard(t) {
   return el("article", { class: "card" },
     el("div", { class: "pickrow" },
       el("label", { class: "pick" },
-        el("input", { type: "checkbox", "aria-label": "Select " + t.id, checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) })),
-      open ? el("a", { class: "idlink", href: open, target: "_blank", rel: "noopener" }, t.id) : el("span", {}, t.id)),
+        el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
+        el("span", { class: "idtext" }, t.id)),
+      open ? el("a", { class: "xbtn openlink", href: open, target: "_blank", rel: "noopener", "aria-label": "Open the issue " + t.id }, "↗") : null),
     el("div", { class: "meta" },
       run.p === "both" ? el("span", { class: "flag" + (inPresence(t, "unattended") ? " ok" : "") }, valLabel("presence", facetVals(t, "presence")[0])) : null,
       el("span", {}, facts),
       waits.length ? el("span", { class: "flag" }, "Waits on " + waits.join(", ")) : null,
       t.blocked_by == null ? el("span", {}, "· dependencies not read") : null),
     el("p", { class: "ask" }, t.ask || t.title),
-    el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command));
+    el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command),
+    t.command.length > 240 || t.command.split("\n").length > 6 ? el("button", { class: "linkbtn", onclick: e => { const pre = e.currentTarget.previousElementSibling; pre.classList.toggle("full"); e.currentTarget.textContent = pre.classList.contains("full") ? "Show less" : "Show the whole command" } }, "Show the whole command") : null);
 }
 
 /* --- the plan: the selection, its open prerequisites, split by presence --- */
