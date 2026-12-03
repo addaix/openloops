@@ -130,5 +130,5 @@ The report is printed and stored (`~/.local/share/openloops/runbooks/reports/`; 
 
 - What runs is what he approved: any edit to a step after approval changes the hash and voids it. Re-show, re-approve.
 - Credentials and payments are never in a plan's text: a hands step reads them from him at run time.
-- The closer writes only on owners in `OPENLOOPS_CLOSE_OWNERS` (unset: his login only), only on open `manual-task` issues he filed, only after a passing read-only check, one comment per attempt, no command output. Do not widen that list to make a run "work".
+- The closer writes only on owners in his config (`closer.owners` in `~/.config/openloops/config.json`; unset: his login only), never in a repository with outside collaborators unless he listed it under `closer.shared_repos`, only on open `manual-task` issues he filed, only after a passing read-only check, one comment per attempt, no command output. A run line never sets `OPENLOOPS_CLOSE_OWNERS`: an issue outside his configured owners stays open and is reported as refused. Do not widen the config to make a run "work".
 - Public repos: a comment the closer posts goes through openloops' egress scrub, but you choose what `ran` and `note` say: no local paths, hosts or private context.

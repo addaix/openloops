@@ -27,6 +27,9 @@ def isolated_dirs(tmp_path, monkeypatch):
     # developer who has one set would otherwise get a different answer from CI, and
     # the failure would be an owner list nobody wrote down in the test.
     monkeypatch.delenv("OPENLOOPS_OWNERS", raising=False)
+    # Same for the closer's settings: never the developer's own config file.
+    monkeypatch.setenv("OPENLOOPS_CONFIG", str(tmp_path / "config" / "config.json"))
+    monkeypatch.delenv("OPENLOOPS_CLOSE_OWNERS", raising=False)
     return tmp_path
 
 

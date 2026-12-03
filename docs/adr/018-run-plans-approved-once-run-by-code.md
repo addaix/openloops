@@ -44,7 +44,7 @@ The second opinion is a fresh-context subagent (`openloops-risk-reviewer`, stron
 
 ### 4. Four lists, one question
 
-The plan sorts every item into: **runs** (unattended once approved), **your hands** (one terminal command), **decide** (one grouped question per class, each with numbers: cost, likelihood and effect of going wrong, cost of leaving it undone; a yes adds those steps by id), **skipped**. Team and client trackers are `decide`, and the closer is not configured to write there (`OPENLOOPS_CLOSE_OWNERS`, unset meaning the person's own login only).
+The plan sorts every item into: **runs** (unattended once approved), **your hands** (one terminal command), **decide** (one grouped question per class, each with numbers: cost, likelihood and effect of going wrong, cost of leaving it undone; a yes adds those steps by id), **skipped**. Team and client trackers are `decide`, and the closer is not configured to write there (`closer.owners` in the openloops config file, unset meaning the person's own login only; a repository with outside collaborators is refused unless listed under `closer.shared_repos`, ADR-015 amendment of 2026-12-03).
 
 ### 5. The board requests; the terminal or a session approves
 

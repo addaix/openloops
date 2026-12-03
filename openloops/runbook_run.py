@@ -583,8 +583,10 @@ def _report_issues(
         else:
             continue  # nothing ran and nothing is done: nothing to say
         if close is None:
-            owners, login = _closer.who()
-            close = functools.partial(_closer.report, owners=owners, login=login)
+            owners, login, shared = _closer.who()
+            close = functools.partial(
+                _closer.report, owners=owners, login=login, shared_repos=shared
+            )
         # Checks-only needs no approval, so it may close only on the issue's own check.
         check = None if only_checks else final.check
         rows.append(
