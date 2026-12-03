@@ -319,6 +319,7 @@ ol ls --state all           # every digest, newest first
 ol ls --confidence high     # drop the ones open only because nothing said otherwise
 ol show 2b1f                # one digest, by session id or a unique prefix
 ol status                   # where the digests are, how many, how stale the cache is
+ol who-made owner/repo#12   # which session opened this PR (or a branch name): likeliest first
 ol dashboard --out b.html   # all three answers as one self-contained HTML page
 ol install-job              # run the digest sync every 15 minutes (macOS launchd)
 ```

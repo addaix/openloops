@@ -88,6 +88,9 @@ class Session:
     #: the assistant's own words: it was cut off, not finished.
     ended_with_error: bool = False
     locators: tuple[Locator, ...] = ()
+    #: Every pull request and branch the transcript refers to, unbounded, for the
+    #: reverse index in :mod:`openloops.provenance`. Not rendered into the digest.
+    refs: tuple[Any, ...] = ()
 
     @property
     def git_branch(self) -> str:

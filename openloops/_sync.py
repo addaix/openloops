@@ -30,6 +30,7 @@ from openloops.base import STATES, Session
 from openloops._classify import classify
 from openloops.digest import make_digest
 from openloops.egress import CredentialFound
+from openloops.provenance import provenance_key, record_refs
 from openloops.store import (
     default_source,
     digest_key,
@@ -58,11 +59,17 @@ def sync(
     since_days: float | None = None,
     state_dir: str | None = None,
     force: bool = False,
+    provenance_store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Bring the digest store up to date with the sessions, and say what changed.
 
     ``force`` ignores the cache and re-derives everything; the result must be identical,
     which is what makes it safe to suggest when someone suspects a stale digest.
+
+    ``provenance_store`` receives each session's pull requests and branches (the reverse
+    index :func:`openloops.provenance.who_made` reads). It defaults to the real store only
+    when ``digests_store`` does too, so a caller that redirects the digests (a test, a
+    fixture) never writes provenance into the real data directory by accident.
 
     >>> from openloops.base import STATES, Session
     >>> sessions = {'s1': Session(key='s1',
@@ -81,6 +88,10 @@ def sync(
         if transcript_source is None
         else transcript_source
     )
+    if provenance_store is None and digests_store is None:
+        from openloops.provenance import provenance_store as _default_provenance
+
+        provenance_store = _default_provenance()
     store = default_digests_store() if digests_store is None else digests_store
     source = default_source() if source is None else source
 
@@ -99,7 +110,15 @@ def sync(
             # only written at the end.
             errors.append({"session": key, "problem": f"unreadable: {exc}"})
             continue
-        if not force and cache.get(key) == revision and _has_digest(store, source, key):
+        if (
+            not force
+            and cache.get(key) == revision
+            and _has_digest(store, source, key)
+            and (
+                provenance_store is None
+                or provenance_key(source, key) in provenance_store
+            )
+        ):
             unchanged += 1
             continue
 
@@ -108,6 +127,8 @@ def sync(
         except (KeyError, OSError) as exc:
             errors.append({"session": key, "problem": f"unreadable: {exc}"})
             continue
+        if provenance_store is not None:
+            record_refs(provenance_store, source, key, session.refs)
         verdict = classify(session)
         try:
             digest = make_digest(session, verdict, source=source)

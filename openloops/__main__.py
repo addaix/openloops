@@ -122,6 +122,29 @@ def show(session: str, *, source: str = None):
     return tools.show(session, source=source)["text"]
 
 
+def who_made(
+    target: str, *, source: str = None, limit: int = 10, as_json: bool = False
+):
+    """Which session made this pull request or branch? Likeliest first.
+
+    TARGET is a PR URL, `owner/repo#N`, or a branch name. The role says how the session
+    referred to it: `created` (it opened the PR), `pushed` or `branched` (a branch),
+    `seen` (it only mentioned it; the earliest `seen` is the best guess when no session
+    recorded opening it, as with a PR opened by a script). Reads the index `ol sync`
+    writes, never a transcript; run `ol sync` first if the PR is very recent.
+    """
+    rows = tools.who_made(target, source=source, limit=limit)
+    if as_json:
+        return json.dumps(rows, indent=1)
+    if not rows:
+        return f"no session in the index refers to {target!r} (try `ol sync`)"
+    return "\n".join(
+        f"{r['role']:<9} {r['at'][:16].replace('T', ' '):<17} {r['session']}  "
+        f"{r['source']}  {r.get('title') or r.get('project') or r['cwd']}"
+        for r in rows
+    )
+
+
 def status():
     """Where the digests are, how many there are, and how stale the cache is."""
     info = tools.status()
@@ -1448,6 +1471,7 @@ _commands = [
     ls,
     show,
     status,
+    who_made,
     install_skills,
     install_job,
     uninstall_job,

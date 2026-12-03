@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from openloops.base import Locator, Session
+from openloops.provenance import extract_refs
 
 __all__ = [
     "ClaudeCodeTranscripts",
@@ -432,6 +433,7 @@ def parse_session(records: list[dict], *, key: str = "") -> Session:
         ended_mid_turn=_ended_mid_turn(main),
         ended_with_error=_ends_with_error(last_text_record),
         locators=_locators(records),
+        refs=extract_refs(records),
     )
 
 
