@@ -449,6 +449,45 @@ def gh_issues(
     return rows
 
 
+_PR_FIELDS = ("createdAt", "updatedAt", "number", "repository", "title", "url", "body", "isDraft")
+
+
+def gh_open_prs(
+    *,
+    owners: Sequence[str],
+    author: str = "@me",
+    limit: int = DFLT_LIMIT,
+    timeout: float = DFLT_LIST_TIMEOUT,
+) -> IssueRows:
+    """The open pull requests ``author`` opened in ``owners``' repositories, from ``gh``.
+
+    The same shape of query as :func:`gh_issues`: one filtered search per owner, capped,
+    with an owner whose query saturates named in ``saturated``. Returns the rows
+    unjudged: dicts with ``createdAt``, ``updatedAt``, ``number``, ``repository``,
+    ``title``, ``url``, ``body`` and ``isDraft``.
+    """
+    if not owners:
+        raise GhUnavailable(f"no owners to search: set {OWNERS_ENV_VAR}")
+    per_query = max(1, min(limit, SEARCH_CEILING))
+    rows = IssueRows()
+    saturated = []
+    for owner in dict.fromkeys(owners):
+        args = ["search", "prs", "--owner", owner, "--author", author, "--state", "open",
+                "--limit", str(per_query), "--json", ",".join(_PR_FIELDS)]
+        payload = _gh(args, timeout=timeout)
+        try:
+            found = json.loads(payload or "[]")
+        except ValueError as exc:
+            raise GhUnavailable(f"`gh search prs` returned no usable JSON: {exc}") from None
+        if not isinstance(found, list):
+            raise GhUnavailable("`gh search prs` returned something other than a list")
+        if len(found) >= per_query:
+            saturated.append(owner)
+        rows.extend(found)
+    rows.saturated = tuple(saturated)
+    return rows
+
+
 # --------------------------------------------------------------------------------
 # Reading the predicate out of an issue body.
 # --------------------------------------------------------------------------------
