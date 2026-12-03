@@ -32,7 +32,10 @@ from openloops.obligations import GhUnavailable, configured_owners, gh_open_prs
 
 DFLT_STALE_DAYS = 7
 HELD, STALLED = "held", "stalled"
-_HELD_LINE = re.compile(r"^[ \t>*_]*held[*_]*\s*:[*_]*[ \t]*(?P<reason>.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+_HELD_LINE = re.compile(
+    r"^[ \t>*_]*held[*_]*\s*:[*_]*[ \t]*(?P<reason>.*?)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 _NOT_A_REASON = frozenset({"", "no", "none", "n/a", "na", "-"})
 #: Case matters: "Held-out validation split" is a title, not a hold.
 _HELD_TITLE = re.compile(r"^\s*(HELD\b|Held:|\[Held\])")
@@ -80,11 +83,19 @@ def held_prs(
     :func:`openloops.obligations.owed`, a listing that failed is ``listed: False`` with
     an ``error``, never an empty list. Rows are held first, then stalled, oldest first.
     """
-    owners = tuple(owners) if owners else configured_owners()
     now = datetime.now(timezone.utc) if now is None else now
-    envelope: dict[str, Any] = {"listed": True, "error": "", "owners": list(owners), "truncated": False,
-                                "stale_days": stale_days, "counts": {HELD: 0, STALLED: 0, "total": 0}, "rows": []}
+    envelope: dict[str, Any] = {
+        "listed": True,
+        "error": "",
+        "owners": list(owners or ()),
+        "truncated": False,
+        "stale_days": stale_days,
+        "counts": {HELD: 0, STALLED: 0, "total": 0},
+        "rows": [],
+    }
     try:
+        owners = tuple(owners) if owners else configured_owners()
+        envelope["owners"] = list(owners)
         if prs_source is None:
             found = gh_open_prs(owners=owners)
         elif callable(prs_source):
@@ -100,16 +111,18 @@ def held_prs(
         idle = _days(pr.get("updatedAt") or pr.get("createdAt"), now)
         if not reason and idle < stale_days:
             continue
-        rows.append({
-            "kind": HELD if reason else STALLED,
-            "repo": (pr.get("repository") or {}).get("nameWithOwner", ""),
-            "number": pr.get("number"),
-            "title": pr.get("title") or "",
-            "url": pr.get("url") or "",
-            "age_days": _days(pr.get("createdAt"), now),
-            "idle_days": idle,
-            "reason": reason or f"no Held: line, untouched {idle}d",
-        })
+        rows.append(
+            {
+                "kind": HELD if reason else STALLED,
+                "repo": (pr.get("repository") or {}).get("nameWithOwner", ""),
+                "number": pr.get("number"),
+                "title": pr.get("title") or "",
+                "url": pr.get("url") or "",
+                "age_days": _days(pr.get("createdAt"), now),
+                "idle_days": idle,
+                "reason": reason or f"no Held: line, untouched {idle}d",
+            }
+        )
     rows.sort(key=lambda r: (r["kind"] != HELD, -r["age_days"]))
     for r in rows:
         envelope["counts"][r["kind"]] += 1

@@ -23,7 +23,7 @@ from openloops import skills as _skills
 from openloops import tools
 from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
 from openloops.obligations import DFLT_LIMIT
-from openloops.held_prs import DFLT_STALE_DAYS, held_prs
+from openloops.held_prs import DFLT_STALE_DAYS
 
 __all__ = ["main"]
 
@@ -237,7 +237,7 @@ def owed(*, limit: int = DFLT_LIMIT, no_verify: bool = False, owners: str = None
     text = _owed_report(tools.owed(verify=not no_verify, limit=limit, owners=owner_list))
     if no_prs:
         return text
-    return text + "\n\n" + _held_prs_report(held_prs(owners=owner_list, stale_days=stale_days))
+    return text + "\n\n" + _held_prs_report(tools.held_prs(owners=owner_list, stale_days=stale_days))
 
 
 #: How the cross-repo states print. ASCII again, and the words are the actions: a

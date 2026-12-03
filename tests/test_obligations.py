@@ -593,6 +593,14 @@ def canned(**kwargs):
     return {**base, **kwargs}
 
 
+@pytest.fixture(autouse=True)
+def _no_live_pr_listing(monkeypatch):
+    """`ol owed` also lists held PRs; these tests are about the issues, and never reach GitHub."""
+    from openloops.held_prs import held_prs
+
+    monkeypatch.setattr(tools, "held_prs", lambda **kw: held_prs(owners=["acme"], prs_source=[], stale_days=kw["stale_days"]))
+
+
 def test_the_cli_shows_all_three_states_and_every_predicate(monkeypatch, capsys):
     monkeypatch.setattr(tools, "owed", lambda **kwargs: canned())
     main(["owed"])
