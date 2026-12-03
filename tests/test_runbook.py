@@ -8,7 +8,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from openloops import closer
+from pathlib import Path
+
+from openloops import closer, tools
 from openloops.obligations import PredicateOutcome
 from openloops.command_risk import risk_floor
 from openloops.runbook import Plan, Step, plan_hash, validate
@@ -30,7 +32,9 @@ class FakeGh:
         self.issues = issues
         self.login = login
         self.public = set(public)
-        self.shared = dict(shared or {})  # repo -> outside collaborators (None: unreadable)
+        self.shared = dict(
+            shared or {}
+        )  # repo -> outside collaborators (None: unreadable)
         self.writes = []
 
     def __call__(self, args, *, input=None):
@@ -184,12 +188,24 @@ def test_closer_refuses_a_shared_repo_unless_listed(outside):
     and so is one whose collaborators cannot be read; listing it allows it."""
     issue = _issue(body="**Verify:** `true`")
     gh = FakeGh({"me/r#1": issue}, shared={"me/r": outside})
-    out = closer.report("me/r#1", attempt="a", gh=gh, run_check=_checks({"true"}),
-                        owners=("me",), shared_repos=())
+    out = closer.report(
+        "me/r#1",
+        attempt="a",
+        gh=gh,
+        run_check=_checks({"true"}),
+        owners=("me",),
+        shared_repos=(),
+    )
     assert out["action"] == "refused" and "is shared" in out["reason"]
     assert gh.writes == []
-    out = closer.report("me/r#1", attempt="a", gh=gh, run_check=_checks({"true"}),
-                        owners=("me",), shared_repos=("me/r",))
+    out = closer.report(
+        "me/r#1",
+        attempt="a",
+        gh=gh,
+        run_check=_checks({"true"}),
+        owners=("me",),
+        shared_repos=("me/r",),
+    )
     assert out["action"] == "closed"
 
 
@@ -198,9 +214,11 @@ def test_close_settings_come_from_the_config_file_and_the_env_overrides_them(
 ):
     path = tmp_path / "config" / "config.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(
-        {"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/team"]}}
-    ))
+    path.write_text(
+        json.dumps(
+            {"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/team"]}}
+        )
+    )
     assert closer.close_settings() == closer.CloseSettings(
         owners=("me", "my-org"), shared_repos=("my-org/team",)
     )
@@ -696,4 +714,36 @@ def test_approving_needs_the_hash_you_read(tmp_path):
             "plan"
         ]
         == "p1"
+    )
+
+
+def test_split_writes_an_unattended_and_a_terminal_plan(tmp_path):
+    """A step waiting on a 2FA step goes to the terminal plan with it; an attended step
+    waiting on an unattended one keeps that order as a note (the unattended plan runs first)."""
+    plan = {
+        "id": "p",
+        "created": "2026-12-03T00:00:00+00:00",
+        "steps": [
+            {"id": "a", "issue": "me/r#1", "command": "true"},
+            {
+                "id": "b",
+                "issue": "me/r#2",
+                "command": "npm login",
+                "interactive": True,
+                "after": ["a"],
+            },
+            {"id": "c", "issue": "me/r#3", "command": "true", "after": ["b"]},
+        ],
+        "skipped": [{"issue": "me/r#9", "why": "closed"}],
+    }
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps(plan))
+    out = tools.runbook_split(str(path))
+    assert out["auto"]["steps"] == ["a"] and out["terminal"]["steps"] == ["b", "c"]
+    terminal = json.loads(Path(out["terminal"]["path"]).read_text())
+    b = terminal["steps"][0]
+    assert b["after"] == [] and "unattended plan's a" in b["note"]
+    assert json.loads(Path(out["auto"]["path"]).read_text())["skipped"]
+    assert not [p for p in validate(Plan.from_mapping(terminal)) if "after" in p], (
+        "no dangling after edge"
     )

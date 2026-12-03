@@ -44,6 +44,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from openloops.facets import families_payload, task_facets
 from openloops.tasks import TIERS, Task
 
 __all__ = [
@@ -361,6 +362,8 @@ def build_board(
     tasks = sort_tasks(
         join_created([Task.from_mapping(r).as_dict() for r in records], candidates)
     )
+    for task in tasks:
+        task["facets"] = task_facets(task)
     runs = group_runs(tasks, specs=specs, extras=extras)
     config = {
         "title": title,
@@ -368,6 +371,7 @@ def build_board(
         "read_only_orgs": list(read_only_orgs),
         "machine": machine,
         "store": {"kind": store, **({"api": api} if store == "http" else {})},
+        "facets": families_payload(),
         **({"moved_to": moved_to} if moved_to else {}),
         **({"links": link_row} if link_row else {}),
     }

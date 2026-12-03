@@ -1418,6 +1418,21 @@ def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False):
     return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
+def runbook_split(plan_file: str, *, out_dir: str = None):
+    """Split PLAN_FILE into <id>-auto.json (runs without you) and <id>-terminal.json
+    (needs you at the terminal; anything waiting on such a step goes with it)."""
+    row = tools.runbook_split(plan_file, out_dir=out_dir)
+    lines = []
+    for key in ("auto", "terminal"):
+        half = row[key]
+        lines.append(
+            f"{key:9} {half['path']}  ({', '.join(half['steps'])})"
+            if half
+            else f"{key:9} (none)"
+        )
+    return "\n".join(lines)
+
+
 def runbook_approve(
     plan: str, *, hash: str = None, via: str = "terminal", discussed: str = None
 ):
@@ -1479,6 +1494,7 @@ _commands = [
     runbook_plans,
     runbook_check,
     runbook_save,
+    runbook_split,
     runbook_approve,
     runbook_run,
     brief,

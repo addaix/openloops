@@ -786,3 +786,36 @@ def blocked(
         counts=dict(counts),
         rows=[row.as_dict() for row in sorted(rows, key=_sort_key)],
     )
+
+
+def blocked_edges(
+    *, owners: Iterable[str] | None = None, **kwargs: Any
+) -> dict[str, list[str] | None] | None:
+    """Each blocked issue's open blockers, keyed ``owner/name#number``; ``None`` when the
+    fleet could not be read at all.
+
+    An issue absent from the result had no ``blocked_by`` edge when the search ran.
+    One whose edges could not be resolved maps to ``None`` (unknown, never "ready").
+    Takes :func:`blocked`'s keywords (its two sources are the test seams).
+
+    >>> rows = [{'repository': {'nameWithOwner': 'acme/w'}, 'number': 2, 'title': 't',
+    ...          'url': 'u', 'createdAt': '2026-01-01T00:00:00Z'}]
+    >>> blocked_edges(owners=['acme'], issues_source=rows, blockers_source={
+    ...     'acme/w#2': [{'number': 5, 'state': 'open', 'repository': {'full_name': 'acme/x'}}]})
+    {'acme/w#2': ['acme/x#5']}
+    """
+    report = blocked(owners=owners, **kwargs)
+    if not report.get("listed"):
+        return None
+    out: dict[str, list[str] | None] = {}
+    for row in report.get("rows") or ():
+        key = f"{row['repo']}#{row['number']}"
+        if row.get("state") == "unknown":
+            out[key] = None
+            continue
+        out[key] = [
+            f"{b['repo']}#{b['number']}"
+            for b in row.get("blockers") or ()
+            if str(b.get("state", "")).lower() == "open"
+        ]
+    return out

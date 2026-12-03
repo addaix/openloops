@@ -58,6 +58,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from openloops import blockers as _blockers
 from openloops import board as _board
 from openloops import obligations as _obligations
 from openloops import tasks as _tasks
@@ -537,6 +538,21 @@ def _accumulated_new_items(
     return list(merged.values())
 
 
+def _with_edges(
+    records: list[dict[str, Any]],
+    read: Callable[..., Mapping[str, Any] | None],
+    owners: Sequence[str] | None,
+) -> None:
+    """Fill each record's ``blocked_by``: its open blockers, ``[]`` for none, ``None``
+    when the edges could not be read (the board then says "not read", never "ready")."""
+    try:
+        found = read(owners=owners)
+    except Exception:  # noqa: BLE001 - an unreadable graph is "unknown", not a crash
+        found = None
+    for record in records:
+        record["blocked_by"] = None if found is None else found.get(record["id"], [])
+
+
 def refresh_board(
     work_dir: str | Path,
     *,
@@ -553,6 +569,7 @@ def refresh_board(
     publish: Callable[[Path], None] | None = None,
     gather: Callable[..., Mapping[str, Any]] = _tasks.gather,
     settings: Mapping[str, Any] | None = None,
+    edges: Callable[..., Mapping[str, Any] | None] | None = None,
 ) -> dict[str, Any]:
     """Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.
 
@@ -566,7 +583,9 @@ def refresh_board(
     that, the owners the sweep resolved, are pinned into ``refresh.json`` where it has no
     value yet (:func:`pin_env_scope`).
     ``publish`` replaces the publisher built from ``publish_to`` (see
-    :func:`dir_publisher`); ``gather`` replaces the sweep; ``settings`` override the
+    :func:`dir_publisher`); ``gather`` replaces the sweep; ``edges`` replaces the read
+    of the dependency edges (default :func:`openloops.blockers.blocked_edges`, one search
+    plus one call per blocked issue), which fills each record's ``blocked_by``; ``settings`` override the
     existing ``board.json`` (and are required when there is none).
 
     ``status`` is ``rebuilt``, ``unchanged``, ``incomplete``, ``partial`` (rebuilt with
@@ -673,6 +692,7 @@ def refresh_board(
                 fresh,
                 open_ids,
             )
+            _with_edges(records, edges or _blockers.blocked_edges, scope["owners"])
             work.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
                 built = _board.build_board(

@@ -98,7 +98,9 @@ def test_ol_owed_prints_the_pr_section_and_no_prs_leaves_it_out(monkeypatch, cap
 def test_owners_that_cannot_be_resolved_read_unknown(monkeypatch):
     import sys
 
-    module = sys.modules["openloops.held_prs"]  # the package's `held_prs` name is the function
+    module = sys.modules[
+        "openloops.held_prs"
+    ]  # the package's `held_prs` name is the function
 
     def unresolved():
         raise GhUnavailable("no owners to search")

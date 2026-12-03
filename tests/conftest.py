@@ -42,6 +42,15 @@ def projects_dir(isolated_dirs):
 
 
 @pytest.fixture(autouse=True)
+def no_real_dependency_graph(monkeypatch):
+    """The board refresh reads GitHub's dependency edges; a test never reaches GitHub.
+    Unread edges are what the code must survive anyway."""
+    from openloops import blockers
+
+    monkeypatch.setattr(blockers, "blocked_edges", lambda **kw: None)
+
+
+@pytest.fixture(autouse=True)
 def no_real_whenthen(monkeypatch):
     """Never the real whenthen: a test that installs a job would add one to the developer's
     scheduler and take over their launchd agent. whenthen tests install a fake."""
