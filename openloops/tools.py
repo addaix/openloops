@@ -82,6 +82,7 @@ __all__ = [
     "capture",
     "cancel",
     "page",
+    "who_made",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -256,6 +257,40 @@ def show(
     key = matches[0]
     text = store[key]
     return {"key": key, "text": text, **_front_matter(text)}
+
+
+def who_made(
+    target: str,
+    *,
+    source: str | None = None,
+    limit: int = 10,
+    provenance_store: Mapping[str, str] | None = None,
+    digests_store: MutableMapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The sessions that made, pushed or mentioned a pull request or branch, likeliest first.
+
+    ``target`` is a PR URL, ``owner/repo#N``, or a branch name. Each row adds the
+    session's digest title when there is one, so the answer reads without a second call.
+    Reads no transcript: the index is what ``ol sync`` wrote.
+
+    >>> prov = {'m/s1.json': '{"session": "s1", "source": "m", "refs": '
+    ...         '[{"kind": "pr", "ref": "o/r#7", "role": "created", "at": "T", "cwd": ""}]}'}
+    >>> [r['session'] for r in who_made('o/r#7', provenance_store=prov, digests_store={})]
+    ['s1']
+    """
+    from openloops.provenance import who_made as _who_made
+
+    hits = _who_made(target, store=provenance_store, source=source, limit=limit)
+    digests = _resolve_store(digests_store)
+    for hit in hits:
+        for state in ("open", "archive"):
+            text = digests.get(f"{hit['source']}/{state}/{hit['session']}.md")
+            if text:
+                fm = _front_matter(text)
+                hit["title"] = fm.get("title", "")
+                hit["project"] = fm.get("project", "")
+                break
+    return hits
 
 
 def status(
