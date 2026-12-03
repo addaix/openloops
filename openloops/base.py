@@ -90,7 +90,7 @@ class Session:
     locators: tuple[Locator, ...] = ()
     #: Every pull request and branch the transcript refers to, unbounded, for the
     #: reverse index in :mod:`openloops.provenance`. Not rendered into the digest.
-    refs: tuple[Any, ...] = ()
+    refs: tuple[Any, ...] = field(default=(), repr=False)
 
     @property
     def git_branch(self) -> str:
@@ -107,8 +107,14 @@ class Session:
         return self.ai_title or self.title or self.project or f"session {self.key[:8]}"
 
     def as_dict(self) -> dict[str, Any]:
-        """JSON-ready form (``asdict`` already flattens the nested locators)."""
-        return asdict(self)
+        """JSON-ready form (``asdict`` already flattens the nested locators).
+
+        ``refs`` is left out: it is unbounded and belongs to the provenance index, not
+        to anything rendered from a session.
+        """
+        out = asdict(self)
+        out.pop("refs", None)
+        return out
 
 
 @dataclass(frozen=True)

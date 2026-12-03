@@ -124,3 +124,43 @@ def test_sync_writes_provenance_only_where_told(tmp_path):
         state_dir=str(tmp_path),
         force=True,
     )
+
+
+def test_gh_with_a_repo_flag_still_creates_and_a_colon_push_is_a_delete():
+    refs = extract_refs(
+        [
+            _use("u", "gh -R o/r pr create --fill"),
+            _result("u", URL),
+            _use("v", "git push origin :gone; x=$(git push origin keep)"),
+        ]
+    )
+    got = {(r.ref, r.role) for r in refs}
+    assert ("o/r#7", "created") in got and ("keep", "pushed") in got
+    assert not any(ref in ("gone", "keep)") for ref, _ in got)
+
+
+def test_an_empty_session_does_not_erase_its_provenance(tmp_path):
+    prov = {}
+    record_refs(prov, "m", "s1", [Ref("pr", "o/r#7", "created", at="T")])
+    empty = Session(key="s1", refs=())
+    sync(
+        transcript_source={"s1": empty},
+        digests_store={"m/open/s1.md": "x"},
+        source="m",
+        state_dir=str(tmp_path),
+        force=True,
+        provenance_store=prov,
+    )
+    assert json.loads(prov["m/s1.json"])["refs"][0]["ref"] == "o/r#7"
+
+
+def test_who_made_passes_an_origin_through():
+    store = {}
+    record_refs(
+        store, "m", "s", [Ref("pr", "o/r#7", "created", "T", origin="hook:iq@mac")]
+    )
+    assert who_made("o/r#7", store=store)[0]["origin"] == "hook:iq@mac"
+
+
+def test_session_as_dict_leaves_refs_out():
+    assert "refs" not in Session(key="s", refs=(Ref("pr", "o/r#1", "seen"),)).as_dict()

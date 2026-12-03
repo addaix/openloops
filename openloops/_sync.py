@@ -127,8 +127,6 @@ def sync(
         except (KeyError, OSError) as exc:
             errors.append({"session": key, "problem": f"unreadable: {exc}"})
             continue
-        if provenance_store is not None:
-            record_refs(provenance_store, source, key, session.refs)
         verdict = classify(session)
         try:
             digest = make_digest(session, verdict, source=source)
@@ -154,6 +152,10 @@ def sync(
             updated.pop(key, None)
             continue
 
+        if provenance_store is not None:
+            # After the credential and empty guards, like the digest: a transcript that
+            # read as nothing must not stand in for one that read as something.
+            record_refs(provenance_store, source, key, session.refs)
         stale = digest_key(source, other_state(verdict.state), key)
         if stale in store:
             del store[stale]

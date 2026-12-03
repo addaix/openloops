@@ -74,13 +74,13 @@ __all__ = [
 
 _PR_URL = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
 _PR_SHORT = re.compile(r"^([\w.-]+)/([\w.-]+)#(\d+)$")
-_PR_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
+_PR_CREATE = re.compile(r"\bgh(?:\s+(?:-R|--repo)[=\s]+\S+)?\s+pr\s+create\b")
 #: Heredoc bodies and quoted strings, removed before looking for a ``gh pr create``
 #: call, so a command that only *searches for* the words is not read as making a PR.
 _QUOTED = re.compile(
     r"<<-?\s*'?(\w+)'?.*?^\1$|\"(?:[^\"\\]|\\.)*\"|'[^']*'", re.S | re.M
 )
-_GIT_PUSH = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?push\b([^;&|\n]*)")
+_GIT_PUSH = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?push\b([^;&|)\n]*)")
 _NEW_BRANCH = re.compile(
     r"\bgit\s+(?:-C\s+\S+\s+)?(?:switch\s+(?:-q\s+)?-[cC]|checkout\s+(?:-q\s+)?-[bB]"
     r"|worktree\s+add\b[^;&|\n]*?\s-[bB])\s+([\w./-]+)"
@@ -105,6 +105,9 @@ class Ref:
     role: str
     at: str = ""
     cwd: str = ""
+    #: Who recorded it, when not ``ol sync`` reading a transcript: a live hook writes
+    #: e.g. ``hook:<account>@<host>`` here. Passed through by :func:`who_made`.
+    origin: str = ""
 
     def as_dict(self) -> dict[str, str]:
         """JSON-ready form."""
@@ -150,6 +153,8 @@ def _pushed_branches(command: str) -> Iterable[str]:
         for token in args[1:]:
             if token.startswith(("2>", ">", "&")):
                 break
+            if token.startswith(":"):  # `git push origin :x` deletes x
+                continue
             name = token.split(":")[-1].lstrip("+")
             name = name.removeprefix("refs/heads/")
             if name and name not in _NOT_BRANCHES:
@@ -240,15 +245,54 @@ def provenance_key(source: str, session: str) -> str:
     return f"{source}/{session}.json"
 
 
+def _merge(old: Iterable[Mapping], new: Iterable[Ref]) -> list[dict]:
+    """Union by ``(kind, ref)``: the strongest role, the earliest sighting, any origin."""
+    merged: dict[tuple[str, str], dict] = {}
+    for d in [*old, *(r.as_dict() for r in new)]:
+        k = (d.get("kind", ""), d.get("ref", ""))
+        prev = merged.get(k)
+        if prev is None:
+            merged[k] = dict(d)
+            continue
+        if ROLE_RANK.get(d.get("role"), 9) < ROLE_RANK.get(prev.get("role"), 9):
+            prev["role"] = d.get("role")
+        if d.get("at") and (not prev.get("at") or d["at"] < prev["at"]):
+            prev["at"] = d["at"]
+        for f in ("cwd", "origin"):
+            prev[f] = prev.get(f) or d.get(f, "")
+    return sorted(
+        merged.values(), key=lambda d: (d.get("at") or "~", d["kind"], d["ref"])
+    )
+
+
 def record_refs(
     store: MutableMapping[str, str], source: str, session: str, refs: Iterable[Ref]
 ) -> bool:
-    """Write one session's refs; returns whether the stored document changed."""
+    """Add one session's refs to the index; returns whether the stored document changed.
+
+    Merges with what is stored rather than replacing it, so a ref recorded by another
+    writer (a live hook) or read from an earlier, longer copy of the transcript is never
+    lost, and an empty read never erases a good one.
+
+    >>> store = {}
+    >>> record_refs(store, 'm', 's', [Ref('pr', 'o/r#1', 'created', 'T2', origin='hook')])
+    True
+    >>> record_refs(store, 'm', 's', [Ref('pr', 'o/r#1', 'seen', 'T1')])
+    True
+    >>> record_refs(store, 'm', 's', [])
+    False
+    >>> json.loads(store['m/s.json'])['refs'][0]['role'], json.loads(store['m/s.json'])['refs'][0]['at']
+    ('created', 'T1')
+    """
+    key = provenance_key(source, session)
+    try:
+        old = json.loads(store[key]).get("refs", []) if key in store else []
+    except (ValueError, OSError):
+        old = []
     text = json.dumps(
-        {"session": session, "source": source, "refs": [r.as_dict() for r in refs]},
+        {"session": session, "source": source, "refs": _merge(old, refs)},
         sort_keys=True,
     )
-    key = provenance_key(source, session)
     if store.get(key) == text:
         return False
     store[key] = text
@@ -285,6 +329,7 @@ def who_made(
             if r.get("kind") == kind and r.get("ref") == ref:
                 hits.append(
                     {
+                        **{k: v for k, v in r.items() if k not in ("kind", "ref")},
                         "session": doc.get("session", ""),
                         "source": doc.get("source", ""),
                         "role": r.get("role", ""),
