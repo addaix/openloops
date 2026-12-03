@@ -197,9 +197,13 @@ def close_settings(
         try:
             section = json.loads(path.read_text(encoding="utf-8")).get("closer") or {}
         except (OSError, ValueError, AttributeError) as exc:
-            raise ValueError(f"{path}: cannot read the closer settings ({exc})") from exc
+            raise ValueError(
+                f"{path}: cannot read the closer settings ({exc})"
+            ) from exc
     owners = _names(environ.get(CLOSE_OWNERS_ENV, "")) or _names(section.get("owners"))
-    return CloseSettings(owners=owners, shared_repos=_names(section.get("shared_repos")))
+    return CloseSettings(
+        owners=owners, shared_repos=_names(section.get("shared_repos"))
+    )
 
 
 def trusted_owners(
@@ -323,9 +327,7 @@ def refusal(
         return f"no `{MANUAL_TASK_LABEL}` label"
     owner = str(issue.get("ref", "")).split("/", 1)[0]
     if owner not in owners:
-        return (
-            f"owner {owner!r} is not one this module may write to (closer.owners)"
-        )
+        return f"owner {owner!r} is not one this module may write to (closer.owners)"
     author = (issue.get("author") or {}).get("login", "")
     if not login or author != login:
         return f"filed by {author!r}, not by the person's own login {login!r}"
