@@ -37,7 +37,7 @@ __all__ = ["FAMILIES", "task_facets", "families_payload"]
 FAMILIES: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
     (
         "presence",
-        "You needed?",
+        "You needed",
         "Whether a step needs you at the terminal: a login, 2FA, a paste, a browser.",
         (
             ("unattended", "Without you"),
@@ -47,7 +47,7 @@ FAMILIES: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
     ),
     (
         "ready",
-        "Ready?",
+        "Ready",
         "Waiting means an issue it depends on is still open.",
         (
             ("ready", "Ready"),
@@ -64,7 +64,7 @@ FAMILIES: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
     (
         "risk",
         "Risk",
-        "The deterministic floor: show and discuss need your yes, discuss by name.",
+        "Shows first and Asks you by name wait for your yes.",
         (
             ("run", "Runs"),
             ("show", "Shows first"),

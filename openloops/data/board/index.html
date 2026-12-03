@@ -8,7 +8,7 @@
   --bg: #f3f5f8; --surface: #ffffff; --fg: #18202e; --muted: #5b6577; --line: #d9dee7;
   --accent: #2346b8; --accent-ink: #ffffff; --accent-soft: #e5ebfb;
   --tap: #1d7a4f; --browser: #2361b8; --session: #6b3fb0; --physical: #b0571d; --mac: #7a7f8a;
-  --done: #1d7a4f; --warn: #a3610b; --warn-soft: #fbf0dc;
+  --done: #1d7a4f; --warn: #a3610b; --warn-soft: #fbf0dc; --warn-ink: #7a4806; --done-ink: #145c3a;
   --f-display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
   --f-body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -18,12 +18,12 @@
   --bg: #11151c; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2c3442;
   --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47;
   --tap: #5cc794; --browser: #7aa7ff; --session: #b994f0; --physical: #f0a06a; --mac: #9aa0ab;
-  --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; color-scheme: dark } }
+  --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; --warn-ink: #f0b75a; --done-ink: #5cc794; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #11151c; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2c3442;
   --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47;
   --tap: #5cc794; --browser: #7aa7ff; --session: #b994f0; --physical: #f0a06a; --mac: #9aa0ab;
-  --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; color-scheme: dark }
+  --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; --warn-ink: #f0b75a; --done-ink: #5cc794; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--fg); font: 16px/1.45 var(--f-body); margin: 0;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
@@ -57,8 +57,8 @@ main { display: grid; gap: 12px; padding-top: 14px }
 .tier { font: 700 .72rem var(--f-mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; color: var(--surface); background: var(--muted) }
 .tier.tap { background: var(--tap) } .tier.browser { background: var(--browser) } .tier.session { background: var(--session) }
 .tier.physical { background: var(--physical) } .tier.mac-only { background: var(--mac) }
-.flag { font: 600 .72rem var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn) }
-.flag.ok { background: var(--accent-soft); color: var(--done) }
+.flag { font: 600 .8rem var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn-ink) }
+.flag.ok { background: var(--accent-soft); color: var(--done-ink) }
 .ask { font: 600 1.05rem/1.35 var(--f-body); margin: 0 }
 .orig { color: var(--muted); font-size: .85rem; margin: 0; overflow-wrap: anywhere }
 .note-src { color: var(--muted); font-size: .85rem; margin: 0 }
@@ -107,6 +107,31 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .btn[disabled] { opacity: .45; cursor: not-allowed }
 .blocker { background: #c0362c; color: #fff; border-radius: 8px; padding: 10px 12px; font-weight: 700; margin-top: 8px }
 .acted { outline: 2px solid var(--done); outline-offset: -2px }
+.seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface) }
+.segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 .88rem var(--f-body); cursor: pointer }
+.segb[aria-pressed="true"] { background: var(--fg); color: var(--bg) }
+.segb .n, .pick .n { font: 400 .75rem var(--f-mono); opacity: .75; margin-left: 6px }
+.sumline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 .8rem var(--f-body); min-height: 36px; cursor: pointer }
+.conn { font: 400 .78rem var(--f-mono); color: var(--muted) }
+.sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
+.sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
+.fam { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: grid; gap: 2px }
+.fam legend { font: 700 .95rem var(--f-display); padding: 0 4px }
+.pick.zero { color: var(--muted) }
+.glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
+.linkbtn { border: 0; background: none; color: var(--accent); font: 600 .85rem var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
+.sheethead { display: flex; justify-content: space-between; align-items: center }
+.sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
+.xbtn { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 1rem; cursor: pointer }
+.selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
+.selbar .selcount { flex: 1; font: 600 .9rem var(--f-body) }
+.selbar .btn.primary { flex: none }
+main.has-selbar { padding-bottom: 96px }
+.pickrow { display: flex; align-items: center; gap: 8px }
+.idlink { font: 600 .9rem var(--f-mono); color: var(--accent); overflow-wrap: anywhere }
+pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
+@media (pointer: coarse) { .pill { min-height: 44px } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
 
@@ -119,7 +144,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
     <div class="sync" id="sync" role="status" aria-live="polite">Starting…</div>
     <div id="navpanel" hidden>
       <nav class="views">
-        <a href="#tasks" id="v-tasks">Tasks</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a>
+        <a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a>
       </nav>
       <div class="filters" id="filters" aria-label="Filters"></div>
     </div>
@@ -191,10 +216,10 @@ function setCmdFilter(on) { ui.cmd = !!on; if (ui.cmd && !ui.tiers.includes("mac
 function selectTasks(ids) { for (const id of ids) if (TASKS.some(t => t.id === id && t.command)) picked.add(id); savePicked(); render() }
 function unselectTasks(ids) { for (const id of ids) picked.delete(id); savePicked(); render() }
 /* Ask for a run plan over `ids` (tasks that carry a command). Returns the event, or null when nothing was sent. Nothing runs from here. */
-function makeRunPlan(ids) {
+function makeRunPlan(ids, extra = {}) {
   const chosen = ids.filter(id => TASKS.some(t => t.id === id && t.command));
   if (!canWrite() || !chosen.length) return null;
-  const ev = newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: chosen });
+  const ev = newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: chosen, ...extra });
   for (const id of chosen) picked.delete(id);
   savePicked(); evCache = null;
   toast("Saved. An agent writes the plan; you approve it once before anything runs."); render();
@@ -576,6 +601,226 @@ function runPlanBar(list) {
     lastState ? el("p", { class: "small" }, `Last run-plan request: ${lastState}.`) : null);
 }
 
+/* ---------- the Run view: command tasks by facet, a selection, and a plan in two halves ----------
+   Families come from board.json `facets` (openloops/facets.py, the SSOT); each task carries its own `facets`.
+   Presence is a split, not a checkbox facet: the owner launches what runs without him, and does the rest later.
+   Filters: OR within a family, AND across families (said in words in the sheet and the summary). Counts are
+   conjunctive, recomputed on every toggle. The view's state lives in the address (#run?p=…&f=…): a toggle in the
+   sheet replaces the entry, closing the sheet or switching the split pushes one, so Back undoes a filter.
+   Named commands (for an assistant): setRunPresence(p), setRunFilter(family, values), selectTasks(ids),
+   unselectTasks(ids), reviewRunPlan(), makeRunPlan(ids, extra). */
+let FAMILIES = [];
+const PRESENCE = [{ k: "unattended", label: "Without you" }, { k: "attended", label: "Needs you" }, { k: "both", label: "Both" }];
+const SHEET_OPEN = ["ready", "where", "risk"];
+const RISK_DEFAULT = ["run", "show"];
+const run = { p: "unattended", f: null, sheet: false, more: false, review: false, dropped: new Set() };
+
+const famOf = k => FAMILIES.find(f => f.key === k);
+const valLabel = (k, v) => famOf(k)?.values.find(x => x.value === v)?.label || v;
+const facetVals = (t, k) => t.facets?.[k] || [];
+function runBase() { return TASKS.filter(t => t.command && stOf(t) === "todo" && !facetVals(t, "risk").includes("refuse")) }
+function runDefaults() {
+  const f = {};
+  const ready = famOf("ready"); if (ready) f.ready = ready.values.map(x => x.value).filter(v => v !== "waiting");
+  if (famOf("risk")) f.risk = [...RISK_DEFAULT];
+  return f;
+}
+function runFilters() { if (!run.f) run.f = runDefaults(); return run.f }
+/* t passes every family's selection, except `skip` (for a count of that family's values). */
+function passes(t, skip) {
+  for (const [k, vals] of Object.entries(runFilters())) {
+    if (k === skip || !vals.length) continue;
+    if (!facetVals(t, k).some(v => vals.includes(v))) return false;
+  }
+  return true;
+}
+const inPresence = (t, p = run.p) => p === "both" || facetVals(t, "presence").includes(p);
+function runList(p = run.p) { return runBase().filter(t => inPresence(t, p) && passes(t)).sort((a, b) => score(a) - score(b)) }
+
+/* --- the address --- */
+function runToUrl(push) {
+  const q = new URLSearchParams();
+  if (run.p !== "unattended") q.set("p", run.p);
+  const f = Object.entries(runFilters()).filter(([, v]) => v.length).map(([k, v]) => k + ":" + v.join("~")).join("|");
+  q.set("f", f);
+  const url = "#run?" + q.toString();
+  if (location.hash !== url) (push ? history.pushState : history.replaceState).call(history, null, "", url);
+}
+function runFromUrl() {
+  const h = location.hash; if (!h.startsWith("#run")) return;
+  const q = new URLSearchParams(h.split("?")[1] || "");
+  if (PRESENCE.some(x => x.k === q.get("p"))) run.p = q.get("p"); else run.p = "unattended";
+  if (q.has("f")) { run.f = {}; for (const part of (q.get("f") || "").split("|").filter(Boolean)) { const [k, v] = part.split(":"); if (famOf(k)) run.f[k] = (v || "").split("~").filter(Boolean) } }
+  else run.f = null;
+}
+function setRunPresence(p) { if (!PRESENCE.some(x => x.k === p)) return; run.p = p; runToUrl(true); render() }
+function setRunFilter(k, values, push = true) { if (!famOf(k)) return; runFilters()[k] = [...new Set(values)]; runToUrl(push); render() }
+
+/* --- the presence split --- */
+function presenceSplit() {
+  const base = runBase().filter(t => passes(t));
+  const n = p => p === "both" ? base.length : base.filter(t => inPresence(t, p)).length;
+  return el("div", { class: "seg", role: "group", "aria-label": "Who needs to be there" },
+    ...PRESENCE.map(x => el("button", { class: "segb", "aria-pressed": String(run.p === x.k), onclick: () => setRunPresence(x.k) }, x.label, el("span", { class: "n" }, n(x.k)))));
+}
+
+/* --- the summary pills: what is applied, each removable, connectives in words --- */
+function summaryLine() {
+  const parts = [];
+  for (const [k, vals] of Object.entries(runFilters())) {
+    if (!vals.length) continue;
+    const fam = famOf(k); if (!fam) continue;
+    const pill = el("button", { class: "pill", "aria-label": `Remove the ${fam.label} filter`, onclick: () => setRunFilter(k, []) },
+      `${fam.label}: ${vals.map(v => valLabel(k, v)).join(" or ")}`, el("span", { "aria-hidden": "true" }, " ✕"));
+    parts.push(parts.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
+  }
+  const active = Object.values(runFilters()).filter(v => v.length).length;
+  const list = runList();
+  return el("div", { class: "sumline" },
+    el("button", { class: "btn", "aria-expanded": String(run.sheet), onclick: () => { run.sheet = true; render() } }, `Filters ▾${active ? ` (${active})` : ""}`),
+    ...parts,
+    el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
+    list.length ? el("button", { class: "linkbtn", onclick: () => selectTasks(list.map(t => t.id)) }, "Select all") : null);
+}
+
+/* --- the filter sheet: one section per family, checkboxes with conjunctive counts --- */
+function filterSheet() {
+  const shown = FAMILIES.filter(f => f.key !== "presence" && (SHEET_OPEN.includes(f.key) || run.more));
+  const pool = runBase().filter(t => inPresence(t));
+  const section = fam => {
+    let vals = fam.values.map(x => x.value).filter(v => !(fam.key === "risk" && v === "refuse"));
+    if (!vals.length) vals = [...new Set(pool.flatMap(t => facetVals(t, fam.key)))].sort();
+    const sel = runFilters()[fam.key] || [];
+    const others = pool.filter(t => passes(t, fam.key));
+    const multi = fam.key === "touches" || fam.key === "where";
+    return el("fieldset", { class: "fam" },
+      el("legend", {}, fam.label, el("span", { class: "small" }, multi ? " · any of these" : " · either of these")),
+      fam.help ? el("p", { class: "small" }, fam.help) : null,
+      ...vals.map(v => {
+        const n = others.filter(t => facetVals(t, fam.key).includes(v)).length;
+        return el("label", { class: "pick" + (n || sel.includes(v) ? "" : " zero") },
+          el("input", { type: "checkbox", checked: sel.includes(v) ? "" : null, onchange: e => setRunFilter(fam.key, e.target.checked ? [...sel, v] : sel.filter(x => x !== v), false) }),
+          valLabel(fam.key, v), el("span", { class: "n" }, n));
+      }));
+  };
+  const result = runList().length;
+  const close = () => { run.sheet = false; runToUrl(true); render() };
+  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filters", onclick: e => { if (e.target === e.currentTarget) close() } },
+    el("div", { class: "sheetbody" },
+      el("div", { class: "sheethead" }, el("h2", {}, "Filters"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, "✕")),
+      el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
+      ...shown.map(section),
+      el("button", { class: "btn", onclick: () => { run.more = !run.more; render() } }, run.more ? "Fewer groups" : "More groups (changes, org, time)"),
+      el("div", { class: "sub sheetfoot" },
+        el("button", { class: "btn", onclick: () => { run.f = runDefaults(); runToUrl(false); render() } }, "Reset"),
+        el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`))));
+}
+
+/* --- a compact card for the Run view --- */
+function runCard(t) {
+  const where = facetVals(t, "where").map(v => valLabel("where", v)).join(" + ");
+  const risk = facetVals(t, "risk")[0], waits = t.blocked_by || [];
+  const open = t.links?.[0]?.url || t.url;
+  const facts = [where, risk ? "risk: " + valLabel("risk", risk).toLowerCase() : null, `${t.minutes ?? "?"} min`].filter(Boolean).join(" · ");
+  return el("article", { class: "card" },
+    el("div", { class: "pickrow" },
+      el("label", { class: "pick" },
+        el("input", { type: "checkbox", "aria-label": "Select " + t.id, checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) })),
+      open ? el("a", { class: "idlink", href: open, target: "_blank", rel: "noopener" }, t.id) : el("span", {}, t.id)),
+    el("div", { class: "meta" },
+      run.p === "both" ? el("span", { class: "flag" + (inPresence(t, "unattended") ? " ok" : "") }, valLabel("presence", facetVals(t, "presence")[0])) : null,
+      el("span", {}, facts),
+      waits.length ? el("span", { class: "flag" }, "Waits on " + waits.join(", ")) : null,
+      t.blocked_by == null ? el("span", {}, "· dependencies not read") : null),
+    el("p", { class: "ask" }, t.ask || t.title),
+    el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command));
+}
+
+/* --- the plan: the selection, its open prerequisites, split by presence --- */
+function planOf(ids) {
+  const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
+  const chosen = new Set(ids.filter(id => byId[id]?.command));
+  const added = [], byHand = [], seen = new Set();
+  const visit = id => {
+    for (const b of byId[id]?.blocked_by || []) {
+      if (seen.has(b + ">" + id)) continue; seen.add(b + ">" + id);
+      const bt = byId[b];
+      if (bt && bt.command && stOf(bt) === "todo") {
+        if (!chosen.has(b) && !run.dropped.has(b)) { chosen.add(b); added.push({ id: b, for: id }); visit(b) }
+      } else byHand.push({ id: b, for: id });
+    }
+  };
+  for (const id of [...chosen]) visit(id);
+  /* A step waiting on a step that needs you goes with it (runbook.split does the same). */
+  const attended = new Set([...chosen].filter(id => inPresence(byId[id], "attended")));
+  let grew = true;
+  while (grew) { grew = false; for (const id of chosen) if (!attended.has(id) && (byId[id].blocked_by || []).some(b => attended.has(b))) { attended.add(id); grew = true } }
+  const moved = [...chosen].filter(id => attended.has(id) && !inPresence(byId[id], "attended"));
+  const edges = Object.fromEntries([...chosen].map(id => [id, (byId[id].blocked_by || []).filter(b => chosen.has(b))]).filter(([, v]) => v.length));
+  return { ids: [...chosen], added, byHand, moved,
+    auto: [...chosen].filter(id => !attended.has(id)), terminal: [...chosen].filter(id => attended.has(id)), edges };
+}
+function planLabel(pl) {
+  if (!pl.terminal.length) return `Plan ${pl.ids.length} (all without you)`;
+  if (!pl.auto.length) return `Plan ${pl.ids.length} (all with you)`;
+  return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
+}
+function reviewRunPlan() { run.review = true; render() }
+function reviewSheet() {
+  const pl = planOf([...picked]);
+  const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
+  const line = id => el("li", {}, el("span", { class: "small" }, id), el("div", {}, byId[id]?.ask || byId[id]?.title || ""));
+  const close = () => { run.review = false; render() };
+  const send = () => {
+    if (guard()) return;
+    const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
+    if (ev) { run.review = false; run.dropped.clear(); toast(pl.terminal.length && pl.auto.length ? "Saved. Approve the unattended plan when it arrives; the other waits for you." : "Saved. An agent writes the plan; you approve it once before anything runs."); render() }
+  };
+  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Review the plan", onclick: e => { if (e.target === e.currentTarget) close() } },
+    el("div", { class: "sheetbody" },
+      el("div", { class: "sheethead" }, el("h2", {}, pl.terminal.length && pl.auto.length ? "Send 2 plans" : "Send the plan"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, "✕")),
+      pl.auto.length ? el("section", {}, el("p", { class: "small" }, "Runs without you: approve it when it arrives"), el("ul", {}, pl.auto.map(line))) : null,
+      pl.terminal.length ? el("section", {}, el("p", { class: "small" }, "With you at the terminal: later"), el("ul", {}, pl.terminal.map(line))) : null,
+      ...pl.added.map(a => el("p", { class: "small" }, `Added ${a.id}, because ${a.for} waits on it. `,
+        el("button", { class: "btn", onclick: () => { run.dropped.add(a.id); render() } }, "Remove"))),
+      ...[...run.dropped].map(id => el("p", { class: "small" }, `Removed ${id}: what waits on it will stay blocked. `,
+        el("button", { class: "btn", onclick: () => { run.dropped.delete(id); render() } }, "Put back"))),
+      pl.moved.length ? el("p", { class: "small" }, `${pl.moved.length} moved to "with you": ${pl.moved.join(", ")} wait on a step that needs you.`) : null,
+      ...pl.byHand.map(b => el("p", { class: "small" }, `Do first, by hand: ${b.id} (${b.for} waits on it; it has no command here).`)),
+      el("p", { class: "small" }, "Nothing runs from here: an agent re-checks each issue, has the commands reviewed and made safer, and you approve each plan once."),
+      el("div", { class: "sub sheetfoot" },
+        el("button", { class: "btn", onclick: close }, "Back"),
+        el("button", { class: "btn primary", disabled: !canWrite() || !pl.ids.length, onclick: send }, pl.terminal.length && pl.auto.length ? `Send 2 plans (${pl.ids.length})` : `Send the plan (${pl.ids.length})`))));
+}
+
+function viewRun(m) {
+  if (!FAMILIES.length) { m.replaceChildren(el("p", { class: "empty" }, "This board was built without facets. Rebuild it with a newer openloops.")); return }
+  const list = runList(), shown = new Set(list.map(t => t.id));
+  const sel = [...picked].filter(id => TASKS.some(t => t.id === id && t.command));
+  const hidden = sel.filter(id => !shown.has(id)).length;
+  const refused = TASKS.filter(t => t.command && stOf(t) === "todo" && facetVals(t, "risk").includes("refuse")).length;
+  const head = [presenceSplit(), summaryLine()];
+  const bar = sel.length ? [el("div", { class: "selbar", role: "region", "aria-label": "Selection" },
+    el("button", { class: "xbtn", "aria-label": "Clear the selection", onclick: () => unselectTasks(sel) }, "✕"),
+    el("span", { class: "selcount" }, `${sel.length} selected`, hidden ? el("span", { class: "small" }, ` · ${hidden} hidden by filters`) : null),
+    el("button", { class: "btn primary", disabled: !canWrite(), onclick: reviewRunPlan }, planLabel(planOf(sel))))] : [];
+  const body = list.length ? list.map(runCard) : [emptyRun()];
+  const foot = refused ? [el("p", { class: "small" }, `${refused} won't run from a plan (the floor refuses them).`)] : [];
+  m.classList.toggle("has-selbar", !!sel.length);
+  m.replaceChildren(...head, ...body, ...foot, ...bar, ...(run.sheet ? [filterSheet()] : []), ...(run.review ? [reviewSheet()] : []));
+}
+/* The empty state names what to relax, with what each would give. */
+function emptyRun() {
+  const tries = [];
+  for (const [k, vals] of Object.entries(runFilters())) {
+    if (!vals.length) continue;
+    const n = runBase().filter(t => inPresence(t) && passes(t, k)).length;
+    if (n) tries.push(el("button", { class: "btn", onclick: () => setRunFilter(k, []) }, `Any ${famOf(k)?.label.toLowerCase() || k} (${n})`));
+  }
+  if (run.p !== "both") { const n = runBase().filter(t => passes(t)).length; if (n) tries.push(el("button", { class: "btn", onclick: () => setRunPresence("both") }, `Both (${n})`)) }
+  return el("div", { class: "empty" }, el("p", {}, `Nothing ${run.p === "unattended" ? "that runs without you " : run.p === "attended" ? "that needs you " : ""}matches these filters.`), el("div", { class: "sub" }, ...tries));
+}
+
 function viewDesk(m) {
   const w = canWrite();
   const qs = server.questions.map(q => ({ ...q, answer: derived(q.task_id).answered }));
@@ -648,20 +893,23 @@ function render() {
   evCache = null;
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
-  const v = (location.hash || "#tasks").slice(1);
-  for (const k of ["tasks", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
+  const v = (location.hash || "#tasks").slice(1).split("?")[0];
+  if (v === "run") runFromUrl();
+  for (const k of ["tasks", "run", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   $("#filters").hidden = v !== "tasks";
-  const VIEW = { tasks: "Tasks", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
+  const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
   const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0);
   $("#navlabel").textContent = v === "tasks" ? `${VIEW} · ${SHOWS.find(x => x.k === ui.show)?.label || ""}${nf ? ` · ${nf} filter${nf > 1 ? "s" : ""}` : ""}` : VIEW;
   $("#tally").textContent = `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine(); filtersBar();
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else viewTasks(m);
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else viewTasks(m);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
+addEventListener("popstate", () => { run.sheet = false; run.review = false; render() });
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } });
 addEventListener("hashchange", () => { setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
@@ -693,6 +941,7 @@ async function boot() {
       if (c.title) document.title = c.title
     }
     if (c && /^https:\/\//.test(c.moved_to || "")) MOVED_TO = c.moved_to;
+    if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   render();
   const store = c?.store;

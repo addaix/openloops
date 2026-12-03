@@ -104,6 +104,8 @@ ol runbook-check <id>            # problems must be empty, apart from the discus
 
 Steps marked `discuss` belong in `steps` only if you expect the owner's yes; otherwise keep them in `discuss` alone. Keep the plan file in your working folder too (`$PP/_agent_work/<corpus>/<date>-<topic>/`), never in a repo.
 
+**Dependencies and the split.** An issue that waits on another (GitHub's `blocked_by` edge, which the board shows as "Waits on …" and the brief lists) gets an `after` on that issue's last step; a prerequisite with no command here stays a `discuss` item ("do first, by hand"). When the brief asks for a split, or when the plan mixes steps that need the owner with steps that don't, write one plan and run `ol runbook-split plan.json`. Any step that waits on an interactive step goes to the terminal half with it, so nothing unattended blocks on a 2FA prompt. Save and check each half on its own (`<id>-auto`, `<id>-terminal`), and put both on one page, each with its own approve line: the unattended half to approve now, the terminal half for when he sits down.
+
 ## 7. Put it to the owner, once
 
 He reads on a phone. Publish one page (`annals publish`, the annals-publish skill), through no public channel:
