@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-03T15:26:05Z",
+  "built_at": "2026-12-03T16:06:05Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.67",
+    "version": "0.1.68",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "339765159745d54cd854900911b7df4fd5b44d17",
-    "short_commit": "3397651",
+    "commit": "ab4d3f29f2eaebb8e3e1c26298c1ac06360f1feb",
+    "short_commit": "ab4d3f2",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/openloops",
-    "commit_url": "https://github.com/thorwhalen/openloops/commit/339765159745d54cd854900911b7df4fd5b44d17",
+    "commit_url": "https://github.com/thorwhalen/openloops/commit/ab4d3f29f2eaebb8e3e1c26298c1ac06360f1feb",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/openloops",
-    "sha": "339765159745d54cd854900911b7df4fd5b44d17",
+    "sha": "ab4d3f29f2eaebb8e3e1c26298c1ac06360f1feb",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47138098768",
-    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47138098768",
+    "run_id": "47146050681",
+    "run_url": "https://github.com/thorwhalen/openloops/actions/runs/47146050681",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 33,
-    "objects_documented": 421
+    "modules_documented": 34,
+    "objects_documented": 425
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.67",
+    "latest": "0.1.68",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout 339765159745d54cd854900911b7df4fd5b44d17\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/openloops && cd openloops\ngit checkout ab4d3f29f2eaebb8e3e1c26298c1ac06360f1feb\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

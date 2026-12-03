@@ -217,7 +217,7 @@ False
 * **Return type:**
   [`RefreshPlan`](#openloops.board_refresh.RefreshPlan)
 
-### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None)
+### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None)
 
 Rebuild `WORK/board` when the set of open items changed. Returns what happened.
 
@@ -231,7 +231,9 @@ environment sets (`OPENLOOPS_OWNERS`, `OPENLOOPS_EXCLUDE_REPOS`) and, failing
 that, the owners the sweep resolved, are pinned into `refresh.json` where it has no
 value yet ([`pin_env_scope()`](#openloops.board_refresh.pin_env_scope)).
 `publish` replaces the publisher built from `publish_to` (see
-[`dir_publisher()`](#openloops.board_refresh.dir_publisher)); `gather` replaces the sweep; `settings` override the
+[`dir_publisher()`](#openloops.board_refresh.dir_publisher)); `gather` replaces the sweep; `edges` replaces the read
+of the dependency edges (default `openloops.blockers.blocked_edges()`, one search
+plus one call per blocked issue), which fills each record’s `blocked_by`; `settings` override the
 existing `board.json` (and are required when there is none).
 
 `status` is `rebuilt`, `unchanged`, `incomplete`, `partial` (rebuilt with

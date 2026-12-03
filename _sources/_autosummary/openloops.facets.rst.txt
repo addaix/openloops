@@ -1,0 +1,19 @@
+openloops.facets
+================
+
+.. automodule:: openloops.facets
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FAMILIES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      task_facets
+      families_payload
+   

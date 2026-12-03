@@ -31,6 +31,7 @@ no network, no model.
 | [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                            |
 | [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.            |
 | [`counts`](#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items. |
+| [`split`](#openloops.runbook.split)(plan)                            | The plan as two: what runs without the owner, then what needs him at the terminal.       |
 
 ### Classes
 
@@ -107,6 +108,31 @@ False
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook.split(plan)
+
+The plan as two: what runs without the owner, then what needs him at the terminal.
+
+A step goes to the terminal plan when it is `interactive` or waits (`after`,
+transitively) on a step that is, so nothing unattended ever waits on a 2FA prompt.
+The unattended plan runs first: a terminal step’s `after` on an unattended step is
+satisfied by that order and is dropped from the terminal plan, and its `note` says
+so. `discuss` and `skipped` stay with the unattended plan. Ids are the plan’s
+with `-auto` and `-terminal`; each half is hashed and approved on its own.
+
+```pycon
+>>> p = Plan('p', '2026-12-03', steps=[
+...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),
+...     Step('c', 'o/r#3', 'true', after=['b']), Step('d', 'o/r#4', 'true', after=['a'])])
+>>> auto, term = split(p)
+>>> [s.id for s in auto.steps], [s.id for s in term.steps]
+(['a', 'd'], ['b', 'c'])
+>>> auto.id, term.id
+('p-auto', 'p-terminal')
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Plan`](#openloops.runbook.Plan), [`Plan`](#openloops.runbook.Plan)]
 
 ### openloops.runbook.validate(plan, \*, discussed=(), check=<function risk_floor>)
 

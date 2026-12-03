@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=946d7960"></script>
+    <script src="_static/documentation_options.js?v=7c77daa2"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.67" />
+  <meta name="docsearch:version" content="0.1.68" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1077,12 +1077,16 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.FAIL_OPEN_BACKOFF">FAIL_OPEN_BACKOFF (in module openloops.receiver_tick)</a>
 </li>
-      <li><a href="_autosummary/openloops.board_server.html#openloops.board_server.file_lock">file_lock() (in module openloops.board_server)</a>
+      <li><a href="_autosummary/openloops.facets.html#openloops.facets.FAMILIES">FAMILIES (in module openloops.facets)</a>
 </li>
-      <li><a href="_autosummary/openloops.remind.html#openloops.remind.find">find() (in module openloops.remind)</a>
+      <li><a href="_autosummary/openloops.facets.html#openloops.facets.families_payload">families_payload() (in module openloops.facets)</a>
+</li>
+      <li><a href="_autosummary/openloops.board_server.html#openloops.board_server.file_lock">file_lock() (in module openloops.board_server)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.remind.html#openloops.remind.find">find() (in module openloops.remind)</a>
+</li>
       <li><a href="_autosummary/openloops.egress.html#openloops.egress.find_absolute_paths">find_absolute_paths() (in module openloops.egress)</a>
 </li>
       <li><a href="_autosummary/openloops.egress.html#openloops.egress.find_credentials">find_credentials() (in module openloops.egress)</a>
@@ -1347,6 +1351,8 @@ window.runMermaid = runMermaid;</script>
 </li>
         <li><a href="_autosummary/openloops.egress.html#module-openloops.egress">openloops.egress</a>
 </li>
+        <li><a href="_autosummary/openloops.facets.html#module-openloops.facets">openloops.facets</a>
+</li>
         <li><a href="_autosummary/openloops.gtd.html#module-openloops.gtd">openloops.gtd</a>
 </li>
         <li><a href="_autosummary/openloops.job.html#module-openloops.job">openloops.job</a>
@@ -1520,6 +1526,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    openloops.facets
+
+      <ul>
+        <li><a href="_autosummary/openloops.facets.html#module-openloops.facets">module</a>
+</li>
+      </ul></li>
+      <li>
     openloops.gtd
 
       <ul>
@@ -1547,6 +1560,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.method.html#module-openloops.method">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.obligations
 
@@ -1554,8 +1569,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.obligations.html#module-openloops.obligations">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.pile
 
@@ -1999,10 +2012,10 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.pile.html#openloops.pile.signed">signed() (in module openloops.pile)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.predicate_safety.html#openloops.predicate_safety.simple_commands">simple_commands() (in module openloops.predicate_safety)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.html#openloops.skills_dir">skills_dir() (in module openloops)</a>
 
       <ul>
@@ -2020,6 +2033,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li><a href="_autosummary/openloops.board.html#openloops.board.sort_tasks">sort_tasks() (in module openloops.board)</a>
+</li>
+      <li><a href="_autosummary/openloops.runbook.html#openloops.runbook.split">split() (in module openloops.runbook)</a>
 </li>
       <li><a href="_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.STALE_CLAIM">STALE_CLAIM (in module openloops.receiver_tick)</a>
 </li>
@@ -2065,16 +2080,18 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.Task">Task (class in openloops.tasks)</a>
 </li>
+      <li><a href="_autosummary/openloops.facets.html#openloops.facets.task_facets">task_facets() (in module openloops.facets)</a>
+</li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.TASK_FIELDS">TASK_FIELDS (in module openloops.tasks)</a>
 </li>
       <li><a href="_autosummary/openloops.loops.html#openloops.loops.TERMINAL">TERMINAL (in module openloops.loops)</a>
 </li>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.Sanitizer.text">text() (openloops.dashboard.Sanitizer method)</a>
 </li>
-      <li><a href="_autosummary/openloops.remind.html#openloops.remind.tick">tick() (in module openloops.remind)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.remind.html#openloops.remind.tick">tick() (in module openloops.remind)</a>
+</li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.Rule.tier">tier (openloops.tasks.Rule attribute)</a>
 </li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.TIERS">TIERS (in module openloops.tasks)</a>

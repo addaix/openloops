@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=946d7960"></script>
+    <script src="../../_static/documentation_options.js?v=7c77daa2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.67" />
+  <meta name="docsearch:version" content="0.1.68" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -755,6 +755,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"plan_hash"</span><span class="p">,</span>
     <span class="s2">"validate"</span><span class="p">,</span>
     <span class="s2">"counts"</span><span class="p">,</span>
+    <span class="s2">"split"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: Plan schema version; a reader refuses a newer one rather than guess.</span>
@@ -1031,6 +1032,80 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">:</span>
         <span class="n">grouped</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">issue</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">grouped</span>
+
+
+<div class="viewcode-block" id="split">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook.html#openloops.runbook.split">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Plan</span><span class="p">,</span> <span class="n">Plan</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The plan as two: what runs without the owner, then what needs him at the terminal.</span>
+
+<span class="sd">    A step goes to the terminal plan when it is ``interactive`` or waits (``after``,</span>
+<span class="sd">    transitively) on a step that is, so nothing unattended ever waits on a 2FA prompt.</span>
+<span class="sd">    The unattended plan runs first: a terminal step's ``after`` on an unattended step is</span>
+<span class="sd">    satisfied by that order and is dropped from the terminal plan, and its ``note`` says</span>
+<span class="sd">    so. ``discuss`` and ``skipped`` stay with the unattended plan. Ids are the plan's</span>
+<span class="sd">    with ``-auto`` and ``-terminal``; each half is hashed and approved on its own.</span>
+
+<span class="sd">    &gt;&gt;&gt; p = Plan('p', '2026-12-03', steps=[</span>
+<span class="sd">    ...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),</span>
+<span class="sd">    ...     Step('c', 'o/r#3', 'true', after=['b']), Step('d', 'o/r#4', 'true', after=['a'])])</span>
+<span class="sd">    &gt;&gt;&gt; auto, term = split(p)</span>
+<span class="sd">    &gt;&gt;&gt; [s.id for s in auto.steps], [s.id for s in term.steps]</span>
+<span class="sd">    (['a', 'd'], ['b', 'c'])</span>
+<span class="sd">    &gt;&gt;&gt; auto.id, term.id</span>
+<span class="sd">    ('p-auto', 'p-terminal')</span>
+<span class="sd">    """</span>
+    <span class="n">attended</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">while</span> <span class="n">changed</span><span class="p">:</span>  <span class="c1"># the closure of "waits on a step that needs him"</span>
+        <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">attended</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">step</span><span class="o">.</span><span class="n">interactive</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span> <span class="ow">in</span> <span class="n">attended</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">attended</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+                <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">half</span><span class="p">(</span><span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Step</span><span class="p">],</span> <span class="nb">bool</span><span class="p">],</span> <span class="o">**</span><span class="n">extra</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">keep</span><span class="p">(</span><span class="n">step</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="n">ours</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span> <span class="k">if</span> <span class="n">keep_ids</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="n">a</span><span class="p">)]</span>
+            <span class="n">gone</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ours</span><span class="p">]</span>
+            <span class="n">note</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">note</span>
+            <span class="k">if</span> <span class="n">gone</span><span class="p">:</span>
+                <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="n">note</span> <span class="o">+</span> <span class="s2">" "</span> <span class="k">if</span> <span class="n">note</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Runs after the unattended plan's </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">gone</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Step</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">({</span><span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="n">step</span><span class="p">),</span> <span class="s2">"after"</span><span class="p">:</span> <span class="n">ours</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">:</span> <span class="n">note</span><span class="p">})</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span>
+            <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">created</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
+            <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">,</span>
+            <span class="n">made_by</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">made_by</span><span class="p">,</span>
+            <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">'without you'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">suffix</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s1">'auto'</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'at your terminal'</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">title</span>
+            <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">extra</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_ids</span><span class="p">(</span><span class="n">keep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Step</span><span class="p">],</span> <span class="nb">bool</span><span class="p">],</span> <span class="n">sid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">by_id</span> <span class="ow">and</span> <span class="n">keep</span><span class="p">(</span><span class="n">by_id</span><span class="p">[</span><span class="n">sid</span><span class="p">])</span>
+
+    <span class="n">auto</span> <span class="o">=</span> <span class="n">half</span><span class="p">(</span>
+        <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">attended</span><span class="p">,</span>
+        <span class="n">discuss</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">discuss</span><span class="p">),</span>
+        <span class="n">skipped</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">skipped</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">terminal</span> <span class="o">=</span> <span class="n">half</span><span class="p">(</span><span class="s2">"terminal"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">attended</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">auto</span><span class="p">,</span> <span class="n">terminal</span></div>
+
 </pre></div>
 
                 </article>

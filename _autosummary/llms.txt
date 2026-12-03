@@ -18,6 +18,7 @@
 - [openloops.dashboard](openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
+- [openloops.facets](openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.

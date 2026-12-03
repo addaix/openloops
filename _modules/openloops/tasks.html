@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=946d7960"></script>
+    <script src="../../_static/documentation_options.js?v=7c77daa2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.67" />
+  <meta name="docsearch:version" content="0.1.68" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -853,6 +853,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :data:`MAX_COMMAND_CHARS`), or ``None``: the board's "Runnable by command" filter</span>
 <span class="sd">    and the run plans of ADR-018 key on it.</span>
 
+<span class="sd">    ``blocked_by`` lists the open issues this one waits on (GitHub's ``blocked_by``</span>
+<span class="sd">    edges, ``owner/name#number``): ``[]`` when none, ``None`` when they were not read</span>
+<span class="sd">    (never rounded into "ready"). ``facets`` is computed at board build</span>
+<span class="sd">    (:func:`openloops.facets.task_facets`); a source's value is replaced there.</span>
+
 <span class="sd">    ``review`` is ``{verdict, disagreement_risk, reason, concerns}`` or ``None``:</span>
 <span class="sd">    ``verdict`` one of :data:`REVIEW_VERDICTS` (the gate's route),</span>
 <span class="sd">    ``disagreement_risk`` one of :data:`REVIEW_RISKS`, ``reason`` a string and</span>
@@ -887,6 +892,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">created</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">review</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">blocked_by</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">facets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Task.from_mapping">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.Task.from_mapping">[docs]</a>
@@ -920,6 +927,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">task</span><span class="o">.</span><span class="n">kind</span> <span class="o">=</span> <span class="s2">"pr"</span> <span class="k">if</span> <span class="s2">"/pull/"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">url</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"issue"</span>
         <span class="n">task</span><span class="o">.</span><span class="n">links</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">links</span> <span class="ow">or</span> <span class="p">[])</span>
         <span class="n">task</span><span class="o">.</span><span class="n">unblocks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">unblocks</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">blocked_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">blocked_by</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">task</span><span class="o">.</span><span class="n">blocked_by</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">facets</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vs</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">vs</span> <span class="ow">in</span> <span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">facets</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vs</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span>
+        <span class="p">}</span>
         <span class="n">task</span><span class="o">.</span><span class="n">review</span> <span class="o">=</span> <span class="n">_clean_review</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">review</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
@@ -1688,6 +1702,9 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># that says nothing about it (no key) keeps it.</span>
             <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="s2">"command"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
                 <span class="n">task</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span>
+            <span class="c1"># Dependency edges are read by the refresh, not by a brief: same rule.</span>
+            <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="s2">"blocked_by"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
+                <span class="n">task</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span>
             <span class="c1"># A review survives a reclassification only if the later record is silent</span>
             <span class="c1"># about it (no key at all; an explicit null clears) and the decision it</span>
             <span class="c1"># annotated is unchanged.</span>

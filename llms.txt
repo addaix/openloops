@@ -20,6 +20,7 @@
 - [openloops.dashboard](_autosummary/openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](_autosummary/openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
+- [openloops.facets](_autosummary/openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](_autosummary/openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
@@ -41,7 +42,7 @@
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-03 15:26 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-03 16:06 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

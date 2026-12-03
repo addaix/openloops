@@ -81,6 +81,7 @@
    dashboard
    digest
    egress
+   facets
    gtd
    job
    loops

@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'blocked_by', 'facets')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None)
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, blocked_by=None, facets=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -132,6 +132,11 @@ a coding session (session tier). `source` says how the item was found and
 command (its first shell code block outside “What I found”, at most
 `MAX_COMMAND_CHARS`), or `None`: the board’s “Runnable by command” filter
 and the run plans of ADR-018 key on it.
+
+`blocked_by` lists the open issues this one waits on (GitHub’s `blocked_by`
+edges, `owner/name#number`): `[]` when none, `None` when they were not read
+(never rounded into “ready”). `facets` is computed at board build
+([`openloops.facets.task_facets()`](openloops.facets.html.md#openloops.facets.task_facets)); a source’s value is replaced there.
 
 `review` is `{verdict, disagreement_risk, reason, concerns}` or `None`:
 `verdict` one of `REVIEW_VERDICTS` (the gate’s route),

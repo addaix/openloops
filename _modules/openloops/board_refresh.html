@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=946d7960"></script>
+    <script src="../../_static/documentation_options.js?v=7c77daa2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.67" />
+  <meta name="docsearch:version" content="0.1.68" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">blockers</span> <span class="k">as</span> <span class="n">_blockers</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">board</span> <span class="k">as</span> <span class="n">_board</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">obligations</span> <span class="k">as</span> <span class="n">_obligations</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">tasks</span> <span class="k">as</span> <span class="n">_tasks</span>
@@ -1278,6 +1279,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_edges</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fill each record's ``blocked_by``: its open blockers, ``[]`` for none, ``None``</span>
+<span class="sd">    when the edges could not be read (the board then says "not read", never "ready")."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an unreadable graph is "unknown", not a crash</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="p">[])</span>
+
+
 <div class="viewcode-block" id="refresh_board">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.refresh_board">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">refresh_board</span><span class="p">(</span>
@@ -1296,6 +1312,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">publish</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">gather</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">gather</span><span class="p">,</span>
     <span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">edges</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.</span>
 
@@ -1309,7 +1326,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    that, the owners the sweep resolved, are pinned into ``refresh.json`` where it has no</span>
 <span class="sd">    value yet (:func:`pin_env_scope`).</span>
 <span class="sd">    ``publish`` replaces the publisher built from ``publish_to`` (see</span>
-<span class="sd">    :func:`dir_publisher`); ``gather`` replaces the sweep; ``settings`` override the</span>
+<span class="sd">    :func:`dir_publisher`); ``gather`` replaces the sweep; ``edges`` replaces the read</span>
+<span class="sd">    of the dependency edges (default :func:`openloops.blockers.blocked_edges`, one search</span>
+<span class="sd">    plus one call per blocked issue), which fills each record's ``blocked_by``; ``settings`` override the</span>
 <span class="sd">    existing ``board.json`` (and are required when there is none).</span>
 
 <span class="sd">    ``status`` is ``rebuilt``, ``unchanged``, ``incomplete``, ``partial`` (rebuilt with</span>
@@ -1416,6 +1435,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">fresh</span><span class="p">,</span>
                 <span class="n">open_ids</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="n">_with_edges</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">edges</span> <span class="ow">or</span> <span class="n">_blockers</span><span class="o">.</span><span class="n">blocked_edges</span><span class="p">,</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">])</span>
             <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".board-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
                 <span class="n">built</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>

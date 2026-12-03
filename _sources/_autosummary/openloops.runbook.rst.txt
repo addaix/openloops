@@ -12,6 +12,7 @@ openloops.runbook
       plan_hash
       validate
       counts
+      split
    
    .. rubric:: Classes
 

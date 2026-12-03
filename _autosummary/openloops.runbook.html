@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=946d7960"></script>
+    <script src="../_static/documentation_options.js?v=7c77daa2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.67" />
+  <meta name="docsearch:version" content="0.1.68" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -332,6 +332,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
@@ -455,6 +456,9 @@ no network, no model.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
 <td><p>The one-line summary: steps that run unattended, need hands, wait for a yes; held items.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
+<td><p>The plan as two: what runs without the owner, then what needs him at the terminal.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -554,6 +558,33 @@ passing check closes the issue. <code class="docutils literal notranslate"><span
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook.split">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook.</span></span><span class="sig-name descname"><span class="pre">split</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook.html#split"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook.split" title="Link to this definition">#</a></dt>
+<dd><p>The plan as two: what runs without the owner, then what needs him at the terminal.</p>
+<p>A step goes to the terminal plan when it is <code class="docutils literal notranslate"><span class="pre">interactive</span></code> or waits (<code class="docutils literal notranslate"><span class="pre">after</span></code>,
+transitively) on a step that is, so nothing unattended ever waits on a 2FA prompt.
+The unattended plan runs first: a terminal step’s <code class="docutils literal notranslate"><span class="pre">after</span></code> on an unattended step is
+satisfied by that order and is dropped from the terminal plan, and its <code class="docutils literal notranslate"><span class="pre">note</span></code> says
+so. <code class="docutils literal notranslate"><span class="pre">discuss</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped</span></code> stay with the unattended plan. Ids are the plan’s
+with <code class="docutils literal notranslate"><span class="pre">-auto</span></code> and <code class="docutils literal notranslate"><span class="pre">-terminal</span></code>; each half is hashed and approved on its own.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">Plan</span><span class="p">(</span><span class="s1">'p'</span><span class="p">,</span> <span class="s1">'2026-12-03'</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
+<span class="gp">... </span>    <span class="n">Step</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'o/r#1'</span><span class="p">,</span> <span class="s1">'true'</span><span class="p">),</span> <span class="n">Step</span><span class="p">(</span><span class="s1">'b'</span><span class="p">,</span> <span class="s1">'o/r#2'</span><span class="p">,</span> <span class="s1">'npm login'</span><span class="p">,</span> <span class="n">interactive</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">Step</span><span class="p">(</span><span class="s1">'c'</span><span class="p">,</span> <span class="s1">'o/r#3'</span><span class="p">,</span> <span class="s1">'true'</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="p">[</span><span class="s1">'b'</span><span class="p">]),</span> <span class="n">Step</span><span class="p">(</span><span class="s1">'d'</span><span class="p">,</span> <span class="s1">'o/r#4'</span><span class="p">,</span> <span class="s1">'true'</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="p">[</span><span class="s1">'a'</span><span class="p">])])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">auto</span><span class="p">,</span> <span class="n">term</span> <span class="o">=</span> <span class="n">split</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">auto</span><span class="o">.</span><span class="n">steps</span><span class="p">],</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">term</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span>
+<span class="go">(['a', 'd'], ['b', 'c'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">auto</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">term</span><span class="o">.</span><span class="n">id</span>
+<span class="go">('p-auto', 'p-terminal')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference internal" href="#openloops.runbook.Plan" title="openloops.runbook.Plan"><code class="xref py py-class docutils literal notranslate"><span class="pre">Plan</span></code></a>, <a class="reference internal" href="#openloops.runbook.Plan" title="openloops.runbook.Plan"><code class="xref py py-class docutils literal notranslate"><span class="pre">Plan</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook.validate">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook.</span></span><span class="sig-name descname"><span class="pre">validate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">discussed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">risk_floor&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook.html#validate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook.validate" title="Link to this definition">#</a></dt>
 <dd><p>What is wrong with <em>plan</em>, as messages; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when it may be approved and run.</p>
@@ -631,6 +662,7 @@ claims <code class="docutils literal notranslate"><span class="pre">run</span></
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.counts"><code class="docutils literal notranslate"><span class="pre">counts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.parse_ref"><code class="docutils literal notranslate"><span class="pre">parse_ref()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.plan_hash"><code class="docutils literal notranslate"><span class="pre">plan_hash()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.split"><code class="docutils literal notranslate"><span class="pre">split()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.validate"><code class="docutils literal notranslate"><span class="pre">validate()</span></code></a></li>
 </ul>
   </nav></div>

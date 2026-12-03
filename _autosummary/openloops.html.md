@@ -1190,6 +1190,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`dashboard`](openloops.dashboard.html.md#module-openloops.dashboard)               | One page you can look at instead of reading three command outputs.                        |
 | [`digest`](openloops.digest.html.md#module-openloops.digest)                     | Rendering one session into one dated markdown digest.                                     |
 | [`egress`](openloops.egress.html.md#module-openloops.egress)                     | The egress choke point: nothing leaves openloops carrying a home path or a secret.        |
+| [`facets`](openloops.facets.html.md#module-openloops.facets)                     | The board's facet families: how a task is categorised, computed from what it is.          |
 | [`gtd`](openloops.gtd.html.md#module-openloops.gtd)                           | Getting Things Done (David Allen) as an organising method: the default, and the only one. |
 | [`job`](openloops.job.html.md#module-openloops.job)                           | The periodic job: launchd runs `ol sync`, writes, and exits.                              |
 | [`loops`](openloops.loops.html.md#module-openloops.loops)                       | Loops: the one record of a commitment, and the pure function that says what is due.       |
