@@ -102,7 +102,7 @@ def test_a_failed_step_asks_before_going_on_and_q_holds_the_rest(tmp_path):
     assert "→ t09 FAILED: ran out of time" in said
     assert runner.ran == ["paste-gh"]
     assert [r["result"] for r in report["steps"]] == ["failed", "held", "held"]
-    assert report["steps"][1]["why"] == "you stopped the run after t09"
+    assert report["steps"][1]["why"] == "you stopped the run at t09"
 
 
 def test_enter_goes_on_after_a_failure(tmp_path):
@@ -145,3 +145,108 @@ def test_the_ctrl_c_of_a_terminal_step_is_its_own_stop(tmp_path, monkeypatch):
         "sleep 30", cwd=None, timeout=None, tty=True, log_path=tmp_path / "s.log"
     )
     assert status is None and "stopped by you (Ctrl-C)" in out
+
+
+# --------------------------------------------------------------------------------
+# On a real terminal (a pty standing in for the owner's): what broke on 2026-12-04.
+
+_posix_terminal = pytest.mark.skipif(
+    sys.platform == "win32", reason="a pty and bash (POSIX only)"
+)
+
+
+def _on_a_terminal(child, keys, *, settle=2.0, after=4.0):
+    """Run *child()* on a fresh pty; type each of *keys* after *settle* seconds.
+
+    Returns everything the terminal showed. *child* writes its verdict with os.write(1).
+    """
+    import os
+    import pty
+    import select
+    import time
+
+    pid, fd = pty.fork()
+    if pid == 0:  # pragma: no cover - runs in the child
+        try:
+            child()
+        finally:
+            os._exit(0)
+    shown = b""
+
+    def pump(seconds):
+        nonlocal shown
+        end = time.time() + seconds
+        while time.time() < end:
+            ready, _, _ = select.select([fd], [], [], 0.1)
+            if ready:
+                try:
+                    shown += os.read(fd, 4096)
+                except OSError:
+                    return
+
+    pump(settle)
+    for key in keys:
+        os.write(fd, key)
+        pump(after)
+    os.waitpid(pid, 0)
+    return shown.decode(errors="replace")
+
+
+@_posix_terminal
+def test_a_pasted_secret_reaches_the_step_even_after_a_step_was_stopped(tmp_path):
+    import os
+
+    def child():
+        stuck = Step("a", "o/r#1", "read -rs -p 'A: ' T", interactive=True)
+        paste = Step(
+            "b",
+            "o/r#2",
+            'read -rs -p "B: " T; echo " (B length ${#T})"',
+            interactive=True,
+        )
+        from openloops.runbook_run import run_step
+
+        run_step(stuck, tty=True, attended_timeout=1, log_path=tmp_path / "a.log")
+        row = run_step(paste, tty=True, attended_timeout=8, log_path=tmp_path / "b.log")
+        os.write(1, f"\nVERDICT ok={row['ok']}\n".encode())
+
+    shown = _on_a_terminal(child, [b"secret123\r"], settle=3)
+    assert "(B length 9)" in shown and "VERDICT ok=True" in shown
+
+
+@_posix_terminal
+def test_ctrl_c_at_a_paste_step_stops_the_run_and_keeps_the_report(tmp_path):
+    import json as _json
+    import os
+
+    plan = Plan(
+        "p",
+        "d",
+        steps=[
+            Step("a", "o/r#1", "read -rs -p 'A: ' T", interactive=True, close=False),
+            Step("b", "o/r#2", "echo never", interactive=True, close=False),
+        ],
+    )
+    store = _store(tmp_path)
+    approve(plan, via="terminal", store=store, now=NOW)
+
+    def child():
+        report = run_plan(
+            plan,
+            store=store,
+            close=_closes()[1],
+            tty=True,
+            now=NOW,
+            log_dir=tmp_path / "logs",
+        )
+        rows = [(r["step"], r["result"], r.get("why", "")) for r in report["steps"]]
+        os.write(1, ("\nVERDICT " + _json.dumps(rows) + "\n").encode())
+
+    shown = _on_a_terminal(child, [b"\x03"])
+    verdict = _json.loads(shown.split("VERDICT ", 1)[1].splitlines()[0])
+    assert verdict == [
+        ["a", "failed", "you stopped it (Ctrl-C)"],
+        ["b", "held", "you stopped the run at a"],
+    ]
+    assert "never" not in shown.split("VERDICT")[0]
+    assert any(k.startswith("reports/p-") for k in store)
