@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=a8ab379a"></script>
+    <script src="../_static/documentation_options.js?v=0cd3b383"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.72" />
+  <meta name="docsearch:version" content="0.1.73" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -437,8 +437,9 @@ output captured to a local log (mode 0600) and never posted anywhere;</p></li>
 passes, so running a plan twice is harmless;</p></li>
 <li><p>a step whose dependencies did not succeed is skipped; a step that needs a person at a
 terminal (<code class="xref py py-attr docutils literal notranslate"><span class="pre">Step.interactive</span></code>) runs only when the owner started the run from one
-(<code class="docutils literal notranslate"><span class="pre">tty=True</span></code>), and then with no time limit (<code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_ATTENDED_TIMEOUT</span></code>): the owner
-is there, and Ctrl-C stops that one step;</p></li>
+(<code class="docutils literal notranslate"><span class="pre">tty=True</span></code>), on his own terminal and with no time limit
+(<code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_ATTENDED_TIMEOUT</span></code>): he is there, and Ctrl-C stops the run (what
+succeeded stays done; the same line resumes);</p></li>
 <li><p>at a terminal, <code class="docutils literal notranslate"><span class="pre">say=</span></code> is told what each step is before it runs (its id, issue and
 note: what to have ready) and how it ended after, and <code class="docutils literal notranslate"><span class="pre">ask=</span></code> is asked before going
 on past a step that failed, so no step’s end runs silently into the next one’s prompt;</p></li>
@@ -613,12 +614,13 @@ report only. A step that needs the owner’s hands, run at his terminal, gets
 <dt class="sig sig-object py" id="openloops.runbook_run.shell_runner">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">shell_runner</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tty</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#shell_runner"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.shell_runner" title="Link to this definition">#</a></dt>
 <dd><p>Run <em>command</em> with <code class="docutils literal notranslate"><span class="pre">bash</span></code>; return <code class="docutils literal notranslate"><span class="pre">(exit</span> <span class="pre">status,</span> <span class="pre">output)</span></code>.</p>
-<p>Output goes to <em>log_path</em> (created 0600). With <code class="docutils literal notranslate"><span class="pre">tty</span></code> the step gets a real terminal
-(through <code class="docutils literal notranslate"><span class="pre">script</span></code>, so a login prompt, a one-time code or an <code class="docutils literal notranslate"><span class="pre">isatty</span></code> check behaves
-as at a prompt) and its output is read back from the log. Without <code class="docutils literal notranslate"><span class="pre">tty</span></code> input is
-closed, so a step that waits for input fails instead of hanging. <code class="docutils literal notranslate"><span class="pre">None</span></code> is a step
-that could not run, ran out of time, or was stopped with Ctrl-C (a <code class="docutils literal notranslate"><span class="pre">tty</span></code> step;
-<code class="docutils literal notranslate"><span class="pre">timeout=None</span></code> waits for as long as it takes).</p>
+<p>Output goes to <em>log_path</em> (created 0600). With <code class="docutils literal notranslate"><span class="pre">tty</span></code> the step runs on the owner’s
+own terminal, as if he had typed it: his keys reach it (a paste, a one-time code, a
+<code class="docutils literal notranslate"><span class="pre">y</span></code>), and his Ctrl-C reaches it and this process (which then stops the run). Its
+output is shown there and not kept. Without <code class="docutils literal notranslate"><span class="pre">tty</span></code> input is closed, so a step that
+waits for input fails instead of hanging, and its output is captured. <code class="docutils literal notranslate"><span class="pre">None</span></code> is a
+step that could not run, ran out of time, or was stopped with Ctrl-C
+(<code class="docutils literal notranslate"><span class="pre">timeout=None</span></code> waits for as long as it takes).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>

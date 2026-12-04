@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=a8ab379a"></script>
+    <script src="../../_static/documentation_options.js?v=0cd3b383"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.72" />
+  <meta name="docsearch:version" content="0.1.73" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -726,8 +726,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  passes, so running a plan twice is harmless;</span>
 <span class="sd">- a step whose dependencies did not succeed is skipped; a step that needs a person at a</span>
 <span class="sd">  terminal (:attr:`Step.interactive`) runs only when the owner started the run from one</span>
-<span class="sd">  (``tty=True``), and then with no time limit (:data:`DFLT_ATTENDED_TIMEOUT`): the owner</span>
-<span class="sd">  is there, and Ctrl-C stops that one step;</span>
+<span class="sd">  (``tty=True``), on his own terminal and with no time limit</span>
+<span class="sd">  (:data:`DFLT_ATTENDED_TIMEOUT`): he is there, and Ctrl-C stops the run (what</span>
+<span class="sd">  succeeded stays done; the same line resumes);</span>
 <span class="sd">- at a terminal, ``say=`` is told what each step is before it runs (its id, issue and</span>
 <span class="sd">  note: what to have ready) and how it ended after, and ``ask=`` is asked before going</span>
 <span class="sd">  on past a step that failed, so no step's end runs silently into the next one's prompt;</span>
@@ -758,6 +759,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="k">try</span><span class="p">:</span>  <span class="c1"># POSIX only; run plans need bash, but this module is imported everywhere</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">termios</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover - Windows</span>
+    <span class="n">termios</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredicateOutcome</span><span class="p">,</span> <span class="n">default_run_check</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">steps_by_issue</span><span class="p">,</span> <span class="n">validate</span>
@@ -783,11 +789,13 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: How much of a step's output the report keeps (the full output stays in the log).</span>
 <span class="n">DFLT_TAIL_CHARS</span> <span class="o">=</span> <span class="mi">600</span>
 <span class="c1">#: The time limit of a step that needs the owner's hands when he runs the plan at his</span>
-<span class="c1">#: terminal. ``None``: none. He is there; Ctrl-C stops the step, and the run goes on.</span>
+<span class="c1">#: terminal. ``None``: none. He is there, and Ctrl-C stops the run.</span>
 <span class="n">DFLT_ATTENDED_TIMEOUT</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 <span class="n">_TIMED_OUT</span> <span class="o">=</span> <span class="s2">"[ol runbook: stopped after"</span>
 <span class="n">_INTERRUPTED</span> <span class="o">=</span> <span class="s2">"[ol runbook: stopped by you (Ctrl-C)]"</span>
+<span class="c1">#: The owner's terminal: this process's standard input.</span>
+<span class="n">_TERMINAL_FD</span> <span class="o">=</span> <span class="mi">0</span>
 
 <span class="n">Runner</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
 
@@ -981,12 +989,13 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Run *command* with ``bash``; return ``(exit status, output)``.</span>
 
-<span class="sd">    Output goes to *log_path* (created 0600). With ``tty`` the step gets a real terminal</span>
-<span class="sd">    (through ``script``, so a login prompt, a one-time code or an ``isatty`` check behaves</span>
-<span class="sd">    as at a prompt) and its output is read back from the log. Without ``tty`` input is</span>
-<span class="sd">    closed, so a step that waits for input fails instead of hanging. ``None`` is a step</span>
-<span class="sd">    that could not run, ran out of time, or was stopped with Ctrl-C (a ``tty`` step;</span>
-<span class="sd">    ``timeout=None`` waits for as long as it takes).</span>
+<span class="sd">    Output goes to *log_path* (created 0600). With ``tty`` the step runs on the owner's</span>
+<span class="sd">    own terminal, as if he had typed it: his keys reach it (a paste, a one-time code, a</span>
+<span class="sd">    ``y``), and his Ctrl-C reaches it and this process (which then stops the run). Its</span>
+<span class="sd">    output is shown there and not kept. Without ``tty`` input is closed, so a step that</span>
+<span class="sd">    waits for input fails instead of hanging, and its output is captured. ``None`` is a</span>
+<span class="sd">    step that could not run, ran out of time, or was stopped with Ctrl-C</span>
+<span class="sd">    (``timeout=None`` waits for as long as it takes).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="s2">"/bin/bash"</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"run plans run their commands with /bin/bash (macOS or Linux)"</span>
@@ -997,44 +1006,82 @@ window.runMermaid = runMermaid;</script>
         <span class="n">log_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">tty</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_tty_run</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">workdir</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">log_path</span><span class="o">=</span><span class="n">log_path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_terminal_run</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">workdir</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">log_path</span><span class="o">=</span><span class="n">log_path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_piped_run</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">workdir</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">log_path</span><span class="o">=</span><span class="n">log_path</span><span class="p">)</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_tty_run</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_sane_terminal</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Put the owner's terminal in line mode and return the settings to restore after.</span>
+
+<span class="sd">    A step stopped mid-prompt (``read -s``, a password prompt, a tool that sets the</span>
+<span class="sd">    terminal raw) can leave echo off or the terminal raw; then Enter sends a bare</span>
+<span class="sd">    carriage return, a ``read`` never returns and Ctrl-C is not a signal. So every step</span>
+<span class="sd">    starts from line mode (canonical, echo, signals, CR to NL), whatever came before.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">termios</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">isatty</span><span class="p">(</span><span class="n">_TERMINAL_FD</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">attrs</span> <span class="o">=</span> <span class="n">termios</span><span class="o">.</span><span class="n">tcgetattr</span><span class="p">(</span><span class="n">_TERMINAL_FD</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">termios</span><span class="o">.</span><span class="n">error</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">sane</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">attrs</span><span class="p">]</span>
+    <span class="n">sane</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">|=</span> <span class="n">termios</span><span class="o">.</span><span class="n">ICRNL</span>
+    <span class="n">sane</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="n">termios</span><span class="o">.</span><span class="n">INLCR</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">termios</span><span class="o">.</span><span class="n">IGNCR</span>
+    <span class="n">sane</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">|=</span> <span class="n">termios</span><span class="o">.</span><span class="n">OPOST</span> <span class="o">|</span> <span class="n">termios</span><span class="o">.</span><span class="n">ONLCR</span>
+    <span class="n">sane</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">|=</span> <span class="n">termios</span><span class="o">.</span><span class="n">ICANON</span> <span class="o">|</span> <span class="n">termios</span><span class="o">.</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">termios</span><span class="o">.</span><span class="n">ISIG</span> <span class="o">|</span> <span class="n">termios</span><span class="o">.</span><span class="n">IEXTEN</span>
+    <span class="n">_set_terminal</span><span class="p">(</span><span class="n">sane</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sane</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_terminal</span><span class="p">(</span><span class="n">attrs</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">termios</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">attrs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">termios</span><span class="o">.</span><span class="n">tcsetattr</span><span class="p">(</span><span class="n">_TERMINAL_FD</span><span class="p">,</span> <span class="n">termios</span><span class="o">.</span><span class="n">TCSADRAIN</span><span class="p">,</span> <span class="n">attrs</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">termios</span><span class="o">.</span><span class="n">error</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+
+<span class="c1">#: A Ctrl-C at the terminal: bash's status after SIGINT, or the signal itself.</span>
+<span class="n">_SIGINT_STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="mi">128</span> <span class="o">+</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGINT</span><span class="p">,</span> <span class="o">-</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGINT</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_terminal_run</span><span class="p">(</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">log_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The step on this terminal: ``script`` gives it a pty and keeps a transcript."""</span>
-    <span class="n">transcript</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">log_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"/dev/null"</span>
-    <span class="n">shell</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"/bin/bash"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">command</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"script"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">argv</span> <span class="o">=</span> <span class="n">shell</span>  <span class="c1"># no transcript to read back: output is not captured</span>
-    <span class="k">elif</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span> <span class="ow">or</span> <span class="s2">"bsd"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="p">:</span>
-        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="n">transcript</span><span class="p">,</span> <span class="o">*</span><span class="n">shell</span><span class="p">]</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shell</span><span class="p">),</span> <span class="n">transcript</span><span class="p">]</span>
+<span class="w">    </span><span class="sd">"""The step on the owner's own terminal: same input, same output, same Ctrl-C.</span>
+
+<span class="sd">    No pty in between: what he types or pastes reaches the step, and Ctrl-C reaches the</span>
+<span class="sd">    step and this process alike. The terminal is put in line mode before and restored</span>
+<span class="sd">    after, even when the step is stopped (:func:`_sane_terminal`).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">log_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">log_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+            <span class="s2">"ran at the owner's terminal: its output was shown there, not kept</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">sane</span> <span class="o">=</span> <span class="n">_sane_terminal</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">process</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span>  <span class="c1"># noqa: S603 - the approved command</span>
-    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"could not start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-    <span class="n">stopped</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
-        <span class="n">_kill</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="n">status</span><span class="p">,</span> <span class="n">stopped</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">_TIMED_OUT</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s]</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>  <span class="c1"># the owner's Ctrl-C stops this step, not the run</span>
-        <span class="n">_kill</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="n">status</span><span class="p">,</span> <span class="n">stopped</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">_INTERRUPTED</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="n">output</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="k">if</span> <span class="n">log_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">argv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">shell</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">output</span> <span class="o">=</span> <span class="n">log_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-            <span class="n">output</span> <span class="o">=</span> <span class="s2">""</span>
-        <span class="n">output</span> <span class="o">=</span> <span class="n">output</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">status</span><span class="p">,</span> <span class="n">output</span> <span class="o">+</span> <span class="n">stopped</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">([</span><span class="s2">"/bin/bash"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">command</span><span class="p">],</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span>  <span class="c1"># noqa: S603</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"could not start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+            <span class="n">_kill</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">_TIMED_OUT</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
+            <span class="n">_kill</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">_INTERRUPTED</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">_SIGINT_STATUSES</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">_INTERRUPTED</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="n">status</span><span class="p">,</span> <span class="s2">""</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_set_terminal</span><span class="p">(</span><span class="n">sane</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_piped_run</span><span class="p">(</span>
@@ -1118,7 +1165,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
         <span class="n">cwd</span><span class="o">=</span><span class="n">step</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
         <span class="n">timeout</span><span class="o">=</span><span class="n">attended_timeout</span> <span class="k">if</span> <span class="n">attended</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">timeout</span><span class="p">),</span>
-        <span class="n">tty</span><span class="o">=</span><span class="n">tty</span><span class="p">,</span>
+        <span class="n">tty</span><span class="o">=</span><span class="n">attended</span><span class="p">,</span>
         <span class="n">log_path</span><span class="o">=</span><span class="n">log_path</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">ok</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">""</span>
@@ -1135,12 +1182,15 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="k">elif</span> <span class="n">step</span><span class="o">.</span><span class="n">expect</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">expect</span><span class="p">,</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">):</span>
         <span class="n">ok</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"output does not match </span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">expect</span><span class="si">!r}</span><span class="s2">"</span>
-    <span class="k">return</span> <span class="p">{</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="n">ok</span><span class="p">,</span>
         <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">,</span>
         <span class="s2">"tail"</span><span class="p">:</span> <span class="p">(</span><span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="o">-</span><span class="n">DFLT_TAIL_CHARS</span><span class="p">:],</span>
-    <span class="p">}</span></div>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_INTERRUPTED</span> <span class="ow">in</span> <span class="p">(</span><span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="n">row</span></div>
 
 
 
@@ -1184,6 +1234,8 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"result"</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="k">if</span> <span class="n">ran</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">ran</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]}</span>
     <span class="n">row</span><span class="p">[</span><span class="s2">"tail"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ran</span><span class="p">[</span><span class="s2">"tail"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">ran</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"interrupted"</span><span class="p">):</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="k">if</span> <span class="n">ran</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]:</span>
         <span class="n">row</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ran</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">row</span></div>
@@ -1288,7 +1340,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="n">tty</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">only_checks</span> <span class="ow">or</span> <span class="n">dry_run</span><span class="p">):</span>
         <span class="n">say</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">digest</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> steps. A step that needs your "</span>
-            <span class="s2">"hands has no time limit; Ctrl-C stops that step and the run goes on."</span>
+            <span class="s2">"hands has no time limit. Ctrl-C stops the run; the same line resumes it."</span>
         <span class="p">)</span>
     <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
         <span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -1297,7 +1349,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"command"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="n">stopped_at</span><span class="p">:</span>
-            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"held"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"you stopped the run after </span><span class="si">{</span><span class="n">stopped_at</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"held"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"you stopped the run at </span><span class="si">{</span><span class="n">stopped_at</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">earlier</span><span class="p">:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"done-earlier"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s2">"succeeded in an earlier run"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">selected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">selected</span><span class="p">:</span>
@@ -1317,22 +1369,28 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">say</span><span class="p">:</span>
                 <span class="n">say</span><span class="p">(</span><span class="n">_step_header</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">position</span><span class="o">=</span><span class="n">position</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">,</span> <span class="n">tty</span><span class="o">=</span><span class="n">tty</span><span class="p">))</span>
-            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-                <span class="n">run_task</span><span class="p">(</span>
-                    <span class="n">step</span><span class="p">,</span>
-                    <span class="n">runner</span><span class="o">=</span><span class="n">runner</span><span class="p">,</span>
-                    <span class="n">run_check</span><span class="o">=</span><span class="n">run_check</span><span class="p">,</span>
-                    <span class="n">tty</span><span class="o">=</span><span class="n">tty</span><span class="p">,</span>
-                    <span class="n">log_path</span><span class="o">=</span><span class="n">logs</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">.log"</span><span class="p">,</span>
-                    <span class="n">checks_only</span><span class="o">=</span><span class="n">only_checks</span><span class="p">,</span>
-                    <span class="n">attended_timeout</span><span class="o">=</span><span class="n">attended_timeout</span><span class="p">,</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+                    <span class="n">run_task</span><span class="p">(</span>
+                        <span class="n">step</span><span class="p">,</span>
+                        <span class="n">runner</span><span class="o">=</span><span class="n">runner</span><span class="p">,</span>
+                        <span class="n">run_check</span><span class="o">=</span><span class="n">run_check</span><span class="p">,</span>
+                        <span class="n">tty</span><span class="o">=</span><span class="n">tty</span><span class="p">,</span>
+                        <span class="n">log_path</span><span class="o">=</span><span class="n">logs</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">.log"</span><span class="p">,</span>
+                        <span class="n">checks_only</span><span class="o">=</span><span class="n">only_checks</span><span class="p">,</span>
+                        <span class="n">attended_timeout</span><span class="o">=</span><span class="n">attended_timeout</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
-            <span class="p">)</span>
+            <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>  <span class="c1"># Ctrl-C during a check, or between two steps</span>
+                <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"failed"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s2">"you stopped it (Ctrl-C)"</span><span class="p">)</span>
+                <span class="n">row</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"interrupted"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+                <span class="n">stopped_at</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span>
         <span class="n">outcome</span><span class="p">[</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span>
         <span class="n">report</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"held"</span><span class="p">:</span>
             <span class="n">say</span><span class="p">(</span><span class="n">_result_line</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="n">total</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="n">total</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stopped_at</span><span class="p">:</span>
             <span class="n">following</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="o">.</span><span class="n">id</span>
             <span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> failed. Enter: go on to </span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2"> · q: stop here "</span>
@@ -1381,7 +1439,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ━━ t9 (2 of 5) · o/r#4 · needs you at this keyboard</span>
 <span class="sd">       https://github.com/o/r/issues/4</span>
 <span class="sd">       Paste a token.</span>
-<span class="sd">       No time limit. Ctrl-C stops this step; the run goes on.</span>
+<span class="sd">       No time limit. Ctrl-C stops the run; the same line resumes it.</span>
 <span class="sd">    """</span>
     <span class="n">hands</span> <span class="o">=</span> <span class="n">tty</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">interactive</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
@@ -1393,7 +1451,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">_issue_url</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">issue</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">note</span><span class="p">:</span>
             <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">part</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">note</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()]</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"   No time limit. Ctrl-C stops this step; the run goes on."</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">"   No time limit. Ctrl-C stops the run; the same line resumes it."</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
 
 

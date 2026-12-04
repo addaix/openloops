@@ -14,8 +14,9 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   passes, so running a plan twice is harmless;
 - a step whose dependencies did not succeed is skipped; a step that needs a person at a
   terminal (`Step.interactive`) runs only when the owner started the run from one
-  (`tty=True`), and then with no time limit (`DFLT_ATTENDED_TIMEOUT`): the owner
-  is there, and Ctrl-C stops that one step;
+  (`tty=True`), on his own terminal and with no time limit
+  (`DFLT_ATTENDED_TIMEOUT`): he is there, and Ctrl-C stops the run (what
+  succeeded stays done; the same line resumes);
 - at a terminal, `say=` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and `ask=` is asked before going
   on past a step that failed, so no step’s end runs silently into the next one’s prompt;
@@ -141,12 +142,13 @@ Write *plan* under `plans/<id>.json`; returns its hash.
 
 Run *command* with `bash`; return `(exit status, output)`.
 
-Output goes to *log_path* (created 0600). With `tty` the step gets a real terminal
-(through `script`, so a login prompt, a one-time code or an `isatty` check behaves
-as at a prompt) and its output is read back from the log. Without `tty` input is
-closed, so a step that waits for input fails instead of hanging. `None` is a step
-that could not run, ran out of time, or was stopped with Ctrl-C (a `tty` step;
-`timeout=None` waits for as long as it takes).
+Output goes to *log_path* (created 0600). With `tty` the step runs on the owner’s
+own terminal, as if he had typed it: his keys reach it (a paste, a one-time code, a
+`y`), and his Ctrl-C reaches it and this process (which then stops the run). Its
+output is shown there and not kept. Without `tty` input is closed, so a step that
+waits for input fails instead of hanging, and its output is captured. `None` is a
+step that could not run, ran out of time, or was stopped with Ctrl-C
+(`timeout=None` waits for as long as it takes).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
