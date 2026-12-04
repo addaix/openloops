@@ -747,3 +747,36 @@ def test_split_writes_an_unattended_and_a_terminal_plan(tmp_path):
     assert not [p for p in validate(Plan.from_mapping(terminal)) if "after" in p], (
         "no dangling after edge"
     )
+
+
+def test_a_plan_with_a_value_still_to_fill_in_is_not_saved(tmp_path):
+    from openloops.runbook import placeholders
+
+    plan = {
+        "id": "p",
+        "created": "d",
+        "steps": [
+            {
+                "id": "t11",
+                "issue": "o/r#1",
+                "command": "hatchway connector --set-credentials",
+                "note": "Before: create the OAuth app, callback <public-url>/auth/callback.",
+                "interactive": True,
+            }
+        ],
+    }
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    with pytest.raises(ValueError, match="<public-url>"):
+        tools.runbook_save(
+            str(path), store=str(tmp_path / "rb"), help_of=lambda *a, **k: ""
+        )
+    plan["steps"][0]["note"] = "Callback https://box.example.ts.net/auth/callback."
+    plan["steps"][0]["command"] = "gh api repos/YOUR_ORG/x"
+    assert placeholders(Plan.from_mapping(plan)) == [
+        "t11: the command has YOUR_ORG: give the real value, or hold the step until it exists"
+    ]
+    plan["steps"][0]["command"] = (
+        "cat <<EOF > f\nx\nEOF\ndiff <(ls a) <(ls b); echo '<p>'"
+    )
+    assert placeholders(Plan.from_mapping(plan)) == []
