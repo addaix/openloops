@@ -14,7 +14,11 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   passes, so running a plan twice is harmless;
 - a step whose dependencies did not succeed is skipped; a step that needs a person at a
   terminal (`Step.interactive`) runs only when the owner started the run from one
-  (`tty=True`);
+  (`tty=True`), and then with no time limit (`DFLT_ATTENDED_TIMEOUT`): the owner
+  is there, and Ctrl-C stops that one step;
+- at a terminal, `say=` is told what each step is before it runs (its id, issue and
+  note: what to have ready) and how it ended after, and `ask=` is asked before going
+  on past a step that failed, so no step’s end runs silently into the next one’s prompt;
 - after an issue’s last step it hands the outcome to [`openloops.closer`](openloops.closer.html.md#module-openloops.closer), which
   closes the issue only on a passing check (ADR-015).
 
@@ -33,7 +37,7 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`approve`](#openloops.runbook_run.approve)(plan, \*, via[, discussed, now])          | Record the owner's approval of *plan*'s current hash.                                       |
 | [`approval_of`](#openloops.runbook_run.approval_of)(plan, \*, store[, now, hours])        | The live approval of *plan*'s current hash, or `None`.                                      |
 | [`plans`](#openloops.runbook_run.plans)(\*, store[, now, include_ran])              | The stored plans, newest first, each `{plan, title, hash12, state, counts, page, created}`. |
-| [`run_step`](#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path])       | Run one step's command; `ok` when it exits 0 and its output matches `expect`.               |
+| [`run_step`](#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path, ...])  | Run one step's command; `ok` when it exits 0 and its output matches `expect`.               |
 | [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                        |
 | [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                 |
 | [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                  |
@@ -77,9 +81,13 @@ approval). `ran` plans are left out unless `include_ran`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function default_run_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None)
+### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function default_run_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None)
 
 Run *plan*’s approved steps, in order; return the run report (also stored).
+
+`say` (the owner’s terminal) is told what each step is before it runs and how it
+ended after; `ask` is asked, after a step fails, whether to go on: `q` holds the
+rest (rerun the same line later: what succeeded does not run twice).
 
 `only` limits the run to some step ids (a pilot): the others are `held`, and an
 issue with a held step is not reported (it closes when its last step has run).
@@ -92,17 +100,18 @@ issue with a held step is not reported (it closes when its last step has run).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_run.run_step(step, \*, runner=<function shell_runner>, tty=False, log_path=None)
+### openloops.runbook_run.run_step(step, \*, runner=<function shell_runner>, tty=False, log_path=None, attended_timeout=None)
 
 Run one step’s command; `ok` when it exits 0 and its output matches `expect`.
 
 Returns `{status, ok, why, tail}`; `tail` is the end of the output, for the local
-report only.
+report only. A step that needs the owner’s hands, run at his terminal, gets
+`attended_timeout` instead of its own limit (default: none).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_run.run_task(step, \*, runner=<function shell_runner>, run_check=<function default_run_check>, tty=False, log_path=None, checks_only=False)
+### openloops.runbook_run.run_task(step, \*, runner=<function shell_runner>, run_check=<function default_run_check>, tty=False, log_path=None, checks_only=False, attended_timeout=None)
 
 One task step end to end, short of reporting: check first, then run.
 
@@ -136,7 +145,8 @@ Output goes to *log_path* (created 0600). With `tty` the step gets a real termin
 (through `script`, so a login prompt, a one-time code or an `isatty` check behaves
 as at a prompt) and its output is read back from the log. Without `tty` input is
 closed, so a step that waits for input fails instead of hanging. `None` is a step
-that could not run or ran out of time.
+that could not run, ran out of time, or was stopped with Ctrl-C (a `tty` step;
+`timeout=None` waits for as long as it takes).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
