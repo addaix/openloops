@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=c75a234e"></script>
+    <script src="../../_static/documentation_options.js?v=6322a757"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.74" />
+  <meta name="docsearch:version" content="0.1.75" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -754,6 +754,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"parse_ref"</span><span class="p">,</span>
     <span class="s2">"plan_hash"</span><span class="p">,</span>
     <span class="s2">"validate"</span><span class="p">,</span>
+    <span class="s2">"placeholders"</span><span class="p">,</span>
     <span class="s2">"counts"</span><span class="p">,</span>
     <span class="s2">"split"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -1006,6 +1007,46 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">problems</span></div>
+
+
+
+<span class="n">_PLACEHOLDER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?&lt;![&lt;\w])&lt;([A-Za-z][\w./:-]*(?: [\w./:-]+){0,3})&gt;|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"</span>
+<span class="p">)</span>
+<span class="n">_SINGLE_QUOTED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"'[^']*'"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="placeholders">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook.html#openloops.runbook.placeholders">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">placeholders</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Each step whose note or command still holds a value to fill in (``&lt;public-url&gt;``).</span>
+
+<span class="sd">    A placeholder in what the owner reads before a step means its prerequisite may not</span>
+<span class="sd">    exist yet (a URL nobody has made): the planner gives the real value, or holds the</span>
+<span class="sd">    step as blocked on that prerequisite. In a command, single-quoted text is literal</span>
+<span class="sd">    and not searched.</span>
+
+<span class="sd">    &gt;&gt;&gt; p = Plan('p', 'd', steps=[Step('t1', 'o/r#1', 'true',</span>
+<span class="sd">    ...     note='Callback &lt;public-url&gt;/auth/callback.')])</span>
+<span class="sd">    &gt;&gt;&gt; placeholders(p)</span>
+<span class="sd">    ['t1: the note has &lt;public-url&gt;: give the real value, or hold the step until it exists']</span>
+<span class="sd">    &gt;&gt;&gt; p.steps[0].note = ''; p.steps[0].command = "cat &lt;&lt;EOF &gt; f; echo '&lt;b&gt;'"</span>
+<span class="sd">    &gt;&gt;&gt; placeholders(p)</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">where</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"note"</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">note</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">_SINGLE_QUOTED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)),</span>
+        <span class="p">):</span>
+            <span class="n">hits</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_PLACEHOLDER</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)})</span>
+            <span class="k">if</span> <span class="n">hits</span><span class="p">:</span>
+                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: the </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> has </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span><span class="si">}</span><span class="s2">: give the real "</span>
+                    <span class="s2">"value, or hold the step until it exists"</span>
+                <span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span></div>
 
 
 

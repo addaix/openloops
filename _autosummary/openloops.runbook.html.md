@@ -30,6 +30,7 @@ no network, no model.
 |-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                            |
 | [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.            |
+| [`placeholders`](#openloops.runbook.placeholders)(plan)                     | Each step whose note or command still holds a value to fill in (`<public-url>`).         |
 | [`counts`](#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items. |
 | [`split`](#openloops.runbook.split)(plan)                            | The plan as two: what runs without the owner, then what needs him at the terminal.       |
 
@@ -91,6 +92,28 @@ The one-line summary: steps that run unattended, need hands, wait for a yes; hel
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.runbook.placeholders(plan)
+
+Each step whose note or command still holds a value to fill in (`<public-url>`).
+
+A placeholder in what the owner reads before a step means its prerequisite may not
+exist yet (a URL nobody has made): the planner gives the real value, or holds the
+step as blocked on that prerequisite. In a command, single-quoted text is literal
+and not searched.
+
+```pycon
+>>> p = Plan('p', 'd', steps=[Step('t1', 'o/r#1', 'true',
+...     note='Callback <public-url>/auth/callback.')])
+>>> placeholders(p)
+['t1: the note has <public-url>: give the real value, or hold the step until it exists']
+>>> p.steps[0].note = ''; p.steps[0].command = "cat <<EOF > f; echo '<b>'"
+>>> placeholders(p)
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.runbook.plan_hash(plan)
 

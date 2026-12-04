@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=c75a234e"></script>
+    <script src="../_static/documentation_options.js?v=6322a757"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.74" />
+  <meta name="docsearch:version" content="0.1.75" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -454,10 +454,13 @@ no network, no model.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.validate" title="openloops.runbook.validate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code></a>(plan, *[, discussed, check])</p></td>
 <td><p>What is wrong with <em>plan</em>, as messages; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when it may be approved and run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.placeholders" title="openloops.runbook.placeholders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholders</span></code></a>(plan)</p></td>
+<td><p>Each step whose note or command still holds a value to fill in (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
 <td><p>The one-line summary: steps that run unattended, need hands, wait for a yes; held items.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
 <td><p>The plan as two: what runs without the owner, then what needs him at the terminal.</p></td>
 </tr>
 </tbody>
@@ -534,6 +537,30 @@ passing check closes the issue. <code class="docutils literal notranslate"><span
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook.placeholders">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook.</span></span><span class="sig-name descname"><span class="pre">placeholders</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook.html#placeholders"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook.placeholders" title="Link to this definition">#</a></dt>
+<dd><p>Each step whose note or command still holds a value to fill in (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>).</p>
+<p>A placeholder in what the owner reads before a step means its prerequisite may not
+exist yet (a URL nobody has made): the planner gives the real value, or holds the
+step as blocked on that prerequisite. In a command, single-quoted text is literal
+and not searched.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">Plan</span><span class="p">(</span><span class="s1">'p'</span><span class="p">,</span> <span class="s1">'d'</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s1">'t1'</span><span class="p">,</span> <span class="s1">'o/r#1'</span><span class="p">,</span> <span class="s1">'true'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">note</span><span class="o">=</span><span class="s1">'Callback &lt;public-url&gt;/auth/callback.'</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">placeholders</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+<span class="go">['t1: the note has &lt;public-url&gt;: give the real value, or hold the step until it exists']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">note</span> <span class="o">=</span> <span class="s1">''</span><span class="p">;</span> <span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="s2">"cat &lt;&lt;EOF &gt; f; echo '&lt;b&gt;'"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">placeholders</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+<span class="go">[]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -662,6 +689,7 @@ claims <code class="docutils literal notranslate"><span class="pre">run</span></
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.Step"><code class="docutils literal notranslate"><span class="pre">Step</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.counts"><code class="docutils literal notranslate"><span class="pre">counts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.parse_ref"><code class="docutils literal notranslate"><span class="pre">parse_ref()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.placeholders"><code class="docutils literal notranslate"><span class="pre">placeholders()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.plan_hash"><code class="docutils literal notranslate"><span class="pre">plan_hash()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.split"><code class="docutils literal notranslate"><span class="pre">split()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.validate"><code class="docutils literal notranslate"><span class="pre">validate()</span></code></a></li>
