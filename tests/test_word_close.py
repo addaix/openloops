@@ -1,0 +1,247 @@
+"""close_on_word: every guard refuses on its own, and a close is labelled and counted."""
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from openloops.closer import CloseSettings
+from openloops.obligations import PredicateOutcome
+from openloops.word_close import WORD_LABEL, close_on_word, word_closes
+
+NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+ME = CloseSettings(owners=("me",))
+HOME = "/" + "Users/someone"  # built, so the repo scan for home paths stays clean
+
+
+def fake_gh(
+    *,
+    title="Bosun: close issues from voice",
+    state="OPEN",
+    author="me",
+    labels=(),
+    body="",
+    visibility="PRIVATE",
+    outside="0",
+    pr=False,
+    close_status=0,
+):
+    calls = []
+
+    def gh(args, *, input=None):
+        calls.append(list(args))
+        a = " ".join(args)
+        if args[:2] == ["issue", "view"]:
+            return 0, json.dumps(
+                {
+                    "state": state,
+                    "title": title,
+                    "author": {"login": author},
+                    "labels": [{"name": n} for n in labels],
+                    "body": body,
+                    "url": "https://github.com/me/_private/issues/207",
+                }
+            )
+        if "/comments" in a:
+            return 0, ""
+        if args[:2] == ["repo", "view"]:
+            return 0, visibility
+        if "collaborators" in a:
+            return (0, outside) if outside is not None else (1, "403")
+        if a.startswith("api user"):
+            return 0, "me"
+        if "pull_request" in a:
+            return 0, "true" if pr else "false"
+        if args[:2] == ["issue", "close"]:
+            return close_status, "closed"
+        return 0, ""
+
+    gh.calls = calls
+    return gh
+
+
+def close(gh, tmp_path, **kw):
+    args = dict(
+        reason="not planned",
+        comment="went straight to the manager session",
+        expect_title="close issues from voice",
+        gh=gh,
+        settings=ME,
+        ledger=tmp_path / "ledger.jsonl",
+        now=NOW,
+    )
+    args.update(kw)
+    return close_on_word("me/_private", 207, **args)
+
+
+def _writes(gh):
+    return [c for c in gh.calls if c[:2] in (["issue", "close"], ["issue", "edit"])]
+
+
+def test_a_close_carries_the_comment_the_fixed_line_and_the_label(tmp_path):
+    gh = fake_gh()
+    row = close(gh, tmp_path)
+    assert row["action"] == "closed", row
+    assert "gh issue reopen 207 -R me/_private" in row["say"]
+    closing = next(c for c in gh.calls if c[:2] == ["issue", "close"])
+    assert closing[closing.index("--reason") + 1] == "not planned"
+    text = closing[closing.index("--comment") + 1]
+    assert text.startswith("went straight to the manager session")
+    assert "Closed on the owner's spoken word, through bosun." in text
+    assert [
+        "issue",
+        "edit",
+        "207",
+        "-R",
+        "me/_private",
+        "--add-label",
+        WORD_LABEL,
+    ] in gh.calls
+    assert len((tmp_path / "ledger.jsonl").read_text().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    "gh_kw, close_kw, why",
+    [
+        ({"visibility": "PUBLIC"}, {}, "not private"),
+        ({"outside": "2"}, {}, "shared (2"),
+        ({"outside": None}, {}, "shared (an unknown number"),
+        ({"author": "someone"}, {}, "filed by 'someone'"),
+        ({"state": "CLOSED"}, {}, "already closed"),
+        ({"pr": True}, {}, "pull request"),
+        ({"title": "Something else entirely"}, {}, "does not match"),
+        ({}, {"expect_title": "ab"}, "a few words"),
+        ({}, {"comment": "  "}, "comment is required"),
+        ({}, {"reason": "duplicate"}, "reason must be"),
+        ({}, {"settings": CloseSettings(owners=("client",))}, "not a trusted one"),
+    ],
+)
+def test_each_guard_refuses_and_writes_nothing(tmp_path, gh_kw, close_kw, why):
+    gh = fake_gh(**gh_kw)
+    row = close(gh, tmp_path, **close_kw)
+    assert row["action"] == "refused" and why in row["reason"], row
+    assert _writes(gh) == []
+    assert not (tmp_path / "ledger.jsonl").exists()
+
+
+def test_a_bad_repo_or_number_is_refused_before_any_read(tmp_path):
+    gh = fake_gh()
+    for repo, number in (("https://github.com/me/x/issues/1", 1), ("me/x", 0)):
+        row = close_on_word(
+            repo,
+            number,
+            reason="completed",
+            comment="x",
+            expect_title="close issues",
+            gh=gh,
+            settings=ME,
+            ledger=tmp_path / "l.jsonl",
+            now=NOW,
+        )
+        assert row["action"] == "refused"
+    assert gh.calls == []
+
+
+def test_the_daily_cap_holds(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    ledger.write_text(
+        "".join(
+            json.dumps({"at": NOW.isoformat(), "ref": f"me/r#{i}"}) + "\n"
+            for i in range(5)
+        )
+        + json.dumps({"at": "2026-12-03T23:00:00+00:00", "ref": "me/r#9"})
+        + "\n"
+    )
+    gh = fake_gh()
+    row = close(gh, tmp_path, ledger=ledger)
+    assert row["action"] == "refused" and "cap reached: 5" in row["reason"]
+    assert _writes(gh) == []
+    assert close(fake_gh(), tmp_path, ledger=ledger, cap=6)["action"] == "closed"
+
+
+def test_an_owed_task_is_not_closed_as_completed_while_its_check_fails(tmp_path):
+    body = "Do it.\n\n**Verify:** `test -f /nonexistent`\n"
+    gh = fake_gh(labels=("manual-task",), body=body)
+    failing = lambda cmd: PredicateOutcome(1)  # noqa: E731
+    row = close(gh, tmp_path, reason="completed", run_check=failing)
+    assert row["action"] == "refused" and "Verify check does not pass" in row["reason"]
+    assert _writes(gh) == []
+    # as not planned it closes, and a passing check closes it as completed
+    assert (
+        close(fake_gh(labels=("manual-task",), body=body), tmp_path, run_check=failing)[
+            "action"
+        ]
+        == "closed"
+    )
+    assert (
+        close(
+            fake_gh(labels=("manual-task",), body=body),
+            tmp_path,
+            reason="completed",
+            run_check=lambda cmd: PredicateOutcome(0),
+        )["action"]
+        == "closed"
+    )
+
+
+def test_dry_run_writes_nothing(tmp_path):
+    gh = fake_gh()
+    row = close(gh, tmp_path, dry_run=True)
+    assert row["action"] == "would-close" and _writes(gh) == []
+
+
+def test_the_comment_is_scrubbed_and_capped(tmp_path):
+    gh = fake_gh()
+    close(gh, tmp_path, comment="see " + HOME + "/secret/path " + "x" * 2000)
+    closing = next(c for c in gh.calls if c[:2] == ["issue", "close"])
+    text = closing[closing.index("--comment") + 1]
+    assert HOME not in text and len(text) < 800
+
+
+def test_word_closes_lists_recent_ones_from_github():
+    rows = [
+        {
+            "repository": {"nameWithOwner": "me/a"},
+            "number": 3,
+            "title": "t3",
+            "closedAt": "2026-12-04T10:00:00Z",
+            "url": "u3",
+        },
+        {
+            "repository": {"nameWithOwner": "me/b"},
+            "number": 1,
+            "title": "old",
+            "closedAt": "2026-11-01T10:00:00Z",
+            "url": "u1",
+        },
+    ]
+    seen = []
+
+    def gh(args, *, input=None):
+        seen.append(args)
+        return 0, json.dumps(rows)
+
+    got = word_closes(owners=("me",), days=1, gh=gh, now=NOW)
+    assert [r["ref"] for r in got] == ["me/a#3"]
+    assert "--label" in seen[0] and WORD_LABEL in seen[0] and "me" in seen[0]
+
+
+def test_the_cli_takes_one_ref_and_refuses_a_url(capsys):
+    from openloops.__main__ import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(
+            [
+                "close-issue",
+                "https://github.com/me/x/issues/1",
+                "--reason",
+                "completed",
+                "--comment",
+                "x",
+                "--expect-title",
+                "abcd",
+                "--dry-run",
+            ]
+        )
+    assert exc.value.code == 2
+    assert "not OWNER/REPO#NUMBER" in capsys.readouterr().err
