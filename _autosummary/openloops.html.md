@@ -1212,3 +1212,4 @@ fixture) never writes provenance into the real data directory by accident.
 | [`tools`](openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.               |
 | [`transcripts`](openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.          |
 | [`whenthen_job`](openloops.whenthen_job.html.md#module-openloops.whenthen_job)         | Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.  |
+| [`word_close`](openloops.word_close.html.md#module-openloops.word_close)             | Close one issue on the owner's own word, relayed by an assistant (voice, a chat).         |

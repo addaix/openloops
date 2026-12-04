@@ -40,6 +40,7 @@
 - [openloops.tools](openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [openloops.whenthen_job](openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
+- [openloops.word_close](openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 
 ## Optional
 

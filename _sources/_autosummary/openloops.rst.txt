@@ -103,3 +103,4 @@
    tools
    transcripts
    whenthen_job
+   word_close

@@ -1,0 +1,16 @@
+openloops.word\_close
+=====================
+
+.. automodule:: openloops.word_close
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      close_on_word
+      split_ref
+      default_ledger
+      title_matches
+      word_closes
+   
