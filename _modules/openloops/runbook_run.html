@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0cd3b383"></script>
+    <script src="../../_static/documentation_options.js?v=c75a234e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.73" />
+  <meta name="docsearch:version" content="0.1.74" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1389,7 +1389,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">outcome</span><span class="p">[</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span>
         <span class="n">report</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"held"</span><span class="p">:</span>
-            <span class="n">say</span><span class="p">(</span><span class="n">_result_line</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
+            <span class="c1"># a step at the keyboard may end mid-prompt (Ctrl-C, an empty read): the</span>
+            <span class="c1"># result goes on a line of its own, never after the prompt</span>
+            <span class="n">ended_mid_line</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">tty</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">interactive</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">say</span><span class="p">((</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ended_mid_line</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">_result_line</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="n">total</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stopped_at</span><span class="p">:</span>
             <span class="n">following</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="o">.</span><span class="n">id</span>
             <span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span>
