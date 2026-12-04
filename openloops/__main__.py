@@ -1603,6 +1603,62 @@ def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
     return _run_report_text(report)
 
 
+def close_issue(
+    repo: str,
+    number: int,
+    *,
+    reason: str = "",
+    comment: str = "",
+    expect_title: str = "",
+    by: str = "bosun",
+    dry_run: bool = False,
+    json_out: bool = False,
+):
+    """Close issue NUMBER of REPO on the owner's spoken word, relayed by an assistant.
+
+    Refused unless REPO is private, unshared and the owner's; the issue is open, not a pull
+    request, and his own; `--expect-title` (words of the title read back to him) is in its
+    title; fewer than 5 were closed this way today; and a manual-task closed as completed
+    passes its Verify check. --reason: completed or "not planned". --comment is required.
+    The close is labelled `closed-by-voice` (`ol voice-log` lists them). Exit 1 if refused.
+    """
+    from openloops.word_close import close_on_word
+
+    row = close_on_word(
+        repo,
+        number,
+        reason=reason,
+        comment=comment,
+        expect_title=expect_title,
+        by=by,
+        dry_run=dry_run,
+    )
+    if json_out:
+        print(json.dumps(row, indent=1))
+    else:
+        print(row.get("say") or f"refused: {row['reason']}")
+    if row["action"] == "refused":
+        sys.exit(1)
+
+
+def voice_log(*, days: int = 1, json_out: bool = False):
+    """Issues closed on the owner's spoken word (label `closed-by-voice`) in the last DAYS,
+    newest first, each with how to reopen it."""
+    from openloops.closer import who
+    from openloops.word_close import word_closes as _rows
+
+    owners, _, _ = who()
+    rows = _rows(owners=owners, days=days)
+    if json_out:
+        return json.dumps(rows, indent=1)
+    if not rows:
+        return f"(none closed by voice in the last {days} day(s))"
+    return "\n".join(
+        f"{r['closedAt'][:16]}  {r['ref']}  {r['title']}  (undo: {r['undo']})"
+        for r in rows
+    )
+
+
 _commands = [
     runbook_candidates,
     runbook_floor,
@@ -1642,6 +1698,8 @@ _commands = [
     pile_plan,
     pile_sign,
     pile_nudge,
+    close_issue,
+    voice_log,
     sync,
     ls,
     show,

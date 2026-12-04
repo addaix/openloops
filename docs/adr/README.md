@@ -26,6 +26,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-017](017-the-organising-method-is-a-seam.md) | The organising method is a seam; GTD is the only method built | accepted |
 | [ADR-018](018-run-plans-approved-once-run-by-code.md) | Run plans: an agent plans the commands, the owner approves the plan once, code runs it | accepted |
 | [ADR-019](019-board-facets-and-split-plans.md) | The board's facets are derived, and a run plan splits into what runs without you and what needs you | accepted |
+| [ADR-020](020-an-issue-can-close-on-the-owners-spoken-word.md) | An issue can close on the owner's spoken word, relayed by an assistant | accepted |
 
 ## Where these came from
 

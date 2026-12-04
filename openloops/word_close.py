@@ -1,0 +1,276 @@
+"""Close one issue on the owner's own word, relayed by an assistant (voice, a chat).
+
+The owner says "close issue 207 in my private issues, not planned" to an assistant that
+cannot be at his terminal. A close is reversible (reopen), but a wrong one is easy to miss:
+an obligation drops out of ``ol owed`` and nobody notices. So every guard here is in code,
+not in the assistant's promise, and every close is visible afterwards.
+
+For one issue per call, :func:`close_on_word` refuses unless all of these hold:
+
+1. the repository is PRIVATE, has no outside collaborators (unreadable counts as shared),
+   and its owner is a trusted one (``closer.owners``, :func:`openloops.closer.close_settings`);
+2. the number is an open issue, not a pull request, filed under the person's own login;
+3. ``expect_title`` (a few words of the title the assistant read back) is in the title,
+   compared without case, punctuation or extra spaces: a misheard number fails here;
+4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;
+5. a ``manual-task`` whose ``**Verify:**`` check does not pass is not closed as
+   ``completed`` (``not planned`` still is): a report alone never closes an owed task as
+   done, as in :mod:`openloops.closer`.
+
+The close carries the owner's comment (scrubbed of home paths and credentials, capped),
+a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so
+:func:`word_closes` (``ol voice-log``) lists every one for a brief, with how to reopen it.
+
+Seams: ``gh=`` (``(args, *, input=None) -> (status, stdout)``, the ``gh`` CLI by
+default), ``settings=`` (:class:`~openloops.closer.CloseSettings`), ``ledger=`` (a JSONL
+file under ``~/.local/share/openloops/``), ``run_check=``, ``now=``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from openloops.closer import (
+    MANUAL_TASK_LABEL,
+    CloseSettings,
+    _gh_cli,
+    _label_names,
+    _safe,
+    close_settings,
+    read_issue,
+    who,
+)
+from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
+
+__all__ = [
+    "DFLT_DAILY_CAP",
+    "REASONS",
+    "WORD_LABEL",
+    "close_on_word",
+    "default_ledger",
+    "title_matches",
+    "word_closes",
+]
+
+WORD_LABEL = "closed-by-voice"
+REASONS = ("completed", "not planned")
+DFLT_DAILY_CAP = 5
+DFLT_COMMENT_MAX = 600
+MIN_EXPECT_CHARS = 4
+_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
+
+Gh = Callable[..., tuple[int, str]]
+
+
+def default_ledger() -> Path:
+    """Where closes made this way are counted: ``~/.local/share/openloops/word-closes.jsonl``."""
+    return Path.home() / ".local" / "share" / "openloops" / "word-closes.jsonl"
+
+
+def _norm(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text or "").casefold()
+    return " ".join(re.sub(r"[^\w\s]", " ", text).split())
+
+
+def title_matches(expect: str, title: str) -> bool:
+    """Whether the words read back are in the title (case, punctuation, spacing ignored).
+
+    >>> title_matches('Bosun: close #207', '[tp] Bosun -- close #207 now')
+    True
+    >>> title_matches('wrong issue', 'Bosun close 207')
+    False
+    """
+    want = _norm(expect)
+    return bool(want) and want in _norm(title)
+
+
+def _today_count(ledger: Path, now: datetime) -> int:
+    if not ledger.exists():
+        return 0
+    day = now.astimezone(timezone.utc).date().isoformat()
+    n = 0
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        try:
+            n += json.loads(line).get("at", "")[:10] == day
+        except ValueError:
+            continue
+    return n
+
+
+def _refuse(ref: str, reason: str) -> dict[str, Any]:
+    return {"ref": ref, "action": "refused", "reason": reason}
+
+
+def _is_pull_request(owner_repo: str, number: int, gh: Gh) -> bool | None:
+    status, out = gh(
+        ["api", f"repos/{owner_repo}/issues/{number}", "--jq", ".pull_request != null"]
+    )
+    return None if status != 0 else out.strip() == "true"
+
+
+def _ensure_label(owner_repo: str, gh: Gh) -> None:
+    gh(
+        ["label", "create", WORD_LABEL, "-R", owner_repo, "--force"]
+        + ["--color", "BFD4F2", "--description", "Closed on the owner's word, by voice"]
+    )
+
+
+def close_on_word(
+    repo: str,
+    number: int,
+    *,
+    reason: str,
+    comment: str,
+    expect_title: str,
+    by: str = "bosun",
+    cap: int = DFLT_DAILY_CAP,
+    gh: Gh = _gh_cli,
+    settings: CloseSettings | None = None,
+    ledger: Path | None = None,
+    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    now: datetime | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Close issue *number* of *repo* if every guard in the module docstring holds.
+
+    Returns ``{ref, action, reason, title, say}``: ``action`` is ``closed``, ``would-close``
+    (``dry_run``) or ``refused``; ``say`` is one line to read back to the owner.
+    """
+    ref = f"{repo}#{number}"
+    if not _REPO.fullmatch(repo or ""):
+        return _refuse(ref, "repo must be OWNER/NAME")
+    if not isinstance(number, int) or number < 1:
+        return _refuse(ref, "number must be a positive issue number")
+    if reason not in REASONS:
+        return _refuse(ref, f"reason must be one of {', '.join(REASONS)}")
+    if not _norm(comment):
+        return _refuse(ref, "a comment is required: no issue is closed silently")
+    if len(_norm(expect_title)) < MIN_EXPECT_CHARS:
+        return _refuse(ref, "expect_title: give a few words of the title you read back")
+    now = now or datetime.now(timezone.utc)
+    ledger = ledger or default_ledger()
+    done_today = _today_count(ledger, now)
+    if done_today >= cap:
+        return _refuse(
+            ref,
+            f"cap reached: {done_today} issues closed this way today (at most {cap}); "
+            "close more at the terminal",
+        )
+    try:
+        issue = read_issue(ref, gh=gh)
+    except LookupError as exc:
+        return _refuse(ref, str(exc))
+    title = str(issue.get("title", ""))
+    pr = _is_pull_request(repo, number, gh)
+    if pr is None:
+        return _refuse(ref, "could not tell whether it is an issue or a pull request")
+    if pr:
+        return _refuse(
+            ref, "that number is a pull request; only issues are closed here"
+        )
+    if str(issue.get("state", "")).upper() != "OPEN":
+        return {**_refuse(ref, "the issue is already closed"), "title": title}
+    if not issue.get("private"):
+        return _refuse(ref, f"{repo} is not private: close it at the terminal")
+    owners, login, _ = who(gh=gh, settings=settings or close_settings())
+    if repo.split("/", 1)[0] not in owners:
+        return _refuse(ref, f"owner of {repo} is not a trusted one (closer.owners)")
+    author = (issue.get("author") or {}).get("login", "")
+    if not login or author != login:
+        return _refuse(ref, f"filed by {author!r}, not by the owner's login")
+    outside = issue.get("outside_collaborators", None)
+    if outside != 0:
+        n = "an unknown number of" if outside is None else str(outside)
+        return _refuse(ref, f"{repo} is shared ({n} outside collaborators)")
+    if not title_matches(expect_title, title):
+        return {
+            **_refuse(
+                ref, f"the title does not match what was read back: it is {title!r}"
+            ),
+            "title": title,
+        }
+    if reason == "completed" and MANUAL_TASK_LABEL in _label_names(issue):
+        check, _ = parse_verify(str(issue.get("body") or ""))
+        if check:
+            outcome = run_check(check)
+            if outcome.status != 0:
+                return {
+                    **_refuse(
+                        ref,
+                        "its Verify check does not pass, so it is not done yet; "
+                        "close it as not planned, or finish it first",
+                    ),
+                    "title": title,
+                }
+    body = _safe(comment.strip())[:DFLT_COMMENT_MAX]
+    body += f"\n\nClosed on the owner's spoken word, through {_safe(by)[:40]}."
+    say = f'{"Would close" if dry_run else "Closed"} {ref} "{title}" as {reason}.'
+    if dry_run:
+        return {
+            "ref": ref,
+            "action": "would-close",
+            "reason": "",
+            "title": title,
+            "say": say,
+        }
+    status, out = gh(
+        ["issue", "close", str(number), "-R", repo, "--reason", reason]
+        + ["--comment", body]
+    )
+    if status != 0:
+        return {
+            **_refuse(ref, f"gh refused the close: {out.strip()[:200]}"),
+            "title": title,
+        }
+    _ensure_label(repo, gh)
+    gh(["issue", "edit", str(number), "-R", repo, "--add-label", WORD_LABEL])
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    with ledger.open("a", encoding="utf-8") as fh:
+        record = {"at": now.isoformat(), "ref": ref, "reason": reason, "by": by}
+        fh.write(json.dumps(record) + "\n")
+    say += f" To undo: reopen it (gh issue reopen {number} -R {repo})."
+    return {"ref": ref, "action": "closed", "reason": "", "title": title, "say": say}
+
+
+def word_closes(
+    *,
+    owners: Sequence[str] = (),
+    days: int = 1,
+    gh: Gh = _gh_cli,
+    now: datetime | None = None,
+) -> list[Mapping[str, Any]]:
+    """Issues closed on the owner's word in the last *days*, newest first, from GitHub
+    (the label is the record, so any machine can list them).
+
+    Each row: ``{ref, title, closedAt, url, undo}`` (``undo``: the command that reopens it).
+    """
+    now = now or datetime.now(timezone.utc)
+    since = (now - timedelta(days=days)).date().isoformat()
+    args = ["search", "issues", "--label", WORD_LABEL, "--state", "closed"]
+    for owner in owners:
+        args += ["--owner", owner]
+    args += ["--json", "repository,number,title,closedAt,url", "--limit", "100"]
+    status, out = gh(args)
+    if status != 0:
+        raise LookupError(f"could not search GitHub: {out.strip()[:200]}")
+    rows = []
+    for row in json.loads(out or "[]"):
+        if str(row.get("closedAt", ""))[:10] < since:
+            continue
+        name = (row.get("repository") or {}).get("nameWithOwner", "")
+        rows.append(
+            {
+                "ref": f"{name}#{row.get('number')}",
+                "title": row.get("title", ""),
+                "closedAt": row.get("closedAt", ""),
+                "url": row.get("url", ""),
+                "undo": f"gh issue reopen {row.get('number')} -R {name}",
+            }
+        )
+    return sorted(rows, key=lambda r: r["closedAt"], reverse=True)
