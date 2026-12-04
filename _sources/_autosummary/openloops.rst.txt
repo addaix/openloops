@@ -94,6 +94,7 @@
    receiver_tick
    remind
    runbook
+   runbook_issue
    runbook_run
    session_page
    skills

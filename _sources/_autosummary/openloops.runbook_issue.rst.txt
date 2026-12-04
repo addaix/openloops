@@ -1,0 +1,25 @@
+openloops.runbook\_issue
+========================
+
+.. automodule:: openloops.runbook_issue
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_REVIEW_MODEL
+      DFLT_REVIEW_TIMEOUT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      plan_id
+      plan_from_issue
+      gather_facts
+      review_prompt
+      parse_review
+      apply_review
+      claude_reviewer
+   

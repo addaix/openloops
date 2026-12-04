@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=d80f5ebb"></script>
+    <script src="_static/documentation_options.js?v=3b2b39e9"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.69" />
+  <meta name="docsearch:version" content="0.1.70" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -731,6 +731,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.egress.html#openloops.egress.apply_aliases">apply_aliases() (in module openloops.egress)</a>
 </li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.apply_review">apply_review() (in module openloops.runbook_issue)</a>
+</li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.apply_reviews">apply_reviews() (in module openloops.tasks)</a>
 </li>
       <li><a href="_autosummary/openloops.runbook_run.html#openloops.runbook_run.approval_of">approval_of() (in module openloops.runbook_run)</a>
@@ -891,6 +893,8 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/openloops.transcripts.html#openloops.transcripts.claude_projects_dir">claude_projects_dir() (in module openloops.transcripts)</a>
 </li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.claude_reviewer">claude_reviewer() (in module openloops.runbook_issue)</a>
+</li>
       <li><a href="_autosummary/openloops.html#openloops.ClaudeCodeTranscripts">ClaudeCodeTranscripts (class in openloops)</a>
 
       <ul>
@@ -983,13 +987,17 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.board_refresh.html#openloops.board_refresh.DFLT_MAX_CLOSE_FRACTION">DFLT_MAX_CLOSE_FRACTION (in module openloops.board_refresh)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.session_page.html#openloops.session_page.DFLT_MAX_FIELD_CHARS">DFLT_MAX_FIELD_CHARS (in module openloops.session_page)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.DFLT_MAX_SESSIONS">DFLT_MAX_SESSIONS (in module openloops.dashboard)</a>
 </li>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.DFLT_PUBLISHED_PER_SESSION">DFLT_PUBLISHED_PER_SESSION (in module openloops.dashboard)</a>
+</li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.DFLT_REVIEW_MODEL">DFLT_REVIEW_MODEL (in module openloops.runbook_issue)</a>
+</li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.DFLT_REVIEW_TIMEOUT">DFLT_REVIEW_TIMEOUT (in module openloops.runbook_issue)</a>
 </li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.DFLT_SEARCHES">DFLT_SEARCHES (in module openloops.tasks)</a>
 </li>
@@ -1102,6 +1110,8 @@ window.runMermaid = runMermaid;</script>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.gather">gather() (in module openloops.tasks)</a>
+</li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.gather_facts">gather_facts() (in module openloops.runbook_issue)</a>
 </li>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.GAUGE_FULL_DAYS">GAUGE_FULL_DAYS (in module openloops.dashboard)</a>
 </li>
@@ -1377,6 +1387,8 @@ window.runMermaid = runMermaid;</script>
 </li>
         <li><a href="_autosummary/openloops.runbook.html#module-openloops.runbook">openloops.runbook</a>
 </li>
+        <li><a href="_autosummary/openloops.runbook_issue.html#module-openloops.runbook_issue">openloops.runbook_issue</a>
+</li>
         <li><a href="_autosummary/openloops.runbook_run.html#module-openloops.runbook_run">openloops.runbook_run</a>
 </li>
         <li><a href="_autosummary/openloops.session_page.html#module-openloops.session_page">openloops.session_page</a>
@@ -1560,8 +1572,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.method.html#module-openloops.method">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.obligations
 
@@ -1569,6 +1579,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.obligations.html#module-openloops.obligations">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.pile
 
@@ -1616,6 +1628,13 @@ window.runMermaid = runMermaid;</script>
 
       <ul>
         <li><a href="_autosummary/openloops.runbook.html#module-openloops.runbook">module</a>
+</li>
+      </ul></li>
+      <li>
+    openloops.runbook_issue
+
+      <ul>
+        <li><a href="_autosummary/openloops.runbook_issue.html#module-openloops.runbook_issue">module</a>
 </li>
       </ul></li>
       <li>
@@ -1716,6 +1735,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.runbook.html#openloops.runbook.parse_ref">parse_ref() (in module openloops.runbook)</a>
 </li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.parse_review">parse_review() (in module openloops.runbook_issue)</a>
+</li>
       <li><a href="_autosummary/openloops.html#openloops.parse_session">parse_session() (in module openloops)</a>
 
       <ul>
@@ -1762,7 +1783,11 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.pile.html#openloops.pile.plan">plan() (in module openloops.pile)</a>
 </li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.plan_from_issue">plan_from_issue() (in module openloops.runbook_issue)</a>
+</li>
       <li><a href="_autosummary/openloops.runbook.html#openloops.runbook.plan_hash">plan_hash() (in module openloops.runbook)</a>
+</li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.plan_id">plan_id() (in module openloops.runbook_issue)</a>
 </li>
       <li><a href="_autosummary/openloops.board_refresh.html#openloops.board_refresh.plan_refresh">plan_refresh() (in module openloops.board_refresh)</a>
 </li>
@@ -1920,6 +1945,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.gtd.html#openloops.gtd.GTD.review">(openloops.gtd.GTD method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.review_prompt">review_prompt() (in module openloops.runbook_issue)</a>
+</li>
       <li><a href="_autosummary/openloops.html#openloops.ClaudeCodeTranscripts.revision">revision() (openloops.ClaudeCodeTranscripts method)</a>
 
       <ul>

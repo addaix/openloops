@@ -33,6 +33,7 @@
 - [openloops.receiver_tick](_autosummary/openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](_autosummary/openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
 - [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
+- [openloops.runbook_issue](_autosummary/openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](_autosummary/openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
 - [openloops.session_page](_autosummary/openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
@@ -42,7 +43,7 @@
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 10:19 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 11:54 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

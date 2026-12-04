@@ -31,6 +31,7 @@
 - [openloops.receiver_tick](openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
 - [openloops.runbook](openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
+- [openloops.runbook_issue](openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.

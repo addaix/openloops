@@ -1203,6 +1203,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`receiver_tick`](openloops.receiver_tick.html.md#module-openloops.receiver_tick)       | One tick of the board-receiver job: check for work without a model, then hand over.       |
 | [`remind`](openloops.remind.html.md#module-openloops.remind)                     | Reminders: loops kept in a store and delivered through a channel that holds the time.     |
 | [`runbook`](openloops.runbook.html.md#module-openloops.runbook)                   | Run plans: the owner's command-line manual tasks, planned by an agent, run without one.   |
+| [`runbook_issue`](openloops.runbook_issue.html.md#module-openloops.runbook_issue)       | One manual-task issue, from its number to a reviewed run plan, with no agent in between.  |
 | [`runbook_run`](openloops.runbook_run.html.md#module-openloops.runbook_run)           | Run an approved run plan: exactly the approved commands, no model, close on the check.    |
 | [`session_page`](openloops.session_page.html.md#module-openloops.session_page)         | A session, rendered as one page a person can read: pure, script-free, private by rule.    |
 | [`skills`](openloops.skills.html.md#module-openloops.skills)                     | The agent-facing surface: two skills, one subagent, and the command that installs them.   |
