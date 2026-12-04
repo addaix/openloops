@@ -36,8 +36,11 @@ def _issue(
 class FakeGh:
     """``visibility`` is a target repo's; the pile itself is private unless ``pile_visibility`` says otherwise."""
 
-    def __init__(self, issues=(), visibility="PRIVATE", pile_visibility="PRIVATE"):
+    def __init__(
+        self, issues=(), visibility="PRIVATE", pile_visibility="PRIVATE", outside=0
+    ):
         self.issues = {i["number"]: i for i in issues}
+        self.outside = outside
         self.visibility = visibility
         self.pile_visibility = pile_visibility
         self.calls: list[list[str]] = []
@@ -57,6 +60,8 @@ class FakeGh:
             return json.dumps(self.issues[int(args[2])])
         if verb == ["repo", "view"]:
             return (self.pile_visibility if args[2] == REPO else self.visibility) + "\n"
+        if verb[0] == "api" and "collaborators" in verb[1]:
+            return f"{self.outside}\n"
         if verb == ["issue", "create"]:
             return "https://github.com/x/y/issues/9\n"
         if verb == ["issue", "comment"]:
@@ -119,7 +124,13 @@ def test_planning_writes_nothing_to_github():
         run_gh=gh,
         **ME,
     )
-    assert {tuple(c[:2]) for c in gh.calls} <= {("issue", "view"), ("repo", "view")}
+    reads = {("issue", "view"), ("repo", "view")}
+    seen = {
+        tuple(c[:2])
+        for c in gh.calls
+        if not (c[0] == "api" and "collaborators" in c[1])
+    }
+    assert seen <= reads  # plus the read of a repo's outside collaborators
 
 
 def test_an_unsigned_plan_is_refused(monkeypatch):
@@ -425,3 +436,38 @@ def test_a_loop_can_be_planned_onto_any_of_the_methods_lists():
     assert "place" not in without["steps"][0]  # unchanged when not asked for
     with pytest.raises(ValueError, match="no list 'later'"):
         P.plan(3, "loop", reading="x", place="later", repo=REPO, run_gh=gh, **ME)
+
+
+def test_a_public_target_never_gets_the_dictation():
+    said = "the voice tool refused to close issue 207 for the travel client today"
+    gh = FakeGh([_issue(1, said)], visibility="PUBLIC")
+    with pytest.raises(ValueError, match="never the dictation"):
+        P.plan(
+            1,
+            "issue",
+            reading="a friction",
+            target_repo="o/public",
+            title="Refusal",
+            issue_body="The voice tool refused to close issue 207 for the travel client.",
+            repo=REPO,
+            run_gh=gh,
+            **ME,
+        )
+    ok = P.plan(
+        1,
+        "issue",
+        reading="a friction",
+        target_repo="o/public",
+        title="close_issue: accept a repo outside the pile",
+        issue_body="pile_close only reaches the pile; a general close is needed.",
+        repo=REPO,
+        run_gh=gh,
+        **ME,
+    )
+    assert ok["steps"][0]["public"] is True
+
+
+def test_a_private_repo_with_outside_collaborators_counts_as_public():
+    gh = FakeGh(outside=2)
+    assert not P.is_own_private("me/shared", owner="me", run_gh=gh)
+    assert P.is_own_private("me/solo", owner="me", run_gh=FakeGh())
