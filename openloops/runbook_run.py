@@ -12,8 +12,9 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   passes, so running a plan twice is harmless;
 - a step whose dependencies did not succeed is skipped; a step that needs a person at a
   terminal (:attr:`Step.interactive`) runs only when the owner started the run from one
-  (``tty=True``), and then with no time limit (:data:`DFLT_ATTENDED_TIMEOUT`): the owner
-  is there, and Ctrl-C stops that one step;
+  (``tty=True``), on his own terminal and with no time limit
+  (:data:`DFLT_ATTENDED_TIMEOUT`): he is there, and Ctrl-C stops the run (what
+  succeeded stays done; the same line resumes);
 - at a terminal, ``say=`` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and ``ask=`` is asked before going
   on past a step that failed, so no step's end runs silently into the next one's prompt;
@@ -44,6 +45,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+try:  # POSIX only; run plans need bash, but this module is imported everywhere
+    import termios
+except ImportError:  # pragma: no cover - Windows
+    termios = None  # type: ignore[assignment]
+
 from openloops import closer as _closer
 from openloops.obligations import PredicateOutcome, default_run_check
 from openloops.runbook import Plan, Step, plan_hash, steps_by_issue, validate
@@ -69,11 +75,13 @@ DFLT_APPROVAL_HOURS = 48
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
 #: The time limit of a step that needs the owner's hands when he runs the plan at his
-#: terminal. ``None``: none. He is there; Ctrl-C stops the step, and the run goes on.
+#: terminal. ``None``: none. He is there, and Ctrl-C stops the run.
 DFLT_ATTENDED_TIMEOUT: float | None = None
 
 _TIMED_OUT = "[ol runbook: stopped after"
 _INTERRUPTED = "[ol runbook: stopped by you (Ctrl-C)]"
+#: The owner's terminal: this process's standard input.
+_TERMINAL_FD = 0
 
 Runner = Callable[..., tuple[int | None, str]]
 
@@ -247,12 +255,13 @@ def shell_runner(
 ) -> tuple[int | None, str]:
     """Run *command* with ``bash``; return ``(exit status, output)``.
 
-    Output goes to *log_path* (created 0600). With ``tty`` the step gets a real terminal
-    (through ``script``, so a login prompt, a one-time code or an ``isatty`` check behaves
-    as at a prompt) and its output is read back from the log. Without ``tty`` input is
-    closed, so a step that waits for input fails instead of hanging. ``None`` is a step
-    that could not run, ran out of time, or was stopped with Ctrl-C (a ``tty`` step;
-    ``timeout=None`` waits for as long as it takes).
+    Output goes to *log_path* (created 0600). With ``tty`` the step runs on the owner's
+    own terminal, as if he had typed it: his keys reach it (a paste, a one-time code, a
+    ``y``), and his Ctrl-C reaches it and this process (which then stops the run). Its
+    output is shown there and not kept. Without ``tty`` input is closed, so a step that
+    waits for input fails instead of hanging, and its output is captured. ``None`` is a
+    step that could not run, ran out of time, or was stopped with Ctrl-C
+    (``timeout=None`` waits for as long as it takes).
     """
     if not os.path.exists("/bin/bash"):
         return None, "run plans run their commands with /bin/bash (macOS or Linux)"
@@ -263,43 +272,81 @@ def shell_runner(
         log_path.parent.mkdir(parents=True, exist_ok=True)
         os.close(os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
     if tty:
-        return _tty_run(command, cwd=workdir, timeout=timeout, log_path=log_path)
+        return _terminal_run(command, cwd=workdir, timeout=timeout, log_path=log_path)
     return _piped_run(command, cwd=workdir, timeout=timeout, log_path=log_path)
 
 
-def _tty_run(
+def _sane_terminal() -> list | None:
+    """Put the owner's terminal in line mode and return the settings to restore after.
+
+    A step stopped mid-prompt (``read -s``, a password prompt, a tool that sets the
+    terminal raw) can leave echo off or the terminal raw; then Enter sends a bare
+    carriage return, a ``read`` never returns and Ctrl-C is not a signal. So every step
+    starts from line mode (canonical, echo, signals, CR to NL), whatever came before.
+    """
+    if termios is None:
+        return None
+    try:
+        if not os.isatty(_TERMINAL_FD):
+            return None
+        attrs = termios.tcgetattr(_TERMINAL_FD)
+    except (OSError, ValueError, termios.error):
+        return None
+    sane = [list(a) if isinstance(a, list) else a for a in attrs]
+    sane[0] |= termios.ICRNL
+    sane[0] &= ~termios.INLCR & ~termios.IGNCR
+    sane[1] |= termios.OPOST | termios.ONLCR
+    sane[3] |= termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN
+    _set_terminal(sane)
+    return sane
+
+
+def _set_terminal(attrs: list | None) -> None:
+    if termios is None or attrs is None:
+        return
+    try:
+        termios.tcsetattr(_TERMINAL_FD, termios.TCSADRAIN, attrs)
+    except (OSError, ValueError, termios.error):
+        pass
+
+
+#: A Ctrl-C at the terminal: bash's status after SIGINT, or the signal itself.
+_SIGINT_STATUSES = (128 + signal.SIGINT, -signal.SIGINT)
+
+
+def _terminal_run(
     command: str, *, cwd: str | None, timeout: float | None, log_path: Path | None
 ) -> tuple[int | None, str]:
-    """The step on this terminal: ``script`` gives it a pty and keeps a transcript."""
-    transcript = str(log_path) if log_path is not None else "/dev/null"
-    shell = ["/bin/bash", "-c", command]
-    if shutil.which("script") is None:
-        argv = shell  # no transcript to read back: output is not captured
-    elif sys.platform == "darwin" or "bsd" in sys.platform:
-        argv = ["script", "-q", transcript, *shell]
-    else:
-        argv = ["script", "-q", "-e", "-c", shlex.join(shell), transcript]
+    """The step on the owner's own terminal: same input, same output, same Ctrl-C.
+
+    No pty in between: what he types or pastes reaches the step, and Ctrl-C reaches the
+    step and this process alike. The terminal is put in line mode before and restored
+    after, even when the step is stopped (:func:`_sane_terminal`).
+    """
+    if log_path is not None:
+        log_path.write_text(
+            "ran at the owner's terminal: its output was shown there, not kept\n",
+            encoding="utf-8",
+        )
+    sane = _sane_terminal()
     try:
-        process = subprocess.Popen(argv, cwd=cwd)  # noqa: S603 - the approved command
-    except OSError as exc:
-        return None, f"could not start: {exc}"
-    stopped = ""
-    try:
-        status: int | None = process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        _kill(process, group=False)
-        status, stopped = None, f"\n{_TIMED_OUT} {timeout:g}s]\n"
-    except KeyboardInterrupt:  # the owner's Ctrl-C stops this step, not the run
-        _kill(process, group=False)
-        status, stopped = None, f"\n{_INTERRUPTED}\n"
-    output = ""
-    if log_path is not None and argv is not shell:
         try:
-            output = log_path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            output = ""
-        output = output.replace("\r\n", "\n").replace("\r", "\n")
-    return status, output + stopped
+            process = subprocess.Popen(["/bin/bash", "-c", command], cwd=cwd)  # noqa: S603
+        except OSError as exc:
+            return None, f"could not start: {exc}"
+        try:
+            status: int | None = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill(process, group=False)
+            return None, f"\n{_TIMED_OUT} {timeout:g}s]\n"
+        except KeyboardInterrupt:
+            _kill(process, group=False)
+            return None, f"\n{_INTERRUPTED}\n"
+        if status in _SIGINT_STATUSES:
+            return None, f"\n{_INTERRUPTED}\n"
+        return status, ""
+    finally:
+        _set_terminal(sane)
 
 
 def _piped_run(
@@ -381,7 +428,7 @@ def run_step(
         step.command,
         cwd=step.cwd,
         timeout=attended_timeout if attended else float(step.timeout),
-        tty=tty,
+        tty=attended,
         log_path=log_path,
     )
     ok, why = status == 0, ""
@@ -398,12 +445,15 @@ def run_step(
         )
     elif step.expect and not re.search(step.expect, output or "", re.MULTILINE):
         ok, why = False, f"output does not match {step.expect!r}"
-    return {
+    row = {
         "status": status,
         "ok": ok,
         "why": why,
         "tail": (output or "")[-DFLT_TAIL_CHARS:],
     }
+    if status is None and _INTERRUPTED in (output or ""):
+        row["interrupted"] = True
+    return row
 
 
 def run_task(
@@ -444,6 +494,8 @@ def run_task(
     )
     row = {"result": "ok" if ran["ok"] else "failed", "status": ran["status"]}
     row["tail"] = ran["tail"]
+    if ran.get("interrupted"):
+        row["interrupted"] = True
     if ran["why"]:
         row["why"] = ran["why"]
     return row
@@ -545,7 +597,7 @@ def run_plan(
     if say and tty and not (only_checks or dry_run):
         say(
             f"plan {plan.id} ({digest[:12]}): {total} steps. A step that needs your "
-            "hands has no time limit; Ctrl-C stops that step and the run goes on."
+            "hands has no time limit. Ctrl-C stops the run; the same line resumes it."
         )
     for position, step in enumerate(plan.steps, 1):
         row: dict[str, Any] = {
@@ -554,7 +606,7 @@ def run_plan(
             "command": step.command,
         }
         if stopped_at:
-            row.update(result="held", why=f"you stopped the run after {stopped_at}")
+            row.update(result="held", why=f"you stopped the run at {stopped_at}")
         elif step.id in earlier:
             row.update(result="done-earlier", why="succeeded in an earlier run")
         elif selected is not None and step.id not in selected:
@@ -574,22 +626,28 @@ def run_plan(
         else:
             if say:
                 say(_step_header(step, position=position, total=total, tty=tty))
-            row.update(
-                run_task(
-                    step,
-                    runner=runner,
-                    run_check=run_check,
-                    tty=tty,
-                    log_path=logs / f"{step.id}.log",
-                    checks_only=only_checks,
-                    attended_timeout=attended_timeout,
+            try:
+                row.update(
+                    run_task(
+                        step,
+                        runner=runner,
+                        run_check=run_check,
+                        tty=tty,
+                        log_path=logs / f"{step.id}.log",
+                        checks_only=only_checks,
+                        attended_timeout=attended_timeout,
+                    )
                 )
-            )
+            except KeyboardInterrupt:  # Ctrl-C during a check, or between two steps
+                row.update(result="failed", why="you stopped it (Ctrl-C)")
+                row["interrupted"] = True
+            if row.pop("interrupted", False):
+                stopped_at = step.id
         outcome[step.id] = row["result"]
         report["steps"].append(row)
         if say and row["result"] != "held":
             say(_result_line(row))
-        if ask and row["result"] == "failed" and position < total:
+        if ask and row["result"] == "failed" and position < total and not stopped_at:
             following = plan.steps[position].id
             answer = ask(
                 f"   {step.id} failed. Enter: go on to {following} · q: stop here "
@@ -637,7 +695,7 @@ def _step_header(step: Step, *, position: int, total: int, tty: bool) -> str:
     ━━ t9 (2 of 5) · o/r#4 · needs you at this keyboard
        https://github.com/o/r/issues/4
        Paste a token.
-       No time limit. Ctrl-C stops this step; the run goes on.
+       No time limit. Ctrl-C stops the run; the same line resumes it.
     """
     hands = tty and step.interactive
     lines = [
@@ -649,7 +707,9 @@ def _step_header(step: Step, *, position: int, total: int, tty: bool) -> str:
         lines.append(f"   {_issue_url(step.issue)}")
         if step.note:
             lines += [f"   {part}" for part in step.note.splitlines()]
-        lines.append("   No time limit. Ctrl-C stops this step; the run goes on.")
+        lines.append(
+            "   No time limit. Ctrl-C stops the run; the same line resumes it."
+        )
     return "\n".join(lines)
 
 
