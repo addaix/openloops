@@ -113,7 +113,8 @@ def test_a_credential_skips_one_session_loudly_and_writes_nothing_for_it():
     assert "bad" not in load_sync_state()
 
     lines = "\n".join(sync_report_lines(result))
-    assert "SKIPPED" in lines and "nothing was redacted" in lines
+    assert "skipped on purpose" in lines and "nothing is redacted" in lines
+    assert result["errors"][0]["kind"] == "skipped"
     assert "gh" + "p_" + "A" * 36 not in lines
 
 
@@ -215,3 +216,54 @@ def test_an_unreadable_transcript_is_reported_not_swallowed(projects_dir):
         path.chmod(0o644)
     assert [e["session"] for e in result["errors"]] == ["s1"]
     assert "unreadable" in result["errors"][0]["problem"]
+
+
+def _cli_sync_with(monkeypatch, errors):
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    monkeypatch.setattr(
+        tools,
+        "sync",
+        lambda **kw: {
+            "source": "m",
+            "scanned": 2,
+            "written": 0,
+            "unchanged": 0,
+            "moved": 0,
+            "errors": errors,
+            "digests": 1,
+        },
+    )
+    return cli.sync()
+
+
+def test_a_sync_with_only_skipped_sessions_exits_zero(monkeypatch):
+    """A scheduler must not read a sync that did its work as failing (openloops#110)."""
+    out = _cli_sync_with(
+        monkeypatch,
+        [
+            {
+                "session": "a",
+                "problem": "read as empty; kept the existing digest",
+                "kind": "skipped",
+            },
+        ],
+    )
+    assert "skipped on purpose" in out
+
+
+def test_a_sync_that_could_not_read_a_transcript_still_exits_one(monkeypatch):
+    with pytest.raises(SystemExit) as exc:
+        _cli_sync_with(
+            monkeypatch,
+            [
+                {"session": "a", "problem": "unreadable: gone", "kind": "failed"},
+                {
+                    "session": "b",
+                    "problem": "read as empty; kept the existing digest",
+                    "kind": "skipped",
+                },
+            ],
+        )
+    assert exc.value.code == 1

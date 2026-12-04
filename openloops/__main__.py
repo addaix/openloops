@@ -76,8 +76,12 @@ def sync(
 
     `--since-days` bounds the scan to transcripts modified that recently; the default
     reads all of them.
+
+    Exit status: 0 when the sync ran, including when sessions were skipped on purpose (a
+    digest matching a credential pattern, a transcript that read as empty: both are
+    named in the output); 1 when a transcript could not be read.
     """
-    from openloops._sync import sync_report_lines
+    from openloops._sync import failed_problem, sync_report_lines
 
     result = tools.sync(
         source=source,
@@ -85,7 +89,7 @@ def sync(
         force=force,
     )
     report = "\n".join(sync_report_lines(result))
-    if result["errors"]:
+    if any(failed_problem(e) for e in result["errors"]):
         print(report, file=sys.stderr)
         sys.exit(1)
     return report

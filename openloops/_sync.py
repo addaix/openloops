@@ -108,7 +108,9 @@ def sync(
             # The transcript went away between listing and reading. One session's
             # problem must not throw away the whole run — including the cache, which is
             # only written at the end.
-            errors.append({"session": key, "problem": f"unreadable: {exc}"})
+            errors.append(
+                {"session": key, "problem": f"unreadable: {exc}", "kind": "failed"}
+            )
             continue
         if (
             not force
@@ -125,7 +127,9 @@ def sync(
         try:
             session = sessions[key]
         except (KeyError, OSError) as exc:
-            errors.append({"session": key, "problem": f"unreadable: {exc}"})
+            errors.append(
+                {"session": key, "problem": f"unreadable: {exc}", "kind": "failed"}
+            )
             continue
         verdict = classify(session)
         try:
@@ -135,7 +139,7 @@ def sync(
             # exists, so the retention argument does not apply, and leaving it would let
             # `ol ls` serve a stale snapshot with no marker — the exact failure this
             # package exists to prevent, produced by its own error path.
-            errors.append({"session": key, "problem": str(exc)})
+            errors.append({"session": key, "problem": str(exc), "kind": "skipped"})
             for state in STATES:
                 store.pop(digest_key(source, state, key), None)
             updated.pop(key, None)
@@ -147,7 +151,11 @@ def sync(
             # only surviving record of that session. For a retention device that is the
             # worst available failure, so the existing digest stands and the run says so.
             errors.append(
-                {"session": key, "problem": "read as empty; kept the existing digest"}
+                {
+                    "session": key,
+                    "problem": "read as empty; kept the existing digest",
+                    "kind": "skipped",
+                }
             )
             updated.pop(key, None)
             continue
@@ -249,11 +257,30 @@ def sync_report_lines(result: Mapping[str, Any]) -> list[str]:
         f"{result.get('digests', 0)} digests in store."
     ]
     errors = result.get("errors") or []
-    if errors:
+    failed = [e for e in errors if failed_problem(e)]
+    skipped = [e for e in errors if not failed_problem(e)]
+    if skipped:
         lines.append(
-            f"{len(errors)} session(s) SKIPPED because their digest matched a "
-            "credential pattern. Nothing was written for them, and nothing was "
-            "redacted — inspect the transcript before syncing again:"
+            f"{len(skipped)} session(s) skipped on purpose: a digest that matched a "
+            "credential pattern is not written (nothing is redacted: inspect the "
+            "transcript), and one that read as empty keeps its existing digest:"
         )
-        lines += [f"  - {e['session']}: {e['problem']}" for e in errors]
+        lines += [f"  - {e['session']}: {e['problem']}" for e in skipped]
+    if failed:
+        lines.append(
+            f"{len(failed)} session(s) FAILED: their transcript could not be read:"
+        )
+        lines += [f"  - {e['session']}: {e['problem']}" for e in failed]
     return lines
+
+
+def failed_problem(problem: dict[str, str]) -> bool:
+    """Whether a sync problem is a failure (the run exits non-zero) rather than a session
+    skipped on purpose. A problem without a ``kind`` (an older caller) counts as failed.
+
+    >>> failed_problem({"problem": "unreadable: x", "kind": "failed"})
+    True
+    >>> failed_problem({"problem": "read as empty; kept the existing digest", "kind": "skipped"})
+    False
+    """
+    return problem.get("kind", "failed") != "skipped"
