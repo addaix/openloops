@@ -49,3 +49,10 @@ The research behind this decision (prior reminder research in the equerry reposi
   - The weekly review packet.
 - **What a channel can and cannot promise.** A message already delivered stays on the devices that received it. ntfy schedules three days ahead at most, which is why the tick exists. **Measured on ntfy.sh (2026-11-19): cancelling a scheduled message (`DELETE /<topic>/<sequence_id>`), or replacing it under the same sequence id, is acknowledged with a `message_delete` event, but the original is still delivered at its time**, contrary to ntfy's documentation. So in v1 a `done` or `snooze` before the time can still let the original push through, and `ol done`/`ol snooze` say so. The fix is the always-on tick on the server (a later slice), which delivers at the time and needs no scheduled copy, so there is nothing to cancel.
 - crowsnest's `later` stays its own thing: it snoozes a derived session row, not a commitment.
+
+## Amendment (2026-12-04): a reminder that comes back until done
+
+The owner asked for reminders that "remind me until I actually get it done or say to drop it". A loop now has `repeat` (`{at, every_days, after_days, then_every_days, started, asked}`) and uses `done_when` (`{issue: "owner/repo#N"}`). The pure rule is `loops.repeat_gap_days`: daily for the first week, then every 3 days. The runner (`remind.py`) re-arms such a loop each time it fires, instead of leaving it `input-required`. The next push comes at the same local time of day, and the text counts the asks ("Asking 3rd time: it comes back until owner/repo#N is closed or you drop it"). The tick asks GitHub (`gh issue view`, the `is_closed` seam) whether the issue is closed at most hourly per loop and always before a push is due, and completes the loop when it is. `ol done`/cancel drop it; `ol snooze` moves the next push and the cadence carries on from there. Surfaces: `ol remind --until-done [--issue REF]`, `ol until-done LOOP [--issue REF]`; `tools.remind(until_done=, issue=)`, `tools.until_done`. The known ntfy limit applies: a push already scheduled when the issue closes may still arrive once.
+
+Confirmation: `tests/test_remind_until_done.py`.
+

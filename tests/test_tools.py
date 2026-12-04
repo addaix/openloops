@@ -136,6 +136,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "loops",
         "done",
         "snooze",
+        "until_done",
         "remind_tick",
         "method",
         "clarify",

@@ -951,8 +951,14 @@ def remind(
     daily_cap: int = 0,
     place: str = None,
     waiting_on: str = None,
+    until_done: bool = False,
+    issue: str = None,
 ):
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
+
+    --until-done: keep coming back after each push (daily at that time, every 3 days
+    after a week) until `ol done ID`; --issue owner/repo#N also ends it once that issue
+    is closed. Without WHEN it first comes at OPENLOOPS_REMIND_MORNING (default 09:00).
 
     WHEN is a duration (20m, 3h, 2d, 1h30m) or a time (15:30, 2026-11-20,
     2026-11-20T09:00; naive means OPENLOOPS_TZ or this machine's zone). Within three days
@@ -974,8 +980,28 @@ def remind(
         daily_cap=daily_cap or None,
         place=place,
         waiting_on=waiting_on,
+        until_done=until_done,
+        issue=issue,
     )
-    return f"{row['id']}: {row['title']}\n  {row['echo']}"
+    return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
+
+
+def _until_line(row):
+    if not row.get("repeat"):
+        return ""
+    end = (row.get("done_when") or {}).get("issue")
+    return (
+        f"\n  comes back after each push until {end + ' closes or ' if end else ''}"
+        f"`ol done {row['id']}`"
+    )
+
+
+def until_done(ref: str, *, issue: str = None):
+    """Make open loop REF come back until it is done: after each push it re-arms (daily at
+    that time of day, every 3 days after a week), the push saying how often it has asked.
+    --issue owner/repo#N also ends it when that issue is closed. `ol done REF` drops it."""
+    row = tools.until_done(ref, issue=issue)
+    return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
 
 
 def loops(*, state: str = "open", json_out: bool = False):
@@ -1600,6 +1626,7 @@ _commands = [
     loops,
     done,
     snooze,
+    until_done,
     remind_tick,
     method,
     clarify,

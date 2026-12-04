@@ -73,6 +73,7 @@ __all__ = [
     "loops",
     "done",
     "snooze",
+    "until_done",
     "remind_tick",
     "method",
     "clarify",
@@ -782,8 +783,14 @@ def remind(
     daily_cap: int | None = None,
     place: str | None = None,
     waiting_on: str | None = None,
+    until_done: bool = False,
+    issue: str | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
+
+    ``until_done`` (or ``issue``, ``owner/repo#N``) makes it come back after each push,
+    daily at that time of day, every 3 days after a week, until ``ol done`` drops it or
+    the issue is closed; without ``when`` it first comes at the owner's morning time.
 
     ``when`` is a duration (``20m``, ``3h``, ``2d``) or a time (``15:30``, an ISO date or
     date-time; naive means the owner's zone). Within three days it is scheduled on ntfy at
@@ -807,9 +814,21 @@ def remind(
         daily_cap=daily_cap,
         place=place,
         waiting={"on": waiting_on} if waiting_on else None,
+        until_done=until_done,
+        issue=issue,
         settings=settings,
         now=now,
     )
+
+
+def until_done(ref: str, *, issue: str | None = None) -> dict[str, Any]:
+    """Make open loop ``ref`` come back until it is done or ``issue`` closes.
+
+    Its next push keeps its time; after each push it re-arms (daily at that time of day,
+    every 3 days after a week), the push counting how often it has asked. ``ol done REF``
+    drops it.
+    """
+    return _remind_module().until_done(ref, issue=issue)
 
 
 def loops(*, state: str = "open") -> dict[str, Any]:
@@ -1529,6 +1548,7 @@ _dispatch_funcs = [
     loops,
     done,
     snooze,
+    until_done,
     remind_tick,
     method,
     clarify,
