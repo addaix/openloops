@@ -154,7 +154,8 @@ def _dirs(step: Step) -> list[str]:
     found = [here]
     for target in _CD.findall(step.command):
         target = target.strip("'\"")
-        here = target if target.startswith(("/", "~")) else posixpath.join(here, target)
+        absolute = target.startswith(("/", "~")) or os.path.isabs(target)
+        here = target if absolute else posixpath.join(here, target)
         found.append(posixpath.normpath(here) if not here.startswith("~") else here)
     return list(dict.fromkeys(found))
 
