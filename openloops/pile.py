@@ -334,17 +334,55 @@ def signature(by: str, session: str | None = None, *, public: bool = False) -> s
 def is_own_private(
     repo: str, *, owner: str, run_gh: Callable[..., str] | None = None
 ) -> bool:
-    """True only for a ``PRIVATE`` repo of ``owner``: anything else is treated as public.
+    """True only for a ``PRIVATE`` repo of ``owner`` with no outside collaborators:
+    anything else is treated as public.
 
     Fails closed: an internal repo, another owner's private repo (a client's, shared with
-    other people), or a visibility that cannot be read all get the public treatment.
+    other people), a private repo of the owner that has outside collaborators, or a
+    visibility or collaborator list that cannot be read all get the public treatment.
     """
     if repo.split("/")[0].lower() != owner.lower():
         return False
     try:
-        return _visibility(repo, run_gh=run_gh) == "PRIVATE"
+        if _visibility(repo, run_gh=run_gh) != "PRIVATE":
+            return False
+        out = _run(
+            run_gh,
+            ["api", f"repos/{repo}/collaborators?affiliation=outside", "--paginate"]
+            + ["--jq", "length"],
+        )
+        return sum(int(n) for n in out.split()) == 0 if out.strip() else False
     except Exception:  # noqa: BLE001 - unreadable means not provably private
         return False
+
+
+#: How many words in a row a public issue may share with the dictation it came from.
+DICTATION_RUN = 8
+
+
+def shared_run(text: str, source: str, *, words: int = DICTATION_RUN) -> str:
+    """The first run of ``words`` words ``text`` repeats from ``source``, or ``""``.
+
+    A public issue made from a capture gets new technical text, never the owner's words:
+    case and punctuation are ignored, so a light edit of the dictation is still caught.
+
+    >>> said = "the voice tool refused to close issue 207 for the travel client today"
+    >>> shared_run("Bosun: the voice tool refused to close issue 207 for a user", said)
+    'the voice tool refused to close issue 207'
+    >>> shared_run("close_issue: refuse a URL positional", said)
+    ''
+    """
+
+    def norm(s: str) -> list[str]:
+        return re.sub(r"[^\w\s]", " ", s.casefold()).split()
+
+    src = norm(source)
+    grams = {tuple(src[i : i + words]) for i in range(len(src) - words + 1)}
+    out = norm(text)
+    for i in range(len(out) - words + 1):
+        if tuple(out[i : i + words]) in grams:
+            return " ".join(out[i : i + words])
+    return ""
 
 
 def _private_pile(repo: str, *, run_gh: Callable[..., str] | None) -> None:
@@ -490,6 +528,24 @@ def plan(
         if not (target_repo and title and issue_body):
             raise ValueError("kind=issue needs target_repo, title and issue_body")
         public = not is_own_private(target_repo, owner=owner, run_gh=run_gh)
+        if public:
+            from openloops.egress import CredentialFound, scrub
+
+            said = f"{item.title}\n{item.said}"
+            repeated = shared_run(f"{title}\n{issue_body}", said)
+            if repeated:
+                raise ValueError(
+                    f"{target_repo} is public (or shared): its issue gets new technical "
+                    f"text, never the dictation; this repeats {repeated!r}. Put the "
+                    "owner's context in a private tracker and link it from the pile"
+                )
+            try:
+                title, issue_body = scrub(title), scrub(issue_body)
+            except (CredentialFound, AssertionError) as exc:
+                raise ValueError(
+                    f"{target_repo} is public: the issue text held a credential or a "
+                    "home path that could not be rewritten"
+                ) from exc
         body = (
             issue_body.rstrip()
             + "\n"
