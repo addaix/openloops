@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=54da2d3d"></script>
+    <script src="../_static/documentation_options.js?v=f0a2a924"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.76" />
+  <meta name="docsearch:version" content="0.1.77" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -486,34 +486,37 @@ two surfaces is a sign that there are two implementations, and there is one here
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.snooze" title="openloops.tools.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(ref, *, when[, only_source, max_days])</p></td>
 <td><p>Bring a loop back at <code class="docutils literal notranslate"><span class="pre">when</span></code> (a duration or a time, as for <a class="reference internal" href="#openloops.tools.remind" title="openloops.tools.remind"><code class="xref py py-func docutils literal notranslate"><span class="pre">remind()</span></code></a>); re-arms its push.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.remind_tick" title="openloops.tools.remind_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind_tick</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.until_done" title="openloops.tools.until_done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">until_done</span></code></a>(ref, *[, issue])</p></td>
+<td><p>Make open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> come back until it is done or <code class="docutils literal notranslate"><span class="pre">issue</span></code> closes.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.remind_tick" title="openloops.tools.remind_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind_tick</span></code></a>()</p></td>
 <td><p>Arm loops that came within three days, record those that fired, deliver late any missed one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.method" title="openloops.tools.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.method" title="openloops.tools.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a>()</p></td>
 <td><p>The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.clarify" title="openloops.tools.clarify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clarify</span></code></a>(answers)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.clarify" title="openloops.tools.clarify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clarify</span></code></a>(answers)</p></td>
 <td><p>Where the method sends an item, given <code class="docutils literal notranslate"><span class="pre">answers</span></code> to its questions ({key: answer}).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.organise" title="openloops.tools.organise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">organise</span></code></a>(ref, place, *[, project, contexts, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.organise" title="openloops.tools.organise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">organise</span></code></a>(ref, place, *[, project, contexts, ...])</p></td>
 <td><p>Move loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> to <code class="docutils literal notranslate"><span class="pre">place</span></code> (one of the method's lists), setting what is given.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.review" title="openloops.tools.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.review" title="openloops.tools.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>()</p></td>
 <td><p>The review packet: only the loops that need a decision, in the method's sections.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.engage" title="openloops.tools.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, context, minutes, energy, limit])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.engage" title="openloops.tools.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, context, minutes, energy, limit])</p></td>
 <td><p>What to do now: the method's best candidates (GTD: for this context, time and energy).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.capture" title="openloops.tools.capture"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture</span></code></a>(title, *[, by, source, quote])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.capture" title="openloops.tools.capture"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture</span></code></a>(title, *[, by, source, quote])</p></td>
 <td><p>Capture an item for the owner as a proposal on the method's inbox (GTD: In).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.cancel" title="openloops.tools.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(ref, *[, note, by, only_source])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.cancel" title="openloops.tools.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(ref, *[, note, by, only_source])</p></td>
 <td><p>Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.page" title="openloops.tools.page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page</span></code></a>(session, *[, focus, out, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.page" title="openloops.tools.page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page</span></code></a>(session, *[, focus, out, ...])</p></td>
 <td><p>One session rendered as a single page (ADR-016): read here, written only to <code class="docutils literal notranslate"><span class="pre">out</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
 <td><p>The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</p></td>
 </tr>
 </tbody>
@@ -827,8 +830,11 @@ and when annals is absent the result says <code class="docutils literal notransl
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.tools.remind">
-<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">due</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reveal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">place</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.remind" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">due</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reveal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">place</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until_done</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.remind" title="Link to this definition">#</a></dt>
 <dd><p>Make a loop that comes back at <code class="docutils literal notranslate"><span class="pre">when</span></code> and push it to the phone then.</p>
+<p><code class="docutils literal notranslate"><span class="pre">until_done</span></code> (or <code class="docutils literal notranslate"><span class="pre">issue</span></code>, <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>) makes it come back after each push,
+daily at that time of day, every 3 days after a week, until <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> drops it or
+the issue is closed; without <code class="docutils literal notranslate"><span class="pre">when</span></code> it first comes at the owner’s morning time.</p>
 <p><code class="docutils literal notranslate"><span class="pre">when</span></code> is a duration (<code class="docutils literal notranslate"><span class="pre">20m</span></code>, <code class="docutils literal notranslate"><span class="pre">3h</span></code>, <code class="docutils literal notranslate"><span class="pre">2d</span></code>) or a time (<code class="docutils literal notranslate"><span class="pre">15:30</span></code>, an ISO date or
 date-time; naive means the owner’s zone). Within three days it is scheduled on ntfy at
 once, so it fires even if this machine sleeps. Without <code class="docutils literal notranslate"><span class="pre">when</span></code> the loop is only
@@ -921,6 +927,20 @@ re-derives everything, which must produce an identical store.</p>
 <p><code class="docutils literal notranslate"><span class="pre">state_dir</span></code> scopes the change-detection cache. It matters because the seams do
 not isolate on their own: swapping <code class="docutils literal notranslate"><span class="pre">transcript_source</span></code> for a fixture and leaving
 the cache alone writes the fixture’s revisions into the caller’s real one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.until_done">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">until_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#until_done"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.until_done" title="Link to this definition">#</a></dt>
+<dd><p>Make open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> come back until it is done or <code class="docutils literal notranslate"><span class="pre">issue</span></code> closes.</p>
+<p>Its next push keeps its time; after each push it re-arms (daily at that time of day,
+every 3 days after a week), the push counting how often it has asked. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span> <span class="pre">REF</span></code>
+drops it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -1022,6 +1042,7 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.snooze"><code class="docutils literal notranslate"><span class="pre">snooze()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.until_done"><code class="docutils literal notranslate"><span class="pre">until_done()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.who_made"><code class="docutils literal notranslate"><span class="pre">who_made()</span></code></a></li>
 </ul>
   </nav></div>

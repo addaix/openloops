@@ -8,6 +8,7 @@ openloops.remind
 
    .. autosummary::
    
+      DFLT_REPEAT
       UNCANCELLABLE_NOTE
    
    .. rubric:: Functions
@@ -24,6 +25,8 @@ openloops.remind
       list_loops
       done
       snooze
+      until_done
+      issue_closed
       tick
       find
       organise

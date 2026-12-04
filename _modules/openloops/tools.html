@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=54da2d3d"></script>
+    <script src="../../_static/documentation_options.js?v=f0a2a924"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.76" />
+  <meta name="docsearch:version" content="0.1.77" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -787,6 +787,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"loops"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">,</span>
     <span class="s2">"snooze"</span><span class="p">,</span>
+    <span class="s2">"until_done"</span><span class="p">,</span>
     <span class="s2">"remind_tick"</span><span class="p">,</span>
     <span class="s2">"method"</span><span class="p">,</span>
     <span class="s2">"clarify"</span><span class="p">,</span>
@@ -1537,8 +1538,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">daily_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">place</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">waiting_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">until_done</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Make a loop that comes back at ``when`` and push it to the phone then.</span>
+
+<span class="sd">    ``until_done`` (or ``issue``, ``owner/repo#N``) makes it come back after each push,</span>
+<span class="sd">    daily at that time of day, every 3 days after a week, until ``ol done`` drops it or</span>
+<span class="sd">    the issue is closed; without ``when`` it first comes at the owner's morning time.</span>
 
 <span class="sd">    ``when`` is a duration (``20m``, ``3h``, ``2d``) or a time (``15:30``, an ISO date or</span>
 <span class="sd">    date-time; naive means the owner's zone). Within three days it is scheduled on ntfy at</span>
@@ -1562,9 +1569,24 @@ window.runMermaid = runMermaid;</script>
         <span class="n">daily_cap</span><span class="o">=</span><span class="n">daily_cap</span><span class="p">,</span>
         <span class="n">place</span><span class="o">=</span><span class="n">place</span><span class="p">,</span>
         <span class="n">waiting</span><span class="o">=</span><span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="n">waiting_on</span><span class="p">}</span> <span class="k">if</span> <span class="n">waiting_on</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">until_done</span><span class="o">=</span><span class="n">until_done</span><span class="p">,</span>
+        <span class="n">issue</span><span class="o">=</span><span class="n">issue</span><span class="p">,</span>
         <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="until_done">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.tools.until_done">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">until_done</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Make open loop ``ref`` come back until it is done or ``issue`` closes.</span>
+
+<span class="sd">    Its next push keeps its time; after each push it re-arms (daily at that time of day,</span>
+<span class="sd">    every 3 days after a week), the push counting how often it has asked. ``ol done REF``</span>
+<span class="sd">    drops it.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">until_done</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">issue</span><span class="o">=</span><span class="n">issue</span><span class="p">)</span></div>
 
 
 
@@ -2318,6 +2340,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">loops</span><span class="p">,</span>
     <span class="n">done</span><span class="p">,</span>
     <span class="n">snooze</span><span class="p">,</span>
+    <span class="n">until_done</span><span class="p">,</span>
     <span class="n">remind_tick</span><span class="p">,</span>
     <span class="n">method</span><span class="p">,</span>
     <span class="n">clarify</span><span class="p">,</span>

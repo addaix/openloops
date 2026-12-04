@@ -29,6 +29,7 @@ openloops.tools
       loops
       done
       snooze
+      until_done
       remind_tick
       method
       clarify

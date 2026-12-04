@@ -36,8 +36,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 
 ### Module Attributes
 
-| [`UNCANCELLABLE_NOTE`](#openloops.remind.UNCANCELLABLE_NOTE)   | a DELETE (or a replacement under the same sequence id) of a *scheduled* message is acknowledged with a `message_delete` event, yet the original is still delivered at its time.   |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT)        | daily for a week, then every 3 days.                                                                                                                                            |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNCANCELLABLE_NOTE`](#openloops.remind.UNCANCELLABLE_NOTE) | a DELETE (or a replacement under the same sequence id) of a *scheduled* message is acknowledged with a `message_delete` event, yet the original is still delivered at its time. |
 
 ### Functions
 
@@ -52,7 +53,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`list_loops`](#openloops.remind.list_loops)(\*[, state, store])                     | Loops as summaries, soonest first.                                                                                                            |
 | [`done`](#openloops.remind.done)(ref, \*[, note, by, only_source, store, ...]) | Close a loop as done and cancel its scheduled push, if any.                                                                                   |
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
-| [`tick`](#openloops.remind.tick)(\*[, store, deliver, settings, now])          | Arm what came within the horizon, record what fired, deliver late what was missed.                                                            |
+| [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                           |
+| [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                     |
+| [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Arm what came within the horizon, record what fired, deliver late what was missed.                                                            |
 | [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                             |
 | [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                    |
 | [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                               |
@@ -69,6 +72,13 @@ the title then travels too. Reveal short labels only, never names, clients or se
 
 | [`DeliveryError`](#openloops.remind.DeliveryError)   | The channel refused or could not be reached; the loop is left to the next tick.   |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### openloops.remind.DFLT_REPEAT *= {'after_days': 7, 'every_days': 1, 'then_every_days': 3}*
+
+daily for a week, then every 3 days.
+
+* **Type:**
+  How a reminder that repeats until done comes back
 
 ### *exception* openloops.remind.DeliveryError
 
@@ -91,7 +101,7 @@ The default `deliver`: correspond’s ntfy channel, one sequence id per loop.
 `send` and `get_channel` default to correspond’s, imported when first used, so
 `import openloops.remind` costs nothing and tests inject fakes.
 
-### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None)
+### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None, morning='09:00')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -108,6 +118,10 @@ a topic in the reference is a bearer secret.
 
 * **Type:**
   The channel’s name only
+
+#### morning *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '09:00'*
+
+When a reminder that repeats until done comes back, local time (`OPENLOOPS_REMIND_MORNING`).
 
 #### *property* zone
 
@@ -162,6 +176,13 @@ name, and every other loop is, for it, not there.
 
 * **Return type:**
   [`Loop`](openloops.loops.html.md#openloops.loops.Loop)
+
+### openloops.remind.issue_closed(ref)
+
+Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### openloops.remind.list_loops(, state='open', store=None)
 
@@ -239,9 +260,14 @@ A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](#openloops.remin
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, until_done=False, issue=None, is_closed=None, store=None, deliver=None, settings=None, now=None)
 
 Make a loop that comes back at `at` (or after `in_`), arm it, and say when.
+
+`until_done` makes it come back after each push ([`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT): daily at the
+first push’s time of day, every 3 days after a week) until it is closed: `ol done`,
+a cancel, or, with `issue` (`owner/repo#N`), that issue closing. With neither
+`at` nor `in_` it first comes back at the next `settings.morning`.
 
 `place` is where the organising `method` (default GTD) files it; by default,
 where it sends an actionable item (GTD: `next`). A loop on `someday` with a time
@@ -272,12 +298,22 @@ Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.remind.tick(, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.tick(, is_closed=None, store=None, deliver=None, settings=None, now=None)
 
 Arm what came within the horizon, record what fired, deliver late what was missed.
 
 Model-free and idempotent: run it as often as you like (the launchd job runs it
 hourly). Returns counts per action and the loops whose channel call failed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.until_done(ref, , issue=None, by='owner', only_source=None, is_closed=None, store=None, deliver=None, settings=None, now=None)
+
+Make an open loop come back until it is done (or `issue` closes), keeping its time.
+
+Its next push stays where it is; each push re-arms it on [`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT) at the
+same time of day. `ol done` (or a cancel) drops it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

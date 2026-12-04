@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=54da2d3d"></script>
+    <script src="../../_static/documentation_options.js?v=f0a2a924"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.76" />
+  <meta name="docsearch:version" content="0.1.77" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"mark"</span><span class="p">,</span>
     <span class="s2">"to_utc"</span><span class="p">,</span>
     <span class="s2">"iso"</span><span class="p">,</span>
+    <span class="s2">"repeat_gap_days"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The lifecycle, in A2A's names (the same as equerry's desk Item).</span>
@@ -838,6 +839,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    may carry the title (pushes cross a public relay by default). ``armed`` records the</span>
 <span class="sd">    delivery the channel holds (``{sequence_id, at}``), so it can be replaced or</span>
 <span class="sd">    cancelled. ``log`` is append-only.</span>
+
+<span class="sd">    ``repeat`` makes a reminder come back until it is closed ("remind me until I do it</span>
+<span class="sd">    or say drop"): ``{at, every_days, after_days, then_every_days, started, asked}``,</span>
+<span class="sd">    each push counted in ``asked`` (see :func:`repeat_gap_days`). ``done_when`` closes it</span>
+<span class="sd">    on a fact: ``{issue: "owner/repo#N"}`` is done when that issue is closed.</span>
 <span class="sd">    """</span>
 
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
@@ -861,6 +867,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">snoozes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">carried</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">armed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">repeat</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">log</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span>
     <span class="c1">#: Keys a newer writer added that this version does not know: kept and written back.</span>
     <span class="n">extra</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -1034,6 +1041,25 @@ window.runMermaid = runMermaid;</script>
         <span class="n">snoozes</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">snoozes</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"until </span><span class="si">{</span><span class="n">iso</span><span class="p">(</span><span class="n">until_utc</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="repeat_gap_days">
+<a class="viewcode-back" href="../../_autosummary/openloops.loops.html#openloops.loops.repeat_gap_days">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">repeat_gap_days</span><span class="p">(</span><span class="n">repeat</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">since_start</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Days until a repeating reminder comes back: ``every_days`` for its first</span>
+<span class="sd">    ``after_days``, then ``then_every_days`` (it keeps asking, less often).</span>
+
+<span class="sd">    &gt;&gt;&gt; r = {"every_days": 1, "after_days": 7, "then_every_days": 3}</span>
+<span class="sd">    &gt;&gt;&gt; repeat_gap_days(r, since_start=timedelta(days=2)), repeat_gap_days(r, since_start=timedelta(days=8))</span>
+<span class="sd">    (1, 3)</span>
+<span class="sd">    """</span>
+    <span class="n">every</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">repeat</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"every_days"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">repeat</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"after_days"</span><span class="p">)</span>
+    <span class="n">later</span> <span class="o">=</span> <span class="n">repeat</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"then_every_days"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">later</span> <span class="ow">and</span> <span class="n">since_start</span> <span class="o">&gt;=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">after</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">later</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">every</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span></div>
 
 
 

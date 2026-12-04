@@ -25,6 +25,7 @@ openloops.loops
       mark
       to_utc
       iso
+      repeat_gap_days
    
    .. rubric:: Classes
 

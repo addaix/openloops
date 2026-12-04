@@ -34,6 +34,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`loops`](#openloops.tools.loops)(\*[, state])                                 | The loops, soonest first.                                                                                                               |
 | [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                         |
 | [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push. |
+| [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                      |
 | [`remind_tick`](#openloops.tools.remind_tick)()                                      | Arm loops that came within three days, record those that fired, deliver late any missed one.                                            |
 | [`method`](#openloops.tools.method)()                                           | The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.                                   |
 | [`clarify`](#openloops.tools.clarify)(answers)                                   | Where the method sends an item, given `answers` to its questions ({key: answer}).                                                       |
@@ -307,9 +308,13 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None)
+### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None)
 
 Make a loop that comes back at `when` and push it to the phone then.
+
+`until_done` (or `issue`, `owner/repo#N`) makes it come back after each push,
+daily at that time of day, every 3 days after a week, until `ol done` drops it or
+the issue is closed; without `when` it first comes at the owner’s morning time.
 
 `when` is a duration (`20m`, `3h`, `2d`) or a time (`15:30`, an ISO date or
 date-time; naive means the owner’s zone). Within three days it is scheduled on ntfy at
@@ -385,6 +390,17 @@ re-derives everything, which must produce an identical store.
 `state_dir` scopes the change-detection cache. It matters because the seams do
 not isolate on their own: swapping `transcript_source` for a fixture and leaving
 the cache alone writes the fixture’s revisions into the caller’s real one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.until_done(ref, , issue=None)
+
+Make open loop `ref` come back until it is done or `issue` closes.
+
+Its next push keeps its time; after each push it re-arms (daily at that time of day,
+every 3 days after a week), the push counting how often it has asked. `ol done REF`
+drops it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

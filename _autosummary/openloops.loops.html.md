@@ -47,22 +47,23 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 
 ### Functions
 
-| [`new_loop`](#openloops.loops.new_loop)(title, \*[, remind_at, due, reveal, ...])   | A new loop, logged as created.                                                  |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon])                  | What a runner should do now, as data.                                           |
-| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note])                  | Done.                                                                           |
-| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by])                   | Bring it back at `until`: scheduled again, one more snooze counted.             |
-| [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                    |
-| [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by])                     | A copy with `changes` applied and one log entry appended.                       |
-| [`to_utc`](#openloops.loops.to_utc)(when)                                         | A timezone-aware UTC datetime; a naive one is read as the machine's local time. |
-| [`iso`](#openloops.loops.iso)(when)                                            | UTC ISO with a `Z`, to the second.                                              |
+| [`new_loop`](#openloops.loops.new_loop)(title, \*[, remind_at, due, reveal, ...])   | A new loop, logged as created.                                                                                                             |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon])                  | What a runner should do now, as data.                                                                                                      |
+| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note])                  | Done.                                                                                                                                      |
+| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by])                   | Bring it back at `until`: scheduled again, one more snooze counted.                                                                        |
+| [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                                                                               |
+| [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by])                     | A copy with `changes` applied and one log entry appended.                                                                                  |
+| [`to_utc`](#openloops.loops.to_utc)(when)                                         | A timezone-aware UTC datetime; a naive one is read as the machine's local time.                                                            |
+| [`iso`](#openloops.loops.iso)(when)                                            | UTC ISO with a `Z`, to the second.                                                                                                         |
+| [`repeat_gap_days`](#openloops.loops.repeat_gap_days)(repeat, \*, since_start)             | Days until a repeating reminder comes back: `every_days` for its first `after_days`, then `then_every_days` (it keeps asking, less often). |
 
 ### Classes
 
 | [`Loop`](#openloops.loops.Loop)(id, title, created[, state, list, ...])   | One commitment.   |
 |-------------------------------------------------------------------------------------------------|-------------------|
 
-### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, log=tuple(), extra=dict())
+### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, repeat=None, log=tuple(), extra=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -75,6 +76,11 @@ person has not accepted it; a proposal never pushes. `reveal` says whether a pus
 may carry the title (pushes cross a public relay by default). `armed` records the
 delivery the channel holds (`{sequence_id, at}`), so it can be replaced or
 cancelled. `log` is append-only.
+
+`repeat` makes a reminder come back until it is closed (“remind me until I do it
+or say drop”): `{at, every_days, after_days, then_every_days, started, asked}`,
+each push counted in `asked` (see [`repeat_gap_days()`](#openloops.loops.repeat_gap_days)). `done_when` closes it
+on a fact: `{issue: "owner/repo#N"}` is done when that issue is closed.
 
 #### extra *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]*
 
@@ -188,6 +194,20 @@ ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday,
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
+
+### openloops.loops.repeat_gap_days(repeat, , since_start)
+
+Days until a repeating reminder comes back: `every_days` for its first
+`after_days`, then `then_every_days` (it keeps asking, less often).
+
+```pycon
+>>> r = {"every_days": 1, "after_days": 7, "then_every_days": 3}
+>>> repeat_gap_days(r, since_start=timedelta(days=2)), repeat_gap_days(r, since_start=timedelta(days=8))
+(1, 3)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### openloops.loops.snooze(loop, until, now, , by='owner')
 
