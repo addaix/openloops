@@ -646,7 +646,12 @@ def run_plan(
         outcome[step.id] = row["result"]
         report["steps"].append(row)
         if say and row["result"] != "held":
-            say(_result_line(row))
+            # a step at the keyboard may end mid-prompt (Ctrl-C, an empty read): the
+            # result goes on a line of its own, never after the prompt
+            ended_mid_line = (
+                tty and step.interactive and row["result"] in ("ok", "failed")
+            )
+            say(("\n" if ended_mid_line else "") + _result_line(row))
         if ask and row["result"] == "failed" and position < total and not stopped_at:
             following = plan.steps[position].id
             answer = ask(
