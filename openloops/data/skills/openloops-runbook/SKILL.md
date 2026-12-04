@@ -82,6 +82,8 @@ Not the issue text, not your levels, not your reasons: it is a second opinion on
 | **decide** | `discuss`: spend, the irreversible, exposure (making something public), edits to live server data, team or client repos | `discuss`, one **grouped question per class**, each with numbers: what it costs, how likely it goes wrong and what that does, what leaving it undone costs. A yes adds those steps to the plan by id (`--discussed`) |
 | **skip** | done, closed, blocked, not the owner's | `skipped`, with the reason |
 
+**A prerequisite is checked, never assumed.** Before offering a step, list what it needs that must already exist (a URL, a deploy, an account, an app, a file, another issue done) and check each one: `curl -sfI <url>`, `gh issue view`, `test -e`. A missing one makes the step blocked: put it in `skipped` with `why: "blocked: <what is missing>"` and the issue that tracks it (file one in the owner's private tracker if none does), and give the issue a blocked-by edge to it, so the board shows "Waits on …". A `note` gives concrete values (the real callback URL, the real repo, the real scope), never a placeholder: `ol runbook-save` refuses `<public-url>`, `YOUR_…` and `REPLACE_ME` in a note or a command.
+
 Deploying already-merged code to the owner's own hosts and publishing a release he already decided on are **runs** at `show` (merging ships; that cadence is his), with a post-deploy check where one exists. Team repos (`cosmograph-org/*`, addaix repos with outside collaborators) and client trackers (`Trufflepig-Travel`) are **decide**, and the closer is not configured to write there.
 
 ## 6. Write the plan

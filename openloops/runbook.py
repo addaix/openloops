@@ -40,6 +40,7 @@ __all__ = [
     "parse_ref",
     "plan_hash",
     "validate",
+    "placeholders",
     "counts",
     "split",
 ]
@@ -278,6 +279,43 @@ def validate(
             )
         seen.add(step.id)
     return problems
+
+
+_PLACEHOLDER = re.compile(
+    r"(?<![<\w])<([A-Za-z][\w./:-]*(?: [\w./:-]+){0,3})>|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
+)
+_SINGLE_QUOTED = re.compile(r"'[^']*'")
+
+
+def placeholders(plan: Plan) -> list[str]:
+    """Each step whose note or command still holds a value to fill in (``<public-url>``).
+
+    A placeholder in what the owner reads before a step means its prerequisite may not
+    exist yet (a URL nobody has made): the planner gives the real value, or holds the
+    step as blocked on that prerequisite. In a command, single-quoted text is literal
+    and not searched.
+
+    >>> p = Plan('p', 'd', steps=[Step('t1', 'o/r#1', 'true',
+    ...     note='Callback <public-url>/auth/callback.')])
+    >>> placeholders(p)
+    ['t1: the note has <public-url>: give the real value, or hold the step until it exists']
+    >>> p.steps[0].note = ''; p.steps[0].command = "cat <<EOF\nx\nEOF\necho '<b>'"
+    >>> placeholders(p)
+    []
+    """
+    found: list[str] = []
+    for step in plan.steps:
+        for where, text in (
+            ("note", step.note or ""),
+            ("command", _SINGLE_QUOTED.sub("", step.command or "")),
+        ):
+            hits = sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
+            if hits:
+                found.append(
+                    f"{step.id}: the {where} has {', '.join(hits)}: give the real "
+                    "value, or hold the step until it exists"
+                )
+    return found
 
 
 def counts(plan: Plan) -> dict[str, int]:

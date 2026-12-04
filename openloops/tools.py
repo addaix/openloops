@@ -1218,7 +1218,7 @@ def runbook_check(
     and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
     rr = _runbook_run_module()
     from openloops.command_risk import combine, interactive_reasons, risk_floor
-    from openloops.runbook import plan_hash, validate
+    from openloops.runbook import placeholders, plan_hash, validate
 
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
@@ -1245,6 +1245,7 @@ def runbook_check(
         "problems": validate(p, discussed=(approval or {}).get("discussed", ())),
         "approved": bool(approval),
         "syntax": _syntax(p, help_of=help_of),
+        "placeholders": placeholders(p),
         "steps": steps,
         "discuss": p.discuss,
         "skipped": p.skipped,
@@ -1263,14 +1264,18 @@ def runbook_save(
     Refuses a plan whose commands pass a flag their program's ``--help`` does not list
     (a step that would die on its first word), unless ``allow_unknown_flags``: the help
     of some programs omits flags they take, and the planner then says so on the page.
+    Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
+    give it, or hold the step until its prerequisite exists.
     """
     import json as _json
 
-    from openloops.runbook import Plan
+    from openloops.runbook import Plan, placeholders
 
     rr = _runbook_run_module()
     with open(plan_file, encoding="utf-8") as handle:
         p = Plan.from_mapping(_json.load(handle))
+    if unfilled := placeholders(p):
+        raise ValueError("not saved: " + "; ".join(unfilled))
     syntax = _syntax(p, help_of=help_of)
     if syntax and not allow_unknown_flags:
         raise ValueError(
@@ -1414,7 +1419,7 @@ def runbook_issue(
     from openloops import runbook_issue as ri
     from openloops.blockers import _repo_of_blocker, gh_blocked_by
     from openloops.obligations import default_run_check, parse_verify
-    from openloops.runbook import plan_hash, validate
+    from openloops.runbook import placeholders, plan_hash, validate
 
     rr = _runbook_run_module()
     gh_kw = {"gh": gh} if gh is not None else {}
@@ -1449,6 +1454,10 @@ def runbook_issue(
         {**issue, "state": "OPEN"}, owners=owners, login=login, shared_repos=shared
     )
     plan = ri.plan_from_issue(issue, keep_open=keep_open)
+    if unfilled := placeholders(plan):
+        raise ValueError(
+            "not planned: " + "; ".join(unfilled) + " (fill it in the issue first)"
+        )
     if syntax := _syntax(plan, help_of=help_of):
         raise ValueError(
             "not planned: " + "; ".join(syntax) + " (the issue's command needs fixing)"
