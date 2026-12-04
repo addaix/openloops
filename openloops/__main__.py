@@ -1483,6 +1483,7 @@ def runbook_run(
     --only s1,s2: a pilot. --only-checks: run no command, close what already passes (no
     approval needed). --dry-run: say what would run.
     """
+    attended = tty and sys.stdin.isatty()
     report = tools.runbook_run(
         plan,
         tty=tty,
@@ -1491,8 +1492,24 @@ def runbook_run(
         only=_split(only) or None,
         only_checks=only_checks,
         dry_run=dry_run,
+        say=_say if attended else None,
+        ask=_ask if attended else None,
     )
     return json.dumps(report, indent=1) if json_out else _run_report_text(report)
+
+
+def _say(text):
+    """A run's progress, on stderr: stdout keeps the report (``--json``)."""
+    print(text, file=sys.stderr, flush=True)
+
+
+def _ask(prompt):
+    """The owner's answer; a closed input or a Ctrl-C here means stop."""
+    try:
+        return input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)
+        return "q"
 
 
 def _issue_plan_text(row):

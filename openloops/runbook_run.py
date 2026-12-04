@@ -12,7 +12,11 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   passes, so running a plan twice is harmless;
 - a step whose dependencies did not succeed is skipped; a step that needs a person at a
   terminal (:attr:`Step.interactive`) runs only when the owner started the run from one
-  (``tty=True``);
+  (``tty=True``), and then with no time limit (:data:`DFLT_ATTENDED_TIMEOUT`): the owner
+  is there, and Ctrl-C stops that one step;
+- at a terminal, ``say=`` is told what each step is before it runs (its id, issue and
+  note: what to have ready) and how it ended after, and ``ask=`` is asked before going
+  on past a step that failed, so no step's end runs silently into the next one's prompt;
 - after an issue's last step it hands the outcome to :mod:`openloops.closer`, which
   closes the issue only on a passing check (ADR-015).
 
@@ -64,6 +68,12 @@ __all__ = [
 DFLT_APPROVAL_HOURS = 48
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
+#: The time limit of a step that needs the owner's hands when he runs the plan at his
+#: terminal. ``None``: none. He is there; Ctrl-C stops the step, and the run goes on.
+DFLT_ATTENDED_TIMEOUT: float | None = None
+
+_TIMED_OUT = "[ol runbook: stopped after"
+_INTERRUPTED = "[ol runbook: stopped by you (Ctrl-C)]"
 
 Runner = Callable[..., tuple[int | None, str]]
 
@@ -231,7 +241,7 @@ def shell_runner(
     command: str,
     *,
     cwd: str | None,
-    timeout: float,
+    timeout: float | None,
     tty: bool,
     log_path: Path | None,
 ) -> tuple[int | None, str]:
@@ -241,7 +251,8 @@ def shell_runner(
     (through ``script``, so a login prompt, a one-time code or an ``isatty`` check behaves
     as at a prompt) and its output is read back from the log. Without ``tty`` input is
     closed, so a step that waits for input fails instead of hanging. ``None`` is a step
-    that could not run or ran out of time.
+    that could not run, ran out of time, or was stopped with Ctrl-C (a ``tty`` step;
+    ``timeout=None`` waits for as long as it takes).
     """
     if not os.path.exists("/bin/bash"):
         return None, "run plans run their commands with /bin/bash (macOS or Linux)"
@@ -257,7 +268,7 @@ def shell_runner(
 
 
 def _tty_run(
-    command: str, *, cwd: str | None, timeout: float, log_path: Path | None
+    command: str, *, cwd: str | None, timeout: float | None, log_path: Path | None
 ) -> tuple[int | None, str]:
     """The step on this terminal: ``script`` gives it a pty and keeps a transcript."""
     transcript = str(log_path) if log_path is not None else "/dev/null"
@@ -272,11 +283,15 @@ def _tty_run(
         process = subprocess.Popen(argv, cwd=cwd)  # noqa: S603 - the approved command
     except OSError as exc:
         return None, f"could not start: {exc}"
+    stopped = ""
     try:
         status: int | None = process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         _kill(process, group=False)
-        status = None
+        status, stopped = None, f"\n{_TIMED_OUT} {timeout:g}s]\n"
+    except KeyboardInterrupt:  # the owner's Ctrl-C stops this step, not the run
+        _kill(process, group=False)
+        status, stopped = None, f"\n{_INTERRUPTED}\n"
     output = ""
     if log_path is not None and argv is not shell:
         try:
@@ -284,13 +299,11 @@ def _tty_run(
         except OSError:
             output = ""
         output = output.replace("\r\n", "\n").replace("\r", "\n")
-    if status is None:
-        output += f"\n[ol runbook: stopped after {timeout:g}s]\n"
-    return status, output
+    return status, output + stopped
 
 
 def _piped_run(
-    command: str, *, cwd: str | None, timeout: float, log_path: Path | None
+    command: str, *, cwd: str | None, timeout: float | None, log_path: Path | None
 ) -> tuple[int | None, str]:
     """The step with no terminal: input closed, output captured, its own process group."""
     log = open(log_path, "a", encoding="utf-8") if log_path is not None else None
@@ -327,7 +340,7 @@ def _piped_run(
     except subprocess.TimeoutExpired:
         _kill(process, group=True)
         status = None
-        chunks.append(f"\n[ol runbook: stopped after {timeout:g}s]\n")
+        chunks.append(f"\n{_TIMED_OUT} {timeout:g}s]\n")
     reader.join(timeout=5)
     if log:
         log.close()
@@ -355,24 +368,34 @@ def run_step(
     runner: Runner = shell_runner,
     tty: bool = False,
     log_path: Path | None = None,
+    attended_timeout: float | None = DFLT_ATTENDED_TIMEOUT,
 ) -> dict[str, Any]:
     """Run one step's command; ``ok`` when it exits 0 and its output matches ``expect``.
 
     Returns ``{status, ok, why, tail}``; ``tail`` is the end of the output, for the local
-    report only.
+    report only. A step that needs the owner's hands, run at his terminal, gets
+    ``attended_timeout`` instead of its own limit (default: none).
     """
+    attended = tty and step.interactive
     status, output = runner(
         step.command,
         cwd=step.cwd,
-        timeout=float(step.timeout),
+        timeout=attended_timeout if attended else float(step.timeout),
         tty=tty,
         log_path=log_path,
     )
     ok, why = status == 0, ""
-    if status is None:
-        why = "could not run or ran out of time"
+    if status is None and _INTERRUPTED in (output or ""):
+        why = "you stopped it (Ctrl-C)"
+    elif status is None and _TIMED_OUT in (output or ""):
+        limit = attended_timeout if attended else step.timeout
+        why = "ran out of time" + (f" ({limit:g}s)" if limit else "") + ", stopped"
+    elif status is None:
+        why = "could not run: " + _last_line(output)
     elif status != 0:
-        why = f"exited {status}"
+        why = f"exited {status}" + (
+            f" after: {last}" if (last := _last_line(output)) else ""
+        )
     elif step.expect and not re.search(step.expect, output or "", re.MULTILINE):
         ok, why = False, f"output does not match {step.expect!r}"
     return {
@@ -391,6 +414,7 @@ def run_task(
     tty: bool = False,
     log_path: Path | None = None,
     checks_only: bool = False,
+    attended_timeout: float | None = DFLT_ATTENDED_TIMEOUT,
 ) -> dict[str, Any]:
     """One task step end to end, short of reporting: check first, then run.
 
@@ -411,7 +435,13 @@ def run_task(
             "result": "needs-terminal",
             "why": "needs the owner at a terminal: run with --tty",
         }
-    ran = run_step(step, runner=runner, tty=tty, log_path=log_path)
+    ran = run_step(
+        step,
+        runner=runner,
+        tty=tty,
+        log_path=log_path,
+        attended_timeout=attended_timeout,
+    )
     row = {"result": "ok" if ran["ok"] else "failed", "status": ran["status"]}
     row["tail"] = ran["tail"]
     if ran["why"]:
@@ -436,8 +466,15 @@ def run_plan(
     only: Iterable[str] | None = None,
     dry_run: bool = False,
     now: datetime | None = None,
+    say: Callable[[str], None] | None = None,
+    ask: Callable[[str], str] | None = None,
+    attended_timeout: float | None = DFLT_ATTENDED_TIMEOUT,
 ) -> dict[str, Any]:
     """Run *plan*'s approved steps, in order; return the run report (also stored).
+
+    ``say`` (the owner's terminal) is told what each step is before it runs and how it
+    ended after; ``ask`` is asked, after a step fails, whether to go on: ``q`` holds the
+    rest (rerun the same line later: what succeeded does not run twice).
 
     ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an
     issue with a held step is not reported (it closes when its last step has run).
@@ -503,13 +540,22 @@ def run_plan(
                 if r.get("result") in ("ok", "done-earlier")
             }
     outcome: dict[str, str] = {}
-    for step in plan.steps:
+    stopped_at = ""
+    total = len(plan.steps)
+    if say and tty and not (only_checks or dry_run):
+        say(
+            f"plan {plan.id} ({digest[:12]}): {total} steps. A step that needs your "
+            "hands has no time limit; Ctrl-C stops that step and the run goes on."
+        )
+    for position, step in enumerate(plan.steps, 1):
         row: dict[str, Any] = {
             "step": step.id,
             "issue": step.issue,
             "command": step.command,
         }
-        if step.id in earlier:
+        if stopped_at:
+            row.update(result="held", why=f"you stopped the run after {stopped_at}")
+        elif step.id in earlier:
             row.update(result="done-earlier", why="succeeded in an earlier run")
         elif selected is not None and step.id not in selected:
             row.update(result="held")
@@ -526,6 +572,8 @@ def run_plan(
         elif dry_run and not only_checks:
             row.update(result="would-run")
         else:
+            if say:
+                say(_step_header(step, position=position, total=total, tty=tty))
             row.update(
                 run_task(
                     step,
@@ -534,10 +582,21 @@ def run_plan(
                     tty=tty,
                     log_path=logs / f"{step.id}.log",
                     checks_only=only_checks,
+                    attended_timeout=attended_timeout,
                 )
             )
         outcome[step.id] = row["result"]
         report["steps"].append(row)
+        if say and row["result"] != "held":
+            say(_result_line(row))
+        if ask and row["result"] == "failed" and position < total:
+            following = plan.steps[position].id
+            answer = ask(
+                f"   {step.id} failed. Enter: go on to {following} · q: stop here "
+                "(rerun the same line later; what succeeded will not run again) > "
+            )
+            if (answer or "").strip().lower().startswith("q"):
+                stopped_at = step.id
 
     if not dry_run:
         report["issues"] = _report_issues(
@@ -556,6 +615,67 @@ def run_plan(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+def _last_line(output: str | None) -> str:
+    """The last non-empty line a step printed (its reason, usually), shortened."""
+    lines = [ln.strip() for ln in (output or "").splitlines() if ln.strip()]
+    return lines[-1][:160] if lines else ""
+
+
+def _issue_url(issue: str) -> str:
+    owner_repo, _, number = issue.rpartition("#")
+    return f"https://github.com/{owner_repo}/issues/{number}" if number else issue
+
+
+def _step_header(step: Step, *, position: int, total: int, tty: bool) -> str:
+    """What the owner reads before a step: which one, for what, what to have ready.
+
+    >>> s = Step('t9', 'o/r#4', 'read -rs T', interactive=True, note='Paste a token.')
+    >>> print(_step_header(s, position=2, total=5, tty=True))  # doctest: +NORMALIZE_WHITESPACE
+    <BLANKLINE>
+    ━━ t9 (2 of 5) · o/r#4 · needs you at this keyboard
+       https://github.com/o/r/issues/4
+       Paste a token.
+       No time limit. Ctrl-C stops this step; the run goes on.
+    """
+    hands = tty and step.interactive
+    lines = [
+        "",
+        f"━━ {step.id} ({position} of {total}) · {step.issue}"
+        + (" · needs you at this keyboard" if hands else ""),
+    ]
+    if hands:
+        lines.append(f"   {_issue_url(step.issue)}")
+        if step.note:
+            lines += [f"   {part}" for part in step.note.splitlines()]
+        lines.append("   No time limit. Ctrl-C stops this step; the run goes on.")
+    return "\n".join(lines)
+
+
+_RESULT_WORDS = {
+    "ok": "done",
+    "already-done": "already done",
+    "done-earlier": "not run again",
+    "failed": "FAILED",
+    "skipped": "skipped",
+    "needs-terminal": "not run",
+    "not-run": "not run",
+    "would-run": "would run",
+}
+
+
+def _result_line(row: Mapping[str, Any]) -> str:
+    """How a step ended, in one line the owner sees before anything else starts.
+
+    >>> _result_line({'step': 't9', 'result': 'failed', 'why': 'exited 1'})
+    '   → t9 FAILED: exited 1'
+    >>> _result_line({'step': 't3', 'result': 'already-done', 'why': 'its check passes'})
+    '   → t3 already done: its check passes'
+    """
+    words = _RESULT_WORDS.get(row["result"], row["result"])
+    why = f": {row['why']}" if row.get("why") else ""
+    return f"   → {row['step']} {words}{why}"
 
 
 def _report_issues(
