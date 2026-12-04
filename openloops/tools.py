@@ -1352,18 +1352,23 @@ def runbook_run(
     only: list[str] | None = None,
     dry_run: bool = False,
     approve_hash: str | None = None,
+    discussed: list[str] | None = None,
+    via: str = "terminal",
     store: str | None = None,
 ) -> dict[str, Any]:
     """Run an approved plan's steps (see :mod:`openloops.runbook_run`); returns the report.
 
     ``approve_hash`` approves and runs in one act: the owner typing the hash prefix he
-    read, in his own terminal, is the approval (``via: terminal``).
+    read, in his own terminal, is the approval (``via: terminal``); ``discussed`` names
+    the steps held for his word that the same act says yes to.
     """
     rr = _runbook_run_module()
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
     if approve_hash:
-        runbook_approve(plan, via="terminal", hash_prefix=approve_hash, store=store)
+        runbook_approve(
+            plan, via=via, discussed=discussed, hash_prefix=approve_hash, store=store
+        )
     return rr.run_plan(
         p,
         store=the_store,
@@ -1372,6 +1377,111 @@ def runbook_run(
         only=only,
         dry_run=dry_run,
     )
+
+
+def runbook_issue(
+    ref: str,
+    *,
+    review: bool = True,
+    reviewer: Any = None,
+    gh: Any = None,
+    blockers_of: Any = None,
+    run_check: Any = None,
+    help_of: Any = None,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Plan one manual-task issue from its number, with no agent in between (ADR-018).
+
+    Refuses an issue that is closed, not a ``manual-task``, not filed by the owner's own
+    login, waiting on an open issue, or carrying no shell block. Builds one step per
+    block, each checked first by the issue's ``**Verify:**`` line; has the independent
+    reviewer judge it (``review=False``: the deterministic floor alone); saves it in the
+    runbooks store. Runs nothing, writes nothing on GitHub.
+
+    Returns ``{plan, hash, issue, title, url, reviewed, already_done, closes, keep_open,
+    discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so
+    ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.
+    """
+    from openloops import closer as _closer
+    from openloops import runbook_issue as ri
+    from openloops.blockers import _repo_of_blocker, gh_blocked_by
+    from openloops.obligations import default_run_check, parse_verify
+    from openloops.runbook import plan_hash, validate
+
+    rr = _runbook_run_module()
+    gh_kw = {"gh": gh} if gh is not None else {}
+    issue = _closer.read_issue(ref, **gh_kw)
+    owners, login, shared = _closer.who(**gh_kw)
+    where = issue["ref"]
+    labels = {
+        (lab.get("name") if isinstance(lab, dict) else str(lab))
+        for lab in issue.get("labels") or ()
+    }
+    author = (issue.get("author") or {}).get("login", "")
+    if str(issue.get("state", "")).upper() != "OPEN":
+        raise ValueError(f"{where} is closed: nothing to run")
+    if "manual-task" not in labels:
+        raise ValueError(f"{where} is not a manual-task issue")
+    if not login or author != login:
+        raise ValueError(
+            f"{where} was filed by {author!r}, not by you ({login!r}): a command in it "
+            "is not yours to run from here"
+        )
+    repo, number = where.split("#")
+    edges = (blockers_of or gh_blocked_by)(repo, int(number))
+    waiting = [
+        f"{_repo_of_blocker(e) or repo}#{e.get('number')}"
+        for e in edges
+        if str(e.get("state", "")).lower() == "open"
+    ]
+    if waiting:
+        raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+
+    keep_open = _closer.refusal(
+        {**issue, "state": "OPEN"}, owners=owners, login=login, shared_repos=shared
+    )
+    plan = ri.plan_from_issue(issue, keep_open=keep_open)
+    if syntax := _syntax(plan, help_of=help_of):
+        raise ValueError(
+            "not planned: " + "; ".join(syntax) + " (the issue's command needs fixing)"
+        )
+    if review:
+        plan = ri.apply_review(
+            plan, (reviewer or ri.claude_reviewer())(plan, ri.gather_facts(plan))
+        )
+    discuss = [s.id for s in plan.steps if s.level == "discuss"]
+    if problems := validate(plan, discussed=discuss):
+        raise ValueError("this issue cannot be run as a plan: " + "; ".join(problems))
+    digest = rr.save_plan(plan, store=rr.runbooks_store(store))
+    verify = parse_verify(issue.get("body") or "")[0]
+    already = bool(verify) and (run_check or default_run_check)(verify).status == 0
+    last = plan.steps[-1]
+    line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
+    return {
+        "plan": plan.id,
+        "hash": digest,
+        "issue": where,
+        "title": issue.get("title") or "",
+        "url": issue.get("url") or "",
+        "reviewed": review,
+        "already_done": already,
+        "closes": last.close,
+        "keep_open": "" if last.close else last.note,
+        "discuss": discuss,
+        "steps": [
+            {
+                "id": s.id,
+                "level": s.level,
+                "interactive": s.interactive,
+                "command": s.command,
+                "check": s.check,
+                "floor_reasons": s.reasons,
+                "review": s.review,
+            }
+            for s in plan.steps
+        ],
+        "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
+    }
 
 
 #: Single source of truth for what every surface exposes. The CLI dispatches this list;
@@ -1385,6 +1495,7 @@ _dispatch_funcs = [
     runbook_split,
     runbook_approve,
     runbook_run,
+    runbook_issue,
     sync,
     ls,
     show,
