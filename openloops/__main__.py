@@ -1469,6 +1469,7 @@ def runbook_run(
     *,
     tty: bool = False,
     approve: str = None,
+    discussed: str = None,
     only: str = None,
     only_checks: bool = False,
     dry_run: bool = False,
@@ -1478,6 +1479,7 @@ def runbook_run(
 
     --tty: you are at this terminal (logins, 2FA and prompts work; steps marked for your
     hands run). --approve HASH: approve and run in one act (HASH: the prefix you read).
+    --discussed s3,s7: with --approve, the steps held for your word that you say yes to.
     --only s1,s2: a pilot. --only-checks: run no command, close what already passes (no
     approval needed). --dry-run: say what would run.
     """
@@ -1485,11 +1487,77 @@ def runbook_run(
         plan,
         tty=tty,
         approve_hash=approve,
+        discussed=_split(discussed),
         only=_split(only) or None,
         only_checks=only_checks,
         dry_run=dry_run,
     )
     return json.dumps(report, indent=1) if json_out else _run_report_text(report)
+
+
+def _issue_plan_text(row):
+    lines = [
+        f"{row['issue']}: {row['title']}",
+        f"  plan {row['plan']} at hash {row['hash'][:12]}"
+        + (
+            "" if row["reviewed"] else "  (NOT reviewed: the deterministic floor alone)"
+        ),
+    ]
+    for step in row["steps"]:
+        hands = ", at your terminal" if step["interactive"] else ""
+        lines.append(f"  {step['id']}  [{step['level']}{hands}]")
+        lines += [f"      $ {part}" for part in step["command"].splitlines()]
+        review = step.get("review") or {}
+        for key in ("changes", "where", "undo"):
+            if review.get(key):
+                lines.append(f"      {key}: {review[key]}")
+        for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
+            lines.append(f"      - {reason}")
+    check = row["steps"][-1]["check"]
+    lines.append(f"  check (run first, and after): {check}" if check else "  no check")
+    if not row["closes"]:
+        lines.append(f"  {row['keep_open']}")
+    if row["discuss"]:
+        lines.append(
+            f"  {', '.join(row['discuss'])} cannot be undone or reach beyond your own "
+            "machine: your yes below covers them by name"
+        )
+    return "\n".join(lines)
+
+
+def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
+    """Plan, check, run and close ONE manual-task issue (REF: owner/repo#N or its URL).
+
+    Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
+    of its shell blocks with its **Verify:** line as the check, has the independent
+    reviewer judge each command (--no-review: the deterministic floor alone), and shows
+    it. If the task is already done, closes it. At a terminal it then asks for your yes,
+    runs the plan there (logins and 2FA work), runs the check and closes the issue when it
+    passes. Elsewhere it prints the one line to run it later.
+    """
+    row = tools.runbook_issue(ref, review=not no_review)
+    if json_out:
+        return json.dumps(row, indent=1)
+    print(_issue_plan_text(row))
+    if row["already_done"]:
+        print("its check already passes: closing it, nothing runs")
+        return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return f"to run it at your terminal:\n  {row['run_line']}"
+    try:
+        answer = input("Run it now, here? Type yes to approve this plan: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        return f"not run. Later:\n  {row['run_line']}"
+    report = tools.runbook_run(
+        row["plan"],
+        tty=True,
+        approve_hash=row["hash"][:12],
+        discussed=row["discuss"],
+        via=f"terminal: ol runbook-issue {row['issue']}",
+    )
+    return _run_report_text(report)
 
 
 _commands = [
@@ -1501,6 +1569,7 @@ _commands = [
     runbook_split,
     runbook_approve,
     runbook_run,
+    runbook_issue,
     brief,
     owed,
     blocked,

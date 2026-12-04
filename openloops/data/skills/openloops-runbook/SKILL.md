@@ -16,6 +16,10 @@ The owner's `manual-task` issues often end in a command to paste. Pasting forty 
 
 You never run a plan's command yourself (no Bash on it, no "just this one"). If something needs doing outside the plan, it goes in a new plan.
 
+## One issue, no agent: `ol runbook-issue`
+
+When the owner (or a hand-over) has **one** issue whose body already carries its command in a `bash` block and a `**Verify:**` line, hand him `cd ~ && ol runbook-issue owner/repo#N` instead of planning it yourself. It refuses what is closed, not his, or waiting on an open issue; makes one step per block with the Verify line as the check; runs the independent reviewer (`claude -p`, the same instructions as the subagent); shows the plan and asks his yes at the terminal; runs it there; and closes the issue on the check. Plan it with this skill instead when several issues go together, a command needs rewriting (a shared checkout without a guard, an `rm`), or one login should serve many steps.
+
 ## 0. What to plan over
 
 - Named issues: use them.

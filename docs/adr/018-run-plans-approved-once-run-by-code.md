@@ -98,3 +98,16 @@ Prior art searched: the fleet's `falaw` package already binds an approval to a p
 ## Confirmation
 
 `tests/test_runbook.py`: an unapproved, edited or expired plan runs nothing; a plan that does not validate cannot be approved; order, dependencies, prechecks, the pilot (`only`), expected output and checks-only behave as above; the real runner logs at 0600 and stops at its time limit; the closer refuses without each of its four conditions, never closes without a passing read-only check, posts one comment per attempt and never a home path. `tests/test_smoke.py`: no module but the closer builds a write call, and the core imports neither the closer nor the executor.
+
+## Amendment (2026-12-04): one issue, from its number to a run, with no agent between
+
+A manual-task issue whose body already carries its command (a fenced `bash` block) and a `**Verify:**` line does not need a planning agent: `ol runbook-issue owner/repo#N` (`openloops/runbook_issue.py`, `tools.runbook_issue`) does the planner's mechanical part in code.
+
+- **Still needed?** It refuses an issue that is closed, not a `manual-task`, not filed by the owner's own login (provenance: only his own filing's command runs), or waiting on an open issue (`blocked_by`). Every step's check is the issue's own Verify line, so a task already done runs nothing and is closed by the checks-only pass, which needs no approval.
+- **Safe?** One step per `bash` block, in order, each at its deterministic floor; then the independent review, kept: the shipped `openloops-risk-reviewer` instructions run as `claude -p` with no tools, given only the commands, folders, checks and gathered facts (each checkout's status and remote, its repository's visibility and outside collaborators, the hosts reached by `ssh`). It can only raise a level; no undo means `discuss`; a weak check means the issue is not closed by the run. A plan that cannot be reviewed is refused unless the owner passes `--no-review`. This is the one place openloops asks a model, and only when the owner runs the command; nothing in the core imports the module.
+- **Approved once.** The plan is saved and shown; at a terminal the owner's one `yes` approves it at the hash just shown (`discuss` steps are named in the prompt and recorded as discussed), and it runs with `--tty`. Elsewhere the command prints the `ol runbook-run … --approve <hash> [--discussed …]` line (`--discussed` is now accepted there too).
+- **Closed on the check**, by the closer, as for any plan; an issue the closer may not write to (an untrusted owner, a shared repository) is planned with `close: false` and says why.
+
+The writers of manual-task issues (the `needs-human` skills) now put `**Run it:** \`cd ~ && ol runbook-issue owner/repo#N\`` first in any body that carries a command, with the plain command below as the fallback. Many issues at once, or commands that need rewriting, still go through the `openloops-runbook` skill.
+
+Confirmation: `tests/test_runbook_issue.py`.

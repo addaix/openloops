@@ -1,0 +1,192 @@
+"""``ol runbook-issue``: one manual-task issue to a reviewed plan, with no agent between."""
+
+from __future__ import annotations
+
+import pytest
+
+from openloops import runbook_issue as ri
+from openloops import tools
+from openloops.obligations import PredicateOutcome
+from test_runbook import FakeGh, _issue
+
+BODY = (
+    "**Ask:** publish it\n\n**Verify:** `test -f /nonexistent/done`\n\n"
+    "```bash\ncd ~/proj && make build\n```\n\n```bash\nnpm publish --access public\n```\n"
+)
+
+
+def _no_help(argv, cwd=None, **kw):
+    return None  # no program's help is read: the syntax check finds nothing
+
+
+def _never_done(command):
+    return PredicateOutcome(1, "")
+
+
+def _reviewer(levels, *, weak=False, undo="rebuild"):
+    calls = []
+
+    def review(plan, facts):
+        calls.append((plan, facts))
+        return [
+            {"id": s.id, "level": lv, "undo": undo, "weak_check": weak and s.close}
+            for s, lv in zip(plan.steps, levels)
+        ]
+
+    review.calls = calls
+    return review
+
+
+def _plan(gh, tmp_path, reviewer=None, **kw):
+    return tools.runbook_issue(
+        "me/r#1",
+        gh=gh,
+        reviewer=reviewer or _reviewer(["show", "show"]),
+        blockers_of=kw.pop("blockers_of", lambda repo, n: []),
+        run_check=kw.pop("run_check", _never_done),
+        help_of=_no_help,
+        store=str(tmp_path),
+        **kw,
+    )
+
+
+def test_an_issue_becomes_one_step_per_block_each_checked_by_its_verify(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)})
+    row = _plan(gh, tmp_path)
+    assert [s["command"] for s in row["steps"]] == [
+        "cd ~/proj && make build",
+        "npm publish --access public",
+    ]
+    assert {s["check"] for s in row["steps"]} == {"test -f /nonexistent/done"}
+    assert row["steps"][1]["interactive"]  # a registry publish needs the owner
+    assert row["closes"] and not row["already_done"]
+    assert row["run_line"] == (
+        f"cd ~ && ol runbook-run {row['plan']} --tty --approve {row['hash'][:12]}"
+    )
+    assert gh.writes == []  # planning writes nothing on GitHub
+
+
+def test_the_review_only_raises_and_its_discuss_steps_go_on_the_run_line(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)})
+    reviewer = _reviewer(["run", "discuss"])
+    row = _plan(gh, tmp_path, reviewer=reviewer)
+    assert [s["level"] for s in row["steps"]] == ["show", "discuss"]  # floor kept s1
+    assert row["discuss"] == ["s2"]
+    assert row["run_line"].endswith("--discussed s2")
+    ((plan, facts),) = reviewer.calls
+    assert set(facts) == {"s1", "s2"}
+
+
+def test_a_weak_check_leaves_the_issue_open_and_no_undo_means_discuss(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)})
+    row = _plan(
+        gh, tmp_path, reviewer=_reviewer(["show", "show"], weak=True, undo="none")
+    )
+    assert not row["closes"] and "Verify line could pass" in row["keep_open"]
+    assert row["discuss"] == ["s1", "s2"]
+
+
+@pytest.mark.parametrize(
+    "issue, says",
+    [
+        (_issue(BODY, state="CLOSED"), "is closed"),
+        (_issue(BODY, labels=()), "not a manual-task"),
+        (_issue(BODY, author="someone"), "not yours to run"),
+        (_issue("**Verify:** `true`\n\nno command here"), "no shell code block"),
+    ],
+)
+def test_what_is_refused(tmp_path, issue, says):
+    with pytest.raises(ValueError, match=says):
+        _plan(FakeGh({"me/r#1": issue}), tmp_path)
+
+
+def test_an_issue_waiting_on_an_open_one_is_refused(tmp_path):
+    edges = [{"number": 7, "state": "open", "repository": {"full_name": "me/other"}}]
+    with pytest.raises(ValueError, match="waits on me/other#7"):
+        _plan(
+            FakeGh({"me/r#1": _issue(BODY)}), tmp_path, blockers_of=lambda r, n: edges
+        )
+
+
+def test_a_task_already_done_is_said_so(tmp_path):
+    row = _plan(
+        FakeGh({"me/r#1": _issue(BODY)}),
+        tmp_path,
+        run_check=lambda c: PredicateOutcome(0, ""),
+    )
+    assert row["already_done"]
+
+
+def test_without_a_verify_line_it_runs_but_the_issue_stays_open(tmp_path):
+    body = BODY.replace("**Verify:** `test -f /nonexistent/done`", "")
+    row = _plan(FakeGh({"me/r#1": _issue(body)}), tmp_path)
+    assert not row["closes"] and "no **Verify:** line" in row["keep_open"]
+
+
+def test_an_issue_in_a_shared_repo_is_planned_but_not_closed(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)}, shared={"me/r": 2})
+    row = _plan(gh, tmp_path)
+    assert not row["closes"] and "is shared" in row["keep_open"]
+
+
+def test_the_plan_approves_and_runs_through_the_executor(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)})
+    row = _plan(gh, tmp_path, reviewer=_reviewer(["show", "discuss"]))
+    with pytest.raises(ValueError, match="needs the owner's yes by name"):
+        tools.runbook_approve(
+            row["plan"], hash_prefix=row["hash"][:12], store=str(tmp_path)
+        )
+    record = tools.runbook_approve(
+        row["plan"],
+        hash_prefix=row["hash"][:12],
+        discussed=row["discuss"],
+        store=str(tmp_path),
+    )
+    assert record["discussed"] == ["s2"]
+
+
+def test_the_review_prompt_carries_no_issue_text_and_no_levels():
+    plan = ri.plan_from_issue({"ref": "me/r#1", "title": "Secret plan", "body": BODY})
+    text = ri.review_prompt(plan, ri.gather_facts(plan, run=lambda argv: (1, "")))
+    assert "Secret plan" not in text and "publish it" not in text
+    assert '"level"' not in text and "make build" in text
+
+
+def test_the_review_must_judge_every_step():
+    with pytest.raises(ValueError, match="did not judge s2"):
+        ri.parse_review('[{"id": "s1", "level": "run"}]', ids=["s1", "s2"])
+    with pytest.raises(ValueError, match="not a JSON list"):
+        ri.parse_review("looks fine to me", ids=["s1"])
+
+
+def test_the_default_reviewer_refuses_without_claude(monkeypatch):
+    monkeypatch.setattr(ri.shutil, "which", lambda name: None)
+    plan = ri.plan_from_issue({"ref": "me/r#1", "title": "t", "body": BODY})
+    with pytest.raises(RuntimeError, match="--no-review"):
+        ri.claude_reviewer()(plan, {})
+
+
+def test_facts_name_hosts_and_checkouts(tmp_path):
+    plan = ri.plan_from_issue(
+        {
+            "ref": "me/r#1",
+            "title": "t",
+            "body": f"```bash\ncd {tmp_path} && ssh -T box uptime\n```",
+        }
+    )
+
+    def git(argv):
+        if "rev-parse" in argv:
+            return 0, argv[2] + "\n"  # each folder is its own checkout
+        if "get-url" in argv:
+            return 0, "git@github.com:me/r.git\n"
+        if argv[:2] == ["gh", "repo"]:
+            return 0, "PUBLIC\n"
+        if argv[:2] == ["gh", "api"]:
+            return 0, "0\n"
+        return 0, "## main...origin/main\n"
+
+    rows = ri.gather_facts(plan, run=git)["s1"]
+    assert "reaches host box over ssh" in rows
+    assert any(r.startswith(f"git status of {tmp_path}") for r in rows)
+    assert "me/r is public" in rows and "me/r has 0 outside collaborators" in rows

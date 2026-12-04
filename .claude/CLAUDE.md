@@ -53,6 +53,7 @@ the records.
 - `command_syntax.py` — `unknown_flags`: each long flag a command passes that its program's `--help` does not list (asked in the step's folder; never runs a script that would ignore `--help`). `ol runbook-save` refuses a plan with one; `ol runbook-check` reports them as `syntax`.
 - `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `parse_ref` (the one issue-id grammar), `plan_hash` (what an approval binds to), `validate`, `counts`, `split` (an unattended half and a terminal half, ADR-019). No I/O. (`command_blocks`, an issue's shell blocks, lives in `obligations.py` beside `parse_verify`.)
 - `closer.py` — **the one module that writes to GitHub** (ADR-015 §4): one comment, close, the `attempted` label; only on an open `manual-task` issue the owner filed, in a trusted owner's repo (`closer.owners` in `~/.config/openloops/config.json`, `close_settings()`; unset: the login) that has no outside collaborators (unless in `closer.shared_repos`), after a passing read-only check. Imported by nothing in the core.
+- `runbook_issue.py` — `ol runbook-issue REF`: one manual-task issue to a reviewed, saved plan with no agent between (ADR-018 amendment): `plan_from_issue` (one step per `bash` block, the Verify line as every step's check), `gather_facts`, `apply_review` (only raises), `claude_reviewer` (the shipped risk-reviewer as `claude -p`, no tools: the one model call, only when the owner runs it). Imported by nothing in the core.
 - `runbook_run.py` — the run-plan executor (`ol runbook-run`): approvals by hash, `run_task` (check first, then run: `ol do` reuses it), `run_plan`, `plans` (what waits for the owner); no model. Imported by nothing in the core; `tools.py` loads it lazily.
 - `tools.py` — **the single surface all dispatch goes through** (CLI today, MCP/HTTP
   later): plain functions taking/returning flat JSON-ready dicts — `sync`, `ls`,
@@ -91,7 +92,7 @@ pass, or ignore that one failure in a root sandbox.
   which writes the loops store and reaches ntfy through correspond, imported by nothing in the core; the `gh` reads of
   `obligations`/`tasks.gather`; and `board_refresh`'s optional `scp` publish to a host
   the owner names (`--publish-to host:dir`, ADR-012); and the run plans (ADR-018):
-  `runbook_run.py` runs owner-approved commands and `closer.py` (ADR-015 §4) is the
+  `runbook_run.py` runs owner-approved commands, `runbook_issue.py` asks the reviewer model when the owner runs `ol runbook-issue`, and `closer.py` (ADR-015 §4) is the
   only module that writes to GitHub. Neither is imported by the core.
 - **What runs is what was approved**: a run plan's approval binds to `plan_hash`; the
   floor (`risk_floor`) is recomputed at run time and only ever raised by a reviewer.

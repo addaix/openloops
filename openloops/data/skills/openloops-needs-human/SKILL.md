@@ -293,6 +293,8 @@ The failure output, the reasoning, the alternatives you ruled out.
 </details>
 ```
 
+**When the ask is a command, put it in a fenced `bash` block and give a real `**Verify:**`: the filing block (step 7) then puts the runbook line first in the body.** That line is ``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` ``, one command that refuses the issue if it is closed or waits on an open one, has a second agent review the command's risk, shows the plan and asks the owner's yes, runs it at his terminal (logins and 2FA work), runs the Verify line, and closes the issue when it passes. The plain block stays below it as the fallback. `ol runbook-issue` runs each `bash` block as one step, in order, with the Verify line as the check before and after: a block holds only what the owner should run, guarded where it touches a shared checkout (a clean tree and the expected branch before any `git checkout` or `pull`), and without a Verify line the run cannot close the issue.
+
 **The title is the ask too** — imperative, under about 70 characters. `Set PYPI_PASSWORD
 on the release repo so the publish job can authenticate`, not `CI secrets are not
 provisioned`. The title is published exactly as the body is, so it goes through the same
@@ -552,8 +554,14 @@ for name, text in clean.items():   # nothing is overwritten until every check ha
     tmp.replace(d / name)
 PY
 
-gh issue create --repo "$REPO" --label manual-task \
-  --title "$(cat "$D/title.txt")" --body-file "$D/body.md"
+URL=$(gh issue create --repo "$REPO" --label manual-task \
+  --title "$(cat "$D/title.txt")" --body-file "$D/body.md") && echo "$URL" || exit 1
+
+# A command in the body: the runbook line goes first (it needs the issue's number).
+if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell)' "$D/body.md"; then
+  { printf '**Run it:** `cd ~ && ol runbook-issue %s#%s` (checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes this issue). Or paste the command below.\n\n' "$REPO" "${URL##*/}"
+    cat "$D/body.md"; } > "$D/run.md" && gh issue edit "$URL" --body-file "$D/run.md"
+fi
 ```
 
 **Commenting on a duplicate instead (step 3)?** Same block, one line different: put the
