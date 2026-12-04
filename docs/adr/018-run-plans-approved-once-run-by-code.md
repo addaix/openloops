@@ -111,3 +111,9 @@ A manual-task issue whose body already carries its command (a fenced `bash` bloc
 The writers of manual-task issues (the `needs-human` skills) now put `**Run it:** \`cd ~ && ol runbook-issue owner/repo#N\`` first in any body that carries a command, with the plain command below as the fallback. Many issues at once, or commands that need rewriting, still go through the `openloops-runbook` skill.
 
 Confirmation: `tests/test_runbook_issue.py`.
+
+## Amendment (2026-12-04): at the owner's terminal, no step ends in silence
+
+In a `--tty` run, a paste step's prompt timed out after its 30 minutes with nothing said, and the next step's prompt appeared on the same line: he could not tell which step wanted what, nor that the first had failed. Now, at a terminal, `run_plan` takes two seams the CLI fills: `say` is told each step before it runs (id, position, issue link, and for a step that needs his hands its `note`) and its result after (`→ t09 FAILED: exited 1 after: nothing pasted: not set`); `ask` is asked after a failure whether to go on (`q` holds the rest; rerunning the same line resumes, since what succeeded at this hash never runs twice). A step that needs his hands has no time limit when he is at the terminal (`DFLT_ATTENDED_TIMEOUT`, `None`); Ctrl-C stops that step and the run goes on. The hash is unchanged: the step's own `timeout` still binds an unattended run. Progress goes to stderr, so `--json` stays clean.
+
+Confirmation: `tests/test_runbook_tty.py`.

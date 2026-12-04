@@ -1355,8 +1355,14 @@ def runbook_run(
     discussed: list[str] | None = None,
     via: str = "terminal",
     store: str | None = None,
+    say: Any = None,
+    ask: Any = None,
 ) -> dict[str, Any]:
     """Run an approved plan's steps (see :mod:`openloops.runbook_run`); returns the report.
+
+    ``say`` and ``ask`` are the owner's terminal (``ol runbook-run --tty`` passes them):
+    each step announced before it runs and its result after, and a yes before going on
+    past a failed step.
 
     ``approve_hash`` approves and runs in one act: the owner typing the hash prefix he
     read, in his own terminal, is the approval (``via: terminal``); ``discussed`` names
@@ -1376,6 +1382,8 @@ def runbook_run(
         only_checks=only_checks,
         only=only,
         dry_run=dry_run,
+        say=say,
+        ask=ask,
     )
 
 

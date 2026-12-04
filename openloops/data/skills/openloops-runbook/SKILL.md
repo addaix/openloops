@@ -77,6 +77,8 @@ Not the issue text, not your levels, not your reasons: it is a second opinion on
 |---|---|---|
 | **runs** | level `run` or `show`, no hands needed | `steps`, runs unattended once approved |
 | **your hands** | logins, 2FA, typing a secret, a browser opening (`ol runbook-floor` `hands`) | `steps` with `interactive: true`: they run only when the owner starts the run from his terminal (`--tty`) |
+
+**A step for his hands is read at the moment it runs, not on the page.** At `--tty` the executor prints each step's id, issue link and `note` before it starts, its result after (done, already done, skipped, FAILED and why), and asks before going on past a failure; such a step has no time limit there (Ctrl-C stops it, the run goes on). So the `note` is what he needs with his hands on the keyboard: what to paste, where to get it (the page), its scope, and anything to do after (a rotation: "revoke the old token"). The command says why it stops: `[ -n "$T" ] || { echo "nothing pasted: not set"; exit 1; }`, never a bare `[ -n "$T" ] &&`, which fails without a word.
 | **decide** | `discuss`: spend, the irreversible, exposure (making something public), edits to live server data, team or client repos | `discuss`, one **grouped question per class**, each with numbers: what it costs, how likely it goes wrong and what that does, what leaving it undone costs. A yes adds those steps to the plan by id (`--discussed`) |
 | **skip** | done, closed, blocked, not the owner's | `skipped`, with the reason |
 
