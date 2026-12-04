@@ -45,19 +45,19 @@ write is [`nudge()`](#openloops.pile.nudge)’s reminder loop, through openloops
 
 ### Functions
 
-| [`pile_repo`](#openloops.pile.pile_repo)([repo, run_gh])                        | The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.                 |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`parse_item`](#openloops.pile.parse_item)(raw)                                  | A [`PileItem`](#openloops.pile.PileItem) from `gh`'s JSON for one issue. |
-| [`items`](#openloops.pile.items)(\*[, repo, label, run_gh])                 | The open items carrying `label` (default: untriaged), oldest first.                         |
-| [`show`](#openloops.pile.show)(number, \*[, repo, run_gh])                 | One item with its comments (any state).                                                     |
-| [`heuristic_propose`](#openloops.pile.heuristic_propose)(item)                          | A first guess from the words alone.                                                         |
-| [`propose`](#openloops.pile.propose)(found, \*[, proposer])                   | One proposal per item.                                                                      |
-| [`signature`](#openloops.pile.signature)(by[, session, public])                 | The last lines of every comment an agent writes here.                                       |
-| [`agent_identity`](#openloops.pile.agent_identity)([by, session, env])               | Who is writing: `by` (an agent or session name) and `session` (a URL or address).           |
-| [`signed`](#openloops.pile.signed)(text, \*[, by, session, to_repo, run_gh]) | `text` with the writer's signature, for a comment on `to_repo` (default: the pile).         |
-| [`plan`](#openloops.pile.plan)(number, kind, \*[, reading, by, ...])       | The steps that carry out one decision the owner said yes to, as data.                       |
-| [`is_own_private`](#openloops.pile.is_own_private)(repo, \*, owner[, run_gh])        | True only for a `PRIVATE` repo of `owner`: anything else is treated as public.              |
-| [`nudge`](#openloops.pile.nudge)(\*[, stale_days, at, repo, run_gh, ...])   | Keep one reminder coming while any pile item waits longer than `stale_days`.                |
+| [`pile_repo`](#openloops.pile.pile_repo)([repo, run_gh])                        | The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.                                  |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [`parse_item`](#openloops.pile.parse_item)(raw)                                  | A [`PileItem`](#openloops.pile.PileItem) from `gh`'s JSON for one issue.                  |
+| [`items`](#openloops.pile.items)(\*[, repo, label, run_gh])                 | The open items carrying `label` (default: untriaged), oldest first.                                          |
+| [`show`](#openloops.pile.show)(number, \*[, repo, run_gh])                 | One item with its comments (any state).                                                                      |
+| [`heuristic_propose`](#openloops.pile.heuristic_propose)(item)                          | A first guess from the words alone.                                                                          |
+| [`propose`](#openloops.pile.propose)(found, \*[, proposer])                   | One proposal per item.                                                                                       |
+| [`signature`](#openloops.pile.signature)(by[, session, public])                 | The last lines of every comment an agent writes here.                                                        |
+| [`agent_identity`](#openloops.pile.agent_identity)([by, session, env])               | Who is writing: `by` (an agent or session name) and `session` (a URL or address).                            |
+| [`signed`](#openloops.pile.signed)(text, \*[, by, session, to_repo, run_gh]) | `text` with the writer's signature, for a comment on `to_repo` (default: the pile).                          |
+| [`plan`](#openloops.pile.plan)(number, kind, \*[, reading, by, ...])       | The steps that carry out one decision the owner said yes to, as data.                                        |
+| [`is_own_private`](#openloops.pile.is_own_private)(repo, \*, owner[, run_gh])        | True only for a `PRIVATE` repo of `owner` with no outside collaborators: anything else is treated as public. |
+| [`nudge`](#openloops.pile.nudge)(\*[, stale_days, at, repo, run_gh, ...])   | Keep one reminder coming while any pile item waits longer than `stale_days`.                                 |
 
 ### Classes
 
@@ -130,10 +130,12 @@ A first guess from the words alone. An agent’s reading replaces it (`proposer=
 
 ### openloops.pile.is_own_private(repo, , owner, run_gh=None)
 
-True only for a `PRIVATE` repo of `owner`: anything else is treated as public.
+True only for a `PRIVATE` repo of `owner` with no outside collaborators:
+anything else is treated as public.
 
 Fails closed: an internal repo, another owner’s private repo (a client’s, shared with
-other people), or a visibility that cannot be read all get the public treatment.
+other people), a private repo of the owner that has outside collaborators, or a
+visibility or collaborator list that cannot be read all get the public treatment.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

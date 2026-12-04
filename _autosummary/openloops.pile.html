@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=18b80ae6"></script>
+    <script src="../_static/documentation_options.js?v=bcc08eff"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.78" />
+  <meta name="docsearch:version" content="0.1.79" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -507,7 +507,7 @@ write is <a class="reference internal" href="#openloops.pile.nudge" title="openl
 <td><p>The steps that carry out one decision the owner said yes to, as data.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.is_own_private" title="openloops.pile.is_own_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_private</span></code></a>(repo, *, owner[, run_gh])</p></td>
-<td><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code>: anything else is treated as public.</p></td>
+<td><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code> with no outside collaborators: anything else is treated as public.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nudge</span></code></a>(*[, stale_days, at, repo, run_gh, ...])</p></td>
 <td><p>Keep one reminder coming while any pile item waits longer than <code class="docutils literal notranslate"><span class="pre">stale_days</span></code>.</p></td>
@@ -611,9 +611,11 @@ started from one, passes it rather than borrow the session it inherited).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.pile.is_own_private">
 <span class="sig-prename descclassname"><span class="pre">openloops.pile.</span></span><span class="sig-name descname"><span class="pre">is_own_private</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile.html#is_own_private"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile.is_own_private" title="Link to this definition">#</a></dt>
-<dd><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code>: anything else is treated as public.</p>
+<dd><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code> with no outside collaborators:
+anything else is treated as public.</p>
 <p>Fails closed: an internal repo, another owner’s private repo (a client’s, shared with
-other people), or a visibility that cannot be read all get the public treatment.</p>
+other people), a private repo of the owner that has outside collaborators, or a
+visibility or collaborator list that cannot be read all get the public treatment.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>

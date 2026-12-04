@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=18b80ae6"></script>
+    <script src="../../_static/documentation_options.js?v=bcc08eff"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.78" />
+  <meta name="docsearch:version" content="0.1.79" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1077,18 +1077,56 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_own_private</span><span class="p">(</span>
     <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""True only for a ``PRIVATE`` repo of ``owner``: anything else is treated as public.</span>
+<span class="w">    </span><span class="sd">"""True only for a ``PRIVATE`` repo of ``owner`` with no outside collaborators:</span>
+<span class="sd">    anything else is treated as public.</span>
 
 <span class="sd">    Fails closed: an internal repo, another owner's private repo (a client's, shared with</span>
-<span class="sd">    other people), or a visibility that cannot be read all get the public treatment.</span>
+<span class="sd">    other people), a private repo of the owner that has outside collaborators, or a</span>
+<span class="sd">    visibility or collaborator list that cannot be read all get the public treatment.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">owner</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_visibility</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"PRIVATE"</span>
+        <span class="k">if</span> <span class="n">_visibility</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"PRIVATE"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+            <span class="n">run_gh</span><span class="p">,</span>
+            <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/collaborators?affiliation=outside"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">]</span>
+            <span class="o">+</span> <span class="p">[</span><span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">"length"</span><span class="p">],</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">False</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - unreadable means not provably private</span>
         <span class="k">return</span> <span class="kc">False</span></div>
 
+
+
+<span class="c1">#: How many words in a row a public issue may share with the dictation it came from.</span>
+<span class="n">DICTATION_RUN</span> <span class="o">=</span> <span class="mi">8</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shared_run</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">words</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DICTATION_RUN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The first run of ``words`` words ``text`` repeats from ``source``, or ``""``.</span>
+
+<span class="sd">    A public issue made from a capture gets new technical text, never the owner's words:</span>
+<span class="sd">    case and punctuation are ignored, so a light edit of the dictation is still caught.</span>
+
+<span class="sd">    &gt;&gt;&gt; said = "the voice tool refused to close issue 207 for the travel client today"</span>
+<span class="sd">    &gt;&gt;&gt; shared_run("Bosun: the voice tool refused to close issue 207 for a user", said)</span>
+<span class="sd">    'the voice tool refused to close issue 207'</span>
+<span class="sd">    &gt;&gt;&gt; shared_run("close_issue: refuse a URL positional", said)</span>
+<span class="sd">    ''</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">norm</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\w\s]"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+
+    <span class="n">src</span> <span class="o">=</span> <span class="n">norm</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+    <span class="n">grams</span> <span class="o">=</span> <span class="p">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">src</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">words</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">src</span><span class="p">)</span> <span class="o">-</span> <span class="n">words</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)}</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">norm</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">-</span> <span class="n">words</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">words</span><span class="p">])</span> <span class="ow">in</span> <span class="n">grams</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">words</span><span class="p">])</span>
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_private_pile</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1239,6 +1277,24 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">target_repo</span> <span class="ow">and</span> <span class="n">title</span> <span class="ow">and</span> <span class="n">issue_body</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"kind=issue needs target_repo, title and issue_body"</span><span class="p">)</span>
         <span class="n">public</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">is_own_private</span><span class="p">(</span><span class="n">target_repo</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">public</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span><span class="p">,</span> <span class="n">scrub</span>
+
+            <span class="n">said</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">said</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">repeated</span> <span class="o">=</span> <span class="n">shared_run</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">issue_body</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">said</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">repeated</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target_repo</span><span class="si">}</span><span class="s2"> is public (or shared): its issue gets new technical "</span>
+                    <span class="sa">f</span><span class="s2">"text, never the dictation; this repeats </span><span class="si">{</span><span class="n">repeated</span><span class="si">!r}</span><span class="s2">. Put the "</span>
+                    <span class="s2">"owner's context in a private tracker and link it from the pile"</span>
+                <span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">title</span><span class="p">,</span> <span class="n">issue_body</span> <span class="o">=</span> <span class="n">scrub</span><span class="p">(</span><span class="n">title</span><span class="p">),</span> <span class="n">scrub</span><span class="p">(</span><span class="n">issue_body</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">CredentialFound</span><span class="p">,</span> <span class="ne">AssertionError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target_repo</span><span class="si">}</span><span class="s2"> is public: the issue text held a credential or a "</span>
+                    <span class="s2">"home path that could not be rewritten"</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="n">body</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">issue_body</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span>
             <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
