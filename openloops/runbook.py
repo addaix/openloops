@@ -299,7 +299,7 @@ def placeholders(plan: Plan) -> list[str]:
     ...     note='Callback <public-url>/auth/callback.')])
     >>> placeholders(p)
     ['t1: the note has <public-url>: give the real value, or hold the step until it exists']
-    >>> p.steps[0].note = ''; p.steps[0].command = "cat <<EOF\nx\nEOF\necho '<b>'"
+    >>> p.steps[0].note = ''; p.steps[0].command = "cat <<EOF > f; echo '<b>'"
     >>> placeholders(p)
     []
     """
