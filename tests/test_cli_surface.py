@@ -176,3 +176,21 @@ def test_the_package_declares_the_cli_library_it_imports():
     pyproject = (_ROOT / "pyproject.toml").read_text()
     assert '"cw>=' in pyproject
     assert "argh" not in pyproject
+
+
+def test_a_hinted_parameter_without_a_typed_default_gets_its_type(monkeypatch):
+    """`from __future__ import annotations` made every hint a string, and with a default of
+    None the value reached the function as text: `ol pile-nudge --stale-days 3` failed every
+    six hours comparing a float with "3"."""
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    seen = {}
+
+    def fake(**kwargs):
+        seen.update(kwargs)
+        return {"count": 0, "stale": 0}
+
+    monkeypatch.setattr(tools, "pile_nudge", fake)
+    cli.main(["pile-nudge", "--stale-days", "3"])
+    assert seen["stale_days"] == 3.0 and isinstance(seen["stale_days"], float)

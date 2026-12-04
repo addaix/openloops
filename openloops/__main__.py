@@ -1652,7 +1652,19 @@ def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = [DEFAULT_COMMAND]
-    parser = cw.mk_parser(_commands, prog="ol", description=__doc__.splitlines()[0])
+    # This module has `from __future__ import annotations`, so every hint is a string, and
+    # cw's argh convention reads hints raw: a parameter whose default is None (`--stale-days`,
+    # `--minutes`, a positional `number`) reached its function as text. Resolving the hints
+    # gives each its annotated type.
+    import dataclasses
+
+    convention = dataclasses.replace(cw.ARGH, resolve_hints=True)
+    parser = cw.mk_parser(
+        _commands,
+        prog="ol",
+        description=__doc__.splitlines()[0],
+        convention=convention,
+    )
     try:
         # cw resolves `sys.stdout` at call time rather than at import time, so a result
         # lands on the live stream under any harness that replaces it. `cw.run` also
