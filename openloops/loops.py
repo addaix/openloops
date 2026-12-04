@@ -58,6 +58,7 @@ __all__ = [
     "mark",
     "to_utc",
     "iso",
+    "repeat_gap_days",
 ]
 
 #: The lifecycle, in A2A's names (the same as equerry's desk Item).
@@ -116,6 +117,11 @@ class Loop:
     may carry the title (pushes cross a public relay by default). ``armed`` records the
     delivery the channel holds (``{sequence_id, at}``), so it can be replaced or
     cancelled. ``log`` is append-only.
+
+    ``repeat`` makes a reminder come back until it is closed ("remind me until I do it
+    or say drop"): ``{at, every_days, after_days, then_every_days, started, asked}``,
+    each push counted in ``asked`` (see :func:`repeat_gap_days`). ``done_when`` closes it
+    on a fact: ``{issue: "owner/repo#N"}`` is done when that issue is closed.
     """
 
     id: str
@@ -139,6 +145,7 @@ class Loop:
     snoozes: int = 0
     carried: int = 0
     armed: Mapping[str, Any] | None = None
+    repeat: Mapping[str, Any] | None = None
     log: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
     #: Keys a newer writer added that this version does not know: kept and written back.
     extra: Mapping[str, Any] = field(default_factory=dict)
@@ -294,6 +301,22 @@ def snooze(
         snoozes=loop.snoozes + 1,
         note=f"until {iso(until_utc)}",
     )
+
+
+def repeat_gap_days(repeat: Mapping[str, Any], *, since_start: timedelta) -> int:
+    """Days until a repeating reminder comes back: ``every_days`` for its first
+    ``after_days``, then ``then_every_days`` (it keeps asking, less often).
+
+    >>> r = {"every_days": 1, "after_days": 7, "then_every_days": 3}
+    >>> repeat_gap_days(r, since_start=timedelta(days=2)), repeat_gap_days(r, since_start=timedelta(days=8))
+    (1, 3)
+    """
+    every = int(repeat.get("every_days") or 1)
+    after = repeat.get("after_days")
+    later = repeat.get("then_every_days")
+    if after is not None and later and since_start >= timedelta(days=float(after)):
+        return max(int(later), 1)
+    return max(every, 1)
 
 
 def evaluate(

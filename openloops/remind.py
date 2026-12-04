@@ -58,6 +58,9 @@ __all__ = [
     "list_loops",
     "done",
     "snooze",
+    "until_done",
+    "issue_closed",
+    "DFLT_REPEAT",
     "tick",
     "find",
     "organise",
@@ -86,6 +89,8 @@ class RemindSettings:
     generic_title: str = "Reminder"
     generic_text: str = "A reminder you set is due."
     tz: str | None = None
+    #: When a reminder that repeats until done comes back, local time (``OPENLOOPS_REMIND_MORNING``).
+    morning: str = "09:00"
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RemindSettings:
@@ -97,6 +102,8 @@ class RemindSettings:
             kwargs["horizon_hours"] = float(env["OPENLOOPS_REMIND_HORIZON_HOURS"])
         if env.get("OPENLOOPS_TZ"):
             kwargs["tz"] = env["OPENLOOPS_TZ"]
+        if env.get("OPENLOOPS_REMIND_MORNING"):
+            kwargs["morning"] = env["OPENLOOPS_REMIND_MORNING"]
         return cls(**kwargs)
 
     @property
@@ -357,7 +364,100 @@ def _push_text(loop: Loop, settings: RemindSettings, *, late_minutes: int = 0):
     text = loop.title if loop.reveal else settings.generic_text
     if late_minutes > 1:
         text += f" (late by {late_minutes} min)"
+    if loop.repeat is not None:
+        n = int(loop.repeat.get("asked") or 0) + 1
+        times = "the first time" if n == 1 else f"{_ordinal(n)} time"
+        text += (
+            f" Asking {times}: it comes back until "
+            + (
+                f"{loop.done_when['issue']} is closed"
+                if _issue_of(loop)
+                else "it is done"
+            )
+            + f" or you drop it (ol done {loop.id})."
+        )
     return title[:120], text
+
+
+def _ordinal(n: int) -> str:
+    """>>> [_ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)]
+    ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']
+    """
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }"
+
+
+def _issue_of(loop: Loop) -> str | None:
+    return (loop.done_when or {}).get("issue") or None
+
+
+#: How a reminder that repeats until done comes back: daily for a week, then every 3 days.
+DFLT_REPEAT = {"every_days": 1, "after_days": 7, "then_every_days": 3}
+#: How often the tick asks GitHub whether a reminder's issue is closed (it runs each minute).
+DFLT_ISSUE_CHECK = timedelta(hours=1)
+
+
+def _next_repeat(loop: Loop, now: datetime, settings: RemindSettings) -> datetime:
+    """The next time a repeating reminder comes back, after it fired at about ``now``."""
+    repeat = loop.repeat or {}
+    started = _loops.to_utc(repeat.get("started") or loop.created)
+    gap = _loops.repeat_gap_days(repeat, since_start=now - started)
+    hour, minute = (
+        int(x) for x in str(repeat.get("at") or settings.morning).split(":")
+    )
+    day = local(now, settings.zone).date() + timedelta(days=gap)
+    return _loops.to_utc(
+        attach(datetime(day.year, day.month, day.day, hour, minute), settings.zone)
+    )
+
+
+def _rearm(loop: Loop, now: datetime, settings: RemindSettings) -> Loop:
+    """A repeating reminder that just fired goes back on the clock, its count one higher."""
+    asked = int((loop.repeat or {}).get("asked") or 0) + 1
+    nxt = _next_repeat(loop, now, settings)
+    shown = local(nxt, settings.zone)
+    return _loops.mark(
+        loop,
+        now,
+        "repeated",
+        state="submitted",
+        remind_at=_loops.iso(nxt),
+        armed=None,
+        repeat={**(loop.repeat or {}), "asked": asked},
+        note=f"asked {asked} time(s); back {shown:%a %d %b %H:%M}",
+    )
+
+
+def issue_closed(ref: str) -> bool | None:
+    """Whether a GitHub issue is closed (``gh``); ``None`` when that cannot be told."""
+    import subprocess
+
+    from openloops.runbook import parse_ref
+
+    owner, repo, number = parse_ref(ref)
+    try:
+        done = subprocess.run(
+            [
+                "gh",
+                "issue",
+                "view",
+                str(number),
+                "-R",
+                f"{owner}/{repo}",
+                "--json",
+                "state",
+                "-q",
+                ".state",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    state = done.stdout.strip().upper() if done.returncode == 0 else ""
+    return {"CLOSED": True, "OPEN": False}.get(state)
 
 
 def _apply(
@@ -371,9 +471,10 @@ def _apply(
             title, text = _push_text(loop, settings)
             if at - now < _loops.MIN_SCHEDULE_LEAD:
                 deliver.now(loop, title=title, text=text)
-                return _loops.mark(
+                woke = _loops.mark(
                     loop, now, "woke", state="input-required", armed=None
                 )
+                return _rearm(woke, now, settings) if loop.repeat is not None else woke
             deliver.schedule(loop, at=at, title=title, text=text)
             return _loops.mark(
                 loop,
@@ -387,7 +488,7 @@ def _apply(
                 loop, settings, late_minutes=action["late_minutes"]
             )
             deliver.now(loop, title=title, text=text)
-            return _loops.mark(
+            woke = _loops.mark(
                 loop,
                 now,
                 "woke",
@@ -397,8 +498,10 @@ def _apply(
                 if action["late_minutes"] > 1
                 else None,
             )
+            return _rearm(woke, now, settings) if loop.repeat is not None else woke
         if kind == "woke":
-            return _loops.mark(loop, now, "woke", state="input-required")
+            woke = _loops.mark(loop, now, "woke", state="input-required")
+            return _rearm(woke, now, settings) if loop.repeat is not None else woke
         if kind == "disarm":
             deliver.cancel(loop)
             return _loops.mark(loop, now, "disarmed", armed=None)
@@ -489,6 +592,8 @@ def _summary(loop: Loop) -> dict[str, Any]:
         "armed": bool(loop.armed),
         "reveal": loop.reveal,
         "snoozes": loop.snoozes,
+        "repeat": dict(loop.repeat) if loop.repeat is not None else None,
+        "done_when": dict(loop.done_when) if loop.done_when else None,
         "last_event": last.get("event"),
         "last_note": last.get("note"),
         "source": dict(loop.source) if loop.source else None,
@@ -509,12 +614,20 @@ def remind(
     place: str | None = None,
     waiting: Mapping[str, Any] | None = None,
     method: Any = None,
+    until_done: bool = False,
+    issue: str | None = None,
+    is_closed: Any = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
     settings: RemindSettings | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``at`` (or after ``in_``), arm it, and say when.
+
+    ``until_done`` makes it come back after each push (:data:`DFLT_REPEAT`: daily at the
+    first push's time of day, every 3 days after a week) until it is closed: ``ol done``,
+    a cancel, or, with ``issue`` (``owner/repo#N``), that issue closing. With neither
+    ``at`` nor ``in_`` it first comes back at the next ``settings.morning``.
 
     ``place`` is where the organising ``method`` (default GTD) files it; by default,
     where it sends an actionable item (GTD: ``next``). A loop on ``someday`` with a time
@@ -555,6 +668,18 @@ def remind(
         raise ValueError(f"{shown:%a %d %b %H:%M} is not in the future")
     if due is not None:
         due = _as_time(due, now=now, zone=settings.zone)
+    repeat = done_when = None
+    if until_done or issue:
+        if issue:
+            from openloops.runbook import normal_ref
+
+            issue = normal_ref(issue)
+            if (is_closed or issue_closed)(issue):
+                raise ValueError(f"{issue} is already closed: nothing to remind of")
+            done_when = {"issue": issue}
+        if when is None:
+            when = _next_morning(now, settings)
+        repeat = _repeat_record(when, now, settings)
     method = _method(method)
     elsewhere = (place is not None and place != method.default_place) or bool(waiting)
     loop = _loops.new_loop(
@@ -582,6 +707,84 @@ def remind(
             remind_at=when,
             waiting=waiting,
         )
+    if repeat is not None:
+        loop = replace(loop, repeat=repeat, done_when=done_when)
+    loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
+    return {**_summary(loop), "echo": _echo(loop, settings, now)}
+
+
+def _next_morning(now: datetime, settings: RemindSettings) -> datetime:
+    hour, minute = (int(x) for x in settings.morning.split(":"))
+    today = local(now, settings.zone)
+    at = attach(
+        datetime(today.year, today.month, today.day, hour, minute), settings.zone
+    )
+    return _loops.to_utc(at if _loops.to_utc(at) > now else at + timedelta(days=1))
+
+
+def _repeat_record(when: datetime, now: datetime, settings: RemindSettings) -> dict:
+    """The ``repeat`` record: it keeps the time of day of its first push."""
+    first = local(_loops.to_utc(when), settings.zone)
+    return {
+        **DFLT_REPEAT,
+        "at": f"{first:%H:%M}",
+        "started": _loops.iso(now),
+        "asked": 0,
+    }
+
+
+def until_done(
+    ref: str,
+    *,
+    issue: str | None = None,
+    by: str = "owner",
+    only_source: str | None = None,
+    is_closed: Any = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Make an open loop come back until it is done (or ``issue`` closes), keeping its time.
+
+    Its next push stays where it is; each push re-arms it on :data:`DFLT_REPEAT` at the
+    same time of day. ``ol done`` (or a cancel) drops it.
+    """
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    before = find(store, ref, only_source=only_source)
+    if not before.open:
+        raise ValueError(f"{before.id} is already {before.state}")
+    done_when = dict(before.done_when or {})
+    if issue:
+        from openloops.runbook import normal_ref
+
+        issue = normal_ref(issue)
+        if (is_closed or issue_closed)(issue):
+            raise ValueError(f"{issue} is already closed: close the loop instead")
+        done_when["issue"] = issue
+    when = (
+        _loops.to_utc(before.remind_at)
+        if before.remind_at and _loops.to_utc(before.remind_at) > now
+        else _next_morning(now, settings)
+    )
+    changes: dict[str, Any] = {
+        "repeat": {**_repeat_record(when, now, settings), **(before.repeat or {})}
+        if before.repeat
+        else _repeat_record(when, now, settings),
+        "done_when": done_when or None,
+        "remind_at": _loops.iso(when),
+    }
+    if before.state != "submitted":
+        changes["state"] = "submitted"
+    loop = _loops.mark(
+        before,
+        now,
+        "until-done",
+        by=by,
+        note=f"comes back until {issue or 'done'} or dropped",
+        **changes,
+    )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}
 
@@ -664,8 +867,37 @@ def snooze(
     }
 
 
+def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
+    """Close each open loop whose ``done_when`` issue is closed. GitHub is asked at most
+    every :data:`DFLT_ISSUE_CHECK` per loop, and always just before a push is due."""
+    due = {a["id"] for a in _loops.evaluate(loops, now, horizon=settings.horizon)}
+    kept = []
+    for loop in loops:
+        issue = _issue_of(loop) if loop.open else None
+        checked = (loop.done_when or {}).get("checked")
+        stale = not checked or now - _loops.to_utc(checked) >= DFLT_ISSUE_CHECK
+        if not issue or not (stale or loop.id in due):
+            kept.append(loop)
+            continue
+        closed = is_closed(issue)
+        if closed:
+            loop = _loops.complete(loop, now, by="tick", note=f"{issue} is closed")
+            loop = _settle(
+                loop, store=store, deliver=deliver, settings=settings, now=now
+            )
+            counts["closed"] = counts.get("closed", 0) + 1
+        elif closed is False:
+            loop = replace(
+                loop, done_when={**loop.done_when, "checked": _loops.iso(now)}
+            )
+            store[loop.id] = loop
+        kept.append(loop)
+    return kept
+
+
 def tick(
     *,
+    is_closed: Any = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
     settings: RemindSettings | None = None,
@@ -681,6 +913,15 @@ def tick(
     loops, skipped = _load(store)
     counts: dict[str, int] = {}
     failed: list[str] = []
+    loops = _close_finished(
+        loops,
+        store=store,
+        deliver=deliver,
+        settings=settings,
+        now=now,
+        is_closed=is_closed or issue_closed,
+        counts=counts,
+    )
     by_id = {loop.id: loop for loop in loops}
     for action in _loops.evaluate(loops, now, horizon=settings.horizon):
         seen = by_id[action["id"]]
