@@ -53,6 +53,7 @@ __all__ = [
     "REASONS",
     "WORD_LABEL",
     "close_on_word",
+    "split_ref",
     "default_ledger",
     "title_matches",
     "word_closes",
@@ -66,6 +67,26 @@ MIN_EXPECT_CHARS = 4
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 
 Gh = Callable[..., tuple[int, str]]
+_REF = re.compile(
+    r"(?P<repo>[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100})#(?P<n>[0-9]{1,7})"
+)
+
+
+def split_ref(ref: str) -> tuple[str, int]:
+    """``(repo, number)`` from ``OWNER/REPO#NUMBER`` only: a URL is refused, since
+    ``gh issue close <url>`` would ignore the repository it was checked against.
+
+    >>> split_ref('me/_private#207')
+    ('me/_private', 207)
+    >>> split_ref('https://github.com/me/x/issues/1')
+    Traceback (most recent call last):
+    ...
+    ValueError: not OWNER/REPO#NUMBER: 'https://github.com/me/x/issues/1'
+    """
+    found = _REF.fullmatch((ref or "").strip())
+    if not found:
+        raise ValueError(f"not OWNER/REPO#NUMBER: {ref!r}")
+    return found["repo"], int(found["n"])
 
 
 def default_ledger() -> Path:

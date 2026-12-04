@@ -224,3 +224,24 @@ def test_word_closes_lists_recent_ones_from_github():
     got = word_closes(owners=("me",), days=1, gh=gh, now=NOW)
     assert [r["ref"] for r in got] == ["me/a#3"]
     assert "--label" in seen[0] and WORD_LABEL in seen[0] and "me" in seen[0]
+
+
+def test_the_cli_takes_one_ref_and_refuses_a_url(capsys):
+    from openloops.__main__ import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(
+            [
+                "close-issue",
+                "https://github.com/me/x/issues/1",
+                "--reason",
+                "completed",
+                "--comment",
+                "x",
+                "--expect-title",
+                "abcd",
+                "--dry-run",
+            ]
+        )
+    assert exc.value.code == 2
+    assert "not OWNER/REPO#NUMBER" in capsys.readouterr().err

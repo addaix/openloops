@@ -1604,8 +1604,7 @@ def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
 
 
 def close_issue(
-    repo: str,
-    number: int,
+    ref: str,
     *,
     reason: str = "",
     comment: str = "",
@@ -1614,16 +1613,18 @@ def close_issue(
     dry_run: bool = False,
     json_out: bool = False,
 ):
-    """Close issue NUMBER of REPO on the owner's spoken word, relayed by an assistant.
+    """Close issue REF (OWNER/REPO#NUMBER, never a URL) on the owner's spoken word,
+    relayed by an assistant.
 
-    Refused unless REPO is private, unshared and the owner's; the issue is open, not a pull
+    Refused unless the repository is private, unshared and the owner's; the issue is open, not a pull
     request, and his own; `--expect-title` (words of the title read back to him) is in its
     title; fewer than 5 were closed this way today; and a manual-task closed as completed
     passes its Verify check. --reason: completed or "not planned". --comment is required.
     The close is labelled `closed-by-voice` (`ol voice-log` lists them). Exit 1 if refused.
     """
-    from openloops.word_close import close_on_word
+    from openloops.word_close import close_on_word, split_ref
 
+    repo, number = split_ref(ref)
     row = close_on_word(
         repo,
         number,
