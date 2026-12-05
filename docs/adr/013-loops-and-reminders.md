@@ -56,3 +56,15 @@ The owner asked for reminders that "remind me until I actually get it done or sa
 
 Confirmation: `tests/test_remind_until_done.py`.
 
+
+## Amendment (2026-12-05): another channel, and replies from the push
+
+A delivery facade outside openloops can now carry reminders to several channels (a phone push, a to-do app, a calendar, a chat DM), each with its own exposure, and bring back what the person tapped. openloops stays the record of every loop; the channel only carries copies. Three additions, all at the `deliver` seam, none importing the facade:
+
+1. **A channel named without code.** `OPENLOOPS_REMIND_DELIVER=module:factory`, or `{"remind": {"deliver": "module:factory"}}` in the openloops settings file (`~/.config/openloops/config.json`, the file the closer already reads). `remind.load_deliver` imports the module and calls the factory with no arguments. Nothing set means correspond's ntfy, as before. An unreadable settings file or an unloadable reference is an error, not a quiet fall-back to ntfy.
+2. **Privacy per channel.** A deliverer with `redacts = True` decides per channel what a push may show. It is handed the real title and `loop.reveal`, and withholds the title on public relays itself. The default ntfy deliverer keeps the rule above: generic text unless `reveal`.
+3. **Replies.** A deliverer with `replies()` and `ack(keys)` reports each tap as `{key, type, loop, value}`: `done`, `snooze` (`1h`, `tomorrow`: the next morning), `cancel` (Drop) or `dismissed` (logged only). `remind.apply_replies` runs first in every tick, so a loop marked Done on the phone is not pushed again in that tick. Each applied reply's key is written into the loop's log entry, so a reply read twice acts once. A reply that fails is not acknowledged and comes back next tick. A reply for a missing loop, an already-closed loop or an unknown type is acknowledged and counted. A reply inbox that is down never stops the tick.
+
+The adapter for a given facade lives with that facade, so this public package depends on none of them.
+
+Confirmation: `tests/test_remind_replies.py`.

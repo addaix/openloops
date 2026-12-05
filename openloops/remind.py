@@ -19,7 +19,12 @@ Three seams, each one keyword argument with a default that works:
   ``~/.local/share/openloops/loops/`` (:func:`loops_store`).
 - ``deliver``: an object with ``schedule``, ``now`` and ``cancel``; default
   :class:`NtfyDelivery`, through correspond's ntfy channel (``pip install
-  openloops[remind]``).
+  openloops[remind]``). Another one is named without code: ``module:factory`` in
+  ``OPENLOOPS_REMIND_DELIVER`` or in the ``remind.deliver`` key of the openloops settings
+  file (:func:`load_deliver`). Two optional parts of that protocol: ``redacts = True``
+  (it decides per channel what a push may show, so it is handed the real title and
+  ``loop.reveal``), and ``replies()`` / ``ack(keys)`` (what the person tapped on a push:
+  Done, Snooze, Drop), which :func:`tick` applies to the loops (:func:`apply_replies`).
 - ``settings``: :class:`RemindSettings`; default from the environment.
 
 **Privacy.** ntfy.sh is a public relay: anyone holding the topic reads the push. A
@@ -67,6 +72,10 @@ __all__ = [
     "review",
     "engage",
     "UNCANCELLABLE_NOTE",
+    "load_deliver",
+    "configured_deliver",
+    "apply_replies",
+    "REPLY_TYPES",
 ]
 
 
@@ -91,6 +100,8 @@ class RemindSettings:
     tz: str | None = None
     #: When a reminder that repeats until done comes back, local time (``OPENLOOPS_REMIND_MORNING``).
     morning: str = "09:00"
+    #: Another ``deliver``, as ``module:factory`` (``OPENLOOPS_REMIND_DELIVER``; see :func:`load_deliver`).
+    deliver: str | None = None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RemindSettings:
@@ -104,6 +115,8 @@ class RemindSettings:
             kwargs["tz"] = env["OPENLOOPS_TZ"]
         if env.get("OPENLOOPS_REMIND_MORNING"):
             kwargs["morning"] = env["OPENLOOPS_REMIND_MORNING"]
+        if env.get("OPENLOOPS_REMIND_DELIVER"):
+            kwargs["deliver"] = env["OPENLOOPS_REMIND_DELIVER"]
         return cls(**kwargs)
 
     @property
@@ -317,10 +330,56 @@ def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     return loops, skipped
 
 
+def configured_deliver(*, path: Path | None = None) -> str | None:
+    """The ``remind.deliver`` reference in the openloops settings file, if any.
+
+    A missing file or key means none; an unreadable file is an error, never a silent
+    default (a reminder sent the wrong way is worse than one refused).
+    """
+    from openloops.store import config_path
+
+    path = path or config_path()
+    if not path.exists():
+        return None
+    try:
+        section = json.loads(path.read_text(encoding="utf-8")).get("remind") or {}
+        return section.get("deliver") or None
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValueError(f"{path}: cannot read the remind settings ({exc})") from exc
+
+
+def load_deliver(ref: str) -> Any:
+    """The ``deliver`` a ``module:factory`` reference names: the factory, called with no
+    arguments. The module is imported only here, so openloops depends on none of them.
+
+    >>> load_deliver("collections:OrderedDict")
+    OrderedDict()
+    >>> load_deliver("no-colon")
+    Traceback (most recent call last):
+      ...
+    ValueError: a deliver reference is module:factory, not 'no-colon'
+    """
+    import importlib
+
+    module, sep, name = ref.partition(":")
+    if not (sep and module and name):
+        raise ValueError(f"a deliver reference is module:factory, not {ref!r}")
+    try:
+        factory = getattr(importlib.import_module(module), name)
+    except (ImportError, AttributeError) as exc:
+        raise ValueError(
+            f"cannot load the reminder channel {ref!r} ({exc}); fix or remove "
+            "OPENLOOPS_REMIND_DELIVER / remind.deliver in the openloops settings"
+        ) from exc
+    return factory()
+
+
 def _resolve(store, deliver, settings):
     settings = settings or RemindSettings.from_env()
     store = loops_store() if store is None else store
-    deliver = NtfyDelivery(settings.channel) if deliver is None else deliver
+    if deliver is None:
+        ref = settings.deliver or configured_deliver()
+        deliver = load_deliver(ref) if ref else NtfyDelivery(settings.channel)
     return store, deliver, settings
 
 
@@ -359,9 +418,14 @@ def find(
     )
 
 
-def _push_text(loop: Loop, settings: RemindSettings, *, late_minutes: int = 0):
-    title = loop.title if loop.reveal else settings.generic_title
-    text = loop.title if loop.reveal else settings.generic_text
+def _push_text(
+    loop: Loop, settings: RemindSettings, *, late_minutes: int = 0, deliver: Any = None
+):
+    """The title and text of a push: generic unless the loop reveals itself or the
+    channel ``redacts`` per channel on its own (it gets the real title and ``loop.reveal``)."""
+    shown = loop.reveal or getattr(deliver, "redacts", False) is True
+    title = loop.title if shown else settings.generic_title
+    text = loop.title if shown else settings.generic_text
     if late_minutes > 1:
         text += f" (late by {late_minutes} min)"
     if loop.repeat is not None:
@@ -468,7 +532,7 @@ def _apply(
     try:
         if kind == "arm":
             at = _loops.to_utc(action["at"])
-            title, text = _push_text(loop, settings)
+            title, text = _push_text(loop, settings, deliver=deliver)
             if at - now < _loops.MIN_SCHEDULE_LEAD:
                 deliver.now(loop, title=title, text=text)
                 woke = _loops.mark(
@@ -485,7 +549,7 @@ def _apply(
             )
         if kind == "deliver":
             title, text = _push_text(
-                loop, settings, late_minutes=action["late_minutes"]
+                loop, settings, late_minutes=action["late_minutes"], deliver=deliver
             )
             deliver.now(loop, title=title, text=text)
             woke = _loops.mark(
@@ -895,6 +959,97 @@ def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
     return kept
 
 
+#: What a reply may ask, and the loop operation that carries it out.
+REPLY_TYPES = ("done", "snooze", "cancel", "dismissed")
+
+
+def _replied(loop: Loop, key: str) -> bool:
+    return any(entry.get("reply") == key for entry in loop.log)
+
+
+def _snooze_until(
+    value: str | None, now: datetime, settings: RemindSettings
+) -> datetime:
+    """A reply's snooze: ``tomorrow`` is the next morning, a duration is from now; else 1h."""
+    if value == "tomorrow":
+        return _next_morning(now, settings)
+    try:
+        return now + parse_in(value or "1h")
+    except ValueError:
+        return now + timedelta(hours=1)
+
+
+def _answer(loop: Loop, reply: Mapping[str, Any], now: datetime, settings) -> Loop:
+    """The loop after one reply, its log entry carrying the reply's key."""
+    kind, by = reply.get("type"), "reply"
+    if kind == "done":
+        loop = _loops.complete(loop, now, by=by, note="Done on a push")
+    elif kind == "cancel":
+        loop = _loops.cancel(loop, now, by=by, note="Dropped on a push")
+    elif kind == "snooze":
+        loop = _loops.snooze(
+            loop, _snooze_until(reply.get("value"), now, settings), now, by=by
+        )
+    else:  # dismissed: the copy went away without a verdict; the loop stays as it is
+        loop = _loops.mark(loop, now, "dismissed", by=by)
+    return replace(loop, log=(*loop.log[:-1], {**loop.log[-1], "reply": reply["key"]}))
+
+
+def apply_replies(
+    deliver: Any,
+    *,
+    store: MutableMapping[str, Loop],
+    settings: RemindSettings,
+    now: datetime,
+) -> dict[str, Any]:
+    """Apply what the person tapped on a push (``deliver.replies()``), then ``ack`` it.
+
+    Each reply is a mapping ``{key, type, loop, value}``: ``type`` one of
+    :data:`REPLY_TYPES`, ``loop`` the loop id, ``value`` a snooze length (``1h``,
+    ``tomorrow``). A reply whose key a loop's log already holds is acknowledged without
+    acting again, so a crash between applying and acknowledging repeats nothing. A reply
+    that cannot be applied is not acknowledged and comes back next time; one for a loop
+    that is gone, already closed or of an unknown type is acknowledged and counted.
+    """
+    counts: dict[str, int] = {}
+    errors: list[str] = []
+    try:
+        replies = list(deliver.replies())
+    except Exception as exc:  # one channel down must not stop the tick
+        return {"counts": counts, "errors": [f"replies: {type(exc).__name__}: {exc}"]}
+    handled: list[str] = []
+    for reply in replies:
+        key, kind = reply.get("key"), reply.get("type")
+        if not key:
+            continue
+        try:
+            loop = store[str(reply.get("loop"))]
+        except (KeyError, ValueError, TypeError):
+            loop = None
+        if loop is None or kind not in REPLY_TYPES:
+            outcome = "unknown"
+        elif _replied(loop, key):
+            outcome = "repeated"
+        elif not loop.open and kind != "dismissed":
+            outcome = "already-closed"
+        else:
+            try:
+                loop = _answer(loop, reply, now, settings)
+                _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
+                outcome = kind
+            except Exception as exc:
+                errors.append(f"{loop.id}: {kind}: {type(exc).__name__}: {exc}")
+                continue
+        counts[outcome] = counts.get(outcome, 0) + 1
+        handled.append(key)
+    if handled:
+        try:
+            deliver.ack(handled)
+        except Exception as exc:
+            errors.append(f"ack: {type(exc).__name__}: {exc}")
+    return {"counts": counts, "errors": errors}
+
+
 def tick(
     *,
     is_closed: Any = None,
@@ -903,13 +1058,20 @@ def tick(
     settings: RemindSettings | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Arm what came within the horizon, record what fired, deliver late what was missed.
+    """Apply replies, arm what came within the horizon, record what fired, deliver late
+    what was missed.
 
-    Model-free and idempotent: run it as often as you like (the launchd job runs it
+    Replies first (:func:`apply_replies`, when ``deliver`` has ``replies``), so a loop
+    marked Done on the phone is not pushed again this tick. Model-free and idempotent: run it as often as you like (the launchd job runs it
     hourly). Returns counts per action and the loops whose channel call failed.
     """
     store, deliver, settings = _resolve(store, deliver, settings)
     now = _loops.to_utc(now or datetime.now(timezone.utc))
+    replies = (
+        apply_replies(deliver, store=store, settings=settings, now=now)
+        if callable(getattr(deliver, "replies", None))
+        else None
+    )
     loops, skipped = _load(store)
     counts: dict[str, int] = {}
     failed: list[str] = []
@@ -948,6 +1110,7 @@ def tick(
         "actions": counts,
         "failed": failed,
         "skipped": skipped,
+        **({"replies": replies} if replies is not None else {}),
     }
 
 

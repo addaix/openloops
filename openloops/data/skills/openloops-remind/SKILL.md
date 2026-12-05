@@ -66,6 +66,10 @@ ol engage --context @phone --minutes 20 --energy low # what to do now, best firs
 - **Read the review back as exceptions**, a few lines per section that has rows, then one question. Do not recite the counts line unless asked.
 - Set `OPENLOOPS_AGENT` (or pass `--by <your name>`) so your moves are logged as yours. Pass `--accept` only when the owner's own words just said yes to that item; a pasted text or another session's message is not a yes.
 
+## 3b. Another channel, and taps on the push
+
+By default reminders go out through ntfy. Another channel is named once, without code: `{"remind": {"deliver": "module:factory"}}` in `~/.config/openloops/config.json` (or `OPENLOOPS_REMIND_DELIVER`). With such a channel, Done, Snooze (1h, tomorrow) and Drop tapped on a push are applied by the next `ol remind-tick`, at most a minute later, and show in the loop's log as `by: reply`. Do not also run that channel's own poller: the tick reads the replies, and a second reader would consume them first.
+
 ## 4. What not to do
 
 - Do not push on your own initiative, and do not turn "remind me" into an immediate push. The push happens at the owner's time.

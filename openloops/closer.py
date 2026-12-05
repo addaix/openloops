@@ -54,6 +54,7 @@ from openloops.egress import CredentialFound, scrub
 from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
+from openloops.store import CONFIG_ENV, config_path  # noqa: F401  (re-exported)
 
 __all__ = [
     "MANUAL_TASK_LABEL",
@@ -74,7 +75,6 @@ __all__ = [
 MANUAL_TASK_LABEL = "manual-task"
 ATTEMPTED_LABEL = "attempted"
 CLOSE_OWNERS_ENV = "OPENLOOPS_CLOSE_OWNERS"
-CONFIG_ENV = "OPENLOOPS_CONFIG"
 MARKER_PREFIX = "ol-close:"
 DFLT_GH_TIMEOUT = 60.0
 
@@ -142,22 +142,6 @@ class GhDeliver:
 def _login(gh: Gh) -> str:
     status, out = gh(["api", "user", "--jq", ".login"])
     return out.strip() if status == 0 else ""
-
-
-def config_path(*, environ: Mapping[str, str] = os.environ) -> Path:
-    """The person's openloops settings file: ``OPENLOOPS_CONFIG``, else
-    ``$XDG_CONFIG_HOME/openloops/config.json`` (``~/.config/openloops/config.json``).
-
-    >>> config_path(environ={'OPENLOOPS_CONFIG': '/x/c.json'}).as_posix()
-    '/x/c.json'
-    >>> config_path(environ={'XDG_CONFIG_HOME': '/cfg'}).as_posix()
-    '/cfg/openloops/config.json'
-    """
-    if override := environ.get(CONFIG_ENV):
-        return Path(override).expanduser()
-    base = environ.get("XDG_CONFIG_HOME")
-    root = Path(base).expanduser() if base else Path.home() / ".config"
-    return root / "openloops" / "config.json"
 
 
 @dataclass(frozen=True)
