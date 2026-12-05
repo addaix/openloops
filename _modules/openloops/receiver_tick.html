@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dd298ea5"></script>
+    <script src="../../_static/documentation_options.js?v=79510abc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.82" />
+  <meta name="docsearch:version" content="0.1.83" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -756,7 +756,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.error</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"check"</span><span class="p">,</span>
     <span class="s2">"pending_work"</span><span class="p">,</span>
     <span class="s2">"read_env_file"</span><span class="p">,</span>
+    <span class="s2">"plan_receipts"</span><span class="p">,</span>
     <span class="s2">"main"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -815,7 +816,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: The ids behind the reasons, so a start that would see the same set again backs off.</span>
     <span class="n">keys</span><span class="p">:</span> <span class="nb">frozenset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="c1">#: Another receiver whose heartbeat is live: a session started now would stop at once.</span>
-    <span class="n">other_live</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">other_live</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: What :func:`check` did with the run-plan requests' receipts (``plan_receipts``).</span>
+    <span class="n">plans</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
 
 
 
@@ -916,6 +919,109 @@ window.runMermaid = runMermaid;</script>
     <span class="n">reasons</span><span class="o">.</span><span class="n">keys</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">unreceived</span><span class="p">)</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">due_ids</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">reasons</span></div>
 
+
+
+<span class="c1">#: A run-plan request's receipt, by the state of the plans made for it (runbook_run.plans).</span>
+<span class="n">PLAN_STATUS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"waiting"</span><span class="p">:</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">:</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">:</span> <span class="s2">"ran"</span><span class="p">}</span>
+<span class="c1">#: Receipt statuses a planner's plan may move on (never a failed or cancelled one).</span>
+<span class="n">_PLANNABLE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dispatched"</span><span class="p">,</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="plan_receipts">
+<a class="viewcode-back" href="../../_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.plan_receipts">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_receipts</span><span class="p">(</span>
+    <span class="n">outbox</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">plans</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The receipts of run-plan requests that a saved plan now answers, as new values.</span>
+
+<span class="sd">    A plan answers the board's ``runbook`` event it shares an issue with and was made</span>
+<span class="sd">    after, the latest such event (the receiver dispatched a planner for it). The receipt</span>
+<span class="sd">    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved and</span>
+<span class="sd">    ``ran`` once run, and carries each plan's id, page, state and approve line in</span>
+<span class="sd">    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged</span>
+<span class="sd">    one is left out. Pure: the caller reads and writes the store.</span>
+
+<span class="sd">    &gt;&gt;&gt; ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}</span>
+<span class="sd">    &gt;&gt;&gt; rc = {"e1": {"status": "dispatched", "result": {"worker": "runbook-1"}}}</span>
+<span class="sd">    &gt;&gt;&gt; pl = [{"plan": "p", "state": "waiting", "issues": ["o/r#2"], "created": "2026-12-05T16:30:00Z",</span>
+<span class="sd">    ...        "page": "https://x/p", "approve": "cd ~ &amp;&amp; ol runbook-run p --tty --approve h", "counts": {}}]</span>
+<span class="sd">    &gt;&gt;&gt; new = plan_receipts(ev, rc, pl)["e1"]</span>
+<span class="sd">    &gt;&gt;&gt; new["status"], new["result"]["worker"], new["result"]["plans"][0]["page"]</span>
+<span class="sd">    ('ready', 'runbook-1', 'https://x/p')</span>
+<span class="sd">    &gt;&gt;&gt; plan_receipts(ev, {"e1": new}, pl)</span>
+<span class="sd">    {}</span>
+<span class="sd">    """</span>
+    <span class="n">requests</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">eid</span><span class="p">,</span> <span class="nb">set</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_ids"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()))</span>
+            <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">outbox</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"runbook"</span>
+        <span class="p">),</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">answered</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">plan</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
+        <span class="n">made</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">set</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="k">for</span> <span class="n">at</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="n">ids</span> <span class="ow">in</span> <span class="n">requests</span><span class="p">:</span>  <span class="c1"># newest first: the latest request it answers</span>
+            <span class="k">if</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">made</span> <span class="ow">and</span> <span class="n">ids</span> <span class="o">&amp;</span> <span class="n">issues</span><span class="p">:</span>
+                <span class="n">answered</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">eid</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
+                <span class="k">break</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">answered</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">old</span> <span class="o">=</span> <span class="n">receipts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">eid</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_PLANNABLE</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span><span class="p">}</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="n">PLAN_STATUS</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">states</span>
+        <span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plan"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">,</span> <span class="s2">"approve"</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">)</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)))</span>
+        <span class="p">]</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="p">(</span><span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span> <span class="s2">"plans"</span><span class="p">:</span> <span class="n">rows</span><span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">status</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plans"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">rows</span>
+        <span class="p">):</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">old</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span> <span class="s2">"result"</span><span class="p">:</span> <span class="n">result</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_local_plans</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""This machine's run plans, ran ones included (runbook_run.plans)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_run</span> <span class="k">as</span> <span class="n">rr</span>
+
+    <span class="k">return</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(),</span> <span class="n">include_ran</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sync_plans</span><span class="p">(</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">_Store</span><span class="p">,</span>
+    <span class="n">outbox</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="n">plans</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">_local_plans</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write :func:`plan_receipts` for this machine's plans; say what it did."""</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">plans</span><span class="p">()</span>
+    <span class="n">updates</span> <span class="o">=</span> <span class="n">plan_receipts</span><span class="p">(</span><span class="n">outbox</span><span class="p">,</span> <span class="n">receipts</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+    <span class="n">wrote</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="n">updates</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"receipts"</span><span class="p">,</span> <span class="n">eid</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">store</span><span class="o">.</span><span class="n">put</span><span class="p">(</span>
+            <span class="s2">"receipts"</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">data</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()},</span> <span class="n">version</span><span class="o">=</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">wrote</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"plans: </span><span class="si">{</span><span class="n">wrote</span><span class="si">}</span><span class="s2"> request(s) updated"</span> <span class="k">if</span> <span class="n">updates</span> <span class="k">else</span> <span class="s2">"plans: nothing new"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_origin</span><span class="p">(</span><span class="n">origin</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1096,6 +1202,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">heartbeat_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">plans</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pending</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Ask the store whether anything needs the receiver. Raises if it cannot ask:</span>
 <span class="sd">    :class:`ConfigError` when no session could fix it, anything else otherwise.</span>
@@ -1113,9 +1220,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">ConfigError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">env_file</span><span class="si">}</span><span class="s2"> lacks </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">_Store</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"board-receiver.cookies"</span><span class="p">))</span>
-    <span class="n">reasons</span> <span class="o">=</span> <span class="n">pending_work</span><span class="p">(</span>
-        <span class="n">store</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="s2">"outbox"</span><span class="p">),</span> <span class="n">store</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="s2">"receipts"</span><span class="p">),</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span>
-    <span class="p">)</span>
+    <span class="n">outbox</span><span class="p">,</span> <span class="n">receipts</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="s2">"outbox"</span><span class="p">),</span> <span class="n">store</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="s2">"receipts"</span><span class="p">)</span>
+    <span class="n">reasons</span> <span class="o">=</span> <span class="n">pending_work</span><span class="p">(</span><span class="n">outbox</span><span class="p">,</span> <span class="n">receipts</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>  <span class="c1"># model-free: a plan made for a board request shows on the board</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">plans</span> <span class="o">=</span> <span class="n">_sync_plans</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">outbox</span><span class="p">,</span> <span class="n">receipts</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">plans</span><span class="o">=</span><span class="n">plans</span> <span class="ow">or</span> <span class="n">_local_plans</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the check answered; this is secondary</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">plans</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"plans: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">reasons</span><span class="o">.</span><span class="n">heartbeat</span> <span class="o">=</span> <span class="s2">"heartbeat skipped: no session name in board/board.json"</span>
     <span class="k">if</span> <span class="n">heartbeat_by</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
@@ -1279,7 +1391,11 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="mi">1</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"pending: "</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span> <span class="k">if</span> <span class="n">reasons</span> <span class="k">else</span> <span class="s2">"nothing"</span><span class="p">))</span>
         <span class="nb">print</span><span class="p">(</span><span class="n">reasons</span><span class="o">.</span><span class="n">heartbeat</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reasons</span><span class="o">.</span><span class="n">plans</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">reasons</span><span class="o">.</span><span class="n">plans</span><span class="p">)</span>
         <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">reasons</span><span class="o">.</span><span class="n">plans</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">reasons</span><span class="o">.</span><span class="n">plans</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"nothing new"</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">reasons</span><span class="o">.</span><span class="n">plans</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">failure</span><span class="p">:</span>
         <span class="n">failures</span> <span class="o">=</span> <span class="n">_read_failures</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>

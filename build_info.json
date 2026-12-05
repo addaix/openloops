@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T17:13:16Z",
+  "built_at": "2026-12-05T17:36:10Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.82",
+    "version": "0.1.83",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "732af1f8979b89305ffbfb9070dd78df935de345",
-    "short_commit": "732af1f",
+    "commit": "e069de242110f03f9c6a589281cbdcfb173f11fd",
+    "short_commit": "e069de2",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/732af1f8979b89305ffbfb9070dd78df935de345",
+    "commit_url": "https://github.com/addaix/openloops/commit/e069de242110f03f9c6a589281cbdcfb173f11fd",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "732af1f8979b89305ffbfb9070dd78df935de345",
+    "sha": "e069de242110f03f9c6a589281cbdcfb173f11fd",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47546374673",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/47546374673",
+    "run_id": "47548571770",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/47548571770",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 36,
-    "objects_documented": 453
+    "objects_documented": 456
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.82",
+    "latest": "0.1.83",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 732af1f8979b89305ffbfb9070dd78df935de345\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout e069de242110f03f9c6a589281cbdcfb173f11fd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

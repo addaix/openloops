@@ -19,6 +19,7 @@ openloops.receiver\_tick
       check
       pending_work
       read_env_file
+      plan_receipts
       main
    
    .. rubric:: Classes

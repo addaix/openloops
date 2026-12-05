@@ -41,10 +41,11 @@ nothing. The sign-in is the one in `references/receiver-http.md`.
 
 ### Functions
 
-| [`check`](#openloops.receiver_tick.check)([env_file, heartbeat_by, now])           | Ask the store whether anything needs the receiver.                              |
+| [`check`](#openloops.receiver_tick.check)([env_file, heartbeat_by, now, plans])    | Ask the store whether anything needs the receiver.                              |
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | [`pending_work`](#openloops.receiver_tick.pending_work)(outbox, receipts, \*[, now, ...]) | What needs the receiver, from the store's two collections (`id -> data`).       |
 | [`read_env_file`](#openloops.receiver_tick.read_env_file)(path)                            | `KEY=VALUE` / `export KEY=VALUE` lines of an env file, parsed, never executed.  |
+| [`plan_receipts`](#openloops.receiver_tick.plan_receipts)(outbox, receipts, plans)         | The receipts of run-plan requests that a saved plan now answers, as new values. |
 | [`main`](#openloops.receiver_tick.main)([argv])                                   | `python -m openloops.receiver_tick [--check-only] [--env-file F] [-- CMD ...]`. |
 
 ### Classes
@@ -89,6 +90,10 @@ a session started now would stop at once.
 * **Type:**
   Another receiver whose heartbeat is live
 
+#### plans *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What [`check()`](#openloops.receiver_tick.check) did with the run-plan requests’ receipts (`plan_receipts`).
+
 ### openloops.receiver_tick.RETRY_AFTER *= datetime.timedelta(seconds=3600)*
 
 A `queued` or transiently `failed` receipt is retried only once it is this old.
@@ -97,7 +102,7 @@ A `queued` or transiently `failed` receipt is retried only once it is this old.
 
 A `processing` receipt older than this is a sweep that died (receiver.md, section 0).
 
-### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), , heartbeat_by=None, now=None)
+### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), , heartbeat_by=None, now=None, plans=None)
 
 Ask the store whether anything needs the receiver. Raises if it cannot ask:
 [`ConfigError`](#openloops.receiver_tick.ConfigError) when no session could fix it, anything else otherwise.
@@ -132,6 +137,32 @@ lacking one, `claimedAt`) is older than *retry_after*; one with neither counts.
 
 * **Return type:**
   [`Pending`](#openloops.receiver_tick.Pending)
+
+### openloops.receiver_tick.plan_receipts(outbox, receipts, plans)
+
+The receipts of run-plan requests that a saved plan now answers, as new values.
+
+A plan answers the board’s `runbook` event it shares an issue with and was made
+after, the latest such event (the receiver dispatched a planner for it). The receipt
+becomes `ready` while a plan waits for the owner, `approved` once approved and
+`ran` once run, and carries each plan’s id, page, state and approve line in
+`result.plans`. Only receipts already `dispatched` (or later) move; an unchanged
+one is left out. Pure: the caller reads and writes the store.
+
+```pycon
+>>> ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}
+>>> rc = {"e1": {"status": "dispatched", "result": {"worker": "runbook-1"}}}
+>>> pl = [{"plan": "p", "state": "waiting", "issues": ["o/r#2"], "created": "2026-12-05T16:30:00Z",
+...        "page": "https://x/p", "approve": "cd ~ && ol runbook-run p --tty --approve h", "counts": {}}]
+>>> new = plan_receipts(ev, rc, pl)["e1"]
+>>> new["status"], new["result"]["worker"], new["result"]["plans"][0]["page"]
+('ready', 'runbook-1', 'https://x/p')
+>>> plan_receipts(ev, {"e1": new}, pl)
+{}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### openloops.receiver_tick.read_env_file(path)
 

@@ -18,4 +18,5 @@ openloops.runbook\_run
       run_task
       run_plan
       shell_runner
+      approve_line
    
