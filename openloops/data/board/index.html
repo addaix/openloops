@@ -100,6 +100,28 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sync button { font: 600 .78rem var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
 .receipt { font: 600 .75rem var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); text-decoration: none }
 .receipt.failed { background: var(--warn-soft); color: #c0362c }
+.reqs h2 { margin: 0 0 8px }
+.reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+.req:last-child { border-bottom: 0 }
+.reqs summary, .runline summary, .runbar summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9rem }
+.runbar summary { list-style: none }
+.runbar summary::before { content: "\25B8"; width: 1.2em; color: var(--muted) }
+.runbar details[open] > summary::before { content: "\25BE" }
+.plantitle { font-weight: 600 }
+.reqs details, .runbar details, .runline details { margin: 0 }
+.reqs p, .runbar p { margin: 2px 0 }
+.reqnote { margin: 4px 0 }
+.reqs summary, .runline summary { list-style: none }
+.reqs summary::-webkit-details-marker, .runline summary::-webkit-details-marker { display: none }
+.reqs summary::before, .runline summary::before { content: "\25B8"; width: 1.2em; font-size: 1em; color: var(--muted) }
+.reqs details[open] > summary::before, .runline details[open] > summary::before { content: "\25BE" }
+.runline { display: grid; gap: 6px; justify-items: start }
+.runline pre, .runline details { justify-self: stretch }
+.runline .btn { padding: 4px 14px }
+.receipt.ready { background: var(--done-ink); color: var(--surface) }
+.receipt.busy { background: transparent; color: var(--muted); border: 1px solid var(--line) }
+.sortby select { font: inherit; font-size: .9rem; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
 .draft { font: 400 .75rem var(--f-mono); color: var(--muted) }
 .btn.warn { color: var(--warn); border-color: var(--warn) }
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px }
@@ -195,8 +217,10 @@ const SNOOZES = [
 const ACCEPT = "Accept the recommendation";
 const snoozeOpen = new Set();
 const RETRY_MS = 15000, DRAFT_MS = 1000, MAX_INFLIGHT = 4, TAP_GUARD_MS = 400;
-const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo" };
-const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled"]);
+const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran" };
+const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran"]);
+/* A run-plan request older than this with no plan yet is called out: the planner may have stopped. */
+const PLANNING_SLOW_H = 3;
 /* The receiver writes meta/receiver {at} on every check (every 5 min, ADR-011). Older than this, nobody is picking taps up. */
 const RECEIVER_STALE_MIN = 20;
 
@@ -226,7 +250,7 @@ function makeRunPlan(ids, extra = {}) {
   const ev = newEvent({ id: "runbook:" + rid(), kind: "runbook", org: null }, "runbook", { task_ids: chosen, ...extra });
   for (const id of chosen) picked.delete(id);
   savePicked(); evCache = null;
-  toast("Saved. An agent writes the plan; you approve it once before anything runs."); render();
+  toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render();
   return ev;
 }
 /* A link can pre-select the "Opened" filter: `?opened=week` or `?opened=7d`. It means "opened then and still to do", so it also
@@ -420,9 +444,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = fal
 /* The run-plan line of a task whose issue gives a command (tasks.json `run`), with a Copy button. */
 function runLine(t) {
   return el("div", { class: "runline" },
-    el("p", { class: "small" }, "Run it safely: checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue."),
-    el("pre", { class: "prompt cmd" }, t.run),
-    el("button", { class: "btn", onclick: () => copy(t.run, "Copied: paste it into a terminal") }, "Copy the run line"));
+    el("pre", { class: "prompt cmd", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run),
+    el("button", { class: "btn", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, "Copy the run line"),
+    el("details", {}, el("summary", { class: "small" }, "What the issue says to run"), el("pre", { class: "prompt cmd" }, t.command)));
 }
 
 async function copy(text, done) {
@@ -536,16 +560,17 @@ function card(t) {
       t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
       st === "snoozed" ? el("span", { class: "flag" }, "until " + (d.until || "").slice(0, 10)) : null,
       d.answered ? el("span", { class: "flag ok" }, "answered: " + d.answered.slice(0, 40)) : null,
-      receipt(t.id)),
+      receipt(t.id), planChip(t)),
     el("p", { class: "ask" }, t.ask), el("p", { class: "orig" }, t.title)];
   if (t.note) kids.push(el("p", { class: "note-src" }, t.note));
   if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
-    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
-    "Include in the run plan"));
+    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, disabled: inLiveRequest(t.id) && !picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
+    inLiveRequest(t.id) ? "Already in a run-plan request" : "Include in the run plan"));
   /* A task whose issue gives a command offers the run plan first (ADR-018): one line that re-checks the task, has the command
      reviewed, asks your yes, runs it at your terminal and closes the issue when its Verify passes. The bare command is the fallback. */
-  if (t.run) kids.push(runLine(t));
-  if (ui.cmd && t.command) kids.push(el("pre", { class: "prompt cmd" }, t.command));
+  if (requestedLine(t)) kids.push(requestedLine(t));
+  if (t.run) kids.push(runLineOrFolded(t));
+  if (ui.cmd && t.command && !t.run) kids.push(el("pre", { class: "prompt cmd" }, t.command));
   const isOn = st === "done" || st === "skipped" || st === "snoozed";
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
   // A task's own options are its answers: each one is a tap, and the receiver matches it against these same options.
@@ -590,8 +615,8 @@ function viewTasks(m) {
   const op = OPENED.find(x => x.k === ui.opened), since = op?.since();
   const onOrAfter = t => { const d = openedDay(t.created); return !!d && d >= since };
   const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
-    .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : (a, b) => score(a) - score(b));
-  const head = ui.cmd ? [runPlanBar(list)] : [];
+    .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : ui.cmd ? sortOrder() : (a, b) => score(a) - score(b));
+  const head = ui.cmd ? [planRequestsCard(), runPlanBar(list)] : [];
   if (!since) { m.replaceChildren(...head, ...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
   /* With the "Opened" filter on, the page says which day it counts from and that the order changed; an empty list names the date as the cause. */
   const widen = k => el("button", { class: "btn", onclick: () => { setOpened(k); acted.clear(); save("ui", ui); render() } }, k ? "Show the last 7 days" : "Show all dates");
@@ -601,19 +626,111 @@ function viewTasks(m) {
     : [el("div", { class: "empty" }, el("p", {}, `Nothing opened since ${fmtDay(since)} is in ${label}.`), el("p", {}, op.k === "week" ? widen("7d") : null, " ", widen(null)))]));
 }
 
+/* ---------- run-plan requests: their status, per request and per task (ADR-018) ----------
+   A request is a `runbook` event; its receipt moves requested → planning (dispatched) → ready (a plan waits for your
+   approval) → approved → ran, or failed. The board receiver's tick on the Mac writes ready/approved/ran from the plans it
+   finds there (receiver_tick.plan_receipts), with each plan's page and the one command that approves and runs it. */
+function planRequests() {
+  return Object.values(allEvents()).filter(e => e.action === "runbook").sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+const clock = d => new Date(d).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+/* "12 min ago", "3 h ago", "2 d ago"; a date past 6 days, so a 14-day list never shows two Saturdays alike. */
+const ago = d => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m > 6 * 1440 ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : span(m) + " ago" };
+function requestState(e) {
+  const r = server.receipts[e.id], st = e._stuck ? "stuck" : e._local ? "local" : !r ? "requested" : r.status;
+  const hours = (Date.now() - new Date(e.createdAt)) / 3600e3;
+  const rs = receiverState();
+  const say = {
+    stuck: "Not saved: the store refused it", local: "Saving the request…",
+    requested: rs.down ? `Not picked up: Claude last checked ${rs.seen}` : "Waiting for Claude (checks every 5 min)",
+    processing: "Claude is reading it", queued: "Queued: no planner free yet",
+    dispatched: hours > PLANNING_SLOW_H ? `No plan after ${Math.round(hours)} h: ask ${SESSION}` : `Planning · ${span(Math.max(1, Math.round((Date.now() - new Date(r?.at || e.createdAt)) / 60000)))}`,
+    ready: "Plan ready: approve it", approved: "Approved: run it at your terminal", ran: "Ran", cancelled: "Cancelled",
+    failed: "Failed" + (r?.result?.error ? ": " + r.result.error : ""),
+  }[st] || st;
+  const bad = st === "stuck" || st === "failed" || (st === "requested" && rs.down) || (st === "dispatched" && hours > PLANNING_SLOW_H);
+  const needsYou = bad || st === "ready" || st === "approved";
+  const cls = "receipt" + (bad ? " failed" : st === "ready" || st === "approved" ? " ready" : st === "ran" ? "" : " busy");
+  return { st, say, bad, cls, needsYou, worker: r?.result?.worker, plans: r?.result?.plans || [], live: !["failed", "cancelled", "ran", "stuck"].includes(st) };
+}
+/* The newest request that includes task `id`, with its state; null when none. */
+function requestOf(id) {
+  for (const e of planRequests()) if ((e.task_ids || []).includes(id)) return { e, ...requestState(e) };
+  return null;
+}
+/* The chip on a task card: where its run-plan request stands. */
+function planChip(t) {
+  const q = requestOf(t.id);
+  if (!q) return null;
+  const say = q.st === "ready" ? "Run plan ready: approve it above" : "Run plan " + q.say.charAt(0).toLowerCase() + q.say.slice(1);
+  return el("span", { class: q.cls, title: q.worker || "" }, say);
+}
+const toRequests = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+/* A task in a live request says so in words and points at it; its own run line folds away, its checkbox is off. */
+function requestedLine(t) {
+  const q = requestOf(t.id);
+  if (!q || !q.live) return null;
+  return el("p", { class: "small reqnote" }, `In a run-plan request asked ${ago(q.e.createdAt)}. `,
+    el("button", { class: "linkbtn", onclick: toRequests }, "Show it ↑"));
+}
+function runLineOrFolded(t) {
+  if (!t.run) return null;
+  return inLiveRequest(t.id) ? el("details", { class: "runline" }, el("summary", { class: "small" }, "Run this one alone instead"), runLine(t)) : runLine(t);
+}
+/* Tasks already in a live request: "Select all" leaves them out, so the same task is not asked for twice. */
+const inLiveRequest = id => !!requestOf(id)?.live;
+/* Said in words, since a phone shows no hover title: what "Select all" left out. */
+function skippedNote(ids) {
+  const n = ids.filter(inLiveRequest).length;
+  return n ? el("p", { class: "small" }, `${n} already in a run-plan request: "Select all" leaves ${n === 1 ? "it" : "them"} out.`) : null;
+}
+/* The place where requests and their results live: the top of the Run view (and of "Runnable by command"). */
+function planRequestsCard() {
+  const RANK = { ready: 0, approved: 1, failed: 2, stuck: 2, dispatched: 3, processing: 3, queued: 3, requested: 4, local: 4, ran: 5, cancelled: 6 };
+  const reqs = planRequests().filter(e => (Date.now() - new Date(e.createdAt)) / 864e5 < 14)
+    .sort((a, b) => (RANK[requestState(a).st] ?? 4) - (RANK[requestState(b).st] ?? 4) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
+  const what = el("p", { class: "small" }, "An agent checks each task is still needed, has every command reviewed and made safer, and writes one plan page. When it is ready it shows here as \u201cPlan ready\u201d, with the page and one command to paste in a terminal on the Mac. That command approves the plan and runs it; nothing runs before you paste it. The run line on a single task (\u201cCopy the run line\u201d) does the same for that one task.");
+  const row = e => {
+    const q = requestState(e), n = (e.task_ids || []).length;
+    const names = (e.task_ids || []).map(id => byId[id]?.ask || byId[id]?.title || id);
+    return el("li", { class: "req" },
+      el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say),
+        q.plans.length ? el("span", { class: "plantitle" }, q.plans.map(pl => pl.title || pl.plan).join(" · ")) : null),
+      el("p", { class: "small" }, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`),
+      ...q.plans.filter(pl => pl.state !== "ran").map(pl => el("div", { class: "runline" },
+        q.plans.length > 1 ? el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "approved" ? " · approved, not run yet" : "")) : null,
+        el("div", { class: "sub" },
+          pl.page ? el("a", { class: "btn primary", href: pl.page, target: "_blank", rel: "noopener" }, "Open the plan ↗") : null,
+          pl.approve ? el("button", { class: "btn", onclick: () => copy(pl.approve, "Copied: paste it into a terminal on the Mac") }, "Copy the command") : null),
+        pl.approve ? el("details", {}, el("summary", { class: "small" }, "Show the command"), el("pre", { class: "prompt cmd" }, pl.approve)) : null)),
+      el("details", {}, el("summary", { class: "small" }, "Which tasks"), el("ul", { class: "small" }, names.map(x => el("li", {}, x)))));
+  };
+  /* Only what needs you is open; the rest is one line ("2 in progress · 1 done"), so a task shows on the first screen. */
+  const mine = reqs.filter(e => requestState(e).needsYou), rest = reqs.filter(e => !requestState(e).needsYou);
+  const going = rest.filter(e => requestState(e).live).length, over = rest.length - going;
+  const restLabel = [going ? `${going} in progress` : null, over ? `${over} done or cancelled` : null].filter(Boolean).join(" · ");
+  return el("section", { class: "card reqs", id: "requests", "aria-label": "Your run-plan requests" },
+    el("h2", {}, "Your run-plan requests"),
+    !reqs.length ? el("p", { class: "small" }, "None in the last 14 days.") : null,
+    mine.length ? el("ul", { class: "reqlist" }, mine.map(row)) : null,
+    rest.length ? el("details", {}, el("summary", { class: "small" }, restLabel), el("ul", { class: "reqlist" }, rest.map(row))) : null,
+    reqs.length ? el("details", {}, el("summary", { class: "small" }, "What happens after you ask"), what) : what);
+}
+
 /* The selection bar of "Runnable by command": select all / clear, and one button that asks an agent for a run plan over the picked tasks.
    Nothing runs from here: the agent re-checks each issue, has the commands reviewed and rewritten, and asks you once to approve the plan (ADR-018). */
 function runPlanBar(list) {
   const w = canWrite(), ids = list.map(t => t.id), inList = ids.filter(id => picked.has(id));
-  const last = Object.values(allEvents()).filter(e => e.action === "runbook").sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "")).pop();
-  const lastState = last ? (server.receipts[last.id]?.status ? RECEIPT[server.receipts[last.id].status] || server.receipts[last.id].status : "waiting for Claude") : null;
   return el("section", { class: "card runbar" },
-    el("p", { class: "small" }, `Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs. ${inList.length} of ${ids.length} picked.`),
+    el("p", { class: "small" }, `${inList.length} of ${ids.length} picked. `),
+    el("details", {}, el("summary", { class: "small" }, "How a run plan works"), el("p", { class: "small" }, "Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs.")),
     el("div", { class: "sub" },
-      el("button", { class: "btn", onclick: () => selectTasks(ids) }, "Select all"),
-      el("button", { class: "btn", disabled: !inList.length, onclick: () => unselectTasks(ids) }, "Clear")),
+      el("button", { class: "btn", onclick: () => selectTasks(ids.filter(id => !inLiveRequest(id))) }, "Select all"),
+      el("button", { class: "btn", disabled: !inList.length, onclick: () => unselectTasks(ids) }, "Clear"),
+      sortSelect()),
     el("button", { class: "btn primary", disabled: !w || !inList.length, onclick: () => { if (!guard()) makeRunPlan(inList) } }, `Make a run plan (${inList.length})`),
-    lastState ? el("p", { class: "small" }, `Last run-plan request: ${lastState}.`) : null);
+    skippedNote(ids));
 }
 
 /* ---------- the Run view: command tasks by facet, a selection, and a plan in two halves ----------
@@ -628,7 +745,9 @@ let FAMILIES = [];
 const PRESENCE = [{ k: "unattended", label: "Without you" }, { k: "attended", label: "Needs you" }, { k: "both", label: "Both" }];
 const SHEET_OPEN = ["ready", "where", "risk"];
 const RISK_DEFAULT = ["run", "show"];
-const run = { p: "unattended", f: null, sheet: false, more: false, review: false, dropped: new Set() };
+const run = { p: "unattended", f: null, sheet: false, more: false, review: false, dropped: new Set(), sort: "suggested" };
+const SORTS = [{ k: "suggested", label: "Suggested" }, { k: "oldest", label: "Oldest" }, { k: "newest", label: "Newest" }];
+const byAge = dir => (a, b) => dir * ((openedDay(a.created) || 0) - (openedDay(b.created) || 0)) || score(a) - score(b);
 
 const famOf = k => FAMILIES.find(f => f.key === k);
 const valLabel = (k, v) => famOf(k)?.values.find(x => x.value === v)?.label || v;
@@ -650,12 +769,20 @@ function passes(t, skip) {
   return true;
 }
 const inPresence = (t, p = run.p) => p === "both" || facetVals(t, "presence").includes(p);
-function runList(p = run.p) { return runBase().filter(t => inPresence(t, p) && passes(t)).sort((a, b) => score(a) - score(b)) }
+function runList(p = run.p) {
+  return runBase().filter(t => inPresence(t, p) && passes(t)).sort(sortOrder());
+}
+function setRunSort(k) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(false); render() }
+const sortOrder = () => run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
+function sortSelect() {
+  return el("label", { class: "sortby" }, el("select", { "aria-label": "Order", onchange: e => setRunSort(e.target.value) }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
+}
 
 /* --- the address --- */
 function runToUrl(push) {
   const q = new URLSearchParams();
   if (run.p !== "unattended") q.set("p", run.p);
+  if (run.sort !== "suggested") q.set("s", run.sort);
   const f = Object.entries(runFilters()).filter(([, v]) => v.length).map(([k, v]) => k + ":" + v.join("~")).join("|");
   q.set("f", f);
   const url = "#run?" + q.toString();
@@ -665,6 +792,7 @@ function runFromUrl() {
   const h = location.hash; if (!h.startsWith("#run")) return;
   const q = new URLSearchParams(h.split("?")[1] || "");
   if (PRESENCE.some(x => x.k === q.get("p"))) run.p = q.get("p"); else run.p = "unattended";
+  run.sort = SORTS.some(x => x.k === q.get("s")) ? q.get("s") : "suggested";
   if (q.has("f")) { run.f = {}; for (const part of (q.get("f") || "").split("|").filter(Boolean)) { const [k, v] = part.split(":"); if (famOf(k)) run.f[k] = (v || "").split("~").filter(Boolean) } }
   else run.f = null;
 }
@@ -694,7 +822,8 @@ function summaryLine() {
   return el("div", { class: "sumline" },
     el("button", { class: "btn", "aria-expanded": String(run.sheet), onclick: () => { run.sheet = true; render() } }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
-    list.length ? el("button", { class: "linkbtn", onclick: () => selectTasks(list.map(t => t.id)) }, "Select all") : null,
+    sortSelect(),
+    list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null,
     ...parts);
 }
 
@@ -736,22 +865,25 @@ function runCard(t) {
   const where = facetVals(t, "where").map(v => valLabel("where", v)).join(" + ");
   const risk = facetVals(t, "risk")[0], waits = t.blocked_by || [];
   const open = t.links?.[0]?.url || t.url;
-  const facts = [where, risk ? "risk: " + valLabel("risk", risk).toLowerCase() : null, `${t.minutes ?? "?"} min`].filter(Boolean).join(" · ");
+  const opened = t.created ? (age(t.created) === "today" ? "opened today" : "opened " + age(t.created) + " ago") : null;
+  const facts = [where, risk ? "risk: " + valLabel("risk", risk).toLowerCase() : null, `${t.minutes ?? "?"} min`, opened].filter(Boolean).join(" · ");
   return el("article", { class: "card" },
     el("div", { class: "pickrow" },
       el("label", { class: "pick" },
-        el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
+        el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, disabled: inLiveRequest(t.id) && !picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
         el("span", { class: "idtext" }, t.id)),
       open ? el("a", { class: "xbtn openlink", href: open, target: "_blank", rel: "noopener", "aria-label": "Open the issue " + t.id }, "↗") : null),
     el("div", { class: "meta" },
       run.p === "both" ? el("span", { class: "flag" + (inPresence(t, "unattended") ? " ok" : "") }, valLabel("presence", facetVals(t, "presence")[0])) : null,
       el("span", {}, facts),
       waits.length ? el("span", { class: "flag" }, "Waits on " + waits.join(", ")) : null,
-      t.blocked_by == null ? el("span", {}, "· dependencies not read") : null),
+      t.blocked_by == null ? el("span", {}, "· dependencies not read") : null,
+      planChip(t)),
     el("p", { class: "ask" }, t.ask || t.title),
-    t.run ? runLine(t) : null,
-    el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command),
-    t.command.length > 240 || t.command.split("\n").length > 6 ? el("button", { class: "linkbtn", onclick: e => { const pre = e.currentTarget.previousElementSibling; pre.classList.toggle("full"); e.currentTarget.textContent = pre.classList.contains("full") ? "Show less" : "Show the whole command" } }, "Show the whole command") : null);
+    requestedLine(t),
+    runLineOrFolded(t),
+    t.run ? null : el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command),
+    !t.run && (t.command.length > 240 || t.command.split("\n").length > 6) ? el("button", { class: "linkbtn", onclick: e => { const pre = e.currentTarget.previousElementSibling; pre.classList.toggle("full"); e.currentTarget.textContent = pre.classList.contains("full") ? "Show less" : "Show the whole command" } }, "Show the whole command") : null);
 }
 
 /* --- the plan: the selection, its open prerequisites, split by presence --- */
@@ -792,7 +924,7 @@ function reviewSheet() {
   const send = () => {
     if (guard()) return;
     const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
-    if (ev) { run.review = false; run.dropped.clear(); toast(pl.terminal.length && pl.auto.length ? "Saved. Approve the unattended plan when it arrives; the other waits for you." : "Saved. An agent writes the plan; you approve it once before anything runs."); render() }
+    if (ev) { run.review = false; run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render() }
   };
   return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Review the plan", onclick: e => { if (e.target === e.currentTarget) close() } },
     el("div", { class: "sheetbody" },
@@ -817,7 +949,7 @@ function viewRun(m) {
   const sel = [...picked].filter(id => TASKS.some(t => t.id === id && t.command));
   const hidden = sel.filter(id => !shown.has(id)).length;
   const refused = TASKS.filter(t => t.command && stOf(t) === "todo" && facetVals(t, "risk").includes("refuse")).length;
-  const head = [presenceSplit(), summaryLine()];
+  const head = [planRequestsCard(), presenceSplit(), summaryLine(), skippedNote(list.map(t => t.id))].filter(Boolean);
   const bar = sel.length ? [el("div", { class: "selbar", role: "region", "aria-label": "Selection" },
     el("button", { class: "xbtn", "aria-label": "Clear the selection", onclick: () => unselectTasks(sel) }, "✕"),
     el("span", { class: "selcount" }, `${sel.length} selected`, hidden ? el("span", { class: "small" }, ` · ${hidden} hidden by filters`) : null),

@@ -42,7 +42,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -58,6 +58,7 @@ __all__ = [
     "check",
     "pending_work",
     "read_env_file",
+    "plan_receipts",
     "main",
 ]
 
@@ -97,6 +98,8 @@ class Pending(list):
     keys: frozenset = frozenset()
     #: Another receiver whose heartbeat is live: a session started now would stop at once.
     other_live: str | None = None
+    #: What :func:`check` did with the run-plan requests' receipts (``plan_receipts``).
+    plans: str = ""
 
 
 def read_env_file(path: str | Path) -> dict[str, str]:
@@ -190,6 +193,106 @@ def pending_work(
     reasons.total = len(unreceived) + stale + queued + transient
     reasons.keys = frozenset(unreceived) | frozenset(due_ids)
     return reasons
+
+
+#: A run-plan request's receipt, by the state of the plans made for it (runbook_run.plans).
+PLAN_STATUS = {"waiting": "ready", "approved": "approved", "ran": "ran"}
+#: Receipt statuses a planner's plan may move on (never a failed or cancelled one).
+_PLANNABLE = {"dispatched", "ready", "approved", "ran"}
+
+
+def plan_receipts(
+    outbox: Mapping[str, Any],
+    receipts: Mapping[str, Mapping[str, Any]],
+    plans: Sequence[Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """The receipts of run-plan requests that a saved plan now answers, as new values.
+
+    A plan answers the board's ``runbook`` event it shares an issue with and was made
+    after, the latest such event (the receiver dispatched a planner for it). The receipt
+    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved and
+    ``ran`` once run, and carries each plan's id, page, state and approve line in
+    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged
+    one is left out. Pure: the caller reads and writes the store.
+
+    >>> ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}
+    >>> rc = {"e1": {"status": "dispatched", "result": {"worker": "runbook-1"}}}
+    >>> pl = [{"plan": "p", "state": "waiting", "issues": ["o/r#2"], "created": "2026-12-05T16:30:00Z",
+    ...        "page": "https://x/p", "approve": "cd ~ && ol runbook-run p --tty --approve h", "counts": {}}]
+    >>> new = plan_receipts(ev, rc, pl)["e1"]
+    >>> new["status"], new["result"]["worker"], new["result"]["plans"][0]["page"]
+    ('ready', 'runbook-1', 'https://x/p')
+    >>> plan_receipts(ev, {"e1": new}, pl)
+    {}
+    """
+    requests = sorted(
+        (
+            (str(e.get("createdAt") or ""), eid, set(e.get("task_ids") or ()))
+            for eid, e in outbox.items()
+            if e.get("action") == "runbook"
+        ),
+        reverse=True,
+    )
+    answered: dict[str, list[Mapping[str, Any]]] = {}
+    for plan in plans:
+        made, issues = str(plan.get("created") or ""), set(plan.get("issues") or ())
+        for at, eid, ids in requests:  # newest first: the latest request it answers
+            if at <= made and ids & issues:
+                answered.setdefault(eid, []).append(plan)
+                break
+    out: dict[str, dict[str, Any]] = {}
+    for eid, found in answered.items():
+        old = receipts.get(eid) or {}
+        if old.get("status") not in _PLANNABLE:
+            continue
+        states = {p.get("state") for p in found}
+        status = next(
+            PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states
+        )
+        rows = [
+            {
+                k: p.get(k)
+                for k in ("plan", "title", "state", "page", "approve", "counts")
+            }
+            for p in sorted(found, key=lambda p: str(p.get("plan")))
+        ]
+        result = {**(old.get("result") or {}), "plans": rows}
+        if (
+            old.get("status") != status
+            or (old.get("result") or {}).get("plans") != rows
+        ):
+            out[eid] = {**old, "status": status, "result": result}
+    return out
+
+
+def _local_plans() -> Sequence[Mapping[str, Any]]:
+    """This machine's run plans, ran ones included (runbook_run.plans)."""
+    from openloops import runbook_run as rr
+
+    return rr.plans(store=rr.runbooks_store(), include_ran=True)
+
+
+def _sync_plans(
+    store: _Store,
+    outbox: Mapping,
+    receipts: Mapping,
+    *,
+    now: datetime,
+    plans: Callable[[], Sequence[Mapping[str, Any]]] = _local_plans,
+) -> str:
+    """Write :func:`plan_receipts` for this machine's plans; say what it did."""
+    rows = plans()
+    updates = plan_receipts(outbox, receipts, rows)
+    wrote = 0
+    for eid, data in updates.items():
+        doc = store.get("receipts", eid)
+        if doc is None:
+            continue
+        if store.put(
+            "receipts", eid, {**data, "at": now.isoformat()}, version=doc.get("version")
+        ):
+            wrote += 1
+    return f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
 
 
 def _checked_origin(origin: str) -> str:
@@ -368,6 +471,7 @@ def check(
     *,
     heartbeat_by: str | None = None,
     now: datetime | None = None,
+    plans: Callable[[], Sequence[Mapping[str, Any]]] | None = None,
 ) -> Pending:
     """Ask the store whether anything needs the receiver. Raises if it cannot ask:
     :class:`ConfigError` when no session could fix it, anything else otherwise.
@@ -385,9 +489,14 @@ def check(
         raise ConfigError(f"{env_file} lacks {', '.join(missing)}")
     now = now or datetime.now(timezone.utc)
     store = _Store(env, path.with_name("board-receiver.cookies"))
-    reasons = pending_work(
-        store.collection("outbox"), store.collection("receipts"), now=now
-    )
+    outbox, receipts = store.collection("outbox"), store.collection("receipts")
+    reasons = pending_work(outbox, receipts, now=now)
+    try:  # model-free: a plan made for a board request shows on the board
+        reasons.plans = _sync_plans(
+            store, outbox, receipts, now=now, plans=plans or _local_plans
+        )
+    except Exception as exc:  # the check answered; this is secondary
+        reasons.plans = f"plans: {type(exc).__name__}: {exc}"
     reasons.heartbeat = "heartbeat skipped: no session name in board/board.json"
     if heartbeat_by:
         try:
@@ -548,7 +657,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("pending: " + ("; ".join(reasons) if reasons else "nothing"))
         print(reasons.heartbeat)
+        if reasons.plans:
+            print(reasons.plans)
         return 0
+    if reasons.plans and not reasons.plans.endswith("nothing new"):
+        print(reasons.plans)
     if failure:
         failures = _read_failures(stamp)
         try:

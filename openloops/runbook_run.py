@@ -67,6 +67,7 @@ __all__ = [
     "run_task",
     "run_plan",
     "shell_runner",
+    "approve_line",
 ]
 
 #: An approval binds to one hash and lasts this long: a plan is a snapshot of issues
@@ -201,7 +202,9 @@ def plans(
     now: datetime | None = None,
     include_ran: bool = False,
 ) -> list[dict[str, Any]]:
-    """The stored plans, newest first, each ``{plan, title, hash12, state, counts, page, created}``.
+    """The stored plans, newest first, each ``{plan, title, hash12, state, counts, page,
+    created, issues, approve}`` (``issues``: every issue it covers; ``approve``:
+    :func:`approve_line`).
 
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
     ``approved`` (approved, no run since), or ``ran`` (a report exists since the
@@ -240,9 +243,29 @@ def plans(
                 "counts": counts(plan),
                 "page": plan.page,
                 "created": plan.created,
+                "issues": _issues_of(plan),
+                "approve": approve_line(plan.id, plan_hash(plan)[:12]),
             }
         )
     return sorted(rows, key=lambda r: r["created"] or "", reverse=True)
+
+
+def _issues_of(plan: Plan) -> list[str]:
+    """Every issue the plan covers: its steps, and what it put aside or left to discuss."""
+    refs = [s.issue for s in plan.steps]
+    refs += [
+        str(d.get("issue")) for d in (*plan.skipped, *plan.discuss) if d.get("issue")
+    ]
+    return sorted(set(r for r in refs if r))
+
+
+def approve_line(plan_id: str, hash12: str) -> str:
+    """The one command that approves a plan's current text and runs it at the terminal.
+
+    >>> approve_line("p1", "abc123def456")
+    'cd ~ && ol runbook-run p1 --tty --approve abc123def456'
+    """
+    return f"cd ~ && ol runbook-run {plan_id} --tty --approve {hash12}"
 
 
 def shell_runner(

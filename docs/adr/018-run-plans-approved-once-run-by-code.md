@@ -130,3 +130,10 @@ An issue whose command was shown bare got pasted bare: no re-check, no review, n
 A plan runs the body's blocks only. An issue refreshed in a comment (a corrected command) kept a stale body, so `ol runbook-issue` would have run the old command. It now refuses an issue when any comment gives a shell block the body does not (`runbook_issue.newer_commands`), and says to move the current command into the body. The needs-human skills say the same for whoever refreshes an issue.
 
 Confirmation: `tests/test_runbook_issue.py`, `tests/test_obligations.py`, `tests/test_tasks.py`.
+
+
+## Amendment (2026-12-05): a board request shows where it stands, and where its plan is
+
+A "Make a run plan" tap showed a toast for two seconds and nothing after: the owner could not tell whether it was received, being planned, ready or failed, nor where the result would appear, and could ask for the same tasks twice. The request's receipt now carries it end to end. The receiver dispatches a planner (`dispatched`), and its model-free tick on the Mac (`receiver_tick.plan_receipts`, every five minutes) matches the plans saved there (`runbook_run.plans`, which now lists each plan's `issues` and its `approve` line) to the request they share issues with. It writes `ready` while a plan waits for approval, then `approved` and `ran`, with each plan's page and approve command in `result.plans`. The board shows "Your run-plan requests" at the top of the Run view, ordered by what needs action, with the plan's page and the one command to copy. Each task in a request carries a "Run plan: …" chip, and "Select all" leaves out tasks already in a live request. A request still planning after three hours says so. Run cards show each item's age, and an Order select sorts by age.
+
+Confirmation: `tests/test_receiver_job.py::test_a_plan_made_for_a_board_request_marks_its_receipt_ready`, `receiver_tick.plan_receipts` doctest.
