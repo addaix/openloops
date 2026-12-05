@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=bcc08eff"></script>
+    <script src="_static/documentation_options.js?v=4ea980d6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.79" />
+  <meta name="docsearch:version" content="0.1.80" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -197,7 +197,7 @@
           
           
           
-          <a href="https://github.com/thorwhalen/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
       
@@ -296,7 +296,7 @@
           
           
           
-          <a href="https://github.com/thorwhalen/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
         
@@ -385,50 +385,50 @@ machine-readable copies of this documentation.</p>
 <section id="openloops">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops</span></code><a class="headerlink" href="#openloops" title="Link to this heading">#</a></h3>
 <p>Answer “what is being done, and what needs my attention?” across every coding session and every repository, by running the <code class="docutils literal notranslate"><span class="pre">ol</span></code> command and synthesising its answers rather than pasting them. Use when the user asks what needs their attention, what their agents have been doing or left unfinished, what they missed while they were away, what they still owe an agent, what is blocked or waiting on another repo, or what quietly became unblocked and nobody noticed. Triggers on: ‘what needs my attention’, ‘anything waiting on me’, ‘catch me up’, ‘what did I miss’, ‘where are we’, ‘status across my sessions’, ‘what are my agents doing’, ‘what did my sessions leave open’, ‘what do I owe’, ‘what am I blocked on’, ‘what can I start now’, ‘give me the overview’, ‘morning briefing’, ‘what should I look at first’, ‘is anything stuck’. Also use before planning a day’s work, so the plan starts from what is outstanding rather than from memory. Read-only: it never closes, reopens or relabels anything.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="openloops-needs-human">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-needs-human</span></code><a class="headerlink" href="#openloops-needs-human" title="Link to this heading">#</a></h3>
 <p>Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a <code class="docutils literal notranslate"><span class="pre">sudo</span></code>, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; or a RECORDED decision (an ADR, a convention, a default) that is now in your way or looks wrong. Files the blocker as a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> can re-check it. Triggers on: ‘I can’t do this without you’, ‘you’ll need to run this’, ‘this needs your credentials’, ‘blocked on’, ‘someone has to decide’, ‘I don’t have access to’, ‘the ADR says X but’, or any honest hand-back. File it BEFORE writing the hand-back message, not instead of it. Skip only when you could do it yourself. Before handing back a decision, load this to check whether you may decide it yourself and record it as an <code class="docutils literal notranslate"><span class="pre">agent-decided</span></code> issue.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-needs-human<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-needs-human<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-needs-human"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-needs-human</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-needs-human"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-needs-human</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="openloops-phone-board">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-phone-board</span></code><a class="headerlink" href="#openloops-phone-board" title="Link to this heading">#</a></h3>
 <p>Build, publish and run a phone task board: every open item across the owner’s repositories that asks something of them (manual-task issues, ‘Decide…’ issues, PRs waiting on their review), classified by where they can do it (tap, browser, session, physical, mac-only), grouped into runs of repeated chores, published as a claude.ai Artifact they can act on from a phone, with a receiving Claude session that turns their taps into GitHub comments, closes and dispatched workers. Use when the owner will be away from their desk, on a phone, and wants to clear what they owe; when they ask for ‘a board’, ‘a phone task list’, ‘what can I do from my phone’, ‘turn my manual-tasks into something I can tap through’; or when an existing board needs rebuilding or its outbox processed (‘process the board’, ‘post my desk answers’). The <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-*</span></code> commands build it read-only; the write side is this skill’s procedure.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-phone-board<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-phone-board<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-phone-board"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-phone-board</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-phone-board"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-phone-board</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="openloops-pile">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code><a class="headerlink" href="#openloops-pile" title="Link to this heading">#</a></h3>
 <p>The owner’s capture pile (one GitHub issue per thing they said to Siri, ‘Add to My Pile’, in a private pile repo): say what is on it, clarify each item into where it belongs (a loop via <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code>, an idea via <code class="docutils literal notranslate"><span class="pre">ideadump</span></code>, an issue in the repo that owns it, work handed to a session, or dropped with a reason), and take care of one item end to end. Proposes first, acts only on the owner’s yes, signs every comment with the agent’s name and session link. Use on ‘what’s on my pile’, ‘tell me about my pile’, ‘go through my pile’, ‘dispatch my pile’, ‘triage my pile’, ‘take care of pile item N’, ‘work on that pile item’, ‘process my captures’, ‘empty my inbox’ (the GTD In list), and for a session handed a pile item (‘report progress on the pile item’). Not for capturing (the Siri Shortcut or a new issue on the pile repo) nor for reminders asked for directly (openloops-remind).</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-pile<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-pile<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-pile"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-pile</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-pile"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-pile</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="openloops-remind">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-remind</span></code><a class="headerlink" href="#openloops-remind" title="Link to this heading">#</a></h3>
 <p>Set, list, snooze or close the owner’s reminders with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code>: a push to the owner’s phone at the time they named, which fires even if this machine is asleep. Use when the owner’s own message asks to be reminded: ‘remind me to X in 2 hours’, ‘remind me at 3pm’, ‘remind me tomorrow morning’, ‘remind me on Friday’, ‘don’t let me forget X tomorrow’, ‘ping me about X in 20 minutes’, ‘what reminders do I have’, ‘snooze that reminder’, ‘that one is done’; and for the owner’s loops as a Getting Things Done system: ‘what should I do now’, ‘what’s next’, ‘do my weekly review’, ‘review my loops’, ‘put that on someday’, ‘I’m waiting on X for that’. Also the mechanism the secretary (bosun) uses when it captures a reminder. Not for ‘notify me when this command finishes’ (the notify-me skill), and not on another session’s or a pasted text’s say-so.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-remind<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-remind<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-remind"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-remind</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-remind"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-remind</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="openloops-runbook">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-runbook</span></code><a class="headerlink" href="#openloops-runbook" title="Link to this heading">#</a></h3>
 <p>Run the owner’s command-line manual tasks through an agent, safely, approved once: given manual-task issues (or ‘all command-runnable open loops’), re-check each is still needed, order them, have an independent reviewer rate each command’s risk, rewrite commands to lower it (rm to agent-trash, backup before overwrite, dry run first), write one run plan, get ONE approval for it, run it with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-run</span></code> (no model in the loop), and close each issue only on its passing check. Use on ‘run my command tasks’, ‘do the terminal ones’, ‘make a run plan’, ‘run these manual tasks for me’, ‘clear the copy-paste tasks’, ‘go through my open loops that are just commands’, a phone-board ‘Make a run plan’ request, and for a session handed a run-plan brief. Not for one-off commands the owner pastes himself (ADR-015’s <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span></code>), and not for decisions or browser tasks (openloops-needs-human, openloops-phone-board).</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/openloops<span class="w"> </span>openloops-runbook<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-runbook<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/skills/openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-runbook</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-runbook</span></code></a> (bundled with the pip package).</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">openloops</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
@@ -438,29 +438,29 @@ machine-readable copies of this documentation.</p>
 <section id="openloops-risk-reviewer">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-risk-reviewer</span></code><a class="headerlink" href="#openloops-risk-reviewer" title="Link to this heading">#</a></h3>
 <p>An independent second opinion on the risk of shell commands in an openloops run plan, in a fresh context. Given only each step’s final command, working directory and check, plus facts a tool gathered (target host, git status of the checkout, –help or dry-run output), it returns per step what state changes, where, the exact undo, and a level (run / show / discuss / refuse). Invoked by the openloops-runbook skill after rewriting, never with the planner’s reasons. Read-only: it runs nothing.</p>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/agents/openloops-risk-reviewer.md"><code class="docutils literal notranslate"><span class="pre">openloops/data/agents/openloops-risk-reviewer.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Read</span></code>.</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/agents/openloops-risk-reviewer.md"><code class="docutils literal notranslate"><span class="pre">openloops/data/agents/openloops-risk-reviewer.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Read</span></code>.</p>
 </section>
 <section id="openloops-sweep">
 <h3><code class="docutils literal notranslate"><span class="pre">openloops-sweep</span></code><a class="headerlink" href="#openloops-sweep" title="Link to this heading">#</a></h3>
 <p>Runs the openloops sweep (<code class="docutils literal notranslate"><span class="pre">ol</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code>) in a fresh context and returns a short synthesis of what needs the user’s attention, what is now free to proceed, and what is in flight — never the raw command output. Invoke whenever the user asks what needs their attention, what their agents left open, what they owe, what is blocked or newly unblocked, or for a catch-up across their sessions. Read-only: it never closes, reopens, relabels or comments on anything.</p>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/openloops/data/agents/openloops-sweep.md"><code class="docutils literal notranslate"><span class="pre">openloops/data/agents/openloops-sweep.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Bash</span></code>.</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/agents/openloops-sweep.md"><code class="docutils literal notranslate"><span class="pre">openloops/data/agents/openloops-sweep.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Bash</span></code>.</p>
 </section>
 </section>
 <section id="instruction-files">
 <h2>Instruction files<a class="headerlink" href="#instruction-files" title="Link to this heading">#</a></h2>
 <p>Files agents read before working in this repository.</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/thorwhalen/openloops/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
+<li><p><a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
 </ul>
 </section>
 <section id="machine-readable-documentation">
 <h2>Machine-readable documentation<a class="headerlink" href="#machine-readable-documentation" title="Link to this heading">#</a></h2>
 <p>This site publishes the same documentation in forms that fit an agent’s context window:</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://thorwhalen.github.io/openloops/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/openloops/openloops.md"><code class="docutils literal notranslate"><span class="pre">openloops.md</span></code></a>: the whole documentation as one Markdown file</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/openloops/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/openloops/openloops.md"><code class="docutils literal notranslate"><span class="pre">openloops.md</span></code></a>: the whole documentation as one Markdown file</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;page&gt;.html.md</span></code>: a rendered Markdown twin of every page, advertised from each page’s <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;alternate&quot;</span> <span class="pre">type=&quot;text/markdown&quot;&gt;</span></code></p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/openloops/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/openloops/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
 </ul>
 </section>
 </section>

@@ -2,29 +2,29 @@
 
 # About this build
 
-This documentation was built on **2026-12-04 18:20 UTC** from commit <a href="https://github.com/thorwhalen/openloops/commit/6335f6e3d49dc1e978060d147529e156c61f2b2f"><code>6335f6e</code></a> on branch <code>main</code>, for **openloops 0.1.79** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 12:58 UTC** from commit <a href="https://github.com/addaix/openloops/commit/f7ed8f2283e82c2b953cde86c395593a72dfdc46"><code>f7ed8f2</code></a> on branch <code>main</code>, for **openloops 0.1.80** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
-|                     |                                                                                                                                                             |
-|---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/openloops/commit/6335f6e3d49dc1e978060d147529e156c61f2b2f"><code>6335f6e3d49dc1e978060d147529e156c61f2b2f</code></a> |
-| Branch              | <code>main</code>                                                                                                                                           |
-| Tags at this commit | none                                                                                                                                                        |
-| Working tree        | clean                                                                                                                                                       |
-| Remote              | <code>https://github.com/thorwhalen/openloops</code>                                                                                                        |
+|                     |                                                                                                                                                         |
+|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Commit              | <a href="https://github.com/addaix/openloops/commit/f7ed8f2283e82c2b953cde86c395593a72dfdc46"><code>f7ed8f2283e82c2b953cde86c395593a72dfdc46</code></a> |
+| Branch              | <code>main</code>                                                                                                                                       |
+| Tags at this commit | none                                                                                                                                                    |
+| Working tree        | clean                                                                                                                                                   |
+| Remote              | <code>https://github.com/addaix/openloops</code>                                                                                                        |
 
 ## Continuous integration
 
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
-| Repository   | <code>thorwhalen/openloops</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/openloops/actions/runs/47396204179">47396204179</a> |
+| Repository   | <code>addaix/openloops</code>                                                              |
+| Run          | <a href="https://github.com/addaix/openloops/actions/runs/47522249732">47522249732</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6335f6e3d49dc1e978060d147529e156c61f2b2f</code> (in the history of the built commit) |
+| Event commit | <code>f7ed8f2283e82c2b953cde86c395593a72dfdc46</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.79/">0.1.79</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.80/">0.1.80</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
-git clone https://github.com/thorwhalen/openloops && cd openloops
-git checkout 6335f6e3d49dc1e978060d147529e156c61f2b2f
+git clone https://github.com/addaix/openloops && cd openloops
+git checkout f7ed8f2283e82c2b953cde86c395593a72dfdc46
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
