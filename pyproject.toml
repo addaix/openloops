@@ -42,11 +42,11 @@ dependencies = ["dol", "cw>=0.1.1,<0.2"]
 ol = "openloops.__main__:main"
 
 [project.urls]
-Documentation = "https://thorwhalen.github.io/openloops/"
-Homepage = "https://github.com/thorwhalen/openloops"
-Repository = "https://github.com/thorwhalen/openloops"
-Issues = "https://github.com/thorwhalen/openloops/issues"
-Changelog = "https://github.com/thorwhalen/openloops/blob/main/CHANGELOG.md"
+Documentation = "https://addaix.github.io/openloops/"
+Homepage = "https://github.com/addaix/openloops"
+Repository = "https://github.com/addaix/openloops"
+Issues = "https://github.com/addaix/openloops/issues"
+Changelog = "https://github.com/addaix/openloops/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 # `ol board-*` never needs these; `openloops.board_server` (a self-hosted board's web
