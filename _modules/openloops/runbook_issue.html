@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=ead104cf"></script>
+    <script src="../../_static/documentation_options.js?v=dd298ea5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.81" />
+  <meta name="docsearch:version" content="0.1.82" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -820,33 +820,51 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: The issue's creation and last body edit, and its comments (the newest 100).</span>
+<span class="n">_COMMENTS_QUERY</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"</span>
+    <span class="s2">"{createdAt lastEditedAt comments(last:100){nodes{createdAt body}}}}}"</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="comment_bodies">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.comment_bodies">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">comment_bodies</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The comments of issue *ref*, oldest first, read only to find shell blocks in them."""</span>
+<span class="w">    </span><span class="sd">"""The comments of issue *ref* posted after its body was last edited, oldest first.</span>
+
+<span class="sd">    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than</span>
+<span class="sd">    the body's last edit was already folded into it, or superseded by it.</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh_cli</span>
 
     <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">_gh_cli</span><span class="p">)(</span>
         <span class="p">[</span>
             <span class="s2">"api"</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">/comments"</span><span class="p">,</span>
-            <span class="s2">"--paginate"</span><span class="p">,</span>
+            <span class="s2">"graphql"</span><span class="p">,</span>
+            <span class="s2">"-f"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_COMMENTS_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"-F"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"o=</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"-F"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"r=</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"-F"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"n=</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="s2">"--jq"</span><span class="p">,</span>
-            <span class="s2">".[] | .body | @json"</span><span class="p">,</span>
+            <span class="s2">".data.repository.issue"</span><span class="p">,</span>
         <span class="p">]</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: could not read its comments (</span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="n">bodies</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">bodies</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">))</span>
-        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-            <span class="n">bodies</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">bodies</span></div>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">issue</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: could not read its comments (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">since</span> <span class="o">=</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lastEditedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">nodes</span> <span class="k">if</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">since</span><span class="p">]</span></div>
 
 
 

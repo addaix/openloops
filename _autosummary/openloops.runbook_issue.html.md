@@ -40,7 +40,7 @@ the one place openloops asks a model, and only when the owner runs this command.
 | [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                   | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                      |
 | [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout]) | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                     |
 | [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                | Each shell block a comment gives that the body does not, oldest first.                                                                                               |
-| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                 | The comments of issue *ref*, oldest first, read only to find shell blocks in them.                                                                                   |
+| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                 | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                     |
 
 ### openloops.runbook_issue.DFLT_REVIEW_MODEL *= 'opus'*
 
@@ -80,7 +80,10 @@ alone unless the owner says so (`--no-review`).
 
 ### openloops.runbook_issue.comment_bodies(ref, , gh=None)
 
-The comments of issue *ref*, oldest first, read only to find shell blocks in them.
+The comments of issue *ref* posted after its body was last edited, oldest first.
+
+Read only to find shell blocks in them ([`newer_commands()`](#openloops.runbook_issue.newer_commands)). A comment older than
+the body’s last edit was already folded into it, or superseded by it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
