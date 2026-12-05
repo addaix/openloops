@@ -10,6 +10,7 @@ openloops.remind
    
       DFLT_REPEAT
       UNCANCELLABLE_NOTE
+      REPLY_TYPES
    
    .. rubric:: Functions
 
@@ -32,6 +33,9 @@ openloops.remind
       organise
       review
       engage
+      load_deliver
+      configured_deliver
+      apply_replies
    
    .. rubric:: Classes
 

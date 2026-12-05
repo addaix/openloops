@@ -733,7 +733,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  ``~/.local/share/openloops/loops/`` (:func:`loops_store`).</span>
 <span class="sd">- ``deliver``: an object with ``schedule``, ``now`` and ``cancel``; default</span>
 <span class="sd">  :class:`NtfyDelivery`, through correspond's ntfy channel (``pip install</span>
-<span class="sd">  openloops[remind]``).</span>
+<span class="sd">  openloops[remind]``). Another one is named without code: ``module:factory`` in</span>
+<span class="sd">  ``OPENLOOPS_REMIND_DELIVER`` or in the ``remind.deliver`` key of the openloops settings</span>
+<span class="sd">  file (:func:`load_deliver`). Two optional parts of that protocol: ``redacts = True``</span>
+<span class="sd">  (it decides per channel what a push may show, so it is handed the real title and</span>
+<span class="sd">  ``loop.reveal``), and ``replies()`` / ``ack(keys)`` (what the person tapped on a push:</span>
+<span class="sd">  Done, Snooze, Drop), which :func:`tick` applies to the loops (:func:`apply_replies`).</span>
 <span class="sd">- ``settings``: :class:`RemindSettings`; default from the environment.</span>
 
 <span class="sd">**Privacy.** ntfy.sh is a public relay: anyone holding the topic reads the push. A</span>
@@ -781,6 +786,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"review"</span><span class="p">,</span>
     <span class="s2">"engage"</span><span class="p">,</span>
     <span class="s2">"UNCANCELLABLE_NOTE"</span><span class="p">,</span>
+    <span class="s2">"load_deliver"</span><span class="p">,</span>
+    <span class="s2">"configured_deliver"</span><span class="p">,</span>
+    <span class="s2">"apply_replies"</span><span class="p">,</span>
+    <span class="s2">"REPLY_TYPES"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -810,6 +819,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">tz</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1">#: When a reminder that repeats until done comes back, local time (``OPENLOOPS_REMIND_MORNING``).</span>
     <span class="n">morning</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"09:00"</span>
+    <span class="c1">#: Another ``deliver``, as ``module:factory`` (``OPENLOOPS_REMIND_DELIVER``; see :func:`load_deliver`).</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_env</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RemindSettings</span><span class="p">:</span>
@@ -823,6 +834,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">"tz"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s2">"OPENLOOPS_TZ"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENLOOPS_REMIND_MORNING"</span><span class="p">):</span>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">"morning"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s2">"OPENLOOPS_REMIND_MORNING"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENLOOPS_REMIND_DELIVER"</span><span class="p">):</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"deliver"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s2">"OPENLOOPS_REMIND_DELIVER"</span><span class="p">]</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="nd">@property</span>
@@ -1061,10 +1074,62 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">loops</span><span class="p">,</span> <span class="n">skipped</span>
 
 
+<div class="viewcode-block" id="configured_deliver">
+<a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.configured_deliver">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">configured_deliver</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``remind.deliver`` reference in the openloops settings file, if any.</span>
+
+<span class="sd">    A missing file or key means none; an unreadable file is an error, never a silent</span>
+<span class="sd">    default (a reminder sent the wrong way is worse than one refused).</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">config_path</span>
+
+    <span class="n">path</span> <span class="o">=</span> <span class="n">path</span> <span class="ow">or</span> <span class="n">config_path</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">section</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"remind"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deliver"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: cannot read the remind settings (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
+
+
+
+<div class="viewcode-block" id="load_deliver">
+<a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.load_deliver">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_deliver</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``deliver`` a ``module:factory`` reference names: the factory, called with no</span>
+<span class="sd">    arguments. The module is imported only here, so openloops depends on none of them.</span>
+
+<span class="sd">    &gt;&gt;&gt; load_deliver("collections:OrderedDict")</span>
+<span class="sd">    OrderedDict()</span>
+<span class="sd">    &gt;&gt;&gt; load_deliver("no-colon")</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">      ...</span>
+<span class="sd">    ValueError: a deliver reference is module:factory, not 'no-colon'</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
+
+    <span class="n">module</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">sep</span> <span class="ow">and</span> <span class="n">module</span> <span class="ow">and</span> <span class="n">name</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a deliver reference is module:factory, not </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">factory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"cannot load the reminder channel </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2"> (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); fix or remove "</span>
+            <span class="s2">"OPENLOOPS_REMIND_DELIVER / remind.deliver in the openloops settings"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">return</span> <span class="n">factory</span><span class="p">()</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">):</span>
     <span class="n">settings</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">RemindSettings</span><span class="o">.</span><span class="n">from_env</span><span class="p">()</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">loops_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-    <span class="n">deliver</span> <span class="o">=</span> <span class="n">NtfyDelivery</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">channel</span><span class="p">)</span> <span class="k">if</span> <span class="n">deliver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">deliver</span>
+    <span class="k">if</span> <span class="n">deliver</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">deliver</span> <span class="ow">or</span> <span class="n">configured_deliver</span><span class="p">()</span>
+        <span class="n">deliver</span> <span class="o">=</span> <span class="n">load_deliver</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="k">else</span> <span class="n">NtfyDelivery</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">channel</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span>
 
 
@@ -1106,9 +1171,14 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_push_text</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">late_minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">):</span>
-    <span class="n">title</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">title</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">reveal</span> <span class="k">else</span> <span class="n">settings</span><span class="o">.</span><span class="n">generic_title</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">title</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">reveal</span> <span class="k">else</span> <span class="n">settings</span><span class="o">.</span><span class="n">generic_text</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_push_text</span><span class="p">(</span>
+    <span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">late_minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The title and text of a push: generic unless the loop reveals itself or the</span>
+<span class="sd">    channel ``redacts`` per channel on its own (it gets the real title and ``loop.reveal``)."""</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">reveal</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">deliver</span><span class="p">,</span> <span class="s2">"redacts"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+    <span class="n">title</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">title</span> <span class="k">if</span> <span class="n">shown</span> <span class="k">else</span> <span class="n">settings</span><span class="o">.</span><span class="n">generic_title</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">title</span> <span class="k">if</span> <span class="n">shown</span> <span class="k">else</span> <span class="n">settings</span><span class="o">.</span><span class="n">generic_text</span>
     <span class="k">if</span> <span class="n">late_minutes</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" (late by </span><span class="si">{</span><span class="n">late_minutes</span><span class="si">}</span><span class="s2"> min)"</span>
     <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">repeat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1218,7 +1288,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"arm"</span><span class="p">:</span>
             <span class="n">at</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">action</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span>
-            <span class="n">title</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_push_text</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+            <span class="n">title</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_push_text</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">at</span> <span class="o">-</span> <span class="n">now</span> <span class="o">&lt;</span> <span class="n">_loops</span><span class="o">.</span><span class="n">MIN_SCHEDULE_LEAD</span><span class="p">:</span>
                 <span class="n">deliver</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
                 <span class="n">woke</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span>
@@ -1235,7 +1305,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"deliver"</span><span class="p">:</span>
             <span class="n">title</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_push_text</span><span class="p">(</span>
-                <span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">late_minutes</span><span class="o">=</span><span class="n">action</span><span class="p">[</span><span class="s2">"late_minutes"</span><span class="p">]</span>
+                <span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">late_minutes</span><span class="o">=</span><span class="n">action</span><span class="p">[</span><span class="s2">"late_minutes"</span><span class="p">],</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span>
             <span class="p">)</span>
             <span class="n">deliver</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
             <span class="n">woke</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span>
@@ -1660,6 +1730,100 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">kept</span>
 
 
+<span class="c1">#: What a reply may ask, and the loop operation that carries it out.</span>
+<span class="n">REPLY_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"done"</span><span class="p">,</span> <span class="s2">"snooze"</span><span class="p">,</span> <span class="s2">"cancel"</span><span class="p">,</span> <span class="s2">"dismissed"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_replied</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reply"</span><span class="p">)</span> <span class="o">==</span> <span class="n">key</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_snooze_until</span><span class="p">(</span>
+    <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A reply's snooze: ``tomorrow`` is the next morning, a duration is from now; else 1h."""</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">"tomorrow"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_next_morning</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">now</span> <span class="o">+</span> <span class="n">parse_in</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">"1h"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">now</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_answer</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">reply</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Loop</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The loop after one reply, its log entry carrying the reply's key."""</span>
+    <span class="n">kind</span><span class="p">,</span> <span class="n">by</span> <span class="o">=</span> <span class="n">reply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">),</span> <span class="s2">"reply"</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"done"</span><span class="p">:</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"Done on a push"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"cancel"</span><span class="p">:</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">cancel</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"Dropped on a push"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"snooze"</span><span class="p">:</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">snooze</span><span class="p">(</span>
+            <span class="n">loop</span><span class="p">,</span> <span class="n">_snooze_until</span><span class="p">(</span><span class="n">reply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>  <span class="c1"># dismissed: the copy went away without a verdict; the loop stays as it is</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"dismissed"</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="p">(</span><span class="o">*</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="p">{</span><span class="o">**</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"reply"</span><span class="p">:</span> <span class="n">reply</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]}))</span>
+
+
+<div class="viewcode-block" id="apply_replies">
+<a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.apply_replies">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_replies</span><span class="p">(</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">],</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Apply what the person tapped on a push (``deliver.replies()``), then ``ack`` it.</span>
+
+<span class="sd">    Each reply is a mapping ``{key, type, loop, value}``: ``type`` one of</span>
+<span class="sd">    :data:`REPLY_TYPES`, ``loop`` the loop id, ``value`` a snooze length (``1h``,</span>
+<span class="sd">    ``tomorrow``). A reply whose key a loop's log already holds is acknowledged without</span>
+<span class="sd">    acting again, so a crash between applying and acknowledging repeats nothing. A reply</span>
+<span class="sd">    that cannot be applied is not acknowledged and comes back next time; one for a loop</span>
+<span class="sd">    that is gone, already closed or of an unknown type is acknowledged and counted.</span>
+<span class="sd">    """</span>
+    <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">replies</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">deliver</span><span class="o">.</span><span class="n">replies</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># one channel down must not stop the tick</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span> <span class="s2">"errors"</span><span class="p">:</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"replies: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">]}</span>
+    <span class="n">handled</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">reply</span> <span class="ow">in</span> <span class="n">replies</span><span class="p">:</span>
+        <span class="n">key</span><span class="p">,</span> <span class="n">kind</span> <span class="o">=</span> <span class="n">reply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">),</span> <span class="n">reply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">reply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loop"</span><span class="p">))]</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">loop</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">REPLY_TYPES</span><span class="p">:</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+        <span class="k">elif</span> <span class="n">_replied</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="s2">"repeated"</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span> <span class="ow">and</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"dismissed"</span><span class="p">:</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="s2">"already-closed"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">loop</span> <span class="o">=</span> <span class="n">_answer</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">reply</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+                <span class="n">_settle</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+                <span class="n">outcome</span> <span class="o">=</span> <span class="n">kind</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">continue</span>
+        <span class="n">counts</span><span class="p">[</span><span class="n">outcome</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">handled</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">handled</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">deliver</span><span class="o">.</span><span class="n">ack</span><span class="p">(</span><span class="n">handled</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ack: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span> <span class="s2">"errors"</span><span class="p">:</span> <span class="n">errors</span><span class="p">}</span></div>
+
+
+
 <div class="viewcode-block" id="tick">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.tick">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">tick</span><span class="p">(</span>
@@ -1670,13 +1834,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Arm what came within the horizon, record what fired, deliver late what was missed.</span>
+<span class="w">    </span><span class="sd">"""Apply replies, arm what came within the horizon, record what fired, deliver late</span>
+<span class="sd">    what was missed.</span>
 
-<span class="sd">    Model-free and idempotent: run it as often as you like (the launchd job runs it</span>
+<span class="sd">    Replies first (:func:`apply_replies`, when ``deliver`` has ``replies``), so a loop</span>
+<span class="sd">    marked Done on the phone is not pushed again this tick. Model-free and idempotent: run it as often as you like (the launchd job runs it</span>
 <span class="sd">    hourly). Returns counts per action and the loops whose channel call failed.</span>
 <span class="sd">    """</span>
     <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+    <span class="n">replies</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">apply_replies</span><span class="p">(</span><span class="n">deliver</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">deliver</span><span class="p">,</span> <span class="s2">"replies"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
     <span class="n">loops</span><span class="p">,</span> <span class="n">skipped</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
     <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">failed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1715,6 +1886,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"actions"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span>
         <span class="s2">"failed"</span><span class="p">:</span> <span class="n">failed</span><span class="p">,</span>
         <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span>
+        <span class="o">**</span><span class="p">({</span><span class="s2">"replies"</span><span class="p">:</span> <span class="n">replies</span><span class="p">}</span> <span class="k">if</span> <span class="n">replies</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}),</span>
     <span class="p">}</span></div>
 
 

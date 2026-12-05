@@ -27,7 +27,13 @@ Three seams, each one keyword argument with a default that works:
   ```
 
   pip install
-  > openloops[remind]\`\`).
+  > openloops[remind]\`\`). Another one is named without code: `module:factory` in
+  > `OPENLOOPS_REMIND_DELIVER` or in the `remind.deliver` key of the openloops settings
+  > file ([`load_deliver()`](#openloops.remind.load_deliver)). Two optional parts of that protocol: `redacts = True`
+  > (it decides per channel what a push may show, so it is handed the real title and
+  > `loop.reveal`), and `replies()` / `ack(keys)` (what the person tapped on a push:
+
+  Done, Snooze, Drop), which [`tick()`](#openloops.remind.tick) applies to the loops ([`apply_replies()`](#openloops.remind.apply_replies)).
 - `settings`: [`RemindSettings`](#openloops.remind.RemindSettings); default from the environment.
 
 **Privacy.** ntfy.sh is a public relay: anyone holding the topic reads the push. A
@@ -39,6 +45,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT)        | daily for a week, then every 3 days.                                                                                                                                            |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`UNCANCELLABLE_NOTE`](#openloops.remind.UNCANCELLABLE_NOTE) | a DELETE (or a replacement under the same sequence id) of a *scheduled* message is acknowledged with a `message_delete` event, yet the original is still delivered at its time. |
+| [`REPLY_TYPES`](#openloops.remind.REPLY_TYPES)        | What a reply may ask, and the loop operation that carries it out.                                                                                                               |
 
 ### Functions
 
@@ -55,11 +62,14 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
 | [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                           |
 | [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                     |
-| [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Arm what came within the horizon, record what fired, deliver late what was missed.                                                            |
+| [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                             |
 | [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                             |
 | [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                    |
 | [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                               |
 | [`engage`](#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                              |
+| [`load_deliver`](#openloops.remind.load_deliver)(ref)                                  | The `deliver` a `module:factory` reference names: the factory, called with no arguments.                                                      |
+| [`configured_deliver`](#openloops.remind.configured_deliver)(\*[, path])                     | The `remind.deliver` reference in the openloops settings file, if any.                                                                        |
+| [`apply_replies`](#openloops.remind.apply_replies)(deliver, \*, store, settings, now)   | Apply what the person tapped on a push (`deliver.replies()`), then `ack` it.                                                                  |
 
 ### Classes
 
@@ -101,7 +111,11 @@ The default `deliver`: correspond’s ntfy channel, one sequence id per loop.
 `send` and `get_channel` default to correspond’s, imported when first used, so
 `import openloops.remind` costs nothing and tests inject fakes.
 
-### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None, morning='09:00')
+### openloops.remind.REPLY_TYPES *= ('done', 'snooze', 'cancel', 'dismissed')*
+
+What a reply may ask, and the loop operation that carries it out.
+
+### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None, morning='09:00', deliver=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -118,6 +132,10 @@ a topic in the reference is a bearer secret.
 
 * **Type:**
   The channel’s name only
+
+#### deliver *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Another `deliver`, as `module:factory` (`OPENLOOPS_REMIND_DELIVER`; see [`load_deliver()`](#openloops.remind.load_deliver)).
 
 #### morning *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '09:00'*
 
@@ -137,6 +155,20 @@ the server honours it, an early `done` or `snooze` is said, not hidden.
 * **Type:**
   Measured on ntfy.sh, 2026-11-19
 
+### openloops.remind.apply_replies(deliver, , store, settings, now)
+
+Apply what the person tapped on a push (`deliver.replies()`), then `ack` it.
+
+Each reply is a mapping `{key, type, loop, value}`: `type` one of
+[`REPLY_TYPES`](#openloops.remind.REPLY_TYPES), `loop` the loop id, `value` a snooze length (`1h`,
+`tomorrow`). A reply whose key a loop’s log already holds is acknowledged without
+acting again, so a crash between applying and acknowledging repeats nothing. A reply
+that cannot be applied is not acknowledged and comes back next time; one for a loop
+that is gone, already closed or of an unknown type is acknowledged and counted.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.remind.attach(naive, zone)
 
 `naive` read in `zone`; `None` means this machine’s zone, DST rules included.
@@ -148,6 +180,16 @@ the server honours it, an early `done` or `snooze` is said, not hidden.
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### openloops.remind.configured_deliver(, path=None)
+
+The `remind.deliver` reference in the openloops settings file, if any.
+
+A missing file or key means none; an unreadable file is an error, never a silent
+default (a reminder sent the wrong way is worse than one refused).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### openloops.remind.done(ref, , note=None, by='owner', only_source=None, store=None, deliver=None, settings=None, now=None)
 
@@ -190,6 +232,23 @@ Loops as summaries, soonest first. `state`: `open`, `closed`, `all` or one A2A s
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.remind.load_deliver(ref)
+
+The `deliver` a `module:factory` reference names: the factory, called with no
+arguments. The module is imported only here, so openloops depends on none of them.
+
+```pycon
+>>> load_deliver("collections:OrderedDict")
+OrderedDict()
+>>> load_deliver("no-colon")
+Traceback (most recent call last):
+  ...
+ValueError: a deliver reference is module:factory, not 'no-colon'
+```
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### openloops.remind.local(when, zone)
 
@@ -300,9 +359,11 @@ Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push
 
 ### openloops.remind.tick(, is_closed=None, store=None, deliver=None, settings=None, now=None)
 
-Arm what came within the horizon, record what fired, deliver late what was missed.
+Apply replies, arm what came within the horizon, record what fired, deliver late
+what was missed.
 
-Model-free and idempotent: run it as often as you like (the launchd job runs it
+Replies first ([`apply_replies()`](#openloops.remind.apply_replies), when `deliver` has `replies`), so a loop
+marked Done on the phone is not pushed again this tick. Model-free and idempotent: run it as often as you like (the launchd job runs it
 hourly). Returns counts per action and the loops whose channel call failed.
 
 * **Return type:**

@@ -441,8 +441,13 @@ anything that was never armed.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">deliver</span></code>: an object with <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">now</span></code> and <code class="docutils literal notranslate"><span class="pre">cancel</span></code>; default
 <a class="reference internal" href="#openloops.remind.NtfyDelivery" title="openloops.remind.NtfyDelivery"><code class="xref py py-class docutils literal notranslate"><span class="pre">NtfyDelivery</span></code></a>, through correspond’s ntfy channel (<a href="#id1"><span class="problematic" id="id2">``</span></a>pip install</p>
 <blockquote>
-<div><p>openloops[remind]``).</p>
+<div><p>openloops[remind]``). Another one is named without code: <code class="docutils literal notranslate"><span class="pre">module:factory</span></code> in
+<code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_DELIVER</span></code> or in the <code class="docutils literal notranslate"><span class="pre">remind.deliver</span></code> key of the openloops settings
+file (<a class="reference internal" href="#openloops.remind.load_deliver" title="openloops.remind.load_deliver"><code class="xref py py-func docutils literal notranslate"><span class="pre">load_deliver()</span></code></a>). Two optional parts of that protocol: <code class="docutils literal notranslate"><span class="pre">redacts</span> <span class="pre">=</span> <span class="pre">True</span></code>
+(it decides per channel what a push may show, so it is handed the real title and
+<code class="docutils literal notranslate"><span class="pre">loop.reveal</span></code>), and <code class="docutils literal notranslate"><span class="pre">replies()</span></code> / <code class="docutils literal notranslate"><span class="pre">ack(keys)</span></code> (what the person tapped on a push:</p>
 </div></blockquote>
+<p>Done, Snooze, Drop), which <a class="reference internal" href="#openloops.remind.tick" title="openloops.remind.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a> applies to the loops (<a class="reference internal" href="#openloops.remind.apply_replies" title="openloops.remind.apply_replies"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_replies()</span></code></a>).</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">settings</span></code>: <a class="reference internal" href="#openloops.remind.RemindSettings" title="openloops.remind.RemindSettings"><code class="xref py py-class docutils literal notranslate"><span class="pre">RemindSettings</span></code></a>; default from the environment.</p></li>
 </ul>
@@ -457,6 +462,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.UNCANCELLABLE_NOTE" title="openloops.remind.UNCANCELLABLE_NOTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNCANCELLABLE_NOTE</span></code></a></p></td>
 <td><p>a DELETE (or a replacement under the same sequence id) of a <em>scheduled</em> message is acknowledged with a <code class="docutils literal notranslate"><span class="pre">message_delete</span></code> event, yet the original is still delivered at its time.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.REPLY_TYPES" title="openloops.remind.REPLY_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REPLY_TYPES</span></code></a></p></td>
+<td><p>What a reply may ask, and the loop operation that carries it out.</p></td>
 </tr>
 </tbody>
 </table>
@@ -501,7 +509,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 <td><p>Whether a GitHub issue is closed (<code class="docutils literal notranslate"><span class="pre">gh</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> when that cannot be told.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.tick" title="openloops.remind.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, is_closed, store, deliver, ...])</p></td>
-<td><p>Arm what came within the horizon, record what fired, deliver late what was missed.</p></td>
+<td><p>Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.find" title="openloops.remind.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(store, ref, *[, only_source])</p></td>
 <td><p>A loop by id, by a unique prefix (with or without <code class="docutils literal notranslate"><span class="pre">loop-</span></code>), or by its hex suffix.</p></td>
@@ -514,6 +522,15 @@ the title then travels too. Reveal short labels only, never names, clients or se
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.engage" title="openloops.remind.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, limit, method, store, now])</p></td>
 <td><p>What to do now, best first, under <code class="docutils literal notranslate"><span class="pre">method</span></code>; <code class="docutils literal notranslate"><span class="pre">criteria</span></code> are the method's filters.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.load_deliver" title="openloops.remind.load_deliver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_deliver</span></code></a>(ref)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">deliver</span></code> a <code class="docutils literal notranslate"><span class="pre">module:factory</span></code> reference names: the factory, called with no arguments.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.configured_deliver" title="openloops.remind.configured_deliver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">configured_deliver</span></code></a>(*[, path])</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">remind.deliver</span></code> reference in the openloops settings file, if any.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.apply_replies" title="openloops.remind.apply_replies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_replies</span></code></a>(deliver, *, store, settings, now)</p></td>
+<td><p>Apply what the person tapped on a push (<code class="docutils literal notranslate"><span class="pre">deliver.replies()</span></code>), then <code class="docutils literal notranslate"><span class="pre">ack</span></code> it.</p></td>
 </tr>
 </tbody>
 </table>
@@ -580,9 +597,15 @@ the title then travels too. Reveal short labels only, never names, clients or se
 </dl>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.remind.REPLY_TYPES">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">REPLY_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('done',</span> <span class="pre">'snooze',</span> <span class="pre">'cancel',</span> <span class="pre">'dismissed')</span></span><a class="headerlink" href="#openloops.remind.REPLY_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>What a reply may ask, and the loop operation that carries it out.</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.remind.RemindSettings">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">RemindSettings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ntfy:'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">horizon_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">71.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generic_title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Reminder'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generic_text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A</span> <span class="pre">reminder</span> <span class="pre">you</span> <span class="pre">set</span> <span class="pre">is</span> <span class="pre">due.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">morning</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'09:00'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#RemindSettings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.RemindSettings" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">RemindSettings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ntfy:'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">horizon_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">71.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generic_title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Reminder'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generic_text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A</span> <span class="pre">reminder</span> <span class="pre">you</span> <span class="pre">set</span> <span class="pre">is</span> <span class="pre">due.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">morning</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'09:00'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#RemindSettings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.RemindSettings" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What the owner sets once. <code class="docutils literal notranslate"><span class="pre">from_env</span></code> reads <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_*</span></code> and <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_TZ</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">channel</span></code> is a correspond reference (<code class="docutils literal notranslate"><span class="pre">ntfy:</span></code> is the default topic). <code class="docutils literal notranslate"><span class="pre">tz</span></code> is an
@@ -600,6 +623,12 @@ schedules three days ahead at most).</p>
 <dd class="field-odd"><p>The channel’s name only</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="openloops.remind.RemindSettings.deliver">
+<span class="sig-name descname"><span class="pre">deliver</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#openloops.remind.RemindSettings.deliver" title="Link to this definition">#</a></dt>
+<dd><p>Another <code class="docutils literal notranslate"><span class="pre">deliver</span></code>, as <code class="docutils literal notranslate"><span class="pre">module:factory</span></code> (<code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_DELIVER</span></code>; see <a class="reference internal" href="#openloops.remind.load_deliver" title="openloops.remind.load_deliver"><code class="xref py py-func docutils literal notranslate"><span class="pre">load_deliver()</span></code></a>).</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -631,6 +660,23 @@ the server honours it, an early <code class="docutils literal notranslate"><span
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.remind.apply_replies">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">apply_replies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">deliver</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#apply_replies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.apply_replies" title="Link to this definition">#</a></dt>
+<dd><p>Apply what the person tapped on a push (<code class="docutils literal notranslate"><span class="pre">deliver.replies()</span></code>), then <code class="docutils literal notranslate"><span class="pre">ack</span></code> it.</p>
+<p>Each reply is a mapping <code class="docutils literal notranslate"><span class="pre">{key,</span> <span class="pre">type,</span> <span class="pre">loop,</span> <span class="pre">value}</span></code>: <code class="docutils literal notranslate"><span class="pre">type</span></code> one of
+<a class="reference internal" href="#openloops.remind.REPLY_TYPES" title="openloops.remind.REPLY_TYPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">REPLY_TYPES</span></code></a>, <code class="docutils literal notranslate"><span class="pre">loop</span></code> the loop id, <code class="docutils literal notranslate"><span class="pre">value</span></code> a snooze length (<code class="docutils literal notranslate"><span class="pre">1h</span></code>,
+<code class="docutils literal notranslate"><span class="pre">tomorrow</span></code>). A reply whose key a loop’s log already holds is acknowledged without
+acting again, so a crash between applying and acknowledging repeats nothing. A reply
+that cannot be applied is not acknowledged and comes back next time; one for a loop
+that is gone, already closed or of an unknown type is acknowledged and counted.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.remind.attach">
 <span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">attach</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">naive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#attach"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.attach" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">naive</span></code> read in <code class="docutils literal notranslate"><span class="pre">zone</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> means this machine’s zone, DST rules included.</p>
@@ -641,6 +687,19 @@ the server honours it, an early <code class="docutils literal notranslate"><span
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.remind.configured_deliver">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">configured_deliver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#configured_deliver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.configured_deliver" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">remind.deliver</span></code> reference in the openloops settings file, if any.</p>
+<p>A missing file or key means none; an unreadable file is an error, never a silent
+default (a reminder sent the wrong way is worse than one refused).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -701,6 +760,26 @@ name, and every other loop is, for it, not there.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.remind.load_deliver">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">load_deliver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#load_deliver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.load_deliver" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">deliver</span></code> a <code class="docutils literal notranslate"><span class="pre">module:factory</span></code> reference names: the factory, called with no
+arguments. The module is imported only here, so openloops depends on none of them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">load_deliver</span><span class="p">(</span><span class="s2">"collections:OrderedDict"</span><span class="p">)</span>
+<span class="go">OrderedDict()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">load_deliver</span><span class="p">(</span><span class="s2">"no-colon"</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">ValueError</span>: <span class="n">a deliver reference is module:factory, not 'no-colon'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -843,8 +922,10 @@ people’s text pins it, so a steered loop cannot flood the phone or the push qu
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.remind.tick">
 <span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.tick" title="Link to this definition">#</a></dt>
-<dd><p>Arm what came within the horizon, record what fired, deliver late what was missed.</p>
-<p>Model-free and idempotent: run it as often as you like (the launchd job runs it
+<dd><p>Apply replies, arm what came within the horizon, record what fired, deliver late
+what was missed.</p>
+<p>Replies first (<a class="reference internal" href="#openloops.remind.apply_replies" title="openloops.remind.apply_replies"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_replies()</span></code></a>, when <code class="docutils literal notranslate"><span class="pre">deliver</span></code> has <code class="docutils literal notranslate"><span class="pre">replies</span></code>), so a loop
+marked Done on the phone is not pushed again this tick. Model-free and idempotent: run it as often as you like (the launchd job runs it
 hourly). Returns counts per action and the loops whose channel call failed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -919,19 +1000,24 @@ same time of day. <code class="docutils literal notranslate"><span class="pre">o
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.DeliveryError"><code class="docutils literal notranslate"><span class="pre">DeliveryError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.LoopsStore"><code class="docutils literal notranslate"><span class="pre">LoopsStore</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.NtfyDelivery"><code class="docutils literal notranslate"><span class="pre">NtfyDelivery</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.REPLY_TYPES"><code class="docutils literal notranslate"><span class="pre">REPLY_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.RemindSettings"><code class="docutils literal notranslate"><span class="pre">RemindSettings</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.RemindSettings.channel_label"><code class="docutils literal notranslate"><span class="pre">RemindSettings.channel_label</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.RemindSettings.deliver"><code class="docutils literal notranslate"><span class="pre">RemindSettings.deliver</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.RemindSettings.morning"><code class="docutils literal notranslate"><span class="pre">RemindSettings.morning</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.RemindSettings.zone"><code class="docutils literal notranslate"><span class="pre">RemindSettings.zone</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.UNCANCELLABLE_NOTE"><code class="docutils literal notranslate"><span class="pre">UNCANCELLABLE_NOTE</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.apply_replies"><code class="docutils literal notranslate"><span class="pre">apply_replies()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.attach"><code class="docutils literal notranslate"><span class="pre">attach()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.configured_deliver"><code class="docutils literal notranslate"><span class="pre">configured_deliver()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.done"><code class="docutils literal notranslate"><span class="pre">done()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.engage"><code class="docutils literal notranslate"><span class="pre">engage()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.find"><code class="docutils literal notranslate"><span class="pre">find()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.issue_closed"><code class="docutils literal notranslate"><span class="pre">issue_closed()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.list_loops"><code class="docutils literal notranslate"><span class="pre">list_loops()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.load_deliver"><code class="docutils literal notranslate"><span class="pre">load_deliver()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.local"><code class="docutils literal notranslate"><span class="pre">local()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.loops_store"><code class="docutils literal notranslate"><span class="pre">loops_store()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.organise"><code class="docutils literal notranslate"><span class="pre">organise()</span></code></a></li>
