@@ -39,6 +39,7 @@ import ipaddress
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -77,6 +78,8 @@ DFLT_BOARD_JSON = Path("board") / "board.json"
 FAIL_OPEN_BACKOFF = timedelta(hours=1)
 FAIL_OPEN_CAP = timedelta(hours=6)
 _TIMEOUT = 20
+#: Seconds to wait before retrying a 502/503/504: a platform deploy restarts the store for ~15 s.
+RESTART_WAITS = (5, 10, 15)
 _REQUIRED = ("BOARD_ORIGIN", "BOARD_API", "BOARD_EMAIL", "BOARD_PASSWORD")
 _LOOPBACK_NAMES = {"localhost"}
 
@@ -344,8 +347,17 @@ class _Store:
         )
 
     def _open(self, req: urllib.request.Request) -> bytes:
-        with self.opener.open(req, timeout=_TIMEOUT) as resp:
-            return resp.read()
+        """One request; a 502/503/504 (the host restarting, about 15 s on a deploy) is
+        retried after :data:`RESTART_WAITS`, so a deploy does not fail a whole tick."""
+        for wait in (*RESTART_WAITS, None):
+            try:
+                with self.opener.open(req, timeout=_TIMEOUT) as resp:
+                    return resp.read()
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (502, 503, 504) or wait is None:
+                    raise
+            time.sleep(wait)
+        raise RuntimeError("unreachable")
 
     def sign_in(self) -> None:
         raw = self._open(urllib.request.Request(f"{self.origin}/auth/csrf"))
