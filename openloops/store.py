@@ -31,7 +31,7 @@ import os
 import re
 import socket
 import tempfile
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Iterator, Mapping, MutableMapping
 from pathlib import Path
 
 from dol import wrap_kvs
@@ -97,6 +97,26 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 def _xdg(env_var: str, fallback: str) -> Path:
     base = os.environ.get(env_var)
     return Path(base).expanduser() if base else Path.home() / fallback
+
+
+CONFIG_ENV = "OPENLOOPS_CONFIG"
+
+
+def config_path(*, environ: Mapping[str, str] | None = None) -> Path:
+    """The person's openloops settings file: ``OPENLOOPS_CONFIG``, else
+    ``$XDG_CONFIG_HOME/openloops/config.json`` (``~/.config/openloops/config.json``).
+
+    >>> config_path(environ={'OPENLOOPS_CONFIG': '/x/c.json'}).as_posix()
+    '/x/c.json'
+    >>> config_path(environ={'XDG_CONFIG_HOME': '/cfg'}).as_posix()
+    '/cfg/openloops/config.json'
+    """
+    environ = os.environ if environ is None else environ
+    if override := environ.get(CONFIG_ENV):
+        return Path(override).expanduser()
+    base = environ.get("XDG_CONFIG_HOME")
+    root = Path(base).expanduser() if base else Path.home() / ".config"
+    return root / "openloops" / "config.json"
 
 
 def data_dir() -> Path:
