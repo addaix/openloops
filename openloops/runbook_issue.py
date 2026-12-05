@@ -100,31 +100,49 @@ def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
     return out
 
 
+#: The issue's creation and last body edit, and its comments (the newest 100).
+_COMMENTS_QUERY = (
+    "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"
+    "{createdAt lastEditedAt comments(last:100){nodes{createdAt body}}}}}"
+)
+
+
 def comment_bodies(
     ref: str, *, gh: Callable[..., tuple[int, str]] | None = None
 ) -> list[str]:
-    """The comments of issue *ref*, oldest first, read only to find shell blocks in them."""
+    """The comments of issue *ref* posted after its body was last edited, oldest first.
+
+    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than
+    the body's last edit was already folded into it, or superseded by it.
+    """
     from openloops.closer import _gh_cli
 
     owner, repo, number = parse_ref(ref)
     status, out = (gh or _gh_cli)(
         [
             "api",
-            f"repos/{owner}/{repo}/issues/{number}/comments",
-            "--paginate",
+            "graphql",
+            "-f",
+            f"query={_COMMENTS_QUERY}",
+            "-F",
+            f"o={owner}",
+            "-F",
+            f"r={repo}",
+            "-F",
+            f"n={number}",
             "--jq",
-            ".[] | .body | @json",
+            ".data.repository.issue",
         ]
     )
     if status != 0:
         raise LookupError(f"{ref}: could not read its comments ({out.strip()[:120]})")
-    bodies = []
-    for line in out.splitlines():
-        try:
-            bodies.append(json.loads(line))
-        except ValueError:
-            bodies.append(line)
-    return bodies
+    try:
+        issue = json.loads(out)
+    except ValueError as exc:
+        raise LookupError(f"{ref}: could not read its comments ({exc})") from exc
+    since = issue.get("lastEditedAt") or issue.get("createdAt") or ""
+    nodes = (issue.get("comments") or {}).get("nodes") or []
+    return [c.get("body") or "" for c in nodes if (c.get("createdAt") or "") > since]
 
 
 def plan_from_issue(
