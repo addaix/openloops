@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4ea980d6"></script>
+    <script src="../../_static/documentation_options.js?v=ead104cf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.80" />
+  <meta name="docsearch:version" content="0.1.81" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2260,6 +2260,16 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
     <span class="k">if</span> <span class="n">waiting</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> waits on </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">waiting</span><span class="p">)</span><span class="si">}</span><span class="s2">: run that first"</span><span class="p">)</span>
+    <span class="c1"># The plan runs the body's blocks; a command refreshed in a comment would be missed.</span>
+    <span class="k">if</span> <span class="n">newer</span> <span class="o">:=</span> <span class="n">ri</span><span class="o">.</span><span class="n">newer_commands</span><span class="p">(</span>
+        <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ri</span><span class="o">.</span><span class="n">comment_bodies</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="o">**</span><span class="n">gh_kw</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="n">newer</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">80</span><span class="p">]</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: a comment gives a command its body does not (</span><span class="si">{</span><span class="n">first</span><span class="si">!r}</span><span class="s2">). Edit the "</span>
+            <span class="s2">"issue so its body carries the current command and Verify line (the comments "</span>
+            <span class="s2">"say what changed), then run this again"</span>
+        <span class="p">)</span>
 
     <span class="n">keep_open</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">refusal</span><span class="p">(</span>
         <span class="p">{</span><span class="o">**</span><span class="n">issue</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"OPEN"</span><span class="p">},</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">shared_repos</span><span class="o">=</span><span class="n">shared</span>

@@ -374,12 +374,13 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='')
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One open `manual-task` issue, with the verdict its own predicate returned.
 
+`run` is `runbook_line()` when the body carries a shell block, else `''`.
 `session` is the optional `**Session:**` field (the id or link of the session that
 opened the issue), `''` when absent. `verify` is the `**Verify:**` field exactly as the issue wrote it and
 `predicate` is the runnable command extracted from it — both are carried so a

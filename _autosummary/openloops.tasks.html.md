@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'blocked_by', 'facets')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'blocked_by', 'facets')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, blocked_by=None, facets=dict())
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, blocked_by=None, facets=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -131,7 +131,9 @@ a coding session (session tier). `source` says how the item was found and
 `created` when it was opened (`YYYY-MM-DD`). `command` is the issue’s shell
 command (its first shell code block outside “What I found”, at most
 `MAX_COMMAND_CHARS`), or `None`: the board’s “Runnable by command” filter
-and the run plans of ADR-018 key on it.
+and the run plans of ADR-018 key on it. `run` is derived from it: the
+`ol runbook-issue` line for an issue that carries a command
+(`openloops.obligations.runbook_line()`), which a card offers before the command.
 
 `blocked_by` lists the open issues this one waits on (GitHub’s `blocked_by`
 edges, `owner/name#number`): `[]` when none, `None` when they were not read

@@ -39,6 +39,8 @@ the one place openloops asks a model, and only when the owner runs this command.
 | [`parse_review`](#openloops.runbook_issue.parse_review)(text, \*, ids)                   | The reviewer's JSON list, one object per step id in *ids*; an error otherwise.                                                                                       |
 | [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                   | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                      |
 | [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout]) | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                     |
+| [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                | Each shell block a comment gives that the body does not, oldest first.                                                                                               |
+| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                 | The comments of issue *ref*, oldest first, read only to find shell blocks in them.                                                                                   |
 
 ### openloops.runbook_issue.DFLT_REVIEW_MODEL *= 'opus'*
 
@@ -76,6 +78,13 @@ alone unless the owner says so (`--no-review`).
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Plan`](openloops.runbook.html.md#openloops.runbook.Plan), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
+### openloops.runbook_issue.comment_bodies(ref, , gh=None)
+
+The comments of issue *ref*, oldest first, read only to find shell blocks in them.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### openloops.runbook_issue.gather_facts(plan, , run=None)
 
 Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
@@ -84,6 +93,25 @@ Reads only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### openloops.runbook_issue.newer_commands(body, comments)
+
+Each shell block a comment gives that the body does not, oldest first.
+
+A plan runs the body’s blocks only. An agent that refreshed the ask in a comment (a
+corrected command, a new Verify) left the body stale: running it would run the old
+command. Whitespace is ignored when comparing.
+
+```pycon
+>>> body = "```bash\nnpm trust github x\n```"
+>>> newer_commands(body, ["Fixed:\n```bash\nnpm publish && npm trust github x\n```"])
+['npm publish && npm trust github x']
+>>> newer_commands(body, ["Same:\n```bash\nnpm  trust github x\n```", "no code"])
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.runbook_issue.parse_review(text, , ids)
 

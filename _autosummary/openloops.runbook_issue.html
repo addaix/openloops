@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=4ea980d6"></script>
+    <script src="../_static/documentation_options.js?v=ead104cf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.80" />
+  <meta name="docsearch:version" content="0.1.81" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -479,6 +479,12 @@ the one place openloops asks a model, and only when the owner runs this command.
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.claude_reviewer" title="openloops.runbook_issue.claude_reviewer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_reviewer</span></code></a>(*[, claude, model, timeout])</p></td>
 <td><p>The default reviewer: the shipped <code class="docutils literal notranslate"><span class="pre">openloops-risk-reviewer</span></code> instructions, run as <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> with no tools and no saved session.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.newer_commands" title="openloops.runbook_issue.newer_commands"><code class="xref py py-obj docutils literal notranslate"><span class="pre">newer_commands</span></code></a>(body, comments)</p></td>
+<td><p>Each shell block a comment gives that the body does not, oldest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comment_bodies</span></code></a>(ref, *[, gh])</p></td>
+<td><p>The comments of issue <em>ref</em>, oldest first, read only to find shell blocks in them.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -529,6 +535,17 @@ alone unless the owner says so (<code class="docutils literal notranslate"><span
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.comment_bodies">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">comment_bodies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#comment_bodies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.comment_bodies" title="Link to this definition">#</a></dt>
+<dd><p>The comments of issue <em>ref</em>, oldest first, read only to find shell blocks in them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_issue.gather_facts">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">gather_facts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#gather_facts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.gather_facts" title="Link to this definition">#</a></dt>
 <dd><p>Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
@@ -537,6 +554,27 @@ Reads only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.newer_commands">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">newer_commands</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comments</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#newer_commands"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.newer_commands" title="Link to this definition">#</a></dt>
+<dd><p>Each shell block a comment gives that the body does not, oldest first.</p>
+<p>A plan runs the body’s blocks only. An agent that refreshed the ask in a comment (a
+corrected command, a new Verify) left the body stale: running it would run the old
+command. Whitespace is ignored when comparing.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">body</span> <span class="o">=</span> <span class="s2">"```bash</span><span class="se">\n</span><span class="s2">npm trust github x</span><span class="se">\n</span><span class="s2">```"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">newer_commands</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="p">[</span><span class="s2">"Fixed:</span><span class="se">\n</span><span class="s2">```bash</span><span class="se">\n</span><span class="s2">npm publish &amp;&amp; npm trust github x</span><span class="se">\n</span><span class="s2">```"</span><span class="p">])</span>
+<span class="go">['npm publish &amp;&amp; npm trust github x']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">newer_commands</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="p">[</span><span class="s2">"Same:</span><span class="se">\n</span><span class="s2">```bash</span><span class="se">\n</span><span class="s2">npm  trust github x</span><span class="se">\n</span><span class="s2">```"</span><span class="p">,</span> <span class="s2">"no code"</span><span class="p">])</span>
+<span class="go">[]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -664,7 +702,9 @@ Not the issue’s text, not the floor’s levels: a second opinion has not read 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.DFLT_REVIEW_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DFLT_REVIEW_TIMEOUT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.apply_review"><code class="docutils literal notranslate"><span class="pre">apply_review()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.claude_reviewer"><code class="docutils literal notranslate"><span class="pre">claude_reviewer()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.comment_bodies"><code class="docutils literal notranslate"><span class="pre">comment_bodies()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.gather_facts"><code class="docutils literal notranslate"><span class="pre">gather_facts()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.newer_commands"><code class="docutils literal notranslate"><span class="pre">newer_commands()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.parse_review"><code class="docutils literal notranslate"><span class="pre">parse_review()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.plan_from_issue"><code class="docutils literal notranslate"><span class="pre">plan_from_issue()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.plan_id"><code class="docutils literal notranslate"><span class="pre">plan_id()</span></code></a></li>

@@ -22,4 +22,6 @@ openloops.runbook\_issue
       parse_review
       apply_review
       claude_reviewer
+      newer_commands
+      comment_bodies
    
