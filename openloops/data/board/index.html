@@ -104,10 +104,17 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
 .req:last-child { border-bottom: 0 }
-.reqs summary, .runline summary { min-height: 44px; display: flex; align-items: center; cursor: pointer }
+.reqs summary, .runline summary, .runbar summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9rem }
+.runbar summary { list-style: none }
+.runbar summary::before { content: "\25B8"; width: 1.2em; color: var(--muted) }
+.runbar details[open] > summary::before { content: "\25BE" }
+.plantitle { font-weight: 600 }
+.reqs details, .runbar details, .runline details { margin: 0 }
+.reqs p, .runbar p { margin: 2px 0 }
+.reqnote { margin: 4px 0 }
 .reqs summary, .runline summary { list-style: none }
 .reqs summary::-webkit-details-marker, .runline summary::-webkit-details-marker { display: none }
-.reqs summary::before, .runline summary::before { content: "\25B8"; width: 1.2em; color: var(--muted) }
+.reqs summary::before, .runline summary::before { content: "\25B8"; width: 1.2em; font-size: 1em; color: var(--muted) }
 .reqs details[open] > summary::before, .runline details[open] > summary::before { content: "\25BE" }
 .runline { display: grid; gap: 6px; justify-items: start }
 .runline pre, .runline details { justify-self: stretch }
@@ -557,11 +564,12 @@ function card(t) {
     el("p", { class: "ask" }, t.ask), el("p", { class: "orig" }, t.title)];
   if (t.note) kids.push(el("p", { class: "note-src" }, t.note));
   if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
-    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
-    "Include in the run plan"));
+    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, disabled: inLiveRequest(t.id) && !picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
+    inLiveRequest(t.id) ? "Already in a run-plan request" : "Include in the run plan"));
   /* A task whose issue gives a command offers the run plan first (ADR-018): one line that re-checks the task, has the command
      reviewed, asks your yes, runs it at your terminal and closes the issue when its Verify passes. The bare command is the fallback. */
-  if (t.run) kids.push(runLine(t));
+  if (requestedLine(t)) kids.push(requestedLine(t));
+  if (t.run) kids.push(runLineOrFolded(t));
   if (ui.cmd && t.command && !t.run) kids.push(el("pre", { class: "prompt cmd" }, t.command));
   const isOn = st === "done" || st === "skipped" || st === "snoozed";
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -654,7 +662,20 @@ function requestOf(id) {
 function planChip(t) {
   const q = requestOf(t.id);
   if (!q) return null;
-  return el("span", { class: q.cls, title: "In a run-plan request: see \u201cYour run-plan requests\u201d" + (q.worker ? " · " + q.worker : "") }, "Run plan: " + q.say);
+  const say = q.st === "ready" ? "Run plan ready: approve it above" : "Run plan " + q.say.charAt(0).toLowerCase() + q.say.slice(1);
+  return el("span", { class: q.cls, title: q.worker || "" }, say);
+}
+const toRequests = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+/* A task in a live request says so in words and points at it; its own run line folds away, its checkbox is off. */
+function requestedLine(t) {
+  const q = requestOf(t.id);
+  if (!q || !q.live) return null;
+  return el("p", { class: "small reqnote" }, `In a run-plan request asked ${ago(q.e.createdAt)}. `,
+    el("button", { class: "linkbtn", onclick: toRequests }, "Show it ↑"));
+}
+function runLineOrFolded(t) {
+  if (!t.run) return null;
+  return inLiveRequest(t.id) ? el("details", { class: "runline" }, el("summary", { class: "small" }, "Run this one alone instead"), runLine(t)) : runLine(t);
 }
 /* Tasks already in a live request: "Select all" leaves them out, so the same task is not asked for twice. */
 const inLiveRequest = id => !!requestOf(id)?.live;
@@ -674,13 +695,16 @@ function planRequestsCard() {
     const q = requestState(e), n = (e.task_ids || []).length;
     const names = (e.task_ids || []).map(id => byId[id]?.ask || byId[id]?.title || id);
     return el("li", { class: "req" },
-      el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say), el("span", {}, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`)),
-      el("details", {}, el("summary", { class: "small" }, "Which tasks"), el("ul", { class: "small" }, names.map(x => el("li", {}, x)))),
-      ...q.plans.map(pl => el("div", { class: "runline" },
-        el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "waiting" ? " · waits for your approval" : pl.state === "approved" ? " · approved, not run yet" : " · ran")),
-        pl.page ? el("a", { class: "btn primary", href: pl.page, target: "_blank", rel: "noopener" }, "Open the plan ↗") : null,
-        pl.state !== "ran" && pl.approve ? el("pre", { class: "prompt cmd" }, pl.approve) : null,
-        pl.state !== "ran" && pl.approve ? el("button", { class: "btn", onclick: () => copy(pl.approve, "Copied: paste it into a terminal on the Mac") }, "Copy the command") : null)));
+      el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say),
+        q.plans.length ? el("span", { class: "plantitle" }, q.plans.map(pl => pl.title || pl.plan).join(" · ")) : null),
+      el("p", { class: "small" }, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`),
+      ...q.plans.filter(pl => pl.state !== "ran").map(pl => el("div", { class: "runline" },
+        q.plans.length > 1 ? el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "approved" ? " · approved, not run yet" : "")) : null,
+        el("div", { class: "sub" },
+          pl.page ? el("a", { class: "btn primary", href: pl.page, target: "_blank", rel: "noopener" }, "Open the plan ↗") : null,
+          pl.approve ? el("button", { class: "btn", onclick: () => copy(pl.approve, "Copied: paste it into a terminal on the Mac") }, "Copy the command") : null),
+        pl.approve ? el("details", {}, el("summary", { class: "small" }, "Show the command"), el("pre", { class: "prompt cmd" }, pl.approve)) : null)),
+      el("details", {}, el("summary", { class: "small" }, "Which tasks"), el("ul", { class: "small" }, names.map(x => el("li", {}, x)))));
   };
   /* Only what needs you is open; the rest is one line ("2 in progress · 1 done"), so a task shows on the first screen. */
   const mine = reqs.filter(e => requestState(e).needsYou), rest = reqs.filter(e => !requestState(e).needsYou);
@@ -699,7 +723,8 @@ function planRequestsCard() {
 function runPlanBar(list) {
   const w = canWrite(), ids = list.map(t => t.id), inList = ids.filter(id => picked.has(id));
   return el("section", { class: "card runbar" },
-    el("p", { class: "small" }, `Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs. ${inList.length} of ${ids.length} picked.`),
+    el("p", { class: "small" }, `${inList.length} of ${ids.length} picked. `),
+    el("details", {}, el("summary", { class: "small" }, "How a run plan works"), el("p", { class: "small" }, "Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs.")),
     el("div", { class: "sub" },
       el("button", { class: "btn", onclick: () => selectTasks(ids.filter(id => !inLiveRequest(id))) }, "Select all"),
       el("button", { class: "btn", disabled: !inList.length, onclick: () => unselectTasks(ids) }, "Clear"),
@@ -845,7 +870,7 @@ function runCard(t) {
   return el("article", { class: "card" },
     el("div", { class: "pickrow" },
       el("label", { class: "pick" },
-        el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
+        el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, disabled: inLiveRequest(t.id) && !picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
         el("span", { class: "idtext" }, t.id)),
       open ? el("a", { class: "xbtn openlink", href: open, target: "_blank", rel: "noopener", "aria-label": "Open the issue " + t.id }, "↗") : null),
     el("div", { class: "meta" },
@@ -855,7 +880,8 @@ function runCard(t) {
       t.blocked_by == null ? el("span", {}, "· dependencies not read") : null,
       planChip(t)),
     el("p", { class: "ask" }, t.ask || t.title),
-    t.run ? runLine(t) : null,
+    requestedLine(t),
+    runLineOrFolded(t),
     t.run ? null : el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command),
     !t.run && (t.command.length > 240 || t.command.split("\n").length > 6) ? el("button", { class: "linkbtn", onclick: e => { const pre = e.currentTarget.previousElementSibling; pre.classList.toggle("full"); e.currentTarget.textContent = pre.classList.contains("full") ? "Show less" : "Show the whole command" } }, "Show the whole command") : null);
 }
