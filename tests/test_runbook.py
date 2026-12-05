@@ -46,11 +46,24 @@ class FakeGh:
         if args[0] == "api" and "/collaborators?" in args[1]:
             n = self.shared.get(args[1].split("/")[1] + "/" + args[1].split("/")[2], 0)
             return (1, "HTTP 403\n") if n is None else (0, f"{n}\n")
+        if args[:2] == ["api", "graphql"]:  # the comments posted since the body's edit
+            o, r, n = (a.split("=", 1)[1] for a in args if a[:2] in ("o=", "r=", "n="))
+            issue = self.issues[f"{o}/{r}#{n}"]
+            return 0, json.dumps(
+                {
+                    "createdAt": "2026-01-01T00:00:00Z",
+                    "lastEditedAt": issue.get("edited"),
+                    "comments": {
+                        "nodes": [
+                            {"createdAt": "2026-02-01T00:00:00Z", "body": c}
+                            for c in issue["comments"]
+                        ]
+                    },
+                }
+            )
         if args[0] == "api" and args[1].endswith("/comments"):
             _, owner, repo, _, number, _ = args[1].split("/")
             issue = self.issues[f"{owner}/{repo}#{number}"]
-            if "@json" in args[-1]:  # whole comments, one JSON string a line
-                return 0, "".join(json.dumps(c) + "\n" for c in issue["comments"])
             return 0, "".join(
                 c.rstrip("\n").split("\n")[-1] + "\n" for c in issue["comments"]
             )

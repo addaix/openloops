@@ -208,3 +208,12 @@ def test_a_command_refreshed_only_in_a_comment_is_refused_until_the_body_has_it(
         "ok",
     ]
     assert len(_plan(FakeGh({"me/r#1": issue}), tmp_path)["steps"]) == 2
+
+
+def test_a_comment_older_than_the_body_s_last_edit_does_not_hold_the_run(tmp_path):
+    issue = _issue(BODY)
+    issue["comments"] = ["Superseded:\n```bash\nnpm trust github old-way\n```\n"]
+    issue["edited"] = (
+        "2026-03-01T00:00:00Z"  # the body was rewritten after that comment
+    )
+    assert len(_plan(FakeGh({"me/r#1": issue}), tmp_path)["steps"]) == 2
