@@ -231,6 +231,7 @@ class FakeBoard(BaseHTTPRequestHandler):
     logins = 0
     anonymous_status = 401
     store_status = None  # e.g. 403: what an account without the receiver role gets
+    restarting = 0  # this many store reads answer 502 first
     writes: list = []
 
     def log_message(self, *a):
@@ -248,6 +249,9 @@ class FakeBoard(BaseHTTPRequestHandler):
             return self._send(200, b'{"csrf": "tok"}')
         if "session=ok" not in (self.headers.get("Cookie") or ""):
             return self._send(type(self).anonymous_status)
+        if type(self).restarting > 0:  # the host restarting: a few 502s, then fine
+            type(self).restarting -= 1
+            return self._send(502)
         if type(self).store_status:
             return self._send(type(self).store_status)
         parts = self.path.removeprefix("/api/board-store/").split("/")
@@ -294,6 +298,7 @@ def board(
 ):  # isolated: the check reads this machine's run plans
     FakeBoard.collections, FakeBoard.logins, FakeBoard.writes = {}, 0, []
     FakeBoard.anonymous_status, FakeBoard.store_status = 401, None
+    FakeBoard.restarting = 0
     server = HTTPServer(("127.0.0.1", 0), FakeBoard)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     env_file = tmp_path / "board-receiver.env"
@@ -572,3 +577,12 @@ def test_a_plan_made_for_a_board_request_marks_its_receipt_ready(board):
         receiver_tick.check(board, plans=lambda: [plan]).plans == "plans: nothing new"
     )
     assert FakeBoard.writes == []
+
+
+def test_a_deploy_restart_502_is_waited_out_not_a_failed_tick(board, monkeypatch):
+    monkeypatch.setattr(receiver_tick, "RESTART_WAITS", (0, 0, 0))
+    FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}, "receipts": {}}
+    FakeBoard.restarting = 2
+    assert receiver_tick.check(board, plans=lambda: []) == [
+        "1 event(s) without a receipt"
+    ]
