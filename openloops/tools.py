@@ -1468,6 +1468,16 @@ def runbook_issue(
     ]
     if waiting:
         raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+    # The plan runs the body's blocks; a command refreshed in a comment would be missed.
+    if newer := ri.newer_commands(
+        issue.get("body") or "", ri.comment_bodies(where, **gh_kw)
+    ):
+        first = newer[-1].splitlines()[0][:80]
+        raise ValueError(
+            f"{where}: a comment gives a command its body does not ({first!r}). Edit the "
+            "issue so its body carries the current command and Verify line (the comments "
+            "say what changed), then run this again"
+        )
 
     keep_open = _closer.refusal(
         {**issue, "state": "OPEN"}, owners=owners, login=login, shared_repos=shared

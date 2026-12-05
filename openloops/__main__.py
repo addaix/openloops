@@ -217,6 +217,10 @@ def _owed_report(report: dict) -> str:
         lines.append(f"{mark:<5}{row['age_days']:>4}d  {where:<26} {row['title']}")
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
+        if row.get("run"):
+            # The issue gives a command: the run plan wraps it (re-check, review, your
+            # yes, run, verify, close), so that line comes before the bare command.
+            lines.append(f"          run it: {row['run']}")
         lines.append(f"          verify: {row['predicate'] or '(none)'}")
         if row["evidence"]:
             lines.append(f"                  -> {row['evidence']}")

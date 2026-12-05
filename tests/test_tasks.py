@@ -581,3 +581,15 @@ def test_a_task_carries_its_issue_command_and_a_brief_keeps_it():
         }
     )
     assert plain["command"] is None
+
+
+def test_a_task_whose_issue_gives_a_command_carries_its_run_line():
+    from openloops.tasks import Task, merge_records
+
+    url = "https://github.com/a/b/issues/3"
+    t = Task.from_mapping({"url": url, "command": "npm publish"})
+    assert t.run == "cd ~ && ol runbook-issue a/b#3"
+    assert Task.from_mapping({"url": url, "kind": "pr", "command": "x"}).run is None
+    # A brief that says nothing about the command keeps the gatherer's, and its run line.
+    merged = merge_records([t.as_dict()], [{"url": url, "ask": "Publish"}])[0]
+    assert merged["run"] == "cd ~ && ol runbook-issue a/b#3"

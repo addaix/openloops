@@ -135,7 +135,9 @@ class Task:
     ``created`` when it was opened (``YYYY-MM-DD``). ``command`` is the issue's shell
     command (its first shell code block outside "What I found", at most
     :data:`MAX_COMMAND_CHARS`), or ``None``: the board's "Runnable by command" filter
-    and the run plans of ADR-018 key on it.
+    and the run plans of ADR-018 key on it. ``run`` is derived from it: the
+    ``ol runbook-issue`` line for an issue that carries a command
+    (:func:`openloops.obligations.runbook_line`), which a card offers before the command.
 
     ``blocked_by`` lists the open issues this one waits on (GitHub's ``blocked_by``
     edges, ``owner/name#number``): ``[]`` when none, ``None`` when they were not read
@@ -176,6 +178,7 @@ class Task:
     created: str | None = None
     review: dict[str, Any] | None = None
     command: str | None = None
+    run: str | None = None
     blocked_by: list[str] | None = None
     facets: dict[str, list[str]] = field(default_factory=dict)
 
@@ -219,6 +222,7 @@ class Task:
         task.review = _clean_review(task.review)
         if task.command is not None:
             task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
+        task.run = _run_line(task)
         return task
 
     def as_dict(self) -> dict[str, Any]:
@@ -231,6 +235,22 @@ TASK_FIELDS = tuple(f.name for f in fields(Task))
 
 
 _GITHUB_ITEM = re.compile(r"https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)")
+_ISSUE_REF = re.compile(r"[\w.-]+/[\w.-]+#\d+")
+
+
+def _run_line(task: Task) -> str | None:
+    """The runbook line of an issue task with a command, else ``None`` (always derived).
+
+    >>> Task.from_mapping({'url': 'https://github.com/a/b/issues/3', 'command': 'ls'}).run
+    'cd ~ && ol runbook-issue a/b#3'
+    >>> Task.from_mapping({'url': 'https://github.com/a/b/issues/3'}).run is None
+    True
+    """
+    from openloops.obligations import runbook_line
+
+    if task.kind != "issue" or not task.command or not _ISSUE_REF.fullmatch(task.id):
+        return None
+    return runbook_line(task.id)
 
 
 def _str_or_none(value: Any) -> str | None:
@@ -956,6 +976,7 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             # that says nothing about it (no key) keeps it.
             if earlier and "command" not in record:
                 task["command"] = earlier["command"]
+                task["run"] = earlier["run"]
             # Dependency edges are read by the refresh, not by a brief: same rule.
             if earlier and "blocked_by" not in record:
                 task["blocked_by"] = earlier["blocked_by"]

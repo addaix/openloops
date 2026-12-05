@@ -1051,3 +1051,10 @@ def test_session_field_is_parsed_and_absent_means_empty():
     assert parse_session("Session: `abc`") == "abc"
     assert parse_session("```\n**Session:** quoted\n```") == ""
     assert parse_session("**Verify:** `true`") == ""
+
+
+def test_an_issue_with_a_command_is_owed_with_its_run_line_first():
+    body = "**Ask:** publish\n\n**Verify:** `test -f x`\n\n```bash\nnpm publish\n```\n"
+    row = only([issue(7, body=body)])
+    assert row["run"] == "cd ~ && ol runbook-issue acme/widget#7"
+    assert only([issue(predicate="test -f x")])["run"] == ""

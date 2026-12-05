@@ -122,3 +122,11 @@ Confirmation: `tests/test_runbook_tty.py`.
 
 **And no placeholders.** A step reached the owner whose note said "callback `<public-url>`/auth/callback"; the URL did not exist yet, so the step could not be done. `runbook.placeholders` finds a value still to fill in (`<name>`, `YOUR_…`, `REPLACE_ME`; single-quoted text in a command is literal) in each step's note and command: `ol runbook-save` and `ol runbook-issue` refuse such a plan, and `ol runbook-check` reports it. It is a save-time rule, not part of `validate`, so a plan already approved keeps running. The planner checks each prerequisite exists, and holds a step whose prerequisite is missing as blocked on the issue that tracks it (the openloops-runbook skill).
 
+
+## Amendment (2026-12-05): the run line on every surface, and a body that is current
+
+An issue whose command was shown bare got pasted bare: no re-check, no review, no Verify, no close. Every surface that shows a manual-task issue's command now offers the run line first (`obligations.runbook_line`: `cd ~ && ol runbook-issue OWNER/REPO#N`). It appears as the `run` field of each `ol owed` row (printed as `run it:`), as the `run` field of each board task (derived from `command`, never stored apart from it), and on the board's cards with a Copy button. The bare command stays below it as the fallback.
+
+A plan runs the body's blocks only. An issue refreshed in a comment (a corrected command) kept a stale body, so `ol runbook-issue` would have run the old command. It now refuses an issue when any comment gives a shell block the body does not (`runbook_issue.newer_commands`), and says to move the current command into the body. The needs-human skills say the same for whoever refreshes an issue.
+
+Confirmation: `tests/test_runbook_issue.py`, `tests/test_obligations.py`, `tests/test_tasks.py`.
