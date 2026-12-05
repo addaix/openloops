@@ -289,7 +289,9 @@ class FakeBoard(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def board(tmp_path):
+def board(
+    tmp_path, isolated_dirs
+):  # isolated: the check reads this machine's run plans
     FakeBoard.collections, FakeBoard.logins, FakeBoard.writes = {}, 0, []
     FakeBoard.anonymous_status, FakeBoard.store_status = 401, None
     server = HTTPServer(("127.0.0.1", 0), FakeBoard)
@@ -535,3 +537,38 @@ def test_the_same_work_twice_in_a_row_backs_off_new_work_does_not(board, monkeyp
     FakeBoard.collections["outbox"]["e2"] = {"action": "done"}
     receiver_tick.main(argv)
     assert len(started) == 2
+
+
+def test_a_plan_made_for_a_board_request_marks_its_receipt_ready(board):
+    FakeBoard.collections = {
+        "outbox": {
+            "e1": {
+                "action": "runbook",
+                "task_ids": ["o/r#1"],
+                "createdAt": "2026-12-05T16:00:00Z",
+            }
+        },
+        "receipts": {"e1": {"status": "dispatched", "result": {"worker": "rb-1"}}},
+    }
+    plan = {
+        "plan": "p1",
+        "title": "t",
+        "state": "waiting",
+        "issues": ["o/r#1"],
+        "created": "2026-12-05T16:20:00Z",
+        "page": "https://example.org/p1",
+        "approve": "cd ~ && ol runbook-run p1 --tty --approve abc",
+        "counts": {"steps": 1},
+    }
+    out = receiver_tick.check(board, plans=lambda: [plan])
+    assert out.plans == "plans: 1 request(s) updated"
+    [(coll, doc, data)] = FakeBoard.writes
+    assert (coll, doc, data["status"]) == ("receipts", "e1", "ready")
+    assert data["result"]["worker"] == "rb-1"
+    assert data["result"]["plans"][0]["approve"].endswith("--approve abc")
+    # The next tick finds nothing new to write.
+    FakeBoard.writes.clear()
+    assert (
+        receiver_tick.check(board, plans=lambda: [plan]).plans == "plans: nothing new"
+    )
+    assert FakeBoard.writes == []

@@ -124,7 +124,7 @@ He reads on a phone. Publish one page (`annals publish`, the annals-publish skil
 4. The one command, ready to paste:
    `cd ~ && ol runbook-run <id> --tty --approve <hash12>`
 
-Put the page's link in the plan's `page` field and `ol runbook-save` it again (`page` is not hashed): `ol runbook-plans` then lists it as `waiting` with its counts and link, which is how the owner's attention surfaces (the desk, Bosun, the board) see a plan that needs him.
+Put the page's link in the plan's `page` field and `ol runbook-save` it again (`page` is not hashed). For a phone-board request this is also what the board shows: within five minutes the receiver's tick marks the request "Plan ready" with the page and the approve command, matched by the issues the plan covers, so save every plan (each half of a split) before you reply. `ol runbook-plans` then lists it as `waiting` with its counts and link, which is how the owner's attention surfaces (the desk, Bosun, the board) see a plan that needs him.
 
 Approval paths, all bound to the hash:
 

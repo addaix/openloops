@@ -61,7 +61,7 @@ the records.
 - `board_refresh.py` — `refresh_board()`: the model-free board rebuild on a timer (ADR-012; `ol board-refresh`, `ol install-refresh-job`). `merge_refresh()` is the pure merge; the scope and the last-published hash live in `WORK/refresh.json`.
 - `job.py` — the periodic-job (launchd `StartInterval`) design: no daemon, ADR-006; also the board-receiver job (ADR-011).
 - `receiver_tick.py` — run by that job, nothing imports it: a no-model check of the
-  board store (HTTP), then `exec` of `claude -p` only if work is pending. The one module
+  board store (HTTP), then `exec` of `claude -p` only if work is pending; it also moves a board run-plan request's receipt to ready/approved/ran from this machine's plans (`plan_receipts`). The one module
   that reaches the network.
 - `skills.py` — the agent-facing surface: `ol install-skills` symlinks the shipped
   skills/subagent (`openloops/data/skills/`, `openloops/data/agents/`) into
