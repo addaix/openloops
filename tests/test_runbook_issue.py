@@ -190,3 +190,21 @@ def test_facts_name_hosts_and_checkouts(tmp_path):
     assert "reaches host box over ssh" in rows
     assert any(r.startswith(f"git status of {tmp_path}") for r in rows)
     assert "me/r is public" in rows and "me/r has 0 outside collaborators" in rows
+
+
+def test_a_command_refreshed_only_in_a_comment_is_refused_until_the_body_has_it(
+    tmp_path,
+):
+    issue = _issue(BODY)
+    issue["comments"] = [
+        "Refreshed:\n\n```bash\nnpm publish --access public --tag next\n```\n"
+    ]
+    with pytest.raises(ValueError, match="a comment gives a command its body does not"):
+        _plan(FakeGh({"me/r#1": issue}), tmp_path)
+
+    # A comment that repeats the body's command (or has none) is fine.
+    issue["comments"] = [
+        "Still true:\n```bash\nnpm  publish --access public\n```",
+        "ok",
+    ]
+    assert len(_plan(FakeGh({"me/r#1": issue}), tmp_path)["steps"]) == 2

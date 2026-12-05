@@ -235,6 +235,7 @@ class PredicateOutcome:
 class Obligation:
     """One open `manual-task` issue, with the verdict its own predicate returned.
 
+    ``run`` is :func:`runbook_line` when the body carries a shell block, else ``''``.
     ``session`` is the optional ``**Session:**`` field (the id or link of the session that
     opened the issue), ``''`` when absent. ``verify`` is the ``**Verify:**`` field exactly as the issue wrote it and
     ``predicate`` is the runnable command extracted from it — both are carried so a
@@ -256,6 +257,7 @@ class Obligation:
     evidence: str = ""
     documents: tuple[str, ...] = ()
     session: str = ""
+    run: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -1161,6 +1163,9 @@ def owed(
                 evidence=evidence,
                 documents=document_links(issue.get("body") or ""),
                 session=parse_session(issue.get("body") or ""),
+                run=runbook_line(f"{repo}#{int(issue.get('number') or 0)}")
+                if command_blocks(issue.get("body") or "")
+                else "",
             )
         )
 
@@ -1205,6 +1210,20 @@ def command_blocks(body: str) -> list[str]:
         for m in _FENCE.finditer(visible)
         if m.group("lang").lower() in _SHELL_LANGS and m.group("code").strip()
     ]
+
+
+def runbook_line(ref: str) -> str:
+    """The one line that runs an issue's command through a run plan (ADR-018).
+
+    It re-checks that the task is still needed, has the command reviewed, asks the
+    owner's yes, runs it at his terminal (logins and 2FA work) and closes the issue when
+    its Verify line passes. Every surface that shows an issue's command offers this line
+    first, so the bare command is the fallback, never the default.
+
+    >>> runbook_line("acme/widget#7")
+    'cd ~ && ol runbook-issue acme/widget#7'
+    """
+    return f"cd ~ && ol runbook-issue {ref}"
 
 
 def is_runnable(body: str) -> bool:

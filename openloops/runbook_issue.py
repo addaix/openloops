@@ -51,6 +51,8 @@ __all__ = [
     "claude_reviewer",
     "DFLT_REVIEW_MODEL",
     "DFLT_REVIEW_TIMEOUT",
+    "newer_commands",
+    "comment_bodies",
 ]
 
 #: The reviewer runs on the strongest tier (the agent definition says ``model: opus``).
@@ -72,6 +74,57 @@ def plan_id(ref: str) -> str:
     """
     owner, repo, number = parse_ref(ref)
     return re.sub(r"[^\w.-]", "-", f"issue-{owner}-{repo}-{number}")
+
+
+def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
+    r"""Each shell block a comment gives that the body does not, oldest first.
+
+    A plan runs the body's blocks only. An agent that refreshed the ask in a comment (a
+    corrected command, a new Verify) left the body stale: running it would run the old
+    command. Whitespace is ignored when comparing.
+
+    >>> body = "```bash\nnpm trust github x\n```"
+    >>> newer_commands(body, ["Fixed:\n```bash\nnpm publish && npm trust github x\n```"])
+    ['npm publish && npm trust github x']
+    >>> newer_commands(body, ["Same:\n```bash\nnpm  trust github x\n```", "no code"])
+    []
+    """
+
+    def norm(code: str) -> str:
+        return " ".join(code.split())
+
+    known = {norm(b) for b in command_blocks(body)}
+    out: list[str] = []
+    for comment in comments:
+        out.extend(b for b in command_blocks(comment) if norm(b) not in known)
+    return out
+
+
+def comment_bodies(
+    ref: str, *, gh: Callable[..., tuple[int, str]] | None = None
+) -> list[str]:
+    """The comments of issue *ref*, oldest first, read only to find shell blocks in them."""
+    from openloops.closer import _gh_cli
+
+    owner, repo, number = parse_ref(ref)
+    status, out = (gh or _gh_cli)(
+        [
+            "api",
+            f"repos/{owner}/{repo}/issues/{number}/comments",
+            "--paginate",
+            "--jq",
+            ".[] | .body | @json",
+        ]
+    )
+    if status != 0:
+        raise LookupError(f"{ref}: could not read its comments ({out.strip()[:120]})")
+    bodies = []
+    for line in out.splitlines():
+        try:
+            bodies.append(json.loads(line))
+        except ValueError:
+            bodies.append(line)
+    return bodies
 
 
 def plan_from_issue(

@@ -592,6 +592,10 @@ eye rather than skipping them — they are the rules, and the code is only the e
 If `gh issue create` errors on the label, check whether an issue was created anyway before
 retrying, so you do not file the same ask twice.
 
+## Refreshing an issue that is already filed
+
+**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body with `gh issue edit N -R OWNER/REPO --body-file <file>`: the runbook line first (``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` ``), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it. Keep the marker line last in both.
+
 ## After filing
 
 Put the issue URL in your closing message, on one line, next to the ask. The issue is

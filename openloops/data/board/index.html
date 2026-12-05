@@ -417,6 +417,14 @@ function reviewLines(r) {
     line.length ? el("div", {}, line.join(" · ")) : null);
 }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600) }
+/* The run-plan line of a task whose issue gives a command (tasks.json `run`), with a Copy button. */
+function runLine(t) {
+  return el("div", { class: "runline" },
+    el("p", { class: "small" }, "Run it safely: checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue."),
+    el("pre", { class: "prompt cmd" }, t.run),
+    el("button", { class: "btn", onclick: () => copy(t.run, "Copied: paste it into a terminal") }, "Copy the run line"));
+}
+
 async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toast(done) }
   catch { const ta = el("textarea", { readonly: true, style: "position:fixed;inset:auto 16px 80px 16px;z-index:30;height:40vh" }); ta.value = text; document.body.append(ta); ta.focus(); ta.select(); toast("Select and copy the text"); setTimeout(() => ta.remove(), 15000) }
@@ -534,6 +542,9 @@ function card(t) {
   if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
     el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
     "Include in the run plan"));
+  /* A task whose issue gives a command offers the run plan first (ADR-018): one line that re-checks the task, has the command
+     reviewed, asks your yes, runs it at your terminal and closes the issue when its Verify passes. The bare command is the fallback. */
+  if (t.run) kids.push(runLine(t));
   if (ui.cmd && t.command) kids.push(el("pre", { class: "prompt cmd" }, t.command));
   const isOn = st === "done" || st === "skipped" || st === "snoozed";
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -738,6 +749,7 @@ function runCard(t) {
       waits.length ? el("span", { class: "flag" }, "Waits on " + waits.join(", ")) : null,
       t.blocked_by == null ? el("span", {}, "· dependencies not read") : null),
     el("p", { class: "ask" }, t.ask || t.title),
+    t.run ? runLine(t) : null,
     el("pre", { class: "prompt cmd", tabindex: "0", title: "Tap to show it all", onclick: e => e.currentTarget.classList.toggle("full") }, t.command),
     t.command.length > 240 || t.command.split("\n").length > 6 ? el("button", { class: "linkbtn", onclick: e => { const pre = e.currentTarget.previousElementSibling; pre.classList.toggle("full"); e.currentTarget.textContent = pre.classList.contains("full") ? "Show less" : "Show the whole command" } }, "Show the whole command") : null);
 }

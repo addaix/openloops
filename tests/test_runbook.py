@@ -49,6 +49,8 @@ class FakeGh:
         if args[0] == "api" and args[1].endswith("/comments"):
             _, owner, repo, _, number, _ = args[1].split("/")
             issue = self.issues[f"{owner}/{repo}#{number}"]
+            if "@json" in args[-1]:  # whole comments, one JSON string a line
+                return 0, "".join(json.dumps(c) + "\n" for c in issue["comments"])
             return 0, "".join(
                 c.rstrip("\n").split("\n")[-1] + "\n" for c in issue["comments"]
             )
