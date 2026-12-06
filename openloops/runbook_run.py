@@ -533,7 +533,7 @@ def run_step(
 
 
 def check_command(step: Step) -> str | None:
-    """The command that runs *step*'s check: in the step's own folder, as its command does.
+    r"""The command that runs *step*'s check: in the step's own folder, as its command does.
 
     A check is written beside its command and may read a relative path (``./package.json``);
     run elsewhere it reads nothing, and a check comparing two empty outputs passes without
