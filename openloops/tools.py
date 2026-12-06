@@ -773,6 +773,19 @@ def refresh_status(*, work_dir: str) -> dict[str, Any]:
     return _refresh.refresh_status(work_dir)
 
 
+def blocking_nudge(*, at: str = "09:00") -> dict[str, Any]:
+    """Keep one count-only reminder coming while an open manual task blocks an open issue.
+
+    Idempotent; run it from a timer. The push says how many tasks block how many issues
+    and the age of the oldest, never which. A task that blocks nothing makes no push, and
+    closing the last blocking task withdraws the pending reminder. Reads GitHub; writes
+    only reminder loops.
+    """
+    from openloops import block_nudge as _block_nudge
+
+    return _block_nudge.nudge(at=at)
+
+
 def _remind_module():
     # Imported on use: the reminder runner is not part of `import openloops` (ADR-013).
     from openloops import remind as _remind
@@ -1835,6 +1848,7 @@ _dispatch_funcs = [
     pile_plan,
     pile_sign,
     pile_nudge,
+    blocking_nudge,
 ]
 
 
