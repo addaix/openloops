@@ -120,6 +120,15 @@ convention = "google"
 "**/examples/*" = ["D"]
 "**/scrap/*" = ["D"]
 
+[tool.pyright]
+# Not part of CI: run `uvx --with . pyright` (add `--with fastapi --with correspond` for the
+# optional extras) to see what a type checker makes of the package. The completeness score
+# of the public API is `pyright --verifytypes openloops` on a copy that has a py.typed.
+include = ["openloops"]
+exclude = ["**/tests", "**/scrap", "**/examples"]
+typeCheckingMode = "basic"
+pythonVersion = "3.10"
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 testpaths = ["tests", "openloops"]
