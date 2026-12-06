@@ -73,7 +73,7 @@ def sync(
     source: str = None,
     since_days: float = ALL_HISTORY,
     force: bool = False,
-):
+) -> str:
     """Read what changed in your sessions and write the digests.
 
     `--since-days` bounds the scan to transcripts modified that recently; the default
@@ -104,7 +104,7 @@ def ls(
     project: str = None,
     confidence: str = None,
     limit: int = 20,
-):
+) -> str:
     """List digests, newest last-turn first. State is open, archive or all.
 
     `--confidence high` drops the ones that are open only because nothing in them said
@@ -121,7 +121,7 @@ def ls(
     )
 
 
-def show(session: str, *, source: str = None):
+def show(session: str, *, source: str = None) -> str:
     """Print one digest in full, by session id or a unique prefix of one.
 
     `--source` narrows a store several machines write into.
@@ -131,7 +131,7 @@ def show(session: str, *, source: str = None):
 
 def who_made(
     target: str, *, source: str = None, limit: int = 10, as_json: bool = False
-):
+) -> str:
     """Which session made this pull request or branch? Likeliest first.
 
     TARGET is a PR URL, `owner/repo#N`, or a branch name. The role says how the session
@@ -152,7 +152,7 @@ def who_made(
     )
 
 
-def status():
+def status() -> str:
     """Where the digests are, how many there are, and how stale the cache is."""
     info = tools.status()
     counts = info["digests"]
@@ -168,7 +168,7 @@ def status():
     )
 
 
-def brief(*, limit: int = 20):
+def brief(*, limit: int = 20) -> str:
     """Sync, then show what your sessions left open. This is what bare `ol` runs.
 
     A `?` in the second column marks a session that is open only because nothing in it
@@ -276,7 +276,7 @@ def owed(
     no_prs: bool = False,
     stale_days: int = DFLT_STALE_DAYS,
     lint: bool = False,
-):
+) -> str:
     """What you still owe your agents, re-checked before it is shown.
 
     `--lint` lists instead the open manual tasks whose labels disagree with their body, or
@@ -375,7 +375,7 @@ def blocked(
     no_resolve: bool = False,
     owners: str = None,
     repos: str = None,
-):
+) -> str:
     """What your repos are waiting on, and what stopped waiting without telling anyone.
 
     The sibling of `ol owed`: that one points at you, this one points at another repo.
@@ -452,7 +452,7 @@ def dashboard(
     owners: str = None,
     no_published: bool = False,
     claimed: bool = False,
-):
+) -> str:
     """Render all three answers as one self-contained HTML page you can look at.
 
     Writes the page to `--out FILE`, or to stdout so you can pipe it: `ol dashboard >
@@ -496,7 +496,7 @@ def install_skills(
     copy: bool = False,
     force: bool = False,
     dry_run: bool = False,
-):
+) -> str:
     """Make the bundled skills and the sweep subagent visible to your coding agent.
 
     Links `openloops` (the read skill), `openloops-needs-human` (the capture skill) and
@@ -549,7 +549,7 @@ def install_job(
     use_whenthen: bool = None,
     asked_by: str = "ol install-job",
     quote: str = "",
-):
+) -> str:
     """Install the periodic sync job: a whenthen job when whenthen is installed (the launchd
     agent is then removed), else a macOS launchd agent. Re-run to change the interval.
 
@@ -570,14 +570,14 @@ def install_job(
     return f"installed {_job.DFLT_LABEL} every {result['interval']}s\n  plist: {result['plist']}\n  log:   {result['log']}"
 
 
-def uninstall_job():
+def uninstall_job() -> str:
     """Unload and remove the periodic sync job."""
     result = _job.uninstall()
     removed = result["removed"] == "true"
     return f"{'removed' if removed else 'nothing to remove at'} {result['plist']}"
 
 
-def job_status():
+def job_status() -> str:
     """Is the periodic job installed, loaded, and has it actually written anything?"""
     info = _job.job_status()
     return "\n".join(
@@ -627,7 +627,7 @@ def install_receiver_job(
     use_whenthen: bool = None,
     asked_by: str = "ol install-receiver-job",
     quote: str = "",
-):
+) -> str:
     """Install the phone-board receiver job (ADR-011): a whenthen job when whenthen is
     installed (the launchd agent is then removed), else a macOS launchd agent.
 
@@ -683,7 +683,7 @@ def install_refresh_job(
     use_whenthen: bool = None,
     asked_by: str = "ol install-refresh-job",
     quote: str = "",
-):
+) -> str:
     """Install the phone-board rebuild job: `ol board-refresh` on a timer, as a whenthen job when
     whenthen is installed (the launchd agent is then removed), else a macOS launchd agent.
 
@@ -735,21 +735,21 @@ def install_refresh_job(
     )
 
 
-def uninstall_refresh_job():
+def uninstall_refresh_job() -> str:
     """Unload and remove the phone-board rebuild job."""
     result = _job.uninstall(label=_job.REFRESH_LABEL)
     removed = result["removed"] == "true"
     return f"{'removed' if removed else 'nothing to remove at'} {result['plist']}"
 
 
-def uninstall_receiver_job():
+def uninstall_receiver_job() -> str:
     """Unload and remove the phone-board receiver job."""
     result = _job.uninstall(label=_job.RECEIVER_LABEL)
     removed = result["removed"] == "true"
     return f"{'removed' if removed else 'nothing to remove at'} {result['plist']}"
 
 
-def receiver_job_status():
+def receiver_job_status() -> str:
     """Is the receiver job installed and loaded, when did a check last succeed, and when
     did a tick last have work?
 
@@ -773,7 +773,7 @@ def receiver_job_status():
     )
 
 
-def published(*, limit: int = 20, session: str = None):
+def published(*, limit: int = 20, session: str = None) -> str:
     """What your agents handed you lately: recent annals documents, with their sessions.
 
     Reads `annals ls`; a missing annals prints why instead of an empty list, because
@@ -804,7 +804,7 @@ def board_gather(
     review_prs: bool = False,
     all_kinds: bool = False,
     limit: int = 1000,
-):
+) -> str:
     """Gather every open item that asks something of you, across owners (the board's input).
 
     Sweeps `manual-task` per owner with no 50-row cap. `--searches decide,needs-user,agent-decided`
@@ -843,7 +843,7 @@ def board_refresh(
     run_extras: str = None,
     publish_to: str = None,
     force: bool = False,
-):
+) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
 
     The model-free rebuild for a timer (`ol install-refresh-job WORK_DIR`): gathers every
@@ -905,7 +905,7 @@ def board_refresh(
     return head
 
 
-def refresh_status(work_dir: str, *, json_out: bool = False):
+def refresh_status(work_dir: str, *, json_out: bool = False) -> str:
     """Is the board rebuild job alive, and is the board where it should be?
 
     Reads WORK_DIR/refresh.json and the job: installed, loaded, when the last tick ran
@@ -935,7 +935,7 @@ def refresh_status(work_dir: str, *, json_out: bool = False):
     )
 
 
-def blocking_nudge(*, at: str = "09:00"):
+def blocking_nudge(*, at: str = "09:00") -> str:
     """One daily count-only reminder while a manual task blocks other work (for a timer).
 
     Says how many tasks block how many issues and how old the oldest is, never which.
@@ -953,7 +953,7 @@ def blocking_nudge(*, at: str = "09:00"):
     )
 
 
-def board_classify(*candidates: str, out: str = None, enriched: str = None):
+def board_classify(*candidates: str, out: str = None, enriched: str = None) -> str:
     """Classify gathered items into task records (deterministic heuristic, no model).
 
     `--enriched 'batches/out_*.json'` overlays records written by the classifier
@@ -983,7 +983,7 @@ def board_build(
     api: str = None,
     moved_to: str = None,
     links: str = None,
-):
+) -> str:
     """Build the phone task board (page + tasks.json + runs.json) into OUT_DIR from RECORDS.
 
     Publish the directory as an Artifact with the `db` capability, or with
@@ -1041,7 +1041,7 @@ def remind(
     until_done: bool = False,
     issue: str = None,
     idempotency_key: str = None,
-):
+) -> str:
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
 
     --until-done: keep coming back after each push (daily at that time, every 3 days
@@ -1087,7 +1087,7 @@ def _until_line(row):
     )
 
 
-def until_done(ref: str, *, issue: str = None):
+def until_done(ref: str, *, issue: str = None) -> str:
     """Make open loop REF come back until it is done: after each push it re-arms (daily at
     that time of day, every 3 days after a week), the push saying how often it has asked.
     --issue owner/repo#N also ends it when that issue is closed. `ol done REF` drops it."""
@@ -1095,7 +1095,7 @@ def until_done(ref: str, *, issue: str = None):
     return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
 
 
-def loops(*, state: str = "open", json_out: bool = False):
+def loops(*, state: str = "open", json_out: bool = False) -> str:
     """List loops, soonest first: open (default), closed, all, or one state."""
     rows = tools.loops(state=state)["loops"]
     if json_out:
@@ -1127,7 +1127,7 @@ def done(
     outcome: str = "done",
     by: str = "",
     json_out: bool = False,
-):
+) -> str | None:
     """Close loop REF (an id or a unique prefix) as done; cancels its scheduled push.
 
     REF may be a manual task (owner/repo#N, owner/repo/N or its URL): its Verify check
@@ -1196,7 +1196,7 @@ def in_flight(
     owners: str = None,
     stale_days: int = DFLT_CLAIM_STALE_DAYS,
     json_out: bool = False,
-):
+) -> str:
     """The issues claimed In progress on GitHub, who holds each, and the stale claims.
 
     The GitHub side of "in flight" (`ol` shows live sessions): one search per owner for
@@ -1245,7 +1245,7 @@ def _unblocks_lines(plan: dict | None) -> list[str]:
     return lines
 
 
-def unblocks(ref: str, *, json_out: bool = False):
+def unblocks(ref: str, *, json_out: bool = False) -> str:
     """What closing manual task REF frees up, as data: the open issues it blocks (GitHub's
     blocked-by edges, else the body's `**Blocks:**` line), whether each is now free of
     other blockers, and the open loops that pointed at it. Reads only; tells nobody
@@ -1257,7 +1257,7 @@ def unblocks(ref: str, *, json_out: bool = False):
     return "\n".join([plan["ref"], *lines])
 
 
-def lint_body(path: str = "-", *, json_out: bool = False):
+def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     """Check a manual-task issue body before posting it: PATH is a file; with none, the body is read from stdin.
 
     Says what would stop its `**Verify:**` check from ever running: no Verify field, or a
@@ -1284,7 +1284,7 @@ def do(
     *command: str,
     dry_run: bool = False,
     json_out: bool = False,
-):
+) -> None:
     """Run COMMAND for manual task REF, then let its Verify check decide: `ol do owner/repo/N -- COMMAND`.
 
     Stops, running nothing, when the task is closed or its check already passes (a pass
@@ -1332,7 +1332,7 @@ def snooze(
     only_source: str = None,
     max_days: int = 0,
     json_out: bool = False,
-):
+) -> str:
     """Bring loop REF back at WHEN (a duration or a time); re-schedules its push.
 
     REF may be a manual task (owner/repo#N): it comes back as a reminder, every day after,
@@ -1353,7 +1353,7 @@ def snooze(
     return f"snoozed: {row['id']}\n  {row['echo']}{warning}"
 
 
-def unsnooze(ref: str, *, json_out: bool = False):
+def unsnooze(ref: str, *, json_out: bool = False) -> str:
     """Take back manual task REF's snooze (owner/repo#N): its reminder loops close."""
     if not tools.is_task_ref(ref):
         raise SystemExit(
@@ -1366,7 +1366,7 @@ def unsnooze(ref: str, *, json_out: bool = False):
     return f"unsnoozed: {row['task']} (loops closed: {closed})"
 
 
-def method(*, json_out: bool = False):
+def method(*, json_out: bool = False) -> str:
     """The organising method in use (Getting Things Done): its lists and clarify questions."""
     info = tools.method()
     if json_out:
@@ -1384,7 +1384,7 @@ def method(*, json_out: bool = False):
     return "\n".join(lines)
 
 
-def clarify(answers: str):
+def clarify(answers: str) -> str:
     """Where the method sends an item, from ANSWERS (a JSON object of `ol method`'s questions).
 
     Nothing is stored: apply the result with `ol organise` (or `ol cancel` for trash).
@@ -1412,7 +1412,7 @@ def organise(
     accept: bool = False,
     by: str = None,
     only_source: str = None,
-):
+) -> str:
     """Move loop REF to PLACE (one of `ol method`'s lists), setting what is given.
 
     `--waiting-on WHO` and `--chase WHEN` fill Waiting For; `--when` sets when it comes
@@ -1442,7 +1442,7 @@ def organise(
     return f"{row['id']} -> {row['list']}: {row['title']}{proposal}\n  {row['echo']}{warning}"
 
 
-def capture(title: str, *, by: str = None, source: str = None, quote: str = None):
+def capture(title: str, *, by: str = None, source: str = None, quote: str = None) -> str:
     """Capture TITLE for the owner as a proposal on the inbox (GTD: In); never pushed.
 
     `--source` is where it came from (a URL or a session name), `--quote` the owner's
@@ -1452,14 +1452,14 @@ def capture(title: str, *, by: str = None, source: str = None, quote: str = None
     return f"{row['id']}: {row['title']}  (on {row['list']}, a proposal by {row['proposed_by']})"
 
 
-def cancel(ref: str, *, note: str = None, by: str = None, only_source: str = None):
+def cancel(ref: str, *, note: str = None, by: str = None, only_source: str = None) -> str:
     """Withdraw loop REF (GTD's trash: not done, no longer wanted); cancels its scheduled push."""
     row = tools.cancel(ref, note=note, by=by, only_source=only_source)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"canceled: {row['id']} {row['title']}{warning}"
 
 
-def review(*, json_out: bool = False):
+def review(*, json_out: bool = False) -> str:
     """The review: only the loops that need a decision (GTD's weekly review as exceptions)."""
     packet = tools.review()
     if json_out:
@@ -1488,7 +1488,7 @@ def engage(
     energy: str = None,
     limit: int = None,
     json_out: bool = False,
-):
+) -> str:
     """What to do now: Next Actions that fit `--context`, `--minutes` and `--energy`, best first."""
     rows = tools.engage(
         context=context,
@@ -1504,7 +1504,7 @@ def engage(
     )
 
 
-def remind_tick():
+def remind_tick() -> str:
     """Arm loops that came within three days, record fired ones, deliver missed ones late.
 
     Model-free and idempotent; `ol install-remind-job` runs it hourly. Exits 1 when a
@@ -1530,7 +1530,7 @@ def install_remind_job(
     use_whenthen: bool = None,
     asked_by: str = "ol install-remind-job",
     quote: str = "",
-):
+) -> str:
     """Install the reminder tick: `ol remind-tick` every hour, as a whenthen job when whenthen
     is installed (the launchd agent is then removed), else a macOS launchd agent."""
     result = _job.install_remind(
@@ -1550,13 +1550,13 @@ def install_remind_job(
     )
 
 
-def uninstall_remind_job():
+def uninstall_remind_job() -> str:
     """Unload and remove the reminder tick job."""
     result = _job.uninstall(label=_job.REMIND_LABEL)
     return f"removed {result.get('plist', _job.REMIND_LABEL)}"
 
 
-def pile(*, repo: str = None, label: str = "pile", json_out: bool = False):
+def pile(*, repo: str = None, label: str = "pile", json_out: bool = False) -> str:
     """What is on your pile (the GTD In list): open captures, oldest first. Read-only.
 
     The pile repo is `--repo`, else OPENLOOPS_PILE_REPO, else `<your login>/_pile`.
@@ -1578,12 +1578,12 @@ def pile(*, repo: str = None, label: str = "pile", json_out: bool = False):
     return "\n".join(lines)
 
 
-def pile_show(number: int, *, repo: str = None):
+def pile_show(number: int, *, repo: str = None) -> str:
     """One pile item with its comments: what was said, who handled it, where it went."""
     return json.dumps(tools.pile_show(number, repo=repo), indent=2)
 
 
-def pile_propose(*, repo: str = None):
+def pile_propose(*, repo: str = None) -> str:
     """A model-free first proposal per untriaged item (JSON). Changes nothing."""
     return json.dumps(tools.pile_propose(repo=repo), indent=2)
 
@@ -1614,7 +1614,7 @@ def pile_plan(
     reason: str = None,
     force: bool = False,
     repo: str = None,
-):
+) -> str:
     """The signed steps (JSON) that carry out one decision on a pile item. Changes nothing.
 
     KIND: loop | idea | issue | work | done | drop | ask (a loop takes `--when` and
@@ -1645,7 +1645,7 @@ def pile_sign(
     by: str = None,
     session: str = None,
     to_repo: str = None,
-):
+) -> str:
     """Print TEXT (or `--text-file`, `-` for stdin) signed for a comment on `--to-repo`.
 
     The default target is the pile. The session link is kept only on a private repo of
@@ -1657,7 +1657,7 @@ def pile_sign(
     return tools.pile_sign(body, by=by, session=session, to_repo=to_repo)["body"]
 
 
-def pile_nudge(*, stale_days: float = None, at: str = "09:00", repo: str = None):
+def pile_nudge(*, stale_days: float = None, at: str = "09:00", repo: str = None) -> str:
     """Keep one reminder coming while any pile item waits over `--stale-days` (default 3).
 
     Idempotent: `ol install-pile-nudge-job` runs it every six hours. The push says only
@@ -1680,7 +1680,7 @@ def install_pile_nudge_job(
     use_whenthen: bool = None,
     asked_by: str = "ol install-pile-nudge-job",
     quote: str = "",
-):
+) -> str:
     """Install the pile nudge: `ol pile-nudge` every six hours, as a whenthen job when whenthen
     is installed (the launchd agent is then removed), else a macOS launchd agent."""
     result = _job.install_pile_nudge(
@@ -1701,13 +1701,13 @@ def install_pile_nudge_job(
     )
 
 
-def uninstall_pile_nudge_job():
+def uninstall_pile_nudge_job() -> str:
     """Unload and remove the pile nudge job."""
     result = _job.uninstall(label=_job.PILE_NUDGE_LABEL)
     return f"removed {result.get('plist', _job.PILE_NUDGE_LABEL)}"
 
 
-def page(session: str, *, focus: str = None, out: str = None):
+def page(session: str, *, focus: str = None, out: str = None) -> str:
     """Render one session as a single readable page (ADR-016); nothing is ever uploaded.
 
     `session` is a session id or a unique prefix. `--focus` is the id of a turn's prompt
@@ -1734,19 +1734,19 @@ def _split(values):
     return [v for part in (values or "").split(",") for v in [part.strip()] if v]
 
 
-def runbook_floor(command: str):
+def runbook_floor(command: str) -> str:
     """The deterministic risk floor of COMMAND (JSON): level, reasons, needs-hands."""
     return json.dumps(tools.runbook_floor(command), indent=1)
 
 
-def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT):
+def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT) -> str:
     """Open manual tasks whose body carries a shell command block (JSON). Runs nothing."""
     return json.dumps(
         tools.runbook_candidates(owners=_split(owners) or None, limit=limit), indent=1
     )
 
 
-def runbook_plans(*, all: bool = False, json_out: bool = False):
+def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
     """Run plans waiting for your approval (and approved ones not yet run). --all: with ran ones."""
     report = tools.runbook_plans(include_ran=all)
     if json_out:
@@ -1764,12 +1764,12 @@ def runbook_plans(*, all: bool = False, json_out: bool = False):
     return "\n".join(lines)
 
 
-def runbook_check(plan: str):
+def runbook_check(plan: str) -> str:
     """Validate run plan PLAN (an id or a .json file): hash, problems, each step's floor."""
     return json.dumps(tools.runbook_check(plan), indent=1)
 
 
-def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False):
+def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False) -> str:
     """Store the plan in PLAN_FILE under its id; prints its id and hash.
 
     Refused when a command passes a flag its program's --help does not list;
@@ -1780,7 +1780,7 @@ def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False):
     return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
-def runbook_split(plan_file: str, *, out_dir: str = None):
+def runbook_split(plan_file: str, *, out_dir: str = None) -> str:
     """Split PLAN_FILE into <id>-auto.json (runs without you) and <id>-terminal.json
     (needs you at the terminal; anything waiting on such a step goes with it)."""
     row = tools.runbook_split(plan_file, out_dir=out_dir)
@@ -1797,7 +1797,7 @@ def runbook_split(plan_file: str, *, out_dir: str = None):
 
 def runbook_approve(
     plan: str, *, hash: str = None, via: str = "terminal", discussed: str = None
-):
+) -> str:
     """Approve run plan PLAN at its current hash. --hash: the prefix you read (must match).
 
     --discussed s3,s7 names the steps held for your word that you say yes to.
@@ -1834,7 +1834,7 @@ def runbook_run(
     only_checks: bool = False,
     dry_run: bool = False,
     json_out: bool = False,
-):
+) -> str:
     """Run approved plan PLAN: exactly its commands, in order; close issues whose check passes.
 
     --tty: you are at this terminal (logins, 2FA and prompts work; steps marked for your
@@ -1978,7 +1978,7 @@ def runbook_issue(
     no_review: bool = False,
     also: list[str] = None,
     json_out: bool = False,
-):
+) -> str:
     """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
 
     --also 'COMMAND' ['COMMAND' ...] (after the REFs) adds a command that belongs to no issue to the batch:
@@ -2028,7 +2028,7 @@ def close_issue(
     by: str = "bosun",
     dry_run: bool = False,
     json_out: bool = False,
-):
+) -> None:
     """Close issue REF (OWNER/REPO#NUMBER, never a URL) on the owner's spoken word,
     relayed by an assistant.
 
@@ -2058,7 +2058,7 @@ def close_issue(
         sys.exit(1)
 
 
-def voice_log(*, days: int = 1, json_out: bool = False):
+def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     """Issues closed on the owner's spoken word (label `closed-by-voice`) in the last DAYS,
     newest first, each with how to reopen it."""
     from openloops.closer import who
