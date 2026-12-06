@@ -62,7 +62,7 @@ Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step p
 | `idea` | `ideadump add "$words" --title "$title" --summary "$summary" --tags "$tags" --source "$source"` → the idea id |
 | `create_issue` | `gh issue create -R "$repo" --title "$title" --body-file body.md` → the URL |
 | `comment` | `gh issue comment "$number" -R "$repo" --body-file body.md` |
-| `labels` | `gh issue edit "$number" -R "$repo" --add-label … --remove-label …` |
+| `labels` | `gh issue edit "$number" -R "$repo" --add-label … --remove-label …`; when the step has `status`, also `gh api -X PATCH "repos/$repo/issues/$number" -f status="$status"` (best effort: a repository without native statuses refuses it; carry on) |
 | `close` | `gh issue close "$number" -R "$repo" --reason "$reason"` (`rest_reason` is the REST API's spelling) |
 
 Report to the owner in a few lines: how many went where, which wait on them (`needs-owner`), and the pile's count now.
@@ -71,7 +71,7 @@ Report to the owner in a few lines: how many went where, which wait on them (`ne
 
 After the owner's yes, the item goes to the session that will develop it:
 
-1. Route it (`issue` in the owning repo when there is one), or plan `work` with `--reason "handed to <session name>"`: the item stays open, labelled `working` (the nudge still counts it).
+1. Route it (`issue` in the owning repo when there is one), or plan `work` with `--reason "handed to <session name>"`: the item stays open, labelled `working` and in the native status `In progress` (the nudge still counts it).
 2. Hand it off with the **crowsnest-dispatch** skill: the brief names the pile item URL, the routed issue, and §5 below as the reporting rule.
 
 ## 5. When you are the session working on a pile item

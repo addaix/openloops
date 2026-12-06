@@ -1113,11 +1113,16 @@ def pile(*, repo: str | None = None, label: str = "pile") -> dict[str, Any]:
 
     Read-only. Each item has ``number``, ``title``, ``said`` (the dictation), ``hint``,
     ``age_days`` and ``url``; the envelope has ``repo``, ``count`` and ``oldest_days``.
+    ``label="working"`` lists the items handed to a session: that label, or the native
+    status ``In progress`` (:func:`openloops.pile.working`).
     """
     p = _pile_module()
     repo = p.pile_repo(repo)
     now = datetime.now(timezone.utc)
-    found = [i.as_dict(now=now) for i in p.items(repo=repo, label=label)]
+    listed = (
+        p.working(repo=repo) if label == p.WORKING else p.items(repo=repo, label=label)
+    )
+    found = [i.as_dict(now=now) for i in listed]
     return {
         "repo": repo,
         "count": len(found),
