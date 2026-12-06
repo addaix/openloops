@@ -15,7 +15,7 @@ command they carry. So ``--jq 'length > 0'`` is an argument, not a redirect, and
 ``ssh tw 'rm -rf x'`` is an ``rm``.
 
 ``gh``, ``git`` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,
-pipx) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a
+pipx, go; poetry, pdm and gem by version flag only) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a
 verb not known to read is refused, so ``npm unpublish`` or ``yarn`` (an install) never
 runs as a check. Package runners (``npx``, ``uvx``, ``bunx``...) fetch and run code and
 are refused. Everything else is denylisted by name (:data:`MUTATORS`,
@@ -135,7 +135,9 @@ GIT_CONFIG_WRITES = frozenset(
 RUNS_PROGRAM_ENV = re.compile(
     r"(?i)^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
     r"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"
-    r"|VISUAL|NODE_OPTIONS)="
+    r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
+    r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
+    r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -257,6 +259,13 @@ PACKAGE_READS: dict[str, dict[str, frozenset[str] | None]] = {
     "pipx": dict.fromkeys(("list", "environment"), _ANY),
     "corepack": {},  # it runs the package manager it is given: version only
     "bun": {"pm": frozenset({"ls", "bin"})},  # `bun x`, `bun run`, `bun f.js` run code
+    # poetry, pdm and gem run code or write on every verb, `show` and `list` included
+    # (a project's pdm `pre_invoke` script, poetry's per-project plugin folder and virtualenv
+    # creation, an installed gem's `rubygems_plugin.rb`): a version flag only.
+    **dict.fromkeys(("poetry", "pdm", "gem"), {}),
+    # `go install x@latest`, `go run`, `go get`, `go generate` fetch or run code.
+    # `go env` alone runs the C compiler to describe it; `go mod` verbs download.
+    "go": dict.fromkeys(("version", "env", "list", "doc", "help"), _ANY),
 }
 PACKAGE_READS["yarnpkg"] = PACKAGE_READS["yarn"]
 #: The options a package manager takes before its verb or sub-verb: those taking a value
@@ -305,6 +314,15 @@ PACKAGE_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     ),
 }
 PACKAGE_OPTIONS["yarnpkg"] = PACKAGE_OPTIONS["yarn"]
+#: Options of a ``go`` read, compared without their leading dashes (Go takes ``-w`` and
+#: ``--w`` alike), that write the environment or ``go.mod``, run a program, or compile
+#: (``go env -w``, ``go list -toolexec=x``, ``-mod=mod``, ``-export``).
+GO_RUNS_OR_WRITES = frozenset(
+    {"w", "u", "toolexec", "exec", "overlay", "export", "compiled", "mod", "modfile"}
+)
+#: Package managers that run no environment-prefixed command: ``CC=./x go env`` and the
+#: like are not a read whatever the variable.
+NO_ENV_PREFIX = frozenset({"go", "poetry", "pdm", "gem"})
 #: A package manager's options that write, run or open something, whatever its verb
 #: (``pnpm audit --fix``, ``npm fund --browser=PROG``).
 PACKAGE_WRITE_OPTIONS = frozenset({"--fix", "--write", "--browser", "--viewer"})
@@ -605,9 +623,14 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     for assignment in words[: len(words) - len(_strip_prefix(words))]:
         if RUNS_PROGRAM_ENV.match(assignment):
             return f"environment {assignment.partition('=')[0]} runs a program"
+    prefix = words[: len(words) - len(_strip_prefix(words))]
     words = _strip_prefix(words)
     if not words:
         return ""
+    if os.path.basename(words[0]) in NO_ENV_PREFIX and any(
+        "=" in word and not word.startswith("-") for word in prefix
+    ):
+        return f"{os.path.basename(words[0])} with an environment prefix"
     if computed := _computed(words[0]):
         return computed
     for marker in DEPLOY_MARKERS:
@@ -822,6 +845,15 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
     for arg in args:
         if arg.split("=", 1)[0] in PACKAGE_WRITE_OPTIONS:
             return f"{name} {arg.split('=', 1)[0]}"
+    if name == "go":
+        for arg in args:
+            if (
+                arg.startswith("-")
+                and arg.lstrip("-").split("=", 1)[0] in GO_RUNS_OR_WRITES
+            ):
+                return f"go {arg.split('=', 1)[0]}"
+        if args[:1] == ["env"] and not any(not a.startswith("-") for a in args[1:]):
+            return "go env with no variable named (it probes the C compiler)"
     if not args:
         return f"{name} (an install)" if name in BARE_INSTALLS else ""
     if set(args) <= PACKAGE_READ_FLAGS:
