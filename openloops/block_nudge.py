@@ -63,6 +63,56 @@ def blocking(
     return sorted(tasks), sorted(issues)
 
 
+class _Unread(Exception):
+    """A read the Blocks-line fallback needed failed: the answer is unknown."""
+
+
+def _with_body_edges(
+    edges: Mapping[str, list[str] | None],
+    rows: Any,
+    open_tasks: Mapping[str, float],
+    *,
+    issue_source: Callable[[str], Mapping[str, Any]] | None = None,
+) -> dict[str, list[str] | None]:
+    """*edges* plus the ``**Blocks:**`` line of each open task, for the issues GitHub has no
+    edge from that task to.
+
+    "Blocks" is read from GitHub's edges first. A ref on a task's Blocks line that is not
+    already one of that task's edges is asked about, once per run (refs are compared
+    without case): an issue still open becomes an edge; a pull request or a closed issue
+    does not. A read that fails raises :class:`_Unread`, never "not blocked".
+    """
+    if issue_source is None:
+        from openloops.unblocks import gh_issue as issue_source
+    out = {k.lower(): (list(v) if v is not None else None) for k, v in edges.items()}
+    seen: dict[str, bool] = {}
+
+    def is_open(ref: str) -> bool:
+        if ref not in seen:
+            try:
+                got = issue_source(ref)
+            except Exception as exc:  # noqa: BLE001 - any failed read is "unknown"
+                raise _Unread(f"{ref}: {exc}") from exc
+            seen[ref] = str(got.get("state", "")).lower() == "open" and not got.get(
+                "pull_request"
+            )
+        return seen[ref]
+
+    for row in rows:
+        task = f"{row['repo']}#{row['number']}"
+        if task not in open_tasks:
+            continue
+        for ref in row.get("blocks") or ():
+            key = ref.lower()
+            if task.lower() in (out.get(key) or ()):
+                continue  # GitHub already has this edge
+            if out.get(key, []) is None:
+                continue  # that issue's edges are unknown: not ours to guess
+            if is_open(ref):
+                out.setdefault(key, []).append(task)
+    return out
+
+
 def nudge(
     *,
     at: str = "09:00",
@@ -71,6 +121,7 @@ def nudge(
     owed_rows: Callable[..., Any] | None = None,
     loops_api: Any = None,
     now: datetime | None = None,
+    issue_source: Callable[[str], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Keep one count-only reminder coming while an open manual task blocks an open issue.
 
@@ -109,6 +160,13 @@ def nudge(
         for r in rows
         if r.get("state", "open") in ("open", "unknown")
     }
+    try:
+        found = _with_body_edges(found, rows, open_tasks, issue_source=issue_source)
+    except _Unread:
+        report["unread"] = (
+            True  # a failed read is not "nothing is blocked": change nothing
+        )
+        return report
     tasks, issues = blocking(found, open_tasks)
     report.update(
         tasks=len(tasks),

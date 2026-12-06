@@ -191,7 +191,7 @@ OWNERS_ENV_VAR = "OPENLOOPS_OWNERS"
 
 #: The issue fields the listing asks for. ``body`` is here because the predicate lives
 #: in it; everything else is what a reader needs to act on the row.
-_ISSUE_FIELDS = ("createdAt", "number", "repository", "title", "url", "body")
+_ISSUE_FIELDS = ("createdAt", "number", "repository", "title", "url", "body", "labels")
 
 _SECONDS_PER_DAY = 86400.0
 
@@ -259,6 +259,10 @@ class Obligation:
     documents: tuple[str, ...] = ()
     session: str = ""
     run: str = ""
+    #: The issue carries the ``attempted`` label: a check was run and did not pass.
+    attempted: bool = False
+    #: The issues the body's ``**Blocks:**`` line names (``owner/repo#N``), unverified.
+    blocks: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -1029,6 +1033,14 @@ def _issues(
     return [dict(row) for row in issues_source]
 
 
+def _label_names(issue: Mapping[str, Any]) -> set[str]:
+    """The label names on a ``gh`` row (``{"name": ...}`` dicts or bare strings)."""
+    return {
+        str(lab.get("name") if isinstance(lab, Mapping) else lab).lower()
+        for lab in issue.get("labels") or ()
+    }
+
+
 def owed(
     *,
     verify: bool = True,
@@ -1140,6 +1152,8 @@ def owed(
     # Truncated when the rows exceed what we report, or when one owner's own query hit
     # the search ceiling (GitHub would not say more).
     truncated = len(raw) > limit or bool(getattr(raw, "saturated", ()))
+    from openloops.unblocks import blocks_line_refs
+
     rows = []
     for issue in raw[:limit]:
         repo = _repo_of(issue)
@@ -1171,6 +1185,8 @@ def owed(
                 run=runbook_line(f"{repo}#{int(issue.get('number') or 0)}")
                 if command_blocks(issue.get("body") or "")
                 else "",
+                attempted="attempted" in _label_names(issue),
+                blocks=tuple(blocks_line_refs(issue.get("body") or "", repo=repo)),
             )
         )
 
