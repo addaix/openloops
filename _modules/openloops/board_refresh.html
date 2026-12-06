@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=07422cd4"></script>
+    <script src="../../_static/documentation_options.js?v=a33aa8cd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.122" />
+  <meta name="docsearch:version" content="0.1.123" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -764,9 +764,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
@@ -1209,6 +1211,10 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: The folder, inside a remote target, where a publish stages the board before moving it.</span>
+<span class="n">REMOTE_STAGING</span> <span class="o">=</span> <span class="s2">".board-incoming"</span>
+
+
 <div class="viewcode-block" id="dir_publisher">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.dir_publisher">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">dir_publisher</span><span class="p">(</span><span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">300</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
@@ -1217,14 +1223,38 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``destination`` is a directory, or ``host:dir`` (see</span>
 <span class="sd">    :func:`is_remote_destination`), which goes through ``scp -o BatchMode=yes`` (never a</span>
 <span class="sd">    password prompt that would hang a timer) with ``timeout`` seconds. A local copy</span>
-<span class="sd">    replaces each file atomically; the remote copy does not (``scp`` writes in place),</span>
-<span class="sd">    so a reader on the host can, for a moment, see a partly written file. A failure</span>
-<span class="sd">    raises, so a timer's log says the board did not move.</span>
+<span class="sd">    replaces each file atomically. A remote copy is sent into a staging folder next to the</span>
+<span class="sd">    target and moved into place with one ``ssh`` call (``tasks.json`` last), so a reader</span>
+<span class="sd">    never sees a partly written file and an interrupted send leaves the previous complete</span>
+<span class="sd">    board (if the moves themselves are cut off, the new files so far sit beside the old</span>
+<span class="sd">    ``tasks.json``, which goes last, until the next run). A failure raises, so a timer's log says the board did not move.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">is_remote_destination</span><span class="p">(</span><span class="n">destination</span><span class="p">):</span>
+            <span class="n">host</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">folder</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+            <span class="c1"># `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;</span>
+            <span class="c1"># a quoted `~` would not be expanded by the remote shell.</span>
+            <span class="n">folder</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"~/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">folder</span> <span class="o">!=</span> <span class="s2">"~"</span> <span class="k">else</span> <span class="s2">"."</span>
+            <span class="n">folder</span> <span class="o">=</span> <span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">folder</span> <span class="o">!=</span> <span class="s2">"."</span> <span class="k">else</span> <span class="s2">"."</span>
+            <span class="n">staging</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">REMOTE_STAGING</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">ssh</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"BatchMode=yes"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">]</span>
+            <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span><span class="p">]</span>
+            <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="s2">"tasks.json"</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span>
+                <span class="p">[</span><span class="s2">"tasks.json"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"tasks.json"</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="p">)</span>
+            <span class="n">quoted</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span>
+            <span class="c1"># Staging dirs a crashed run left behind are removed once an hour old.</span>
+            <span class="n">stale</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"find </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="si">}</span><span class="s2"> -maxdepth 1 -name '</span><span class="si">{</span><span class="n">REMOTE_STAGING</span><span class="si">}</span><span class="s2">-*' "</span>
+                <span class="s2">"-mmin +60 -exec rm -rf </span><span class="si">{}</span><span class="s2"> + 2&gt;/dev/null; "</span>
+            <span class="p">)</span>
+            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stale</span><span class="si">}</span><span class="s2">mkdir -p </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
                 <span class="p">[</span>
                     <span class="s2">"scp"</span><span class="p">,</span>
@@ -1232,8 +1262,17 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"-o"</span><span class="p">,</span>
                     <span class="s2">"BatchMode=yes"</span><span class="p">,</span>
                     <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">),</span>
-                    <span class="n">destination</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">/"</span><span class="p">,</span>
                 <span class="p">],</span>
+                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">moves</span> <span class="o">=</span> <span class="s2">" &amp;&amp; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"mv -f </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span>
+            <span class="p">)</span>
+            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moves</span><span class="si">}</span><span class="s2"> &amp;&amp; rm -rf </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
                 <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1254,20 +1293,38 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># The I/O shell.</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_install_board</span><span class="p">(</span><span class="n">built</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_sha</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_install_board</span><span class="p">(</span>
+    <span class="n">built</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kit_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Move a freshly built board into place, file by file, ``tasks.json`` last.</span>
 
-<span class="sd">    ``kit.html`` is left alone when the live one differs from the packaged template:</span>
-<span class="sd">    the owner edited it.</span>
+<span class="sd">    ``kit_hash`` is the hash of the ``kit.html`` the board was last built with (from</span>
+<span class="sd">    ``refresh.json``). The live ``kit.html`` follows the packaged template while it still</span>
+<span class="sd">    matches that hash (the owner has not edited it); an edited one is kept (``kit_hash`` then stays as it was), and so is one</span>
+<span class="sd">    with no recorded hash and a different content (it cannot be told from an edit). The</span>
+<span class="sd">    result says what happened: ``{"kit": "replaced" | "same" | "kept", "kit_hash": ...}``.</span>
 <span class="sd">    """</span>
     <span class="n">board_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">kit</span> <span class="o">=</span> <span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"kit.html"</span>
     <span class="n">packaged_kit</span> <span class="o">=</span> <span class="p">(</span><span class="n">_board</span><span class="o">.</span><span class="n">board_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"kit.html"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+    <span class="n">packaged</span> <span class="o">=</span> <span class="n">_sha</span><span class="p">(</span><span class="n">packaged_kit</span><span class="p">)</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="n">_sha</span><span class="p">(</span><span class="n">kit</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span> <span class="k">if</span> <span class="n">kit</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">live</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">live</span> <span class="o">==</span> <span class="n">packaged</span><span class="p">:</span>
+        <span class="n">kit_state</span><span class="p">,</span> <span class="n">keep_kit</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"same"</span> <span class="k">if</span> <span class="n">live</span> <span class="k">else</span> <span class="s2">"replaced"</span><span class="p">),</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="n">kit_hash</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">live</span> <span class="o">==</span> <span class="n">kit_hash</span><span class="p">:</span>
+        <span class="n">kit_state</span><span class="p">,</span> <span class="n">keep_kit</span> <span class="o">=</span> <span class="s2">"replaced"</span><span class="p">,</span> <span class="kc">False</span>  <span class="c1"># unedited, from an older release</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">kit_state</span><span class="p">,</span> <span class="n">keep_kit</span> <span class="o">=</span> <span class="s2">"kept"</span><span class="p">,</span> <span class="kc">True</span>
     <span class="n">order</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span> <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="s2">"tasks.json"</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"tasks.json"</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">order</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"kit.html"</span> <span class="ow">and</span> <span class="n">kit</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">kit</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span> <span class="o">!=</span> <span class="n">packaged_kit</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"kit.html"</span> <span class="ow">and</span> <span class="n">keep_kit</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">built</span> <span class="o">/</span> <span class="n">name</span><span class="p">,</span> <span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"kit"</span><span class="p">:</span> <span class="n">kit_state</span><span class="p">,</span> <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">kit_hash</span> <span class="k">if</span> <span class="n">keep_kit</span> <span class="k">else</span> <span class="n">packaged</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_record_refusal</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">refused</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1569,12 +1626,15 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">moved_to</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"moved_to"</span><span class="p">),</span>
                     <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
                 <span class="p">)</span>
-                <span class="n">_install_board</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">)</span>
+                <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_board</span><span class="p">(</span>
+                    <span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">kit_hash</span><span class="o">=</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kit_hash"</span><span class="p">)</span>
+                <span class="p">)</span>
             <span class="n">_save_state</span><span class="p">(</span>
                 <span class="n">work</span><span class="p">,</span>
                 <span class="p">{</span>
                     <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
                     <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">},</span>
+                    <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
                 <span class="p">},</span>
             <span class="p">)</span>
             <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">CANDIDATES_FILE</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
@@ -1585,6 +1645,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">tasks</span><span class="o">=</span><span class="n">built</span><span class="p">[</span><span class="s2">"tasks"</span><span class="p">],</span>
                 <span class="n">needs_enrichment</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">new_items</span><span class="p">),</span>
                 <span class="n">new_items</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">),</span>
+                <span class="n">kit</span><span class="o">=</span><span class="n">installed</span><span class="p">[</span><span class="s2">"kit"</span><span class="p">],</span>
                 <span class="n">needs_republish</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">refusal</span><span class="p">:</span>

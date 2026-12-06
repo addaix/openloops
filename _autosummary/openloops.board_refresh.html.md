@@ -121,9 +121,11 @@ A publisher that copies the board’s files to `destination`.
 `destination` is a directory, or `host:dir` (see
 [`is_remote_destination()`](#openloops.board_refresh.is_remote_destination)), which goes through `scp -o BatchMode=yes` (never a
 password prompt that would hang a timer) with `timeout` seconds. A local copy
-replaces each file atomically; the remote copy does not (`scp` writes in place),
-so a reader on the host can, for a moment, see a partly written file. A failure
-raises, so a timer’s log says the board did not move.
+replaces each file atomically. A remote copy is sent into a staging folder next to the
+target and moved into place with one `ssh` call (`tasks.json` last), so a reader
+never sees a partly written file and an interrupted send leaves the previous complete
+board (if the moves themselves are cut off, the new files so far sit beside the old
+`tasks.json`, which goes last, until the next run). A failure raises, so a timer’s log says the board did not move.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]

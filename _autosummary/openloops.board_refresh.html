@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=07422cd4"></script>
+    <script src="../_static/documentation_options.js?v=a33aa8cd"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.122" />
+  <meta name="docsearch:version" content="0.1.123" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -599,9 +599,11 @@ the hash of the <code class="docutils literal notranslate"><span class="pre">tas
 <p><code class="docutils literal notranslate"><span class="pre">destination</span></code> is a directory, or <code class="docutils literal notranslate"><span class="pre">host:dir</span></code> (see
 <a class="reference internal" href="#openloops.board_refresh.is_remote_destination" title="openloops.board_refresh.is_remote_destination"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_remote_destination()</span></code></a>), which goes through <code class="docutils literal notranslate"><span class="pre">scp</span> <span class="pre">-o</span> <span class="pre">BatchMode=yes</span></code> (never a
 password prompt that would hang a timer) with <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds. A local copy
-replaces each file atomically; the remote copy does not (<code class="docutils literal notranslate"><span class="pre">scp</span></code> writes in place),
-so a reader on the host can, for a moment, see a partly written file. A failure
-raises, so a timer’s log says the board did not move.</p>
+replaces each file atomically. A remote copy is sent into a staging folder next to the
+target and moved into place with one <code class="docutils literal notranslate"><span class="pre">ssh</span></code> call (<code class="docutils literal notranslate"><span class="pre">tasks.json</span></code> last), so a reader
+never sees a partly written file and an interrupted send leaves the previous complete
+board (if the moves themselves are cut off, the new files so far sit beside the old
+<code class="docutils literal notranslate"><span class="pre">tasks.json</span></code>, which goes last, until the next run). A failure raises, so a timer’s log says the board did not move.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a>], <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
