@@ -1076,3 +1076,23 @@ def test_a_crlf_body_gives_the_same_command_everywhere():
         {"ref": "o/r#1", "body": CRLF_BODY, "title": "t"}, keep_open=None
     )
     assert plan.steps[0].command == "gh secret set PYPI_TOKEN -R o/r"
+
+
+def test_a_row_says_whether_it_was_attempted_and_what_its_blocks_line_names():
+    body = "**Ask:** x\n**Blocks:** acme/w#3, #4\n"
+    row = only([{**issue(7, body=body), "labels": [{"name": "attempted"}]}])
+    assert row["attempted"] is True
+    assert set(row["blocks"]) == {"acme/w#3", "acme/widget#4"}
+    plain = only([issue(8)])
+    assert plain["attempted"] is False and not plain["blocks"]
+
+
+def test_the_owed_text_shows_attempted_and_blocks(monkeypatch, capsys):
+    from openloops.__main__ import _owed_report
+
+    base = {"state": "open", "repo": "a/b", "number": 1, "title": "t", "age_days": 1,
+            "predicate": "", "evidence": "", "attempted": True, "blocks": ["a/b#2"]}  # fmt: skip
+    text = _owed_report({"listed": True, "checked": True, "truncated": False,
+                         "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1, "with_predicate": 0},
+                         "rows": [base], "owners": [], "label": "manual-task", "error": ""})  # fmt: skip
+    assert "[attempted, blocks 1]" in text

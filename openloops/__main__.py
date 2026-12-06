@@ -217,6 +217,12 @@ def _owed_report(report: dict) -> str:
         mark = _STATE_MARKS.get(row["state"], row["state"])
         where = f"{row['repo']}#{row['number']}"
         lines.append(f"{mark:<5}{row['age_days']:>4}d  {where:<26} {row['title']}")
+        tags = [
+            *(["attempted"] if row.get("attempted") else []),
+            *([f"blocks {len(row['blocks'])}"] if row.get("blocks") else []),
+        ]
+        if tags:
+            lines.append(f"          [{', '.join(tags)}]")
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
         if row.get("run"):

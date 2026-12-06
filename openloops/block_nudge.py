@@ -63,6 +63,41 @@ def blocking(
     return sorted(tasks), sorted(issues)
 
 
+def _with_body_edges(
+    edges: Mapping[str, list[str] | None],
+    rows: Any,
+    open_tasks: Mapping[str, float],
+    *,
+    issue_source: Callable[[str], Mapping[str, Any]] | None = None,
+) -> dict[str, list[str] | None]:
+    """*edges* plus the ``**Blocks:**`` line of each open task GitHub has no edge from.
+
+    "Blocks" is read from GitHub's edges first; a task that is no blocker in any edge, and
+    whose body names issues, is asked about those issues (one read each, a failed read
+    counts as nothing): each one still open becomes an edge. Never overrides an edge.
+    """
+    if issue_source is None:
+        from openloops.unblocks import gh_issue as issue_source
+    out = {k: (list(v) if v is not None else None) for k, v in edges.items()}
+    covered = {b for v in out.values() for b in v or ()}
+    for row in rows:
+        task = f"{row['repo']}#{row['number']}"
+        if task not in open_tasks or task in covered:
+            continue
+        for ref in row.get("blocks") or ():
+            try:
+                got = issue_source(ref)
+                still_open = str(
+                    got.get("state", "")
+                ).lower() == "open" and not got.get("pull_request")
+            except Exception:  # noqa: BLE001 - an unreadable issue is not a block
+                continue
+            if still_open and out.get(ref, []) is not None:
+                out.setdefault(ref, [])
+                out[ref].append(task)
+    return out
+
+
 def nudge(
     *,
     at: str = "09:00",
@@ -71,6 +106,7 @@ def nudge(
     owed_rows: Callable[..., Any] | None = None,
     loops_api: Any = None,
     now: datetime | None = None,
+    issue_source: Callable[[str], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Keep one count-only reminder coming while an open manual task blocks an open issue.
 
@@ -109,6 +145,7 @@ def nudge(
         for r in rows
         if r.get("state", "open") in ("open", "unknown")
     }
+    found = _with_body_edges(found, rows, open_tasks, issue_source=issue_source)
     tasks, issues = blocking(found, open_tasks)
     report.update(
         tasks=len(tasks),

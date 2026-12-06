@@ -122,3 +122,35 @@ def test_tasks_that_could_not_be_listed_change_nothing():
     loops = Loops([_pending()])
     report = _run({"o/r#9": ["o/r#1"]}, {"listed": False, "rows": []}, loops)
     assert report["unread"] and loops.closed == [] and loops.made == []
+
+
+def test_a_blocks_line_counts_when_github_has_no_edge_and_the_issue_is_open():
+    loops = Loops()
+    tasks = [{**_task(1), "blocks": ("o/r#9", "o/r#10", "o/r#11", "o/gone#1")}]
+    states = {
+        "o/r#9": {"state": "open"},
+        "o/r#10": {"state": "closed"},
+        "o/r#11": {"state": "open", "pull_request": True},
+    }
+
+    def issue(ref):
+        if ref not in states:
+            raise RuntimeError("404")
+        return states[ref]
+
+    report = block_nudge.nudge(
+        edges=lambda **kw: {}, owed_rows=lambda **kw: tasks, loops_api=loops,
+        now=NOW, issue_source=issue,
+    )  # fmt: skip
+    assert (report["tasks"], report["blocked"]) == (1, 1)
+    assert [t for t, _ in loops.made] == ["1 task block 1 issue, oldest 1d"]
+
+
+def test_a_blocks_line_never_overrides_an_edge_github_has():
+    tasks = [{**_task(1), "blocks": ("o/r#9",)}]
+    asked = []
+    block_nudge.nudge(
+        edges=lambda **kw: {"o/r#8": ["o/r#1"]}, owed_rows=lambda **kw: tasks,
+        loops_api=Loops(), now=NOW, issue_source=lambda ref: asked.append(ref) or {"state": "open"},
+    )  # fmt: skip
+    assert asked == []  # the task is already a blocker by an edge: the line is not read
