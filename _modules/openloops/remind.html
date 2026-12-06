@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=638dfc90"></script>
+    <script src="../../_static/documentation_options.js?v=0c7ce844"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.132" />
+  <meta name="docsearch:version" content="0.1.134" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -751,9 +751,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span><span class="p">,</span> <span class="n">tzinfo</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">zoneinfo</span><span class="w"> </span><span class="kn">import</span> <span class="n">ZoneInfo</span><span class="p">,</span> <span class="n">ZoneInfoNotFoundError</span>
@@ -847,7 +847,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">horizon_hours</span><span class="p">),</span> <span class="n">_loops</span><span class="o">.</span><span class="n">MAX_HORIZON</span><span class="p">)</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">zone</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">zone</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">tzinfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A ``ZoneInfo``, or ``None`` for the machine's own zone (see :func:`attach`)."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">tz</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
@@ -870,7 +870,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="attach">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.attach">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">attach</span><span class="p">(</span><span class="n">naive</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">attach</span><span class="p">(</span><span class="n">naive</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="n">tzinfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``naive`` read in ``zone``; ``None`` means this machine's zone, DST rules included.</span>
 
 <span class="sd">    &gt;&gt;&gt; attach(datetime(2026, 7, 1, 9, 0), timezone.utc).isoformat()</span>
@@ -882,7 +882,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="local">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.local">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">local</span><span class="p">(</span><span class="n">when</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">local</span><span class="p">(</span><span class="n">when</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="n">tzinfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``when`` shown in ``zone``, or in this machine's zone (DST-aware) when ``None``."""</span>
     <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">zone</span><span class="p">)</span> <span class="k">if</span> <span class="n">zone</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">when</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span></div>
 
@@ -920,7 +920,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``DeliveryError`` saying nothing was sent, never a real push on the owner's phone.</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ntfy:"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">get_channel</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ntfy:"</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">get_channel</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ref</span> <span class="o">=</span> <span class="n">ref</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_send</span> <span class="o">=</span> <span class="n">send</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_get_channel</span> <span class="o">=</span> <span class="n">get_channel</span>
@@ -974,10 +980,10 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="LoopsStore">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.LoopsStore">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">LoopsStore</span><span class="p">(</span><span class="n">MutableMapping</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">LoopsStore</span><span class="p">(</span><span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""``Loop`` records as ``&lt;id&gt;.json`` files, each write atomic."""</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">files</span> <span class="o">=</span> <span class="n">files</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Loop</span><span class="p">:</span>
@@ -1033,7 +1039,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="parse_at">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.parse_at">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">parse_at</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_at</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="n">tzinfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""An ISO date-time (naive means ``zone``), an ISO date (09:00 that day) or ``HH:MM``</span>
 <span class="sd">    (the next one). Natural language is the calling agent's job, not this function's.</span>
 
@@ -1071,7 +1077,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="parse_when">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.parse_when">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">parse_when</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_when</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">zone</span><span class="p">:</span> <span class="n">tzinfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A duration from ``now`` (``3h``, ``1h30m``) or a time (:func:`parse_at`): the one form a CLI flag takes.</span>
 
 <span class="sd">    &gt;&gt;&gt; now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)</span>

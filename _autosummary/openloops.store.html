@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=638dfc90"></script>
+    <script src="../_static/documentation_options.js?v=0c7ce844"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.132" />
+  <meta name="docsearch:version" content="0.1.134" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -499,7 +499,7 @@ running”, this would be a session dashboard rather than a record of what sessi
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.store.AtomicTextFiles">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.store.</span></span><span class="sig-name descname"><span class="pre">AtomicTextFiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/store.html#AtomicTextFiles"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.store.AtomicTextFiles" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a></p>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</p>
 <p><code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/&lt;key&gt;</span></code> text files, each write atomic: temp file, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, rename.</p>
 <p>A self-hosted board’s store is read by every poll while it is written, by several
 server processes. A plain <code class="docutils literal notranslate"><span class="pre">open(path,</span> <span class="pre">&quot;w&quot;)</span></code> leaves a truncated file behind when a

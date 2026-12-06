@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=638dfc90"></script>
+    <script src="../_static/documentation_options.js?v=0c7ce844"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.132" />
+  <meta name="docsearch:version" content="0.1.134" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -597,7 +597,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.remind.LoopsStore">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">LoopsStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">files</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#LoopsStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.LoopsStore" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a></p>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference internal" href="openloops.loops.html#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-class docutils literal notranslate"><span class="pre">Loop</span></code></a>]</p>
 <p><code class="docutils literal notranslate"><span class="pre">Loop</span></code> records as <code class="docutils literal notranslate"><span class="pre">&lt;id&gt;.json</span></code> files, each write atomic.</p>
 <dl class="field-list simple">
 </dl>
@@ -658,7 +658,7 @@ schedules three days ahead at most).</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="openloops.remind.RemindSettings.zone">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">zone</span></span><a class="headerlink" href="#openloops.remind.RemindSettings.zone" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">zone</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.tzinfo" title="(in Python v3.15)"><span class="pre">tzinfo</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#openloops.remind.RemindSettings.zone" title="Link to this definition">#</a></dt>
 <dd><p>A <code class="docutils literal notranslate"><span class="pre">ZoneInfo</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the machine’s own zone (see <a class="reference internal" href="#openloops.remind.attach" title="openloops.remind.attach"><code class="xref py py-func docutils literal notranslate"><span class="pre">attach()</span></code></a>).</p>
 </dd></dl>
 

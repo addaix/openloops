@@ -107,7 +107,7 @@ Project-directory names starting with this are scratchpads, not work.
 
 ### *class* openloops.transcripts.Revisioned(source)
 
-Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Session`](openloops.base.html.md#openloops.base.Session)]
 
 Give any mapping of sessions a total `revision` / `changed_since` pair.
 

@@ -48,7 +48,7 @@ running”, this would be a session dashboard rather than a record of what sessi
 
 ### *class* openloops.store.AtomicTextFiles(root)
 
-Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 `<root>/<key>` text files, each write atomic: temp file, `fsync`, rename.
 

@@ -102,7 +102,7 @@ The channel refused or could not be reached; the loop is left to the next tick.
 
 ### *class* openloops.remind.LoopsStore(files)
 
-Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Loop`](openloops.loops.html.md#openloops.loops.Loop)]
 
 `Loop` records as `<id>.json` files, each write atomic.
 
@@ -147,7 +147,7 @@ Another `deliver`, as `module:factory` (`OPENLOOPS_REMIND_DELIVER`; see [`load_d
 
 When a reminder that repeats until done comes back, local time (`OPENLOOPS_REMIND_MORNING`).
 
-#### *property* zone
+#### *property* zone *: [tzinfo](https://docs.python.org/3/library/datetime.html#datetime.tzinfo) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
 A `ZoneInfo`, or `None` for the machine’s own zone (see [`attach()`](#openloops.remind.attach)).
 
