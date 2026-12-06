@@ -631,3 +631,35 @@ def test_an_unreadable_visibility_list_leaves_unknown_and_the_sweep_listed():
         owners=["acme"], run_gh=Broken({("acme", "label"): [_row("acme/w", 1, "a")]})
     )
     assert report["listed"] and report["candidates"][0]["visibility"] is None
+
+
+def test_a_task_is_a_desk_item_state_risk_due_and_remind_at():
+    t = tasks.Task.from_mapping(
+        {
+            "id": "a/b#1",
+            "command": "rm -rf ~/x",
+            "due": "2026-12-09",
+            "remind_at": "2026-12-08T09:00:00Z",
+            "state": "failed",  # never taken from a source
+            "risk": "run",  # nor this
+        }
+    )
+    assert (t.state, t.risk) == ("input-required", "discuss")
+    assert (t.due, t.remind_at) == ("2026-12-09", "2026-12-08T09:00:00Z")
+    quiet = tasks.Task.from_mapping({"id": "a/b#2", "due": "soon", "remind_at": 5})
+    assert (quiet.due, quiet.remind_at, quiet.risk) == (None, None, None)
+
+
+def test_every_status_has_an_a2a_state():
+    assert set(tasks.STATE_OF_STATUS) == set(tasks.STATUSES)
+    assert set(tasks.STATE_OF_STATUS.values()) <= set(tasks.STATES)
+    got = {
+        s: tasks.Task.from_mapping({"id": "a/b#1", "status": s}).state
+        for s in tasks.STATUSES
+    }
+    assert got["open"] == "input-required" and got["not-for-user"] == "rejected"
+
+
+def test_the_new_fields_survive_a_round_trip_through_as_dict():
+    t = tasks.Task.from_mapping({"id": "a/b#1", "due": "2026-12-09", "command": "ls"})
+    assert tasks.Task.from_mapping(t.as_dict()) == t
