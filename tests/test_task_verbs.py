@@ -1,0 +1,262 @@
+"""`ol done` / `ol snooze` on a manual task (ADR-015 §1-2): the check decides, one loop per task."""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from openloops import closer, tools
+from openloops import remind as R
+
+from test_remind import FakeDelivery
+from test_remind_until_done import SETTINGS, Issues
+from test_runbook import FakeGh, _issue
+
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+CHECK = "gh issue view 9"
+
+
+class Checks:
+    """A check runner that passes the commands in ``passing`` and counts its calls."""
+
+    def __init__(self, passing=()):
+        self.passing = set(passing)
+        self.calls = []
+
+    def __call__(self, command):
+        self.calls.append(command)
+        return closer.PredicateOutcome(0 if command in self.passing else 1, "")
+
+
+def _done(gh, checks, *, now=NOW, **kw):
+    return closer.task_done(
+        "me/r#1",
+        gh=gh,
+        run_check=checks,
+        owners=("me",),
+        shared_repos=(),
+        now=now,
+        **kw,
+    )
+
+
+def _gh(body=f"**Verify:** `{CHECK}`", **kw):
+    return FakeGh({"me/r#1": _issue(body, **kw)})
+
+
+# --------------------------------------------------------------------------------
+# closer.task_done
+
+
+def test_a_passing_check_closes_with_one_comment_and_runs_the_check_once():
+    gh, checks = _gh(), Checks({CHECK})
+    out = _done(gh, checks)
+    assert out["kind"] == "task" and out["action"] == "closed"
+    assert gh.issues["me/r#1"]["state"] == "CLOSED"
+    assert checks.calls == [CHECK]
+    (comment,) = gh.issues["me/r#1"]["comments"]
+    assert "Closing: the check passes." in comment
+    assert "Ran (owner-approved)" not in comment  # a report, not a run
+    assert comment.rstrip().endswith("<!-- ol-close:done-20261206-closed -->")
+
+
+def test_the_same_report_the_same_day_posts_nothing_new():
+    gh, checks = _gh(), Checks({CHECK})
+    _done(gh, checks)
+    gh.issues["me/r#1"]["state"] = "OPEN"  # reopened by hand
+    _done(gh, checks, now=NOW + timedelta(hours=3))
+    assert len(gh.issues["me/r#1"]["comments"]) == 1
+
+
+def test_a_failing_check_marks_attempted_and_a_later_pass_still_says_so():
+    gh, checks = _gh(), Checks()
+    out = _done(gh, checks)
+    assert out["action"] == "attempted"
+    assert gh.issues["me/r#1"]["state"] == "OPEN"
+    assert {"name": "attempted"} in gh.issues["me/r#1"]["labels"]
+    _done(gh, checks)  # repeated: no second comment
+    assert len(gh.issues["me/r#1"]["comments"]) == 1
+
+    checks.passing.add(CHECK)
+    out = _done(gh, checks)
+    assert out["action"] == "closed"
+    assert len(gh.issues["me/r#1"]["comments"]) == 2
+    assert {"name": "attempted"} not in gh.issues["me/r#1"]["labels"]
+
+
+def test_a_task_with_no_check_is_left_open_and_nothing_is_written():
+    gh, checks = _gh(body="Click the button in the console."), Checks()
+    out = _done(gh, checks)
+    assert out["action"] == "no-check" and "close it yourself" in out["reason"]
+    assert gh.writes == [] and checks.calls == []
+
+
+@pytest.mark.parametrize(
+    "issue_kw",
+    [{"labels": ()}, {"author": "someone-else"}, {"state": "CLOSED"}],
+    ids=["not-a-manual-task", "not-mine", "closed"],
+)
+def test_a_refused_task_gets_nothing_written(issue_kw):
+    gh, checks = _gh(**issue_kw), Checks({CHECK})
+    out = _done(gh, checks)
+    assert out["action"] == "refused" and gh.writes == []
+
+
+def test_a_dry_run_decides_and_writes_nothing():
+    gh, checks = _gh(), Checks({CHECK})
+    out = _done(gh, checks, dry_run=True)
+    assert out["action"] == "closed" and gh.writes == []
+    assert gh.issues["me/r#1"]["state"] == "OPEN"
+
+
+# --------------------------------------------------------------------------------
+# remind.snooze_task
+
+
+def _kit():
+    return dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+
+
+def test_a_snoozed_task_is_one_loop_sourced_from_the_issue():
+    kit, issues = _kit(), Issues()
+    at = NOW + timedelta(days=1)
+    made = R.snooze_task("me/r/1", until=at, is_closed=issues, now=NOW, **kit)
+    assert made["task"] == "me/r#1"
+    loop = kit["store"][made["id"]]
+    assert loop.source == {"ref": "me/r#1", "kind": "issue"}
+    assert loop.done_when == {"issue": "me/r#1"} and loop.repeat
+    assert loop.remind_at == "2026-12-07T12:00:00Z"
+
+    again = R.snooze_task(
+        "https://github.com/me/r/issues/1",
+        for_="3d",
+        is_closed=issues,
+        now=NOW,
+        **kit,
+    )
+    assert again["id"] == made["id"] and len(kit["store"]) == 1
+    assert kit["store"][made["id"]].remind_at == "2026-12-09T12:00:00Z"
+
+
+def test_a_closed_task_cannot_be_snoozed():
+    with pytest.raises(ValueError, match="already closed"):
+        R.snooze_task(
+            "me/r#1", for_="1d", is_closed=Issues(closed=True), now=NOW, **_kit()
+        )
+
+
+# --------------------------------------------------------------------------------
+# Markers: only the person's own comments count
+
+
+class StrangerGh(FakeGh):
+    """FakeGh whose comments have authors, and whose comment read honours the jq select."""
+
+    def __call__(self, args, *, input=None):
+        args = list(args)
+        if args[0] == "api" and args[1].endswith("/comments"):
+            _, owner, repo, _, number, _ = args[1].split("/")
+            jq = args[args.index("--jq") + 1]
+            return 0, "".join(
+                body.rstrip("\n").split("\n")[-1] + "\n"
+                for author, body in self.authored.get(f"{owner}/{repo}#{number}", [])
+                if f'select(.user.login == "{author}")' in jq or "select(" not in jq
+            )
+        if args[:2] == ["issue", "comment"]:
+            ref = f"{args[args.index('-R') + 1]}#{args[2]}"
+            self.authored.setdefault(ref, []).append((self.login, input))
+        return super().__call__(args, input=input)
+
+
+def test_a_strangers_marker_does_not_silence_the_report():
+    gh = StrangerGh({"me/r#1": _issue(f"**Verify:** `{CHECK}`")})
+    gh.authored = {"me/r#1": [("stranger", "<!-- ol-close:done-20261206-closed -->")]}
+    out = _done(gh, Checks({CHECK}))
+    assert out["action"] == "closed" and out["commented"]
+    assert ("comment", "me/r#1") in gh.writes
+
+
+def test_a_public_repo_names_the_issues_own_check_not_an_approved_one():
+    gh = FakeGh({"me/r#1": _issue(f"**Verify:** `{CHECK}`")}, public={"me/r"})
+    _done(gh, Checks({CHECK}))
+    (comment,) = gh.issues["me/r#1"]["comments"]
+    assert "(the issue's Verify check)" in comment and CHECK not in comment
+
+
+# --------------------------------------------------------------------------------
+# tools and the CLI: loop ids as before, tasks only through `ol`
+
+
+def test_task_verbs_are_not_on_the_dispatch_list():
+    names = {f.__name__ for f in tools._dispatch_funcs}
+    assert not {"task_done", "task_snooze"} & names
+
+
+def test_a_closed_task_closes_its_reminder_loops(monkeypatch):
+    monkeypatch.setattr(
+        closer,
+        "task_done",
+        lambda ref, **kw: {"kind": "task", "ref": "me/r#1", "action": "closed"},
+    )
+    closed = []
+    monkeypatch.setattr(R, "task_closed", lambda ref: closed.append(ref) or ["loop-x"])
+    assert tools.task_done("me/r#1")["loops_closed"] == ["loop-x"]
+    assert closed == ["me/r#1"]
+
+
+def test_task_closed_completes_only_that_tasks_open_loops():
+    kit, issues = _kit(), Issues()
+    mine = R.snooze_task("me/r#1", for_="1d", is_closed=issues, now=NOW, **kit)
+    other = R.snooze_task("me/r#2", for_="1d", is_closed=issues, now=NOW, **kit)
+    assert R.task_closed("Me/R#1", **kit) == [mine["id"]]
+    assert not kit["store"][mine["id"]].open and kit["store"][other["id"]].open
+
+
+def test_snoozing_a_task_twice_in_another_case_moves_the_same_loop():
+    kit, issues = _kit(), Issues()
+    made = R.snooze_task("me/r#1", for_="1d", is_closed=issues, now=NOW, **kit)
+    again = R.snooze_task("Me/R#1", for_="2d", is_closed=issues, now=NOW, **kit)
+    assert again["id"] == made["id"] and len(kit["store"]) == 1
+
+
+def test_a_closed_task_with_a_loop_is_still_refused_a_snooze():
+    kit = _kit()
+    R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    with pytest.raises(ValueError, match="already closed"):
+        R.snooze_task("me/r#1", for_="1d", is_closed=Issues(True), now=NOW, **kit)
+
+
+def test_a_snooze_too_far_ahead_is_refused():
+    with pytest.raises(ValueError, match="at most 14 days"):
+        R.snooze_task(
+            "me/r#1", for_="20d", max_ahead=timedelta(days=14),
+            is_closed=Issues(), now=NOW, **_kit(),
+        )  # fmt: skip
+
+
+def _cli(monkeypatch, argv, row):
+    """The exit code of `ol ARGV` (0 when main returns normally)."""
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(tools, "task_done", lambda ref, **kw: row)
+    try:
+        cli.main(argv)
+    except SystemExit as exc:
+        return exc.code or 0
+    return 0
+
+
+@pytest.mark.parametrize(
+    "action, code", [("closed", 0), ("refused", 1), ("attempted", 2), ("no-check", 2)]
+)
+def test_ol_done_on_a_task_exits_by_what_happened(monkeypatch, capsys, action, code):
+    row = {"kind": "task", "ref": "me/r#1", "action": action, "reason": "r",
+           "loops_closed": []}  # fmt: skip
+    assert _cli(monkeypatch, ["done", "me/r#1"], row) == code
+    assert capsys.readouterr().out.startswith(f"me/r#1: {action}: r")
+
+
+@pytest.mark.parametrize("verb", [["done"], ["snooze"]])
+def test_only_source_cannot_reach_a_task(monkeypatch, capsys, verb):
+    argv = verb + ["me/r#1"] + (["1d"] if verb == ["snooze"] else [])
+    assert _cli(monkeypatch, argv + ["--only-source", "claude-ai"], {}) == 1
+    assert "is a manual task" in capsys.readouterr().err

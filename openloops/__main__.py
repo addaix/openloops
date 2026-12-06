@@ -1068,12 +1068,66 @@ def loops(*, state: str = "open", json_out: bool = False):
     return "\n".join(_loop_line(r) for r in rows) or f"(no {state} loops)"
 
 
-def done(ref: str, *, note: str = None, only_source: str = None):
+#: `ol done <task>` exit statuses: 0 closed, 1 refused, 2 reported but left open
+#: (the check fails, or there is none), so a script can tell "closed" from "not yet".
+_TASK_EXIT = {"closed": 0, "refused": 1}
+_TASK_NOT_CLOSED = 2
+
+
+def _no_task_from_surface(ref: str, only_source: str | None) -> None:
+    if only_source is not None:
+        raise SystemExit(
+            f"{ref} is a manual task, and --only-source {only_source} may touch only that "
+            "surface's own reminders: report a task at the Mac"
+        )
+
+
+def done(
+    ref: str,
+    *,
+    note: str = None,
+    only_source: str = None,
+    dry_run: bool = False,
+    json_out: bool = False,
+):
     """Close loop REF (an id or a unique prefix) as done; cancels its scheduled push.
 
+    REF may be a manual task (owner/repo#N, owner/repo/N or its URL): its Verify check
+    runs, and the issue is closed only if it passes (one comment says so, and its
+    reminder loops close too); on a fail it stays open, marked `attempted`. A task with
+    no check is left for you to close. --dry-run says what would happen to a task and
+    writes nothing. Exit 0 closed, 1 refused, 2 left open.
     `--only-source NAME` touches only a loop set with `--source NAME` (a surface's own).
     """
+    if tools.is_task_ref(ref):
+        _no_task_from_surface(ref, only_source)
+        if note:
+            raise SystemExit(
+                "--note is for a loop; a task's comment says what its check returned"
+            )
+        row = tools.task_done(ref, dry_run=dry_run)
+        if json_out:
+            print(json.dumps(row, indent=1))
+        else:
+            act = row["action"]
+            would = "would be " if dry_run and act in ("closed", "attempted") else ""
+            loops = (
+                f"; closed loop(s) {', '.join(row['loops_closed'])}"
+                if row.get("loops_closed")
+                else ""
+            )
+            print(f"{row['ref']}: {would}{act}: {row['reason']}{loops}")
+        status = _TASK_EXIT.get(row["action"], _TASK_NOT_CLOSED)
+        if dry_run and row["action"] != "refused":
+            status = 0
+        if status:
+            sys.exit(status)
+        return None
+    if dry_run:
+        raise SystemExit("--dry-run is for a manual task (owner/repo#N)")
     row = tools.done(ref, note=note, only_source=only_source)
+    if json_out:
+        return json.dumps(row, indent=1)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"done: {row['id']} {row['title']}{warning}"
 
@@ -1081,11 +1135,17 @@ def done(ref: str, *, note: str = None, only_source: str = None):
 def snooze(ref: str, when: str, *, only_source: str = None, max_days: int = 0):
     """Bring loop REF back at WHEN (a duration or a time); re-schedules its push.
 
+    REF may be a manual task (owner/repo#N): it comes back as a reminder, every day after,
+    until the issue is closed or `ol done <loop id>` drops the reminder (one per task).
     `--only-source NAME` as for `ol done`; `--max-days N` refuses a time further ahead.
     """
-    row = tools.snooze(
-        ref, when=when, only_source=only_source, max_days=max_days or None
-    )
+    if tools.is_task_ref(ref):
+        _no_task_from_surface(ref, only_source)
+        row = tools.task_snooze(ref, when=when, max_days=max_days or None)
+    else:
+        row = tools.snooze(
+            ref, when=when, only_source=only_source, max_days=max_days or None
+        )
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"snoozed: {row['id']}\n  {row['echo']}{warning}"
 
