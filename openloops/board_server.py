@@ -34,7 +34,7 @@ import hashlib
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from openloops.board import BOARD_FILES
 from openloops.board_store import (
@@ -48,6 +48,9 @@ from openloops.board_store import (
     put_doc,
 )
 from openloops.store import board_docs_store
+
+if TYPE_CHECKING:  # the optional [server] extra; imported inside mk_app
+    from fastapi import FastAPI
 
 __all__ = ["IMPORT_FLAG", "file_lock", "mk_app"]
 
@@ -99,7 +102,7 @@ def mk_app(
     max_bytes: int = DFLT_MAX_BYTES,
     title: str = "openloops board",
     files: Iterable[str] = BOARD_FILES,
-):
+) -> "FastAPI":
     """The board's FastAPI app. ``role_of`` is the only authorisation it has.
 
     ``files`` names the only files ``GET /board/{name}`` hands out (default: what

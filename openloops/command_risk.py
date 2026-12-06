@@ -54,7 +54,7 @@ LEVELS = ("run", "show", "discuss", "refuse")
 GIT = r"\bgit(\s+(-C|-c|--git-dir|--work-tree)\s+\S+)*\s+"
 
 
-def _rx(pattern: str) -> re.Pattern:
+def _rx(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE | re.MULTILINE)
 
 
@@ -63,7 +63,7 @@ def _rx(pattern: str) -> re.Pattern:
 #: danger words: deploying merged code and publishing are pre-authorised releases, so
 #: they run at ``show``; a credential or a login is not a level but needs his hands
 #: (:data:`HANDS`).
-RULES: tuple[tuple[str, str, re.Pattern], ...] = (
+RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     # Never from a plan.
     (
         "refuse",
@@ -236,7 +236,7 @@ RULES: tuple[tuple[str, str, re.Pattern], ...] = (
 #: What needs the owner's own hands at a terminal: a login, a one-time code, a prompt,
 #: and every credential (he keeps credentials and access). Such a step is marked
 #: ``interactive`` and runs only in a run he starts from a terminal (``--tty``).
-HANDS = (
+HANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "a registry login or 2FA",
         _rx(

@@ -229,7 +229,11 @@ def render(session: Session, verdict: Verdict, *, source: str) -> str:
 
 
 def make_digest(
-    session: Session, verdict: Verdict, *, source: str, aliases=None
+    session: Session,
+    verdict: Verdict,
+    *,
+    source: str,
+    aliases: Mapping[str, str] | None = None,
 ) -> Digest:
     """Render, scrub, and key one digest.
 

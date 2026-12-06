@@ -218,7 +218,7 @@ class AtomicTextFiles(MutableMapping[str, str]):
     """
 
     def __init__(self, root: str | Path) -> None:
-        self.root = Path(root).expanduser().resolve()
+        self.root: Path = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _path(self, key: str) -> Path:

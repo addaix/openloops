@@ -356,7 +356,7 @@ def _locators(
     return tuple(out)
 
 
-def parse_session(records: list[dict], *, key: str = "") -> Session:
+def parse_session(records: list[dict[str, Any]], *, key: str = "") -> Session:
     """Read one transcript's records into a :class:`~openloops.base.Session`.
 
     Pure: same records in, same session out. Everything it reports is a fact about the
@@ -437,7 +437,7 @@ def parse_session(records: list[dict], *, key: str = "") -> Session:
     )
 
 
-class ClaudeCodeTranscripts(Mapping):
+class ClaudeCodeTranscripts(Mapping[str, Session]):
     """Claude Code's persisted sessions, as a ``Mapping[str, Session]``.
 
     ``since_days`` bounds the scan by file modification time (``None`` scans
@@ -467,9 +467,9 @@ class ClaudeCodeTranscripts(Mapping):
         projects: Iterable[str] | str | None = None,
         skip_scratchpads: bool = True,
     ) -> None:
-        self.root = claude_projects_dir(root)
+        self.root: Path = claude_projects_dir(root)
         self.since_days = since_days
-        self.projects = (
+        self.projects: list[str] = (
             [projects] if isinstance(projects, str) else list(projects or ())
         )
         self.skip_scratchpads = skip_scratchpads

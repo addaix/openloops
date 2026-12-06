@@ -146,7 +146,7 @@ class _Turn:
         return str((self.record or {}).get("uuid") or "")
 
 
-def _turns(records: Iterable[Mapping]) -> list[_Turn]:
+def _turns(records: Iterable[Mapping[str, Any]]) -> list[_Turn]:
     """The main thread grouped into turns, in time order (as :func:`exchanges` reads it)."""
     main = [r for r in records if _is_main_thread(r)]
     ordered = [
@@ -306,7 +306,7 @@ def _window(sizes: list[int], center: int, budget: int) -> tuple[int, int]:
 
 
 def session_page(
-    records: Iterable[Mapping],
+    records: Iterable[Mapping[str, Any]],
     *,
     focus: str | None = None,
     sanitizer: Sanitizer | None = None,

@@ -88,7 +88,7 @@ class ConfigError(RuntimeError):
     """The check cannot run as configured, and a session could not fix that either."""
 
 
-class Pending(list):
+class Pending(list[str]):
     """The reasons the receiver is needed; empty means nothing to do.
 
     ``total`` counts the items behind those reasons (the heartbeat's ``pending``);
@@ -98,7 +98,7 @@ class Pending(list):
     total: int = 0
     heartbeat: str = ""
     #: The ids behind the reasons, so a start that would see the same set again backs off.
-    keys: frozenset = frozenset()
+    keys: frozenset[str] = frozenset()
     #: Another receiver whose heartbeat is live: a session started now would stop at once.
     other_live: str | None = None
     #: What :func:`check` did with the run-plan requests' receipts (``plan_receipts``).
