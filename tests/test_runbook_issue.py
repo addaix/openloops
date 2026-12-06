@@ -217,3 +217,121 @@ def test_a_comment_older_than_the_body_s_last_edit_does_not_hold_the_run(tmp_pat
         "2026-03-01T00:00:00Z"  # the body was rewritten after that comment
     )
     assert len(_plan(FakeGh({"me/r#1": issue}), tmp_path)["steps"]) == 2
+
+
+# --- a batch: several issues, one plan ---------------------------------------------
+
+QUIET = "**Verify:** `test -f /nonexistent/quiet`\n\n```bash\ntouch /nonexistent/quiet\n```\n"
+
+
+def _batch(gh, tmp_path, refs, *, reviewer=None, **kw):
+    return tools.runbook_issues(
+        refs,
+        gh=gh,
+        reviewer=reviewer
+        or (
+            lambda plan, facts: [
+                {"id": s.id, "level": "show", "undo": "rebuild"} for s in plan.steps
+            ]
+        ),
+        blockers_of=kw.pop("blockers_of", lambda repo, n: []),
+        run_check=kw.pop("run_check", _never_done),
+        help_of=_no_help,
+        store=str(tmp_path),
+        **kw,
+    )
+
+
+def test_several_issues_are_one_plan_with_the_hands_steps_last(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+    reviews = []
+
+    def reviewer(plan, facts):
+        reviews.append(plan)
+        return [{"id": s.id, "level": "show", "undo": "x"} for s in plan.steps]
+
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"], reviewer=reviewer)
+    assert row["batch"] and len(reviews) == 1  # one plan, one review
+    assert [i["issue"] for i in row["issues"]] == [
+        "me/r#2",
+        "me/r#1",
+    ]  # npm publish last
+    assert [s["id"] for s in row["steps"]] == ["i1.s1", "i2.s1", "i2.s2"]
+    assert all(i["closes"] for i in row["issues"])
+    assert row["run_line"] == (
+        f"cd ~ && ol runbook-run {row['plan']} --tty --approve {row['hash'][:12]}"
+    )
+    assert gh.writes == []
+
+
+def test_the_same_issues_are_the_same_batch(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+    a = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    b = _batch(gh, tmp_path, ["https://github.com/me/r/issues/2", "me/r#1", "me/r#1"])
+    assert a["plan"] == b["plan"]
+
+
+def test_a_refused_issue_is_listed_and_the_others_still_run(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY, state="CLOSED"), "me/r#2": _issue(QUIET)})
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    assert [i["issue"] for i in row["issues"]] == ["me/r#2"]
+    assert row["skipped"][0]["issue"] == "me/r#1"
+    assert "is closed" in row["skipped"][0]["why"]
+
+
+def test_a_batch_where_every_issue_is_refused_is_an_error(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY, state="CLOSED")})
+    with pytest.raises(ValueError, match="nothing to run: me/r#1"):
+        _batch(gh, tmp_path, ["me/r#1"])
+    with pytest.raises(ValueError, match="no issues to plan"):
+        _batch(gh, tmp_path, [])
+
+
+def test_from_owed_takes_the_runnable_ones_of_one_org(tmp_path):
+    gh = FakeGh({"me/r#2": _issue(QUIET)})
+    rows = [
+        {"repo": "me/r", "number": 2, "run": "x", "state": "open"},
+        {"repo": "me/r", "number": 3, "run": "", "state": "open"},  # no command
+        {"repo": "me/r", "number": 4, "run": "x", "state": "open"},
+        {"repo": "other/r", "number": 5, "run": "x", "state": "open"},  # another org
+    ]
+    gh.issues["me/r#4"] = _issue(QUIET)
+    row = _batch(gh, tmp_path, [], from_owed=True, org="me", owed_rows=lambda: rows)
+    assert [i["issue"] for i in row["issues"]] == ["me/r#2", "me/r#4"]
+
+
+def test_one_issue_failing_holds_only_itself(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    plan = tools._runbook_run_module().load_plan(
+        row["plan"], store=tools._runbook_run_module().runbooks_store(str(tmp_path))
+    )
+    assert plan.steps[1].after == []  # i2.s1 does not wait on i1's steps
+
+
+def test_a_batch_runs_each_issue_to_its_own_outcome_under_one_plan_id(tmp_path):
+    from openloops import runbook_run as rr
+    from test_runbook import FakeRunner, _closes
+
+    a = QUIET.replace("/nonexistent/quiet", "/nonexistent/a")
+    b = QUIET.replace("/nonexistent/quiet", "/nonexistent/b")
+    gh = FakeGh({"me/r#1": _issue(a), "me/r#2": _issue(b)})
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    store = rr.runbooks_store(str(tmp_path))
+    plan = rr.load_plan(row["plan"], store=store)
+    assert plan.steps[1].after == []  # the second issue does not wait on the first
+    rr.approve(plan, via="terminal", store=store)
+    calls, close = _closes()
+    runner = FakeRunner({"touch /nonexistent/a": (1, "boom")})
+    report = rr.run_plan(
+        plan, store=store, runner=runner, run_check=_never_done, close=close
+    )
+    assert {r["step"]: r["result"] for r in report["steps"]} == {
+        "i1.s1": "failed",
+        "i2.s1": "ok",
+    }
+    assert [(ref, outcome) for ref, outcome, _ in calls] == [
+        ("me/r#1", "failed"),
+        ("me/r#2", "done"),
+    ]
+    assert report["plan"] == row["plan"]

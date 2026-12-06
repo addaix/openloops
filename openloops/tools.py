@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -1411,36 +1411,20 @@ def runbook_run(
     )
 
 
-def runbook_issue(
-    ref: str,
-    *,
-    review: bool = True,
-    reviewer: Any = None,
-    gh: Any = None,
-    blockers_of: Any = None,
-    run_check: Any = None,
-    help_of: Any = None,
-    store: str | None = None,
-) -> dict[str, Any]:
-    """Plan one manual-task issue from its number, with no agent in between (ADR-018).
+def _issue_plan(
+    ref: str, *, gh: Any = None, blockers_of: Any = None, help_of: Any = None
+) -> tuple[dict[str, Any], Any]:
+    """One manual-task issue and its unreviewed plan, or a ``ValueError`` saying why not.
 
-    Refuses an issue that is closed, not a ``manual-task``, not filed by the owner's own
-    login, waiting on an open issue, or carrying no shell block. Builds one step per
-    block, each checked first by the issue's ``**Verify:**`` line; has the independent
-    reviewer judge it (``review=False``: the deterministic floor alone); saves it in the
-    runbooks store. Runs nothing, writes nothing on GitHub.
-
-    Returns ``{plan, hash, issue, title, url, reviewed, already_done, closes, keep_open,
-    discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so
-    ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.
+    The part of :func:`runbook_issue` that needs no model and writes nothing: the
+    refusals (closed, not a manual-task, not the owner's, waiting, a command only in a
+    comment) and the plan of its blocks with its Verify line as the check.
     """
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
     from openloops.blockers import _repo_of_blocker, gh_blocked_by
-    from openloops.obligations import default_run_check, parse_verify
-    from openloops.runbook import placeholders, plan_hash, validate
+    from openloops.runbook import placeholders
 
-    rr = _runbook_run_module()
     gh_kw = {"gh": gh} if gh is not None else {}
     issue = _closer.read_issue(ref, **gh_kw)
     owners, login, shared = _closer.who(**gh_kw)
@@ -1491,6 +1475,160 @@ def runbook_issue(
         raise ValueError(
             "not planned: " + "; ".join(syntax) + " (the issue's command needs fixing)"
         )
+    return issue, plan
+
+
+def runbook_issues(
+    refs: Sequence[str] = (),
+    *,
+    from_owed: bool = False,
+    org: str | None = None,
+    review: bool = True,
+    reviewer: Any = None,
+    gh: Any = None,
+    blockers_of: Any = None,
+    run_check: Any = None,
+    help_of: Any = None,
+    owed_rows: Any = None,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Plan several manual-task issues as ONE run plan: a batch with one id and one approval.
+
+    Each issue is planned as :func:`runbook_issue` does (same refusals, same Verify
+    check); one that is refused (closed, waiting, not yours) is listed under ``skipped``
+    with its reason and does not stop the others. The steps of the rest are merged in one
+    plan, the ones needing the owner's hands last, and the reviewer judges all of them in
+    one call. ``from_owed`` adds every open manual-task issue that carries a command
+    (``org``: only that owner's). Runs nothing, writes nothing on GitHub.
+
+    Returns ``{plan, hash, batch, issues, skipped, reviewed, discuss, steps, run_line}``;
+    ``issues`` has one row per planned issue (``issue``, ``title``, ``steps``, ``closes``,
+    ``keep_open``, ``already_done``). ``ol runbook-run PLAN`` reports each issue's outcome
+    under the one plan id.
+    """
+    from openloops import runbook_issue as ri
+    from openloops.obligations import default_run_check, parse_verify
+    from openloops.runbook import normal_ref, plan_hash, validate
+
+    wanted = list(refs)
+    if from_owed:
+        rows = (owed_rows or (lambda: owed(verify=False)["rows"]))()
+        prefix = f"{org}/" if org else ""
+        wanted += [
+            f"{r['repo']}#{r['number']}"
+            for r in rows
+            if r.get("run")
+            and r.get("state") != "discharged"
+            and f"{r['repo']}/".startswith(prefix)
+        ]
+    wanted = list(dict.fromkeys(normal_ref(r) for r in wanted))
+    if not wanted:
+        raise ValueError("no issues to plan: give owner/repo#N, or --from-owed")
+    rr = _runbook_run_module()
+    planned: list[tuple[dict[str, Any], Any]] = []
+    skipped: list[dict[str, str]] = []
+    for ref in wanted:
+        try:
+            planned.append(
+                _issue_plan(ref, gh=gh, blockers_of=blockers_of, help_of=help_of)
+            )
+        except (ValueError, LookupError) as exc:
+            skipped.append({"issue": ref, "why": str(exc)})
+    if not planned:
+        raise ValueError(
+            "nothing to run: " + "; ".join(f"{s['issue']}: {s['why']}" for s in skipped)
+        )
+    plan = ri.merge_plans([p for _, p in planned])
+    plan.skipped = [dict(s) for s in skipped]
+    if review:
+        plan = ri.apply_review(
+            plan, (reviewer or ri.claude_reviewer())(plan, ri.gather_facts(plan))
+        )
+    discuss = [s.id for s in plan.steps if s.level == "discuss"]
+    if problems := validate(plan, discussed=discuss):
+        raise ValueError("this batch cannot be run as a plan: " + "; ".join(problems))
+    digest = rr.save_plan(plan, store=rr.runbooks_store(store))
+    check = run_check or default_run_check
+    by_issue = {}
+    for s in plan.steps:
+        by_issue.setdefault(s.issue, []).append(s)
+    rows_out = []
+    for issue, _ in planned:
+        steps = by_issue[issue["ref"]]
+        verify = parse_verify(issue.get("body") or "")[0]
+        rows_out.append(
+            {
+                "issue": issue["ref"],
+                "title": issue.get("title") or "",
+                "url": issue.get("url") or "",
+                "steps": [s.id for s in steps],
+                "closes": steps[-1].close,
+                "keep_open": "" if steps[-1].close else steps[-1].note,
+                "already_done": bool(verify) and check(verify).status == 0,
+            }
+        )
+    rows_out.sort(key=lambda r: plan.steps.index(by_issue[r["issue"]][0]))
+    line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
+    return {
+        "plan": plan.id,
+        "hash": digest,
+        "batch": True,
+        "title": plan.title,
+        "reviewed": review,
+        "issues": rows_out,
+        "skipped": skipped,
+        "discuss": discuss,
+        "steps": _step_rows(plan),
+        "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
+    }
+
+
+def _step_rows(plan: Any) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": s.id,
+            "issue": s.issue,
+            "level": s.level,
+            "interactive": s.interactive,
+            "command": s.command,
+            "check": s.check,
+            "floor_reasons": s.reasons,
+            "review": s.review,
+        }
+        for s in plan.steps
+    ]
+
+
+def runbook_issue(
+    ref: str,
+    *,
+    review: bool = True,
+    reviewer: Any = None,
+    gh: Any = None,
+    blockers_of: Any = None,
+    run_check: Any = None,
+    help_of: Any = None,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Plan one manual-task issue from its number, with no agent in between (ADR-018).
+
+    Refuses an issue that is closed, not a ``manual-task``, not filed by the owner's own
+    login, waiting on an open issue, or carrying no shell block. Builds one step per
+    block, each checked first by the issue's ``**Verify:**`` line; has the independent
+    reviewer judge it (``review=False``: the deterministic floor alone); saves it in the
+    runbooks store. Runs nothing, writes nothing on GitHub.
+
+    Returns ``{plan, hash, issue, title, url, reviewed, already_done, closes, keep_open,
+    discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so
+    ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.
+    """
+    from openloops import runbook_issue as ri
+    from openloops.obligations import default_run_check, parse_verify
+    from openloops.runbook import plan_hash, validate
+
+    rr = _runbook_run_module()
+    issue, plan = _issue_plan(ref, gh=gh, blockers_of=blockers_of, help_of=help_of)
+    where = issue["ref"]
     if review:
         plan = ri.apply_review(
             plan, (reviewer or ri.claude_reviewer())(plan, ri.gather_facts(plan))
@@ -1518,18 +1656,7 @@ def runbook_issue(
         "closes": last.close,
         "keep_open": "" if last.close else last.note,
         "discuss": discuss,
-        "steps": [
-            {
-                "id": s.id,
-                "level": s.level,
-                "interactive": s.interactive,
-                "command": s.command,
-                "check": s.check,
-                "floor_reasons": s.reasons,
-                "review": s.review,
-            }
-            for s in plan.steps
-        ],
+        "steps": _step_rows(plan),
         "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
     }
 
@@ -1546,6 +1673,7 @@ _dispatch_funcs = [
     runbook_approve,
     runbook_run,
     runbook_issue,
+    runbook_issues,
     sync,
     ls,
     show,

@@ -1572,8 +1572,49 @@ def _issue_plan_text(row):
     return "\n".join(lines)
 
 
-def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
-    """Plan, check, run and close ONE manual-task issue (REF: owner/repo#N or its URL).
+def _batch_plan_text(row):
+    lines = [
+        f"batch {row['plan']} at hash {row['hash'][:12]}: {len(row['issues'])} issue(s)"
+        + ("" if row["reviewed"] else "  (NOT reviewed: the deterministic floor alone)")
+    ]
+    by_id = {s["id"]: s for s in row["steps"]}
+    for item in row["issues"]:
+        state = (
+            "  (already done: its check passes)"
+            if item["already_done"]
+            else ("" if item["closes"] else f"  ({item['keep_open']})")
+        )
+        lines.append(f"{item['issue']}: {item['title']}{state}")
+        for sid in item["steps"]:
+            step = by_id[sid]
+            hands = ", at your terminal" if step["interactive"] else ""
+            lines.append(f"  {sid}  [{step['level']}{hands}]")
+            lines += [f"      $ {part}" for part in step["command"].splitlines()]
+            review = step.get("review") or {}
+            for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
+                lines.append(f"      - {reason}")
+    for item in row["skipped"]:
+        lines.append(f"skipped {item['issue']}: {item['why']}")
+    if row["discuss"]:
+        lines.append(
+            f"  {', '.join(row['discuss'])} cannot be undone or reach beyond your own "
+            "machine: your yes below covers them by name"
+        )
+    return "\n".join(lines)
+
+
+def runbook_issue(
+    *refs: str,
+    from_owed: bool = False,
+    org: str = None,
+    no_review: bool = False,
+    json_out: bool = False,
+):
+    """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
+
+    Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
+    command) are one batch: one plan, one review, one yes, steps needing your hands last,
+    each ended on its own check, refused ones listed and left out.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent
@@ -1582,10 +1623,18 @@ def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
     runs the plan there (logins and 2FA work), runs the check and closes the issue when it
     passes. Elsewhere it prints the one line to run it later.
     """
-    row = tools.runbook_issue(ref, review=not no_review)
+    batch = from_owed or len(refs) != 1
+    if batch:
+        row = tools.runbook_issues(
+            refs, from_owed=from_owed, org=org, review=not no_review
+        )
+    else:
+        row = tools.runbook_issue(refs[0], review=not no_review)
     if json_out:
         return json.dumps(row, indent=1)
-    print(_issue_plan_text(row))
+    print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    if batch:
+        return _run_batch(row)
     if row["already_done"]:
         print("its check already passes: closing it, nothing runs")
         return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
@@ -1603,6 +1652,25 @@ def runbook_issue(ref: str, *, no_review: bool = False, json_out: bool = False):
         approve_hash=row["hash"][:12],
         discussed=row["discuss"],
         via=f"terminal: ol runbook-issue {row['issue']}",
+    )
+    return _run_report_text(report)
+
+
+def _run_batch(row):
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return f"to run it at your terminal:\n  {row['run_line']}"
+    try:
+        answer = input("Run the batch now, here? Type yes to approve this plan: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        return f"not run. Later:\n  {row['run_line']}"
+    report = tools.runbook_run(
+        row["plan"],
+        tty=True,
+        approve_hash=row["hash"][:12],
+        discussed=row["discuss"],
+        via=f"terminal: ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
     )
     return _run_report_text(report)
 
