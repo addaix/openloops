@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3992526b"></script>
+    <script src="../../_static/documentation_options.js?v=9dead672"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.110" />
+  <meta name="docsearch:version" content="0.1.111" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1274,16 +1274,18 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">check_command</span><span class="p">(</span><span class="n">step</span><span class="p">:</span> <span class="n">Step</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The command that runs *step*'s check: in the step's own folder, as its command does.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""The command that runs *step*'s check: in the step's own folder, as its command does.</span>
 
 <span class="sd">    A check is written beside its command and may read a relative path (``./package.json``);</span>
 <span class="sd">    run elsewhere it reads nothing, and a check comparing two empty outputs passes without</span>
 <span class="sd">    the task being done (issue #113). The check is wrapped, not given a ``cwd``, so every</span>
 <span class="sd">    ``run_check`` seam keeps its one-argument shape. A folder that does not exist makes the</span>
-<span class="sd">    check fail, never pass.</span>
+<span class="sd">    check fail, never pass. The check follows on its own line, with no group around it,</span>
+<span class="sd">    so a trailing ``# comment`` or a heredoc reads as it would alone (issue #178) and</span>
+<span class="sd">    nothing in the check can step outside a group to run where the ``cd`` failed.</span>
 
 <span class="sd">    &gt;&gt;&gt; check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp', check='test -f a'))</span>
-<span class="sd">    'cd /tmp &amp;&amp; ( test -f a )'</span>
+<span class="sd">    'cd -- /tmp || exit 1\ntest -f a'</span>
 <span class="sd">    &gt;&gt;&gt; check_command(Step('s1', 'o/r#1', 'x', check='test -f a'))</span>
 <span class="sd">    'test -f a'</span>
 <span class="sd">    &gt;&gt;&gt; check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp')) is None</span>
@@ -1294,7 +1296,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">step</span><span class="o">.</span><span class="n">cwd</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">step</span><span class="o">.</span><span class="n">check</span>
     <span class="n">folder</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">cwd</span><span class="p">))</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> &amp;&amp; ( </span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">check</span><span class="si">}</span><span class="s2"> )"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd -- </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> || exit 1</span><span class="se">\n</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">check</span><span class="si">}</span><span class="s2">"</span>
 
 
 <div class="viewcode-block" id="run_task">

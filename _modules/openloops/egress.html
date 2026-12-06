@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3992526b"></script>
+    <script src="../../_static/documentation_options.js?v=9dead672"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.110" />
+  <meta name="docsearch:version" content="0.1.111" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -838,7 +838,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># An incoming webhook is the whole credential: anyone holding the URL can post.</span>
     <span class="p">(</span>
         <span class="s2">"slack_webhook_url"</span><span class="p">,</span>
-        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bhooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}"</span><span class="p">),</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\bhooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}"</span>
+        <span class="p">),</span>
     <span class="p">),</span>
     <span class="p">(</span><span class="s2">"google_api_key"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bAIza[0-9A-Za-z_\-]</span><span class="si">{35}</span><span class="s2">\b"</span><span class="p">)),</span>
     <span class="p">(</span><span class="s2">"google_oauth_refresh_token"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b1//0[A-Za-z0-9_\-]{20,}\b"</span><span class="p">)),</span>
