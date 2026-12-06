@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=cedd8c5c"></script>
+    <script src="../../_static/documentation_options.js?v=6aa50845"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.102" />
+  <meta name="docsearch:version" content="0.1.103" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -764,6 +764,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pile_repo"</span><span class="p">,</span>
     <span class="s2">"parse_item"</span><span class="p">,</span>
     <span class="s2">"items"</span><span class="p">,</span>
+    <span class="s2">"working"</span><span class="p">,</span>
     <span class="s2">"show"</span><span class="p">,</span>
     <span class="s2">"heuristic_propose"</span><span class="p">,</span>
     <span class="s2">"propose"</span><span class="p">,</span>
@@ -780,6 +781,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">PILE_LABEL</span> <span class="o">=</span> <span class="s2">"pile"</span>
 <span class="c1">#: Outcome labels (created in the pile repo; see its README).</span>
 <span class="n">ROUTED</span><span class="p">,</span> <span class="n">DROPPED</span><span class="p">,</span> <span class="n">WORKING</span><span class="p">,</span> <span class="n">NEEDS_OWNER</span> <span class="o">=</span> <span class="s2">"routed"</span><span class="p">,</span> <span class="s2">"dropped"</span><span class="p">,</span> <span class="s2">"working"</span><span class="p">,</span> <span class="s2">"needs-owner"</span>
+<span class="c1">#: GitHub's native issue status for "handed to a session, still open": the same fact as</span>
+<span class="c1">#: :data:`WORKING`, which it replaces (expand, migrate, contract: the label is still</span>
+<span class="c1">#: written and read while readers move over).</span>
+<span class="n">IN_PROGRESS</span> <span class="o">=</span> <span class="s2">"In progress"</span>
 <span class="c1">#: What :func:`apply` can do with an item.</span>
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"work"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">)</span>
 <span class="c1">#: An item older than this many days makes :func:`nudge` keep a reminder pending.</span>
@@ -927,6 +932,48 @@ window.runMermaid = runMermaid;</script>
         <span class="n">row</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">parse_item</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">created</span><span class="p">,</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">))</span></div>
+
+
+
+<span class="c1">#: Open issues of one repository in a native status. Search, because the issue</span>
+<span class="c1">#: connection cannot filter by status; its few seconds of lag do not matter for items</span>
+<span class="c1">#: that were handed off, not captured, moments ago.</span>
+<span class="n">_STATUS_QUERY</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">query($q: String!, $endCursor: String) {</span>
+<span class="s2">  search(query: $q, type: ISSUE, first: 100, after: $endCursor) {</span>
+<span class="s2">    nodes { ... on Issue {</span>
+<span class="s2">      number title body createdAt url state labels(first: 30) { nodes { name } }</span>
+<span class="s2">    } }</span>
+<span class="s2">    pageInfo { hasNextPage endCursor }</span>
+<span class="s2">  }</span>
+<span class="s2">}</span>
+<span class="s2">"""</span>
+
+
+<div class="viewcode-block" id="working">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile.html#openloops.pile.working">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">working</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PileItem</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The open items handed to a session: native status ``In progress`` or the ``working`` label.</span>
+
+<span class="sd">    Either counts, so an item claimed the native way (a session's claim sets the status)</span>
+<span class="sd">    and one handed off before the status existed are both listed, once each.</span>
+<span class="sd">    """</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'repo:</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s1"> is:issue is:open status:"</span><span class="si">{</span><span class="n">IN_PROGRESS</span><span class="si">}</span><span class="s1">"'</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+        <span class="n">run_gh</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_STATUS_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+         <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
+    <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="n">by_number</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">WORKING</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="p">(</span><span class="n">parse_item</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)):</span>
+        <span class="n">by_number</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_number</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">created</span><span class="p">,</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">))</span></div>
 
 
 
@@ -1214,7 +1261,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    - ``issue``: ``create_issue`` in ``target_repo`` (``title`` + ``issue_body``</span>
 <span class="sd">      required); anything but a private repo of the pile's owner gets that text only,</span>
 <span class="sd">      no pile link and no session link;</span>
-<span class="sd">    - ``work``: hand-off to a session; labelled ``working`` and left open; the session</span>
+<span class="sd">    - ``work``: hand-off to a session; labelled ``working``, its native status set to</span>
+<span class="sd">      ``In progress`` (the labels step's ``status``), and left open; the session</span>
 <span class="sd">      posts :func:`signed` notes and finishes with ``done``;</span>
 <span class="sd">    - ``done``: close as routed, ``reason`` = the evidence;</span>
 <span class="sd">    - ``drop``: close as not planned, ``reason`` required (never silent);</span>
@@ -1225,7 +1273,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    remaining steps instead. The pile itself must be a private repo of its owner.</span>
 
 <span class="sd">    Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``labels``, ``close``</span>
-<span class="sd">    (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's).</span>
+<span class="sd">    (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's). A ``labels``</span>
+<span class="sd">    step may carry ``status``, the native issue status to set as well; a caller that</span>
+<span class="sd">    cannot set one (no tool for it, a repository without statuses) skips it.</span>
 <span class="sd">    """</span>
     <span class="n">number</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span><span class="p">:</span>
@@ -1329,8 +1379,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">note</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reading</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">went</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">signature</span><span class="p">(</span><span class="n">who</span><span class="p">[</span><span class="s2">"by"</span><span class="p">],</span> <span class="n">who</span><span class="p">[</span><span class="s2">"session"</span><span class="p">])</span>
     <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span><span class="n">first</span><span class="p">]</span> <span class="k">if</span> <span class="n">first</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"comment"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">note</span><span class="p">})</span>
-    <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">:</span> <span class="n">add</span><span class="p">,</span>
-                  <span class="s2">"remove"</span><span class="p">:</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">remove</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">]})</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">:</span> <span class="n">add</span><span class="p">,</span>
+              <span class="s2">"remove"</span><span class="p">:</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">remove</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">]}</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"work"</span><span class="p">:</span>
+        <span class="n">labels</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">IN_PROGRESS</span>
+    <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">close</span><span class="p">:</span>
         <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"close"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">close</span><span class="p">,</span>
                       <span class="s2">"rest_reason"</span><span class="p">:</span> <span class="n">_REST_REASON</span><span class="p">[</span><span class="n">close</span><span class="p">]})</span>  <span class="c1"># fmt: skip</span>
@@ -1361,7 +1414,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Keep one reminder coming while any pile item waits longer than ``stale_days``.</span>
 
 <span class="sd">    Idempotent; run it from a timer. An item counts while it is on the pile (``pile``)</span>
-<span class="sd">    or handed to a session (``working``): a session that died leaves it there. When</span>
+<span class="sd">    or handed to a session (:func:`working`): a session that died leaves it there. When</span>
 <span class="sd">    something is stale, no nudge is still to come, and none was made in the last</span>
 <span class="sd">    :data:`NUDGE_EVERY_HOURS`, it closes the nudges that already fired and makes one loop</span>
 <span class="sd">    (source ``pile-nudge``) for the next ``at`` in the owner's zone. The push says only the</span>
@@ -1372,9 +1425,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">api</span> <span class="o">=</span> <span class="n">loops_api</span> <span class="ow">or</span> <span class="n">_tools</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span> <span class="o">+</span> <span class="n">items</span><span class="p">(</span>
-        <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">WORKING</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span>
-    <span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">:</span> <span class="n">i</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span> <span class="o">+</span> <span class="n">working</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+        <span class="p">}</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">)</span>  <span class="c1"># an item both on the pile and in progress counts once</span>
     <span class="n">stale</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">i</span><span class="o">.</span><span class="n">age_days</span><span class="p">(</span><span class="n">now</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">stale_days</span><span class="p">]</span>
     <span class="n">every</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">lp</span>

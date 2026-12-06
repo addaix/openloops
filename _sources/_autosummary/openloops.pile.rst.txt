@@ -21,6 +21,7 @@ openloops.pile
       pile_repo
       parse_item
       items
+      working
       show
       heuristic_propose
       propose

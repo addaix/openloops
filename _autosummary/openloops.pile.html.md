@@ -49,6 +49,7 @@ write is [`nudge()`](#openloops.pile.nudge)’s reminder loop, through openloops
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | [`parse_item`](#openloops.pile.parse_item)(raw)                                  | A [`PileItem`](#openloops.pile.PileItem) from `gh`'s JSON for one issue.                  |
 | [`items`](#openloops.pile.items)(\*[, repo, label, run_gh])                 | The open items carrying `label` (default: untriaged), oldest first.                                          |
+| [`working`](#openloops.pile.working)(\*[, repo, run_gh])                      | The open items handed to a session: native status `In progress` or the `working` label.                      |
 | [`show`](#openloops.pile.show)(number, \*[, repo, run_gh])                 | One item with its comments (any state).                                                                      |
 | [`heuristic_propose`](#openloops.pile.heuristic_propose)(item)                          | A first guess from the words alone.                                                                          |
 | [`propose`](#openloops.pile.propose)(found, \*[, proposer])                   | One proposal per item.                                                                                       |
@@ -152,7 +153,7 @@ The open items carrying `label` (default: untriaged), oldest first. Read-only.
 Keep one reminder coming while any pile item waits longer than `stale_days`.
 
 Idempotent; run it from a timer. An item counts while it is on the pile (`pile`)
-or handed to a session (`working`): a session that died leaves it there. When
+or handed to a session ([`working()`](#openloops.pile.working)): a session that died leaves it there. When
 something is stale, no nudge is still to come, and none was made in the last
 `NUDGE_EVERY_HOURS`, it closes the nudges that already fired and makes one loop
 (source `pile-nudge`) for the next `at` in the owner’s zone. The push says only the
@@ -201,7 +202,8 @@ opens the signed comment. Per `kind`:
 - `issue`: `create_issue` in `target_repo` (`title` + `issue_body`
   required); anything but a private repo of the pile’s owner gets that text only,
   no pile link and no session link;
-- `work`: hand-off to a session; labelled `working` and left open; the session
+- `work`: hand-off to a session; labelled `working`, its native status set to
+  `In progress` (the labels step’s `status`), and left open; the session
   posts [`signed()`](#openloops.pile.signed) notes and finishes with `done`;
 - `done`: close as routed, `reason` = the evidence;
 - `drop`: close as not planned, `reason` required (never silent);
@@ -212,7 +214,9 @@ earlier, half-run plan) refuses a second one unless `force`: finish that plan’
 remaining steps instead. The pile itself must be a private repo of its owner.
 
 Step ops: `remind`, `idea`, `create_issue`, `comment`, `labels`, `close`
-(`reason` in `gh`’s spelling, `rest_reason` in the REST API’s).
+(`reason` in `gh`’s spelling, `rest_reason` in the REST API’s). A `labels`
+step may carry `status`, the native issue status to set as well; a caller that
+cannot set one (no tool for it, a repository without statuses) skips it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -259,3 +263,13 @@ anywhere else (public, internal, a client’s, unreadable) the name alone.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.pile.working(, repo=None, run_gh=None)
+
+The open items handed to a session: native status `In progress` or the `working` label.
+
+Either counts, so an item claimed the native way (a session’s claim sets the status)
+and one handed off before the status existed are both listed, once each.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`PileItem`](#openloops.pile.PileItem)]

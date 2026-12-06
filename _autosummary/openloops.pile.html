@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=cedd8c5c"></script>
+    <script src="../_static/documentation_options.js?v=6aa50845"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.102" />
+  <meta name="docsearch:version" content="0.1.103" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -487,31 +487,34 @@ write is <a class="reference internal" href="#openloops.pile.nudge" title="openl
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.items" title="openloops.pile.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(*[, repo, label, run_gh])</p></td>
 <td><p>The open items carrying <code class="docutils literal notranslate"><span class="pre">label</span></code> (default: untriaged), oldest first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.show" title="openloops.pile.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(number, *[, repo, run_gh])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.working" title="openloops.pile.working"><code class="xref py py-obj docutils literal notranslate"><span class="pre">working</span></code></a>(*[, repo, run_gh])</p></td>
+<td><p>The open items handed to a session: native status <code class="docutils literal notranslate"><span class="pre">In</span> <span class="pre">progress</span></code> or the <code class="docutils literal notranslate"><span class="pre">working</span></code> label.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.show" title="openloops.pile.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(number, *[, repo, run_gh])</p></td>
 <td><p>One item with its comments (any state).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.heuristic_propose" title="openloops.pile.heuristic_propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">heuristic_propose</span></code></a>(item)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.heuristic_propose" title="openloops.pile.heuristic_propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">heuristic_propose</span></code></a>(item)</p></td>
 <td><p>A first guess from the words alone.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.propose" title="openloops.pile.propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">propose</span></code></a>(found, *[, proposer])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.propose" title="openloops.pile.propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">propose</span></code></a>(found, *[, proposer])</p></td>
 <td><p>One proposal per item.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.signature" title="openloops.pile.signature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">signature</span></code></a>(by[, session, public])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.signature" title="openloops.pile.signature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">signature</span></code></a>(by[, session, public])</p></td>
 <td><p>The last lines of every comment an agent writes here.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.agent_identity" title="openloops.pile.agent_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">agent_identity</span></code></a>([by, session, env])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.agent_identity" title="openloops.pile.agent_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">agent_identity</span></code></a>([by, session, env])</p></td>
 <td><p>Who is writing: <code class="docutils literal notranslate"><span class="pre">by</span></code> (an agent or session name) and <code class="docutils literal notranslate"><span class="pre">session</span></code> (a URL or address).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.signed" title="openloops.pile.signed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">signed</span></code></a>(text, *[, by, session, to_repo, run_gh])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.signed" title="openloops.pile.signed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">signed</span></code></a>(text, *[, by, session, to_repo, run_gh])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with the writer's signature, for a comment on <code class="docutils literal notranslate"><span class="pre">to_repo</span></code> (default: the pile).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.plan" title="openloops.pile.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(number, kind, *[, reading, by, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.plan" title="openloops.pile.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(number, kind, *[, reading, by, ...])</p></td>
 <td><p>The steps that carry out one decision the owner said yes to, as data.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.is_own_private" title="openloops.pile.is_own_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_private</span></code></a>(repo, *, owner[, run_gh])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.is_own_private" title="openloops.pile.is_own_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_private</span></code></a>(repo, *, owner[, run_gh])</p></td>
 <td><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code> with no outside collaborators: anything else is treated as public.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nudge</span></code></a>(*[, stale_days, at, repo, run_gh, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nudge</span></code></a>(*[, stale_days, at, repo, run_gh, ...])</p></td>
 <td><p>Keep one reminder coming while any pile item waits longer than <code class="docutils literal notranslate"><span class="pre">stale_days</span></code>.</p></td>
 </tr>
 </tbody>
@@ -641,7 +644,7 @@ visibility or collaborator list that cannot be read all get the public treatment
 <span class="sig-prename descclassname"><span class="pre">openloops.pile.</span></span><span class="sig-name descname"><span class="pre">nudge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'09:00'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loops_api</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile.html#nudge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile.nudge" title="Link to this definition">#</a></dt>
 <dd><p>Keep one reminder coming while any pile item waits longer than <code class="docutils literal notranslate"><span class="pre">stale_days</span></code>.</p>
 <p>Idempotent; run it from a timer. An item counts while it is on the pile (<code class="docutils literal notranslate"><span class="pre">pile</span></code>)
-or handed to a session (<code class="docutils literal notranslate"><span class="pre">working</span></code>): a session that died leaves it there. When
+or handed to a session (<a class="reference internal" href="#openloops.pile.working" title="openloops.pile.working"><code class="xref py py-func docutils literal notranslate"><span class="pre">working()</span></code></a>): a session that died leaves it there. When
 something is stale, no nudge is still to come, and none was made in the last
 <code class="xref py py-data docutils literal notranslate"><span class="pre">NUDGE_EVERY_HOURS</span></code>, it closes the nudges that already fired and makes one loop
 (source <code class="docutils literal notranslate"><span class="pre">pile-nudge</span></code>) for the next <code class="docutils literal notranslate"><span class="pre">at</span></code> in the owner’s zone. The push says only the
@@ -699,7 +702,8 @@ opens the signed comment. Per <code class="docutils literal notranslate"><span c
 <li><p><code class="docutils literal notranslate"><span class="pre">issue</span></code>: <code class="docutils literal notranslate"><span class="pre">create_issue</span></code> in <code class="docutils literal notranslate"><span class="pre">target_repo</span></code> (<code class="docutils literal notranslate"><span class="pre">title</span></code> + <code class="docutils literal notranslate"><span class="pre">issue_body</span></code>
 required); anything but a private repo of the pile’s owner gets that text only,
 no pile link and no session link;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">work</span></code>: hand-off to a session; labelled <code class="docutils literal notranslate"><span class="pre">working</span></code> and left open; the session
+<li><p><code class="docutils literal notranslate"><span class="pre">work</span></code>: hand-off to a session; labelled <code class="docutils literal notranslate"><span class="pre">working</span></code>, its native status set to
+<code class="docutils literal notranslate"><span class="pre">In</span> <span class="pre">progress</span></code> (the labels step’s <code class="docutils literal notranslate"><span class="pre">status</span></code>), and left open; the session
 posts <a class="reference internal" href="#openloops.pile.signed" title="openloops.pile.signed"><code class="xref py py-func docutils literal notranslate"><span class="pre">signed()</span></code></a> notes and finishes with <code class="docutils literal notranslate"><span class="pre">done</span></code>;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">done</span></code>: close as routed, <code class="docutils literal notranslate"><span class="pre">reason</span></code> = the evidence;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">drop</span></code>: close as not planned, <code class="docutils literal notranslate"><span class="pre">reason</span></code> required (never silent);</p></li>
@@ -709,7 +713,9 @@ posts <a class="reference internal" href="#openloops.pile.signed" title="openloo
 earlier, half-run plan) refuses a second one unless <code class="docutils literal notranslate"><span class="pre">force</span></code>: finish that plan’s
 remaining steps instead. The pile itself must be a private repo of its owner.</p>
 <p>Step ops: <code class="docutils literal notranslate"><span class="pre">remind</span></code>, <code class="docutils literal notranslate"><span class="pre">idea</span></code>, <code class="docutils literal notranslate"><span class="pre">create_issue</span></code>, <code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">labels</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code>
-(<code class="docutils literal notranslate"><span class="pre">reason</span></code> in <code class="docutils literal notranslate"><span class="pre">gh</span></code>’s spelling, <code class="docutils literal notranslate"><span class="pre">rest_reason</span></code> in the REST API’s).</p>
+(<code class="docutils literal notranslate"><span class="pre">reason</span></code> in <code class="docutils literal notranslate"><span class="pre">gh</span></code>’s spelling, <code class="docutils literal notranslate"><span class="pre">rest_reason</span></code> in the REST API’s). A <code class="docutils literal notranslate"><span class="pre">labels</span></code>
+step may carry <code class="docutils literal notranslate"><span class="pre">status</span></code>, the native issue status to set as well; a caller that
+cannot set one (no tool for it, a repository without statuses) skips it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -769,6 +775,19 @@ anywhere else (public, internal, a client’s, unreadable) the name alone.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.pile.working">
+<span class="sig-prename descclassname"><span class="pre">openloops.pile.</span></span><span class="sig-name descname"><span class="pre">working</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile.html#working"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile.working" title="Link to this definition">#</a></dt>
+<dd><p>The open items handed to a session: native status <code class="docutils literal notranslate"><span class="pre">In</span> <span class="pre">progress</span></code> or the <code class="docutils literal notranslate"><span class="pre">working</span></code> label.</p>
+<p>Either counts, so an item claimed the native way (a session’s claim sets the status)
+and one handed off before the status existed are both listed, once each.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#openloops.pile.PileItem" title="openloops.pile.PileItem"><code class="xref py py-class docutils literal notranslate"><span class="pre">PileItem</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -840,6 +859,7 @@ anywhere else (public, internal, a client’s, unreadable) the name alone.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.show"><code class="docutils literal notranslate"><span class="pre">show()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.signature"><code class="docutils literal notranslate"><span class="pre">signature()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.signed"><code class="docutils literal notranslate"><span class="pre">signed()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.working"><code class="docutils literal notranslate"><span class="pre">working()</span></code></a></li>
 </ul>
   </nav></div>
 
