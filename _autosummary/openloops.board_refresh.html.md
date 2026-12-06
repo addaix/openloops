@@ -63,6 +63,7 @@ keys). It never calls a model.
 | [`pin_env_scope`](#openloops.board_refresh.pin_env_scope)(work_dir, \*[, environ, ...]) | Save what the environment makes the sweep's scope into `WORK/refresh.json`.                                                  |
 | [`plan_refresh`](#openloops.board_refresh.plan_refresh)(current, previous)             | Diff the ids now open against the ids on the live board.                                                                     |
 | [`refresh_board`](#openloops.board_refresh.refresh_board)(work_dir, \*[, owners, ...])  | Rebuild `WORK/board` when the set of open items changed.                                                                     |
+| [`refresh_status`](#openloops.board_refresh.refresh_status)(work_dir, \*[, job_status])  | Is the board's rebuild job alive, and is the board where it should be? Read-only.                                            |
 | [`remember_scope`](#openloops.board_refresh.remember_scope)(work_dir, \*\*given)         | Save the `given` scope values (`None` = not given) into `WORK/refresh.json`.                                                 |
 
 ### Classes
@@ -94,14 +95,16 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 Publishing the rebuilt board failed. The local board is in place; the next run
 retries, because the published marker is recorded only after a success.
 
-### *class* openloops.board_refresh.RefreshPlan(kept, added, closed, withheld=(), updated=())
+### *class* openloops.board_refresh.RefreshPlan(kept, added, closed, withheld=(), updated=(), stale=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What a fresh sweep changes relative to the live board.
 
 `withheld` are ids missing from a saturated sweep, kept rather than closed;
-`updated` are kept ids whose title or url changed on GitHub.
+`updated` are kept ids whose title or url changed on GitHub; `stale` are kept ids
+changed on GitHub since the last build (their `updated` date moved), whose record
+may need another look: listed for re-enrichment, never re-classified.
 
 ### openloops.board_refresh.STATE_FILE *= 'refresh.json'*
 
@@ -151,7 +154,7 @@ unreadable or holds a scope value of the wrong shape.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.board_refresh.merge_refresh(live, candidates, , saturated=(), withhold_closes=False)
+### openloops.board_refresh.merge_refresh(live, candidates, , saturated=(), withhold_closes=False, seen_updated=None)
 
 The rebuild’s records, the new candidates, and the plan. No I/O.
 
@@ -159,7 +162,9 @@ Every id still open keeps its earlier record (never re-classified), with
 `REFRESHED_FIELDS` taken from the sweep; new ids get the heuristic record. A
 `saturated` sweep did not list everything, so an id it did not see is kept
 (`withheld`), never closed; `withhold_closes` does the same for a sweep whose
-closes were refused.
+closes were refused. `seen_updated` (id to the `updated` date at the last build)
+makes a kept id whose date has moved `stale` in the plan: the record is left as it
+is (an id never seen before is not stale).
 
 ```pycon
 >>> live = [{'id': 'a/b#1', 'title': 'Old', 'ask': 'ENRICHED'}, {'id': 'a/b#2'}]
@@ -170,6 +175,11 @@ closes were refused.
 >>> records, _, plan = merge_refresh(live, seen, saturated=['label:manual-task'])
 >>> [r['id'] for r in records], plan.closed, plan.withheld
 (['a/b#1', 'a/b#2'], (), ('a/b#2',))
+>>> c = [{'id': 'a/b#1', 'title': 'Old', 'updated': '2026-12-05'}]
+>>> merge_refresh(live[:1], c, seen_updated={'a/b#1': '2026-12-01'})[2].stale
+('a/b#1',)
+>>> merge_refresh(live[:1], c, seen_updated={})[2].stale
+()
 ```
 
 * **Return type:**
@@ -254,6 +264,29 @@ is in place.
 ...     again = refresh_board(tmp, gather=sweep)
 >>> first['rebuilt'], first['added'], again['status']
 (True, 1, 'unchanged')
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.board_refresh.refresh_status(work_dir, , job_status=None)
+
+Is the board’s rebuild job alive, and is the board where it should be? Read-only.
+
+`installed`/`loaded` come from the job (`job_status`, default
+[`openloops.job.job_status()`](openloops.job.html.md#openloops.job.job_status) for the refresh label); `last_run` and
+`last_status` are what the last tick wrote into `WORK/refresh.json`;
+`last_rebuild` is when `tasks.json` last changed; `published` says whether the
+files at `publish_to` are the local ones (`None` when nothing is published
+anywhere); `pending_enrichment` counts the items in `new-items.json`. ADR-012’s
+removal rule (take the job away only once it has done nothing useful) reads this.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as tmp:
+...     row = refresh_status(tmp, job_status=lambda **kw: {'installed': False})
+>>> row['installed'], row['last_run'], row['tasks'], row['published']
+(False, None, None, None)
 ```
 
 * **Return type:**

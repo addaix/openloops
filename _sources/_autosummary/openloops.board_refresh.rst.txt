@@ -24,6 +24,7 @@ openloops.board\_refresh
       pin_env_scope
       plan_refresh
       refresh_board
+      refresh_status
       remember_scope
    
    .. rubric:: Classes

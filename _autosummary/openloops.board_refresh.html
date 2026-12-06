@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=45974446"></script>
+    <script src="../_static/documentation_options.js?v=e1efc05f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.96" />
+  <meta name="docsearch:version" content="0.1.97" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -509,7 +509,10 @@ keys). It never calls a model.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_refresh.refresh_board" title="openloops.board_refresh.refresh_board"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh_board</span></code></a>(work_dir, *[, owners, ...])</p></td>
 <td><p>Rebuild <code class="docutils literal notranslate"><span class="pre">WORK/board</span></code> when the set of open items changed.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.board_refresh.remember_scope" title="openloops.board_refresh.remember_scope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remember_scope</span></code></a>(work_dir, **given)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.board_refresh.refresh_status" title="openloops.board_refresh.refresh_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh_status</span></code></a>(work_dir, *[, job_status])</p></td>
+<td><p>Is the board's rebuild job alive, and is the board where it should be? Read-only.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_refresh.remember_scope" title="openloops.board_refresh.remember_scope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remember_scope</span></code></a>(work_dir, **given)</p></td>
 <td><p>Save the <code class="docutils literal notranslate"><span class="pre">given</span></code> scope values (<code class="docutils literal notranslate"><span class="pre">None</span></code> = not given) into <code class="docutils literal notranslate"><span class="pre">WORK/refresh.json</span></code>.</p></td>
 </tr>
 </tbody>
@@ -561,11 +564,13 @@ retries, because the published marker is recorded only after a success.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.board_refresh.RefreshPlan">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">RefreshPlan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kept</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">added</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">withheld</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">updated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#RefreshPlan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.RefreshPlan" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">RefreshPlan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kept</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">added</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">withheld</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">updated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#RefreshPlan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.RefreshPlan" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What a fresh sweep changes relative to the live board.</p>
 <p><code class="docutils literal notranslate"><span class="pre">withheld</span></code> are ids missing from a saturated sweep, kept rather than closed;
-<code class="docutils literal notranslate"><span class="pre">updated</span></code> are kept ids whose title or url changed on GitHub.</p>
+<code class="docutils literal notranslate"><span class="pre">updated</span></code> are kept ids whose title or url changed on GitHub; <code class="docutils literal notranslate"><span class="pre">stale</span></code> are kept ids
+changed on GitHub since the last build (their <code class="docutils literal notranslate"><span class="pre">updated</span></code> date moved), whose record
+may need another look: listed for re-enrichment, never re-classified.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -633,13 +638,15 @@ unreadable or holds a scope value of the wrong shape.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.board_refresh.merge_refresh">
-<span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">merge_refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">live</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">saturated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">withhold_closes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#merge_refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.merge_refresh" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">merge_refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">live</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">saturated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">withhold_closes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seen_updated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#merge_refresh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.merge_refresh" title="Link to this definition">#</a></dt>
 <dd><p>The rebuild’s records, the new candidates, and the plan. No I/O.</p>
 <p>Every id still open keeps its earlier record (never re-classified), with
 <code class="xref py py-data docutils literal notranslate"><span class="pre">REFRESHED_FIELDS</span></code> taken from the sweep; new ids get the heuristic record. A
 <code class="docutils literal notranslate"><span class="pre">saturated</span></code> sweep did not list everything, so an id it did not see is kept
 (<code class="docutils literal notranslate"><span class="pre">withheld</span></code>), never closed; <code class="docutils literal notranslate"><span class="pre">withhold_closes</span></code> does the same for a sweep whose
-closes were refused.</p>
+closes were refused. <code class="docutils literal notranslate"><span class="pre">seen_updated</span></code> (id to the <code class="docutils literal notranslate"><span class="pre">updated</span></code> date at the last build)
+makes a kept id whose date has moved <code class="docutils literal notranslate"><span class="pre">stale</span></code> in the plan: the record is left as it
+is (an id never seen before is not stale).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">live</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'Old'</span><span class="p">,</span> <span class="s1">'ask'</span><span class="p">:</span> <span class="s1">'ENRICHED'</span><span class="p">},</span> <span class="p">{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#2'</span><span class="p">}]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">seen</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'New'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'https://github.com/a/b/issues/1'</span><span class="p">}]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span><span class="n">live</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span>
@@ -648,6 +655,11 @@ closes were refused.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">records</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span><span class="n">live</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">saturated</span><span class="o">=</span><span class="p">[</span><span class="s1">'label:manual-task'</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">],</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">withheld</span>
 <span class="go">(['a/b#1', 'a/b#2'], (), ('a/b#2',))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'Old'</span><span class="p">,</span> <span class="s1">'updated'</span><span class="p">:</span> <span class="s1">'2026-12-05'</span><span class="p">}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">merge_refresh</span><span class="p">(</span><span class="n">live</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span> <span class="n">c</span><span class="p">,</span> <span class="n">seen_updated</span><span class="o">=</span><span class="p">{</span><span class="s1">'a/b#1'</span><span class="p">:</span> <span class="s1">'2026-12-01'</span><span class="p">})[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">stale</span>
+<span class="go">('a/b#1',)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">merge_refresh</span><span class="p">(</span><span class="n">live</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span> <span class="n">c</span><span class="p">,</span> <span class="n">seen_updated</span><span class="o">=</span><span class="p">{})[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">stale</span>
+<span class="go">()</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -748,6 +760,31 @@ is in place.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.board_refresh.refresh_status">
+<span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">refresh_status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">work_dir</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">job_status</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#refresh_status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.refresh_status" title="Link to this definition">#</a></dt>
+<dd><p>Is the board’s rebuild job alive, and is the board where it should be? Read-only.</p>
+<p><code class="docutils literal notranslate"><span class="pre">installed</span></code>/<code class="docutils literal notranslate"><span class="pre">loaded</span></code> come from the job (<code class="docutils literal notranslate"><span class="pre">job_status</span></code>, default
+<a class="reference internal" href="openloops.job.html#openloops.job.job_status" title="openloops.job.job_status"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.job.job_status()</span></code></a> for the refresh label); <code class="docutils literal notranslate"><span class="pre">last_run</span></code> and
+<code class="docutils literal notranslate"><span class="pre">last_status</span></code> are what the last tick wrote into <code class="docutils literal notranslate"><span class="pre">WORK/refresh.json</span></code>;
+<code class="docutils literal notranslate"><span class="pre">last_rebuild</span></code> is when <code class="docutils literal notranslate"><span class="pre">tasks.json</span></code> last changed; <code class="docutils literal notranslate"><span class="pre">published</span></code> says whether the
+files at <code class="docutils literal notranslate"><span class="pre">publish_to</span></code> are the local ones (<code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing is published
+anywhere); <code class="docutils literal notranslate"><span class="pre">pending_enrichment</span></code> counts the items in <code class="docutils literal notranslate"><span class="pre">new-items.json</span></code>. ADR-012’s
+removal rule (take the job away only once it has done nothing useful) reads this.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">row</span> <span class="o">=</span> <span class="n">refresh_status</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">job_status</span><span class="o">=</span><span class="k">lambda</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="p">{</span><span class="s1">'installed'</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">row</span><span class="p">[</span><span class="s1">'installed'</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">'last_run'</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">'published'</span><span class="p">]</span>
+<span class="go">(False, None, None, None)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.board_refresh.remember_scope">
 <span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">remember_scope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">work_dir</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">given</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#remember_scope"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.remember_scope" title="Link to this definition">#</a></dt>
 <dd><p>Save the <code class="docutils literal notranslate"><span class="pre">given</span></code> scope values (<code class="docutils literal notranslate"><span class="pre">None</span></code> = not given) into <code class="docutils literal notranslate"><span class="pre">WORK/refresh.json</span></code>.</p>
@@ -830,6 +867,7 @@ and <code class="docutils literal notranslate"><span class="pre">ol</span> <span
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_refresh.pin_env_scope"><code class="docutils literal notranslate"><span class="pre">pin_env_scope()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_refresh.plan_refresh"><code class="docutils literal notranslate"><span class="pre">plan_refresh()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_refresh.refresh_board"><code class="docutils literal notranslate"><span class="pre">refresh_board()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_refresh.refresh_status"><code class="docutils literal notranslate"><span class="pre">refresh_status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_refresh.remember_scope"><code class="docutils literal notranslate"><span class="pre">remember_scope()</span></code></a></li>
 </ul>
   </nav></div>

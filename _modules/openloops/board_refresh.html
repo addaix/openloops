@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=45974446"></script>
+    <script src="../../_static/documentation_options.js?v=e1efc05f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.96" />
+  <meta name="docsearch:version" content="0.1.97" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -769,6 +769,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -791,6 +792,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pin_env_scope"</span><span class="p">,</span>
     <span class="s2">"plan_refresh"</span><span class="p">,</span>
     <span class="s2">"refresh_board"</span><span class="p">,</span>
+    <span class="s2">"refresh_status"</span><span class="p">,</span>
     <span class="s2">"remember_scope"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -840,7 +842,9 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""What a fresh sweep changes relative to the live board.</span>
 
 <span class="sd">    ``withheld`` are ids missing from a saturated sweep, kept rather than closed;</span>
-<span class="sd">    ``updated`` are kept ids whose title or url changed on GitHub.</span>
+<span class="sd">    ``updated`` are kept ids whose title or url changed on GitHub; ``stale`` are kept ids</span>
+<span class="sd">    changed on GitHub since the last build (their ``updated`` date moved), whose record</span>
+<span class="sd">    may need another look: listed for re-enrichment, never re-classified.</span>
 <span class="sd">    """</span>
 
     <span class="n">kept</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
@@ -848,10 +852,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">closed</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">withheld</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">updated</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">stale</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">changed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">updated</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">updated</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">stale</span><span class="p">)</span></div>
 
 
 
@@ -884,6 +889,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">saturated</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">withhold_closes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">seen_updated</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">RefreshPlan</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The rebuild's records, the new candidates, and the plan. No I/O.</span>
 
@@ -891,7 +897,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :data:`REFRESHED_FIELDS` taken from the sweep; new ids get the heuristic record. A</span>
 <span class="sd">    ``saturated`` sweep did not list everything, so an id it did not see is kept</span>
 <span class="sd">    (``withheld``), never closed; ``withhold_closes`` does the same for a sweep whose</span>
-<span class="sd">    closes were refused.</span>
+<span class="sd">    closes were refused. ``seen_updated`` (id to the ``updated`` date at the last build)</span>
+<span class="sd">    makes a kept id whose date has moved ``stale`` in the plan: the record is left as it</span>
+<span class="sd">    is (an id never seen before is not stale).</span>
 
 <span class="sd">    &gt;&gt;&gt; live = [{'id': 'a/b#1', 'title': 'Old', 'ask': 'ENRICHED'}, {'id': 'a/b#2'}]</span>
 <span class="sd">    &gt;&gt;&gt; seen = [{'id': 'a/b#1', 'title': 'New', 'url': 'https://github.com/a/b/issues/1'}]</span>
@@ -901,6 +909,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; records, _, plan = merge_refresh(live, seen, saturated=['label:manual-task'])</span>
 <span class="sd">    &gt;&gt;&gt; [r['id'] for r in records], plan.closed, plan.withheld</span>
 <span class="sd">    (['a/b#1', 'a/b#2'], (), ('a/b#2',))</span>
+<span class="sd">    &gt;&gt;&gt; c = [{'id': 'a/b#1', 'title': 'Old', 'updated': '2026-12-05'}]</span>
+<span class="sd">    &gt;&gt;&gt; merge_refresh(live[:1], c, seen_updated={'a/b#1': '2026-12-01'})[2].stale</span>
+<span class="sd">    ('a/b#1',)</span>
+<span class="sd">    &gt;&gt;&gt; merge_refresh(live[:1], c, seen_updated={})[2].stale</span>
+<span class="sd">    ()</span>
 <span class="sd">    """</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">plan_refresh</span><span class="p">((</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">),</span> <span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">live</span><span class="p">))</span>
     <span class="n">earlier</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">live</span><span class="p">}</span>
@@ -917,12 +930,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">withheld</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">closed</span> <span class="k">if</span> <span class="n">withhold</span> <span class="k">else</span> <span class="p">()</span>
     <span class="n">fresh</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">added</span><span class="p">]</span>
     <span class="n">records</span> <span class="o">=</span> <span class="n">kept</span> <span class="o">+</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">earlier</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">withheld</span><span class="p">]</span> <span class="o">+</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">classify</span><span class="p">(</span><span class="n">fresh</span><span class="p">)</span>
+    <span class="n">seen</span> <span class="o">=</span> <span class="n">seen_updated</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">stale</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">i</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">kept</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">seen</span> <span class="ow">and</span> <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">"updated"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">seen</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+    <span class="p">)</span>
     <span class="n">plan</span> <span class="o">=</span> <span class="n">RefreshPlan</span><span class="p">(</span>
         <span class="n">kept</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">kept</span><span class="p">,</span>
         <span class="n">added</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">added</span><span class="p">,</span>
         <span class="n">closed</span><span class="o">=</span><span class="p">()</span> <span class="k">if</span> <span class="n">withhold</span> <span class="k">else</span> <span class="n">raw</span><span class="o">.</span><span class="n">closed</span><span class="p">,</span>
         <span class="n">withheld</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">withheld</span><span class="p">),</span>
         <span class="n">updated</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">updated</span><span class="p">),</span>
+        <span class="n">stale</span><span class="o">=</span><span class="n">stale</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span></div>
 
@@ -1294,6 +1314,66 @@ window.runMermaid = runMermaid;</script>
         <span class="n">record</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="p">[])</span>
 
 
+<div class="viewcode-block" id="refresh_status">
+<a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.refresh_status">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">refresh_status</span><span class="p">(</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">job_status</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Is the board's rebuild job alive, and is the board where it should be? Read-only.</span>
+
+<span class="sd">    ``installed``/``loaded`` come from the job (``job_status``, default</span>
+<span class="sd">    :func:`openloops.job.job_status` for the refresh label); ``last_run`` and</span>
+<span class="sd">    ``last_status`` are what the last tick wrote into ``WORK/refresh.json``;</span>
+<span class="sd">    ``last_rebuild`` is when ``tasks.json`` last changed; ``published`` says whether the</span>
+<span class="sd">    files at ``publish_to`` are the local ones (``None`` when nothing is published</span>
+<span class="sd">    anywhere); ``pending_enrichment`` counts the items in ``new-items.json``. ADR-012's</span>
+<span class="sd">    removal rule (take the job away only once it has done nothing useful) reads this.</span>
+
+<span class="sd">    &gt;&gt;&gt; import tempfile</span>
+<span class="sd">    &gt;&gt;&gt; with tempfile.TemporaryDirectory() as tmp:</span>
+<span class="sd">    ...     row = refresh_status(tmp, job_status=lambda **kw: {'installed': False})</span>
+<span class="sd">    &gt;&gt;&gt; row['installed'], row['last_run'], row['tasks'], row['published']</span>
+<span class="sd">    (False, None, None, None)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">job</span> <span class="k">as</span> <span class="n">_job</span>
+
+    <span class="n">job_status</span> <span class="o">=</span> <span class="n">job_status</span> <span class="ow">or</span> <span class="n">_job</span><span class="o">.</span><span class="n">job_status</span>
+    <span class="n">work</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+    <span class="n">job</span> <span class="o">=</span> <span class="n">job_status</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="n">_job</span><span class="o">.</span><span class="n">REFRESH_LABEL</span><span class="p">)</span>
+    <span class="n">tasks_path</span> <span class="o">=</span> <span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span> <span class="o">/</span> <span class="s2">"tasks.json"</span>
+    <span class="n">destination</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span><span class="p">)</span>
+    <span class="n">stamp</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">tasks_path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span>
+            <span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">tasks_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">[],</span> <span class="n">kind</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"work_dir"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
+        <span class="s2">"installed"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"installed"</span><span class="p">)),</span>
+        <span class="s2">"loaded"</span><span class="p">:</span> <span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loaded"</span><span class="p">),</span>
+        <span class="s2">"last_run"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_run"</span><span class="p">),</span>
+        <span class="s2">"last_status"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_status"</span><span class="p">),</span>
+        <span class="s2">"last_rebuild"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+        <span class="s2">"tasks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">_live_tasks</span><span class="p">(</span><span class="n">tasks_path</span><span class="p">))</span> <span class="k">if</span> <span class="n">tasks_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"publish_to"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"publish_to"</span><span class="p">),</span>
+        <span class="s2">"published"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="kc">None</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"publish_to"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">destination</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">digest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published"</span><span class="p">)</span> <span class="o">==</span> <span class="n">digest</span>
+        <span class="p">),</span>
+        <span class="s2">"pending_enrichment"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">),</span>
+        <span class="s2">"refused_closes"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused_closes"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+    <span class="p">}</span></div>
+
+
+
 <div class="viewcode-block" id="refresh_board">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.refresh_board">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">refresh_board</span><span class="p">(</span>
@@ -1398,7 +1478,10 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># the timer, which lacks the shell's environment, sweeps the same owners.</span>
             <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"owners"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">])})</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"candidates"</span><span class="p">])</span>
-        <span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span><span class="n">live</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">saturated</span><span class="o">=</span><span class="n">saturated</span><span class="p">)</span>
+        <span class="n">seen_updated</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seen_updated"</span><span class="p">)</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span>
+            <span class="n">live</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">saturated</span><span class="o">=</span><span class="n">saturated</span><span class="p">,</span> <span class="n">seen_updated</span><span class="o">=</span><span class="n">seen_updated</span>
+        <span class="p">)</span>
         <span class="n">remedy</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"ol board-refresh </span><span class="si">{</span><span class="n">work</span><span class="si">}</span><span class="s2"> --force"</span>
         <span class="n">refusal</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
@@ -1409,7 +1492,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">refusal</span><span class="p">:</span>
             <span class="n">refused</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span>
             <span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span>
-                <span class="n">live</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">saturated</span><span class="o">=</span><span class="n">saturated</span><span class="p">,</span> <span class="n">withhold_closes</span><span class="o">=</span><span class="kc">True</span>
+                <span class="n">live</span><span class="p">,</span>
+                <span class="n">candidates</span><span class="p">,</span>
+                <span class="n">saturated</span><span class="o">=</span><span class="n">saturated</span><span class="p">,</span>
+                <span class="n">withhold_closes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">seen_updated</span><span class="o">=</span><span class="n">seen_updated</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">outcome</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="n">added</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span><span class="p">),</span>
@@ -1417,6 +1504,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">kept</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">kept</span><span class="p">),</span>
             <span class="n">withheld</span><span class="o">=</span><span class="mi">0</span> <span class="k">if</span> <span class="n">refused</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">withheld</span><span class="p">),</span>
             <span class="n">updated</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">updated</span><span class="p">),</span>
+            <span class="n">reenrich</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">stale</span><span class="p">),</span>
             <span class="n">refused_closes</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">refused</span><span class="p">),</span>
             <span class="n">refused_close_ids</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">refused</span><span class="p">),</span>
         <span class="p">)</span>
@@ -1430,9 +1518,11 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">open_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
+            <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">}</span>
+            <span class="n">again</span> <span class="o">=</span> <span class="p">[{</span><span class="o">**</span><span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="s2">"reenrich"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">stale</span><span class="p">]</span>
             <span class="n">new_items</span> <span class="o">=</span> <span class="n">_accumulated_new_items</span><span class="p">(</span>
                 <span class="n">_read_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">[],</span> <span class="n">kind</span><span class="o">=</span><span class="nb">list</span><span class="p">),</span>
-                <span class="n">fresh</span><span class="p">,</span>
+                <span class="p">[</span><span class="o">*</span><span class="n">fresh</span><span class="p">,</span> <span class="o">*</span><span class="n">again</span><span class="p">],</span>
                 <span class="n">open_ids</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="n">_with_edges</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">edges</span> <span class="ow">or</span> <span class="n">_blockers</span><span class="o">.</span><span class="n">blocked_edges</span><span class="p">,</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">])</span>
@@ -1456,6 +1546,13 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
                 <span class="p">)</span>
                 <span class="n">_install_board</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">)</span>
+            <span class="n">_save_state</span><span class="p">(</span>
+                <span class="n">work</span><span class="p">,</span>
+                <span class="p">{</span>
+                    <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
+                    <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">},</span>
+                <span class="p">},</span>
+            <span class="p">)</span>
             <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">CANDIDATES_FILE</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
             <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">,</span> <span class="n">new_items</span><span class="p">)</span>
             <span class="n">outcome</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
@@ -1471,7 +1568,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">digest</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
-    <span class="n">state</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
+        <span class="s2">"last_run"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+        <span class="s2">"last_status"</span><span class="p">:</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
     <span class="n">unpublished</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span>
         <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">destination</span>

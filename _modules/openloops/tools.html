@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=45974446"></script>
+    <script src="../../_static/documentation_options.js?v=e1efc05f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.96" />
+  <meta name="docsearch:version" content="0.1.97" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1519,6 +1519,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">refresh_status</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Whether the board rebuild job is installed and when it last ran and rebuilt, whether</span>
+<span class="sd">    the published board is the local one, how many items await enrichment. Reads files</span>
+<span class="sd">    only."""</span>
+    <span class="k">return</span> <span class="n">_refresh</span><span class="o">.</span><span class="n">refresh_status</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_remind_module</span><span class="p">():</span>
     <span class="c1"># Imported on use: the reminder runner is not part of `import openloops` (ADR-013).</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
@@ -2600,6 +2607,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">board_classify</span><span class="p">,</span>
     <span class="n">board_build</span><span class="p">,</span>
     <span class="n">board_refresh</span><span class="p">,</span>
+    <span class="n">refresh_status</span><span class="p">,</span>
     <span class="n">remind</span><span class="p">,</span>
     <span class="n">loops</span><span class="p">,</span>
     <span class="n">done</span><span class="p">,</span>
