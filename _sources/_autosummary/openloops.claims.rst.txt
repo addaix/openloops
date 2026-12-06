@@ -1,0 +1,21 @@
+openloops.claims
+================
+
+.. automodule:: openloops.claims
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      claims_in
+      holders
+      in_flight
+      parse_body
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Claim
+   

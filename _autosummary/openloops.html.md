@@ -1033,7 +1033,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3)
+### openloops.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
 
 The three envelopes as one self-contained HTML page. No network, no script.
 
@@ -1058,6 +1058,10 @@ does — and the same page comes back as title, styles and content only.
 (`published_per_session` of them, with the true total stated); an envelope that
 never listed renders as unknown, not as “nothing published”. When omitted the
 register is left out, so the page is the one it always was.
+
+`claimed` is the envelope [`openloops.claims.in_flight()`](openloops.claims.html.md#openloops.claims.in_flight) returns: the GitHub
+side of “in flight”, the issues claimed `In progress` with who holds each and the
+stale ones named. Omitted, the “Claimed on GitHub” register is left out.
 
 ```pycon
 >>> page = render_dashboard(
@@ -1186,6 +1190,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`board_refresh`](openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
 | [`board_server`](openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
 | [`board_store`](openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`claims`](openloops.claims.html.md#module-openloops.claims)                     | Who holds an issue: the claim comments sessions leave, read, and the issues in flight.    |
 | [`closer`](openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
 | [`command_risk`](openloops.command_risk.html.md#module-openloops.command_risk)         | Is a shell command risky to run? A deterministic reading of its text.                     |
 | [`command_syntax`](openloops.command_syntax.html.md#module-openloops.command_syntax)     | Does each command of a run plan use only flags its program knows? (ADR-018)               |

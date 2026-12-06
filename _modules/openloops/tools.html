@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=96d412e2"></script>
+    <script src="../../_static/documentation_options.js?v=7eceb120"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.107" />
+  <meta name="docsearch:version" content="0.1.108" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -741,6 +741,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">render_dashboard</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.held_prs</span><span class="w"> </span><span class="kn">import</span> <span class="n">held_prs</span>  <span class="c1"># noqa: F401 - the facade `ol owed` calls, so tests can stub it</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.claims</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_STALE_DAYS</span> <span class="k">as</span> <span class="n">DFLT_CLAIM_STALE_DAYS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.blockers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DFLT_CANDIDATE_LIMIT</span><span class="p">,</span>
     <span class="n">DFLT_QUERY</span><span class="p">,</span>
@@ -781,6 +782,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"blocked"</span><span class="p">,</span>
     <span class="s2">"dashboard"</span><span class="p">,</span>
     <span class="s2">"published"</span><span class="p">,</span>
+    <span class="s2">"in_flight"</span><span class="p">,</span>
     <span class="s2">"board_gather"</span><span class="p">,</span>
     <span class="s2">"board_classify"</span><span class="p">,</span>
     <span class="s2">"board_build"</span><span class="p">,</span>
@@ -1253,6 +1255,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">digests_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">published_report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">published_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_PUBLISHED_LIMIT</span><span class="p">,</span>
+    <span class="n">claimed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">claimed_report</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""All three answers as one self-contained HTML page, for looking at rather than reading.</span>
 
@@ -1271,6 +1275,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    reaches no network and needs no ``gh`` or ``annals``, which is how the tests run.</span>
 <span class="sd">    The "Handed to you" register (recent annals documents per session) comes from</span>
 <span class="sd">    :func:`published`; pass ``published_report=False`` to leave it off the page.</span>
+<span class="sd">    ``claimed=True`` (or a ``claimed_report=`` from :func:`in_flight`) adds the "Claimed on</span>
+<span class="sd">    GitHub" register: the issues claimed ``In progress`` and who holds them. Off by default.</span>
 
 <span class="sd">    ``counts`` comes back alongside the page and carries ``null`` — not ``0`` — for any</span>
 <span class="sd">    figure that could not be established, so a caller reading the JSON is held to the</span>
@@ -1317,6 +1323,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">published_report</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">published_report</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">published_report</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">claimed_report</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">claimed</span><span class="p">:</span>
+        <span class="n">claimed_report</span> <span class="o">=</span> <span class="n">in_flight</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
     <span class="n">made_at</span> <span class="o">=</span> <span class="n">made_at</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
     <span class="n">html</span> <span class="o">=</span> <span class="n">render_dashboard</span><span class="p">(</span>
         <span class="n">owed_report</span><span class="p">,</span>
@@ -1328,6 +1336,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">max_sessions</span><span class="o">=</span><span class="n">max_sessions</span><span class="p">,</span>
         <span class="n">standalone</span><span class="o">=</span><span class="n">standalone</span><span class="p">,</span>
         <span class="n">published</span><span class="o">=</span><span class="n">published_report</span><span class="p">,</span>
+        <span class="n">claimed</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">claimed_report</span><span class="p">)</span> <span class="k">if</span> <span class="n">claimed_report</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">written</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="n">path</span><span class="p">:</span>
@@ -1342,6 +1351,22 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"made_at"</span><span class="p">:</span> <span class="n">made_at</span><span class="p">,</span>
         <span class="s2">"counts"</span><span class="p">:</span> <span class="n">headline_counts</span><span class="p">(</span><span class="n">owed_report</span><span class="p">,</span> <span class="n">blocked_report</span><span class="p">,</span> <span class="n">sessions</span><span class="p">),</span>
     <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="in_flight">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.tools.in_flight">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">in_flight</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">stale_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_CLAIM_STALE_DAYS</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The issues claimed ``In progress`` across the owners, with who holds each and the</span>
+<span class="sd">    stale ones named (:func:`openloops.claims.in_flight`): the GitHub side of "in flight".</span>
+<span class="sd">    Reads only. ``listed`` is false when nothing could be read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.claims</span><span class="w"> </span><span class="kn">import</span> <span class="n">in_flight</span> <span class="k">as</span> <span class="n">_in_flight</span>
+
+    <span class="k">return</span> <span class="n">_in_flight</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">)</span></div>
 
 
 
@@ -2757,6 +2782,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">blocked</span><span class="p">,</span>
     <span class="n">dashboard</span><span class="p">,</span>
     <span class="n">published</span><span class="p">,</span>
+    <span class="n">in_flight</span><span class="p">,</span>
     <span class="n">board_gather</span><span class="p">,</span>
     <span class="n">board_classify</span><span class="p">,</span>
     <span class="n">board_build</span><span class="p">,</span>

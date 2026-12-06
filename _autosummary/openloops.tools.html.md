@@ -18,33 +18,34 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 ### Functions
 
-| [`sync`](#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| [`ls`](#openloops.tools.ls)(\*[, state, source, project, confidence, ...])  | The digests in the store, newest last-turn first.                                                                                       |
-| [`show`](#openloops.tools.show)(session, \*[, source, digests_store])         | One digest in full, found by session id or by a unique prefix of one.                                                                   |
-| [`status`](#openloops.tools.status)(\*[, source, since_days, ...])              | Where everything is, how much of it there is, and how stale the cache is.                                                               |
-| [`owed`](#openloops.tools.owed)(\*[, verify, owners, trusted_owners, ...])    | What you still owe your agents, with each obligation re-checked against the world.                                                      |
-| [`blocked`](#openloops.tools.blocked)(\*[, resolve, owners, repos, query, ...])  | What your repositories are waiting on — and what is no longer waiting.                                                                  |
-| [`dashboard`](#openloops.tools.dashboard)(\*[, verify, resolve, owners, ...])      | All three answers as one self-contained HTML page, for looking at rather than reading.                                                  |
-| [`published`](#openloops.tools.published)(\*[, limit, session, source])            | What your agents handed you lately: recently published annals documents, per session.                                                   |
-| [`board_gather`](#openloops.tools.board_gather)(\*[, owners, exclude_owners, ...])    | Every open item that asks something of you, across owners: the board's input.                                                           |
-| [`board_classify`](#openloops.tools.board_classify)(\*, candidates[, enriched, out])    | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                               |
-| [`board_build`](#openloops.tools.board_build)(\*, records, out_dir[, ...])           | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                            |
-| [`remind`](#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                    |
-| [`loops`](#openloops.tools.loops)(\*[, state])                                 | The loops, soonest first.                                                                                                               |
-| [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                         |
-| [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push. |
-| [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                      |
-| [`remind_tick`](#openloops.tools.remind_tick)()                                      | Arm loops that came within three days, record those that fired, deliver late any missed one.                                            |
-| [`method`](#openloops.tools.method)()                                           | The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.                                   |
-| [`clarify`](#openloops.tools.clarify)(answers)                                   | Where the method sends an item, given `answers` to its questions ({key: answer}).                                                       |
-| [`organise`](#openloops.tools.organise)(ref, place, \*[, project, contexts, ...]) | Move loop `ref` to `place` (one of the method's lists), setting what is given.                                                          |
-| [`review`](#openloops.tools.review)()                                           | The review packet: only the loops that need a decision, in the method's sections.                                                       |
-| [`engage`](#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                  |
-| [`capture`](#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                            |
-| [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                               |
-| [`page`](#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                      |
-| [`who_made`](#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                  |
+| [`sync`](#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                                                                                                                     |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ls`](#openloops.tools.ls)(\*[, state, source, project, confidence, ...])  | The digests in the store, newest last-turn first.                                                                                                                                                                                            |
+| [`show`](#openloops.tools.show)(session, \*[, source, digests_store])         | One digest in full, found by session id or by a unique prefix of one.                                                                                                                                                                        |
+| [`status`](#openloops.tools.status)(\*[, source, since_days, ...])              | Where everything is, how much of it there is, and how stale the cache is.                                                                                                                                                                    |
+| [`owed`](#openloops.tools.owed)(\*[, verify, owners, trusted_owners, ...])    | What you still owe your agents, with each obligation re-checked against the world.                                                                                                                                                           |
+| [`blocked`](#openloops.tools.blocked)(\*[, resolve, owners, repos, query, ...])  | What your repositories are waiting on — and what is no longer waiting.                                                                                                                                                                       |
+| [`dashboard`](#openloops.tools.dashboard)(\*[, verify, resolve, owners, ...])      | All three answers as one self-contained HTML page, for looking at rather than reading.                                                                                                                                                       |
+| [`published`](#openloops.tools.published)(\*[, limit, session, source])            | What your agents handed you lately: recently published annals documents, per session.                                                                                                                                                        |
+| [`in_flight`](#openloops.tools.in_flight)(\*[, owners, stale_days])                | The issues claimed `In progress` across the owners, with who holds each and the stale ones named ([`openloops.claims.in_flight()`](openloops.claims.html.md#openloops.claims.in_flight)): the GitHub side of "in flight". |
+| [`board_gather`](#openloops.tools.board_gather)(\*[, owners, exclude_owners, ...])    | Every open item that asks something of you, across owners: the board's input.                                                                                                                                                                |
+| [`board_classify`](#openloops.tools.board_classify)(\*, candidates[, enriched, out])    | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                                                                                                                                    |
+| [`board_build`](#openloops.tools.board_build)(\*, records, out_dir[, ...])           | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                                                                                                                                 |
+| [`remind`](#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                                                                                                                         |
+| [`loops`](#openloops.tools.loops)(\*[, state])                                 | The loops, soonest first.                                                                                                                                                                                                                    |
+| [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                                                                                                                              |
+| [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push.                                                                                                      |
+| [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                                                                                                                           |
+| [`remind_tick`](#openloops.tools.remind_tick)()                                      | Arm loops that came within three days, record those that fired, deliver late any missed one.                                                                                                                                                 |
+| [`method`](#openloops.tools.method)()                                           | The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.                                                                                                                                        |
+| [`clarify`](#openloops.tools.clarify)(answers)                                   | Where the method sends an item, given `answers` to its questions ({key: answer}).                                                                                                                                                            |
+| [`organise`](#openloops.tools.organise)(ref, place, \*[, project, contexts, ...]) | Move loop `ref` to `place` (one of the method's lists), setting what is given.                                                                                                                                                               |
+| [`review`](#openloops.tools.review)()                                           | The review packet: only the loops that need a decision, in the method's sections.                                                                                                                                                            |
+| [`engage`](#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                                                                                                                       |
+| [`capture`](#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                                                                                                                                 |
+| [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                                                                                                                                    |
+| [`page`](#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                                                                                                                           |
+| [`who_made`](#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                                                                                                                       |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -146,7 +147,7 @@ with [`organise()`](#openloops.tools.organise), or [`cancel()`](#openloops.tools
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=1000, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50)
+### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=1000, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50, claimed=False, claimed_report=None)
 
 All three answers as one self-contained HTML page, for looking at rather than reading.
 
@@ -165,6 +166,8 @@ Each read is a seam: pass `owed_report=`, `blocked_report=`, `sessions=` or
 reaches no network and needs no `gh` or `annals`, which is how the tests run.
 The “Handed to you” register (recent annals documents per session) comes from
 [`published()`](#openloops.tools.published); pass `published_report=False` to leave it off the page.
+`claimed=True` (or a `claimed_report=` from [`in_flight()`](#openloops.tools.in_flight)) adds the “Claimed on
+GitHub” register: the issues claimed `In progress` and who holds them. Off by default.
 
 `counts` comes back alongside the page and carries `null` — not `0` — for any
 figure that could not be established, so a caller reading the JSON is held to the
@@ -194,6 +197,15 @@ A manual task is reported with `task_done()`, which no surface reaches but `ol`.
 ### openloops.tools.engage(, context=None, minutes=None, energy=None, limit=None)
 
 What to do now: the method’s best candidates (GTD: for this context, time and energy).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.in_flight(, owners=None, stale_days=14)
+
+The issues claimed `In progress` across the owners, with who holds each and the
+stale ones named ([`openloops.claims.in_flight()`](openloops.claims.html.md#openloops.claims.in_flight)): the GitHub side of “in flight”.
+Reads only. `listed` is false when nothing could be read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

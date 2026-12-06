@@ -76,6 +76,7 @@
    board_refresh
    board_server
    board_store
+   claims
    closer
    command_risk
    command_syntax

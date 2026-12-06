@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=96d412e2"></script>
+    <script src="../../_static/documentation_options.js?v=7eceb120"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.107" />
+  <meta name="docsearch:version" content="0.1.108" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -773,6 +773,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPEN</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.blockers</span><span class="w"> </span><span class="kn">import</span> <span class="n">BLOCKED</span><span class="p">,</span> <span class="n">UNBLOCKED</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.claims</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_STALE_DAYS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span><span class="p">,</span> <span class="n">scrub</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">DISCHARGED</span><span class="p">,</span> <span class="n">UNKNOWN</span>
 
@@ -1529,6 +1530,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">aliases</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">published</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">published_per_session</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_PUBLISHED_PER_SESSION</span><span class="p">,</span>
+    <span class="n">claimed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The three envelopes as one self-contained HTML page. No network, no script.</span>
 
@@ -1553,6 +1555,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (``published_per_session`` of them, with the true total stated); an envelope that</span>
 <span class="sd">    never listed renders as unknown, not as "nothing published". When omitted the</span>
 <span class="sd">    register is left out, so the page is the one it always was.</span>
+
+<span class="sd">    ``claimed`` is the envelope :func:`openloops.claims.in_flight` returns: the GitHub</span>
+<span class="sd">    side of "in flight", the issues claimed ``In progress`` with who holds each and the</span>
+<span class="sd">    stale ones named. Omitted, the "Claimed on GitHub" register is left out.</span>
 
 <span class="sd">    &gt;&gt;&gt; page = render_dashboard(</span>
 <span class="sd">    ...     {'listed': False, 'error': 'gh: not logged in', 'counts': {}},</span>
@@ -1590,6 +1596,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">published</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="k">else</span> <span class="s2">""</span>
         <span class="p">),</span>
+        <span class="n">_claimed_register</span><span class="p">(</span><span class="n">safe</span><span class="p">,</span> <span class="n">claimed</span><span class="p">)</span> <span class="k">if</span> <span class="n">claimed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
         <span class="n">_unknown_register</span><span class="p">(</span><span class="n">safe</span><span class="p">,</span> <span class="n">unknowns</span><span class="p">,</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"unknown"</span><span class="p">],</span> <span class="n">owed</span><span class="p">,</span> <span class="n">blocked</span><span class="p">,</span> <span class="n">sessions</span><span class="p">),</span>
         <span class="n">_footer</span><span class="p">(</span><span class="n">safe</span><span class="p">,</span> <span class="n">stamp</span><span class="p">),</span>
     <span class="p">]</span>
@@ -1811,6 +1818,49 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rule</span><span class="o">=</span><span class="s2">"What your sessions left open, newest last turn first. A digest says what a "</span>
         <span class="s2">"session &lt;em&gt;said&lt;/em&gt;, dated — never what is true now, which is why none of these "</span>
         <span class="s2">"rows has been verified against anything."</span><span class="p">,</span>
+        <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_claimed_register</span><span class="p">(</span><span class="n">safe</span><span class="p">:</span> <span class="n">Sanitizer</span><span class="p">,</span> <span class="n">claimed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The issues claimed ``In progress`` on GitHub: who holds each, the stale ones named."""</span>
+    <span class="n">claimed</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">claimed</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">claimed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"listed"</span><span class="p">):</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="n">_cannot</span><span class="p">(</span>
+            <span class="n">safe</span><span class="p">,</span> <span class="s2">"ol in-flight"</span><span class="p">,</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">claimed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"no claim was read"</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">figure</span> <span class="o">=</span> <span class="s2">"?"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">claimed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+            <span class="n">body</span> <span class="o">=</span> <span class="n">_empty</span><span class="p">(</span><span class="s2">"No issue is claimed In progress."</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+                <span class="n">who</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                    <span class="n">safe</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"?"</span><span class="p">)[:</span><span class="mi">8</span><span class="p">])</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">row</span><span class="p">[</span><span class="s2">"holders"</span><span class="p">]</span>
+                <span class="p">)</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"stale"</span><span class="p">:</span> <span class="s2">"nobody, stale"</span><span class="p">,</span> <span class="s2">"unexplained"</span><span class="p">:</span> <span class="s2">"no claim says who"</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                    <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="s2">"?"</span>
+                <span class="p">)</span>
+                <span class="n">link</span> <span class="o">=</span> <span class="n">safe</span><span class="o">.</span><span class="n">url</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">))</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="n">safe</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'&lt;a href="</span><span class="si">{</span><span class="n">link</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">&lt;/a&gt;'</span> <span class="k">if</span> <span class="n">link</span> <span class="k">else</span> <span class="n">name</span>
+                <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s1">'&lt;li class="</span><span class="si">{</span><span class="n">safe</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">])</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1"> '</span>
+                    <span class="sa">f</span><span class="s1">'&lt;span class="when"&gt;</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">safe</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"age_days"</span><span class="p">]))</span><span class="si">}</span><span class="s1">d&lt;/span&gt;&lt;/li&gt;'</span>
+                <span class="p">)</span>
+            <span class="n">body</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'&lt;ul class="rows"&gt;</span><span class="si">{</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/ul&gt;'</span>
+        <span class="n">figure</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
+    <span class="n">stale</span> <span class="o">=</span> <span class="p">(</span><span class="n">claimed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"counts"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stale"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">register</span><span class="p">(</span>
+        <span class="n">ident</span><span class="o">=</span><span class="s2">"claimed"</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"Claimed on GitHub"</span><span class="p">,</span>
+        <span class="n">figure</span><span class="o">=</span><span class="n">figure</span><span class="p">,</span>
+        <span class="n">tone</span><span class="o">=</span><span class="s2">"flight"</span><span class="p">,</span>
+        <span class="n">rule</span><span class="o">=</span><span class="s2">"Issues whose status is In progress, with the session that claimed each "</span>
+        <span class="s2">"(a live claim comment). Stale: no live claim and no activity for "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">DFLT_STALE_DAYS</span><span class="si">}</span><span class="s2"> days</span><span class="si">{</span><span class="sa">f</span><span class="s1">' (</span><span class="si">{</span><span class="n">stale</span><span class="si">}</span><span class="s1"> now)'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">stale</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
         <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
     <span class="p">)</span>
 

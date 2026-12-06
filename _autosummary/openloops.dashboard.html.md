@@ -214,7 +214,7 @@ unquoted attribute, so they are the two that must be literals or already safe.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.dashboard.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3)
+### openloops.dashboard.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
 
 The three envelopes as one self-contained HTML page. No network, no script.
 
@@ -239,6 +239,10 @@ does — and the same page comes back as title, styles and content only.
 (`published_per_session` of them, with the true total stated); an envelope that
 never listed renders as unknown, not as “nothing published”. When omitted the
 register is left out, so the page is the one it always was.
+
+`claimed` is the envelope [`openloops.claims.in_flight()`](openloops.claims.html.md#openloops.claims.in_flight) returns: the GitHub
+side of “in flight”, the issues claimed `In progress` with who holds each and the
+stale ones named. Omitted, the “Claimed on GitHub” register is left out.
 
 ```pycon
 >>> page = render_dashboard(
