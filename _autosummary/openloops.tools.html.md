@@ -186,6 +186,7 @@ same three-state rule as a reader looking at the page.
 Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.
 
 `only_source`: touch only a loop whose `source.ref` is that (a surface’s own).
+A manual task is reported with `task_done()`, which no surface reaches but `ol`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

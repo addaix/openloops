@@ -60,6 +60,8 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`list_loops`](#openloops.remind.list_loops)(\*[, state, store])                     | Loops as summaries, soonest first.                                                                                                            |
 | [`done`](#openloops.remind.done)(ref, \*[, note, by, only_source, store, ...]) | Close a loop as done and cancel its scheduled push, if any.                                                                                   |
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
+| [`snooze_task`](#openloops.remind.snooze_task)(issue, \*[, until, for_, title, ...])  | Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.                                                          |
+| [`task_closed`](#openloops.remind.task_closed)(issue, \*[, by, store, deliver, ...])  | Close the loops that brought back manual task *issue*, now that it is closed.                                                                 |
 | [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                           |
 | [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                     |
 | [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                             |
@@ -363,6 +365,31 @@ Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.snooze_task(issue, , until=None, for_=None, title=None, by='owner', max_ahead=None, is_closed=None, store=None, deliver=None, settings=None, now=None)
+
+Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.
+
+ADR-015 §2: a snooze on a task is a loop whose source is the issue, so every surface
+sees it and the reminder runner brings it back. The loop repeats after its first push
+until the issue is closed (`ol done <task>` closes it once its check passes) or
+`ol done <loop id>` drops it ([`remind()`](#openloops.remind.remind) with `issue`). A task that already
+has an open loop is snoozed there: one loop per task, never a second. Nothing is
+written to the issue. `title` is the loop’s title (default: the reference); a push
+shows it only for a revealed loop. `max_ahead` refuses a time further ahead.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.task_closed(issue, , by='owner', store=None, deliver=None, settings=None, now=None)
+
+Close the loops that brought back manual task *issue*, now that it is closed.
+
+The tick would close them within the hour (`done_when`); this does it at once, so
+no push for a finished task is still to come. Returns the closed loops’ ids.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.remind.tick(, is_closed=None, store=None, deliver=None, settings=None, now=None)
 

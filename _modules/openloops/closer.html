@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f9250636"></script>
+    <script src="../../_static/documentation_options.js?v=cedd8c5c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.101" />
+  <meta name="docsearch:version" content="0.1.102" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -740,8 +740,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">public repository is public).</span>
 
 <span class="sd">Nothing in the core imports this module: ``import openloops`` still reaches no network</span>
-<span class="sd">and writes nothing. Its callers are the run-plan executor (:mod:`openloops.runbook_run`)</span>
-<span class="sd">and, later, ``ol do`` (ADR-015 §2).</span>
+<span class="sd">and writes nothing. Its callers are the run-plan executor (:mod:`openloops.runbook_run`),</span>
+<span class="sd">``ol done &lt;task&gt;`` (:func:`task_done`, ADR-015 §2) and, later, ``ol do``.</span>
 
 <span class="sd">Two seams (ADR-015's table): ``gh=`` reads, ``(args, *, input=None) -&gt; (status, stdout)``;</span>
 <span class="sd">``deliver=`` writes, a :class:`Deliver` (default :class:`GhDeliver`, the ``gh`` CLI the</span>
@@ -761,6 +761,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span>
 
@@ -782,6 +783,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"read_issue"</span><span class="p">,</span>
     <span class="s2">"refusal"</span><span class="p">,</span>
     <span class="s2">"report"</span><span class="p">,</span>
+    <span class="s2">"task_done"</span><span class="p">,</span>
     <span class="s2">"trusted_owners"</span><span class="p">,</span>
     <span class="s2">"who"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -954,15 +956,24 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: A GitHub login, as it may appear inside a ``--jq`` string literal.</span>
+<span class="n">_LOGIN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$"</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="read_issue">
 <a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.read_issue">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">read_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_issue</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The issue's state, labels, author and body, plus its comments' last lines.</span>
 
 <span class="sd">    Only each comment's last line is read (where the marker lives), never whole</span>
-<span class="sd">    comments: they are other people's text.</span>
+<span class="sd">    comments: they are other people's text. With ``login``, only that login's comments</span>
+<span class="sd">    count: anyone who can comment could otherwise post a marker and silence a report.</span>
 <span class="sd">    """</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">login</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LOGIN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">login</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a GitHub login: </span><span class="si">{</span><span class="n">login</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
         <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
         <span class="o">+</span> <span class="p">[</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"state,labels,author,body,title,url"</span><span class="p">]</span>
@@ -976,7 +987,9 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">/comments"</span><span class="p">,</span>
             <span class="s2">"--paginate"</span><span class="p">,</span>
             <span class="s2">"--jq"</span><span class="p">,</span>
-            <span class="s1">'.[] | (.body | rtrimstr("</span><span class="se">\\</span><span class="s1">n") | split("</span><span class="se">\\</span><span class="s1">n") | last)'</span><span class="p">,</span>
+            <span class="s2">".[] | "</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s1">'select(.user.login == "</span><span class="si">{</span><span class="n">login</span><span class="si">}</span><span class="s1">") | '</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="s1">'(.body | rtrimstr("</span><span class="se">\\</span><span class="s1">n") | split("</span><span class="se">\\</span><span class="s1">n") | last)'</span><span class="p">,</span>
         <span class="p">]</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
@@ -1137,7 +1150,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">attempt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">attempt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
     <span class="n">ran</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">ran_label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"done"</span><span class="p">,</span>
@@ -1160,6 +1173,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    says instead of the command and the check. ``check`` overrides the issue's own ``**Verify:**``</span>
 <span class="sd">    command; ``check_source`` says where it came from (``"run plan &lt;hash8&gt;"``).</span>
 
+<span class="sd">    ``attempt`` is the id the comment's marker carries, or a function from the decided</span>
+<span class="sd">    action (``closed``, ``attempted``, ``no-check``) to that id.</span>
+
 <span class="sd">    Returns ``{ref, action, reason, check, check_status, commented}`` where ``action`` is</span>
 <span class="sd">    one of ``closed``, ``attempted``, ``open`` (nothing ran and the check fails: nothing</span>
 <span class="sd">    written), ``no-check`` (reported in a comment when something ran; never closed) or</span>
@@ -1175,12 +1191,12 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"check_status"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"commented"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">}</span>
+    <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">issue</span> <span class="o">=</span> <span class="n">read_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
+        <span class="n">issue</span> <span class="o">=</span> <span class="n">read_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
-    <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
     <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">settings</span> <span class="o">=</span> <span class="n">close_settings</span><span class="p">()</span>
         <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">owners</span>
@@ -1226,9 +1242,14 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># A public issue is public: say which step ran and what the check returned,</span>
         <span class="c1"># never the text of either (it can carry hosts, paths and tokens).</span>
         <span class="n">ran</span> <span class="o">=</span> <span class="n">ran_label</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"an owner-approved command"</span> <span class="k">if</span> <span class="n">ran</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-        <span class="n">shown_check</span> <span class="o">=</span> <span class="s2">"(the approved check)"</span> <span class="k">if</span> <span class="n">command</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">shown_check</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"(the approved check)"</span> <span class="k">if</span> <span class="n">check</span> <span class="k">else</span> <span class="s2">"(the issue's Verify check)"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">command</span>
+            <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">shown_check</span> <span class="o">=</span> <span class="n">command</span>
+    <span class="n">attempt</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"action"</span><span class="p">])</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">attempt</span><span class="p">)</span> <span class="k">else</span> <span class="n">attempt</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_comment</span><span class="p">(</span>
         <span class="n">ran</span><span class="p">,</span>
         <span class="n">outcome</span><span class="p">,</span>
@@ -1262,6 +1283,60 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">" (the `</span><span class="si">{</span><span class="n">ATTEMPTED_LABEL</span><span class="si">}</span><span class="s2">` label could not be added: </span><span class="si">{</span><span class="n">detail</span><span class="p">[:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<div class="viewcode-block" id="task_done">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.task_done">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">task_done</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Deliver</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">run_check</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">PredicateOutcome</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_run_check</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The person says a manual task is done (``ol done &lt;task&gt;``): close it only if its check passes.</span>
+
+<span class="sd">    ADR-015 §1: the report is a hint and the issue's ``**Verify:**`` check is the</span>
+<span class="sd">    evidence. A pass posts one comment naming the check and closes; a fail posts one</span>
+<span class="sd">    comment and marks the issue ``attempted``; with no check nothing is written (only</span>
+<span class="sd">    the person's own close ends such a task). Every condition of :func:`refusal` holds as</span>
+<span class="sd">    for any other report.</span>
+
+<span class="sd">    The attempt id is the UTC day and the outcome, so repeating the same report on the</span>
+<span class="sd">    same day posts nothing new, while a pass after a fail still says so. Only markers on</span>
+<span class="sd">    the person's own comments count (:func:`read_issue`), so nobody else can silence one.</span>
+
+<span class="sd">    Returns :func:`report`'s record, with ``kind: "task"``.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">o</span><span class="p">,</span> <span class="n">lg</span><span class="p">,</span> <span class="n">sh</span> <span class="o">=</span> <span class="n">who</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
+        <span class="n">owners</span> <span class="o">=</span> <span class="n">o</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">owners</span>
+        <span class="n">login</span> <span class="o">=</span> <span class="n">lg</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
+        <span class="n">shared_repos</span> <span class="o">=</span> <span class="n">sh</span> <span class="k">if</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shared_repos</span>
+    <span class="n">day</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">report</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">attempt</span><span class="o">=</span><span class="k">lambda</span> <span class="n">action</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"done-</span><span class="si">{</span><span class="n">day</span><span class="si">:</span><span class="s2">%Y%m%d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">outcome</span><span class="o">=</span><span class="s2">"done"</span><span class="p">,</span>
+        <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span>
+        <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+        <span class="n">run_check</span><span class="o">=</span><span class="n">run_check</span><span class="p">,</span>
+        <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>
+        <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span>
+        <span class="n">shared_repos</span><span class="o">=</span><span class="n">shared_repos</span><span class="p">,</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"no-check"</span><span class="p">:</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"no Verify check, so a report cannot close it: close it yourself if it is done"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"task"</span><span class="p">}</span></div>
 
 </pre></div>
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=f9250636"></script>
+    <script src="../_static/documentation_options.js?v=cedd8c5c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.101" />
+  <meta name="docsearch:version" content="0.1.102" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -504,6 +504,12 @@ the title then travels too. Reveal short labels only, never names, clients or se
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.snooze" title="openloops.remind.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(ref, *[, until, for_, by, ...])</p></td>
 <td><p>Bring a loop back later (<code class="docutils literal notranslate"><span class="pre">until</span></code> a time, or <code class="docutils literal notranslate"><span class="pre">for_</span></code> a duration); re-arms its push.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.snooze_task" title="openloops.remind.snooze_task"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze_task</span></code></a>(issue, *[, until, for_, title, ...])</p></td>
+<td><p>Snooze a manual task (an issue, <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>): bring it back at a time, as a loop.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.task_closed" title="openloops.remind.task_closed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_closed</span></code></a>(issue, *[, by, store, deliver, ...])</p></td>
+<td><p>Close the loops that brought back manual task <em>issue</em>, now that it is closed.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.until_done" title="openloops.remind.until_done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">until_done</span></code></a>(ref, *[, issue, by, only_source, ...])</p></td>
 <td><p>Make an open loop come back until it is done (or <code class="docutils literal notranslate"><span class="pre">issue</span></code> closes), keeping its time.</p></td>
 </tr>
@@ -928,6 +934,37 @@ people’s text pins it, so a steered loop cannot flood the phone or the push qu
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.remind.snooze_task">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">snooze_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">issue</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">for_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_ahead</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#snooze_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.snooze_task" title="Link to this definition">#</a></dt>
+<dd><p>Snooze a manual task (an issue, <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>): bring it back at a time, as a loop.</p>
+<p>ADR-015 §2: a snooze on a task is a loop whose source is the issue, so every surface
+sees it and the reminder runner brings it back. The loop repeats after its first push
+until the issue is closed (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span> <span class="pre">&lt;task&gt;</span></code> closes it once its check passes) or
+<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span> <span class="pre">&lt;loop</span> <span class="pre">id&gt;</span></code> drops it (<a class="reference internal" href="#openloops.remind.remind" title="openloops.remind.remind"><code class="xref py py-func docutils literal notranslate"><span class="pre">remind()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">issue</span></code>). A task that already
+has an open loop is snoozed there: one loop per task, never a second. Nothing is
+written to the issue. <code class="docutils literal notranslate"><span class="pre">title</span></code> is the loop’s title (default: the reference); a push
+shows it only for a revealed loop. <code class="docutils literal notranslate"><span class="pre">max_ahead</span></code> refuses a time further ahead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.remind.task_closed">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">task_closed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">issue</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#task_closed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.task_closed" title="Link to this definition">#</a></dt>
+<dd><p>Close the loops that brought back manual task <em>issue</em>, now that it is closed.</p>
+<p>The tick would close them within the hour (<code class="docutils literal notranslate"><span class="pre">done_when</span></code>); this does it at once, so
+no push for a finished task is still to come. Returns the closed loops’ ids.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.remind.tick">
 <span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.tick" title="Link to this definition">#</a></dt>
 <dd><p>Apply replies, arm what came within the horizon, record what fired, deliver late
@@ -1035,6 +1072,8 @@ same time of day. <code class="docutils literal notranslate"><span class="pre">o
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.remind"><code class="docutils literal notranslate"><span class="pre">remind()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.review"><code class="docutils literal notranslate"><span class="pre">review()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.snooze"><code class="docutils literal notranslate"><span class="pre">snooze()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.snooze_task"><code class="docutils literal notranslate"><span class="pre">snooze_task()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.task_closed"><code class="docutils literal notranslate"><span class="pre">task_closed()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.tick"><code class="docutils literal notranslate"><span class="pre">tick()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.until_done"><code class="docutils literal notranslate"><span class="pre">until_done()</span></code></a></li>
 </ul>

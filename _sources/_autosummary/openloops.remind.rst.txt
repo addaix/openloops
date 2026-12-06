@@ -26,6 +26,8 @@ openloops.remind
       list_loops
       done
       snooze
+      snooze_task
+      task_closed
       until_done
       issue_closed
       tick

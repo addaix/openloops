@@ -13,6 +13,7 @@ openloops.closer
       read_issue
       refusal
       report
+      task_done
       trusted_owners
       who
    

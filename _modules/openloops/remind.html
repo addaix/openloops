@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f9250636"></script>
+    <script src="../../_static/documentation_options.js?v=cedd8c5c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.101" />
+  <meta name="docsearch:version" content="0.1.102" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -777,6 +777,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"list_loops"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">,</span>
     <span class="s2">"snooze"</span><span class="p">,</span>
+    <span class="s2">"snooze_task"</span><span class="p">,</span>
+    <span class="s2">"task_closed"</span><span class="p">,</span>
     <span class="s2">"until_done"</span><span class="p">,</span>
     <span class="s2">"issue_closed"</span><span class="p">,</span>
     <span class="s2">"DFLT_REPEAT"</span><span class="p">,</span>
@@ -1778,6 +1780,106 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"echo"</span><span class="p">:</span> <span class="n">_echo</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="p">),</span>
         <span class="o">**</span><span class="n">_warning</span><span class="p">(</span><span class="n">pending</span><span class="p">,</span> <span class="n">settings</span><span class="p">),</span>
     <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_task_loops</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">],</span> <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Loop</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The open loops that bring back manual task *issue* (case aside, as GitHub reads it)."""</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">issue</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">loop</span>
+        <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_issue_of</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">issue</span>
+    <span class="p">]</span>
+
+
+<div class="viewcode-block" id="snooze_task">
+<a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.snooze_task">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">snooze_task</span><span class="p">(</span>
+    <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">for_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">timedelta</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">max_ahead</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">is_closed</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Snooze a manual task (an issue, ``owner/repo#N``): bring it back at a time, as a loop.</span>
+
+<span class="sd">    ADR-015 §2: a snooze on a task is a loop whose source is the issue, so every surface</span>
+<span class="sd">    sees it and the reminder runner brings it back. The loop repeats after its first push</span>
+<span class="sd">    until the issue is closed (``ol done &lt;task&gt;`` closes it once its check passes) or</span>
+<span class="sd">    ``ol done &lt;loop id&gt;`` drops it (:func:`remind` with ``issue``). A task that already</span>
+<span class="sd">    has an open loop is snoozed there: one loop per task, never a second. Nothing is</span>
+<span class="sd">    written to the issue. ``title`` is the loop's title (default: the reference); a push</span>
+<span class="sd">    shows it only for a revealed loop. ``max_ahead`` refuses a time further ahead.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
+
+    <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">is_closed</span> <span class="ow">or</span> <span class="n">issue_closed</span><span class="p">)(</span><span class="n">issue</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2"> is already closed: nothing to snooze"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">until</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">for_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"give either until (a time) or for (a duration)"</span><span class="p">)</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">now</span> <span class="o">+</span> <span class="p">(</span><span class="n">parse_in</span><span class="p">(</span><span class="n">for_</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">for_</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">for_</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">for_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">_as_time</span><span class="p">(</span><span class="n">until</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">zone</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">zone</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_ahead</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">when</span><span class="p">)</span> <span class="o">-</span> <span class="n">now</span> <span class="o">&gt;</span> <span class="n">max_ahead</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"a snooze from here moves a task at most </span><span class="si">{</span><span class="n">max_ahead</span><span class="o">.</span><span class="n">days</span><span class="si">}</span><span class="s2"> days ahead"</span>
+        <span class="p">)</span>
+    <span class="n">kit</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">existing</span> <span class="o">:=</span> <span class="n">_task_loops</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">issue</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">snooze</span><span class="p">(</span><span class="n">existing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">when</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="o">**</span><span class="n">kit</span><span class="p">),</span> <span class="s2">"task"</span><span class="p">:</span> <span class="n">issue</span><span class="p">}</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">remind</span><span class="p">(</span>
+        <span class="n">title</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"Manual task </span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">at</span><span class="o">=</span><span class="n">when</span><span class="p">,</span>
+        <span class="n">source</span><span class="o">=</span><span class="p">{</span><span class="s2">"ref"</span><span class="p">:</span> <span class="n">issue</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"issue"</span><span class="p">},</span>
+        <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+        <span class="n">issue</span><span class="o">=</span><span class="n">issue</span><span class="p">,</span>
+        <span class="n">is_closed</span><span class="o">=</span><span class="k">lambda</span> <span class="n">_ref</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>  <span class="c1"># just asked</span>
+        <span class="o">**</span><span class="n">kit</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">made</span><span class="p">,</span> <span class="s2">"task"</span><span class="p">:</span> <span class="n">issue</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="task_closed">
+<a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.task_closed">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">task_closed</span><span class="p">(</span>
+    <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Close the loops that brought back manual task *issue*, now that it is closed.</span>
+
+<span class="sd">    The tick would close them within the hour (``done_when``); this does it at once, so</span>
+<span class="sd">    no push for a finished task is still to come. Returns the closed loops' ids.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
+
+    <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">done</span><span class="p">(</span>
+            <span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2"> is closed"</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+            <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+        <span class="p">)[</span><span class="s2">"id"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">_task_loops</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">issue</span><span class="p">)</span>
+    <span class="p">]</span>  <span class="c1"># fmt: skip</span></div>
 
 
 

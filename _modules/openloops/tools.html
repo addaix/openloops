@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f9250636"></script>
+    <script src="../../_static/documentation_options.js?v=cedd8c5c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.101" />
+  <meta name="docsearch:version" content="0.1.102" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1632,6 +1632,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.</span>
 
 <span class="sd">    ``only_source``: touch only a loop whose ``source.ref`` is that (a surface's own).</span>
+<span class="sd">    A manual task is reported with :func:`task_done`, which no surface reaches but ``ol``.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">done</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">only_source</span><span class="o">=</span><span class="n">only_source</span><span class="p">)</span></div>
 
@@ -1662,6 +1663,69 @@ window.runMermaid = runMermaid;</script>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span></div>
 
+
+
+<span class="c1"># The manual-task verbs (ADR-015 §2). Deliberately NOT in `_dispatch_funcs`: `task_done`</span>
+<span class="c1"># writes to GitHub (through `openloops.closer`), so only the `ol` CLI, at the person's</span>
+<span class="c1"># own terminal, reaches it (`ol done owner/repo#N`); a surface built from the dispatch</span>
+<span class="c1"># list (MCP, HTTP, a voice connector) does not, unless someone adds it on purpose.</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">is_task_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *ref* names an issue (a manual task) rather than a loop.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_task_ref("acme/widget#12"), is_task_ref("https://github.com/acme/widget/issues/3")</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; is_task_ref("loop-20261206-ab12cd"), is_task_ref("ab12cd")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_ref</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">task_done</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Report manual task ``ref`` (``owner/repo#N``, ``owner/repo/N`` or its URL) done.</span>
+
+<span class="sd">    Its ``**Verify:**`` check runs: on a pass, one comment and the issue is closed, and</span>
+<span class="sd">    any reminder loop for it is closed too; on a fail, one comment and the ``attempted``</span>
+<span class="sd">    label; with no check, nothing is written (ADR-015 §1,</span>
+<span class="sd">    :func:`openloops.closer.task_done`). ``dry_run`` decides and writes nothing.</span>
+<span class="sd">    Returns ``{kind: "task", ref, action, reason, check, check_status, commented,</span>
+<span class="sd">    loops_closed}``.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">task_done</span> <span class="k">as</span> <span class="n">_task_done</span>
+
+    <span class="n">row</span> <span class="o">=</span> <span class="n">_task_done</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span>
+    <span class="n">row</span><span class="p">[</span><span class="s2">"loops_closed"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">task_closed</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"closed"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span>
+        <span class="k">else</span> <span class="p">[]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">task_snooze</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">when</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Bring manual task ``ref`` back at ``when``, as a loop whose source is the issue.</span>
+
+<span class="sd">    One loop per task: a second snooze moves it. It repeats after its first push until</span>
+<span class="sd">    the issue is closed or ``ol done &lt;loop id&gt;`` drops it (ADR-015 §2,</span>
+<span class="sd">    :func:`openloops.remind.snooze_task`). ``max_days`` refuses a time further ahead.</span>
+<span class="sd">    """</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">RemindSettings</span><span class="o">.</span><span class="n">from_env</span><span class="p">()</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">r</span><span class="o">.</span><span class="n">snooze_task</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">until</span><span class="o">=</span><span class="n">r</span><span class="o">.</span><span class="n">parse_when</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">zone</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">zone</span><span class="p">),</span>
+        <span class="n">max_ahead</span><span class="o">=</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">max_days</span><span class="p">)</span> <span class="k">if</span> <span class="n">max_days</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
+        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="remind_tick">
