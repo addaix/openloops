@@ -1442,7 +1442,9 @@ def organise(
     return f"{row['id']} -> {row['list']}: {row['title']}{proposal}\n  {row['echo']}{warning}"
 
 
-def capture(title: str, *, by: str = None, source: str = None, quote: str = None) -> str:
+def capture(
+    title: str, *, by: str = None, source: str = None, quote: str = None
+) -> str:
     """Capture TITLE for the owner as a proposal on the inbox (GTD: In); never pushed.
 
     `--source` is where it came from (a URL or a session name), `--quote` the owner's
@@ -1452,7 +1454,9 @@ def capture(title: str, *, by: str = None, source: str = None, quote: str = None
     return f"{row['id']}: {row['title']}  (on {row['list']}, a proposal by {row['proposed_by']})"
 
 
-def cancel(ref: str, *, note: str = None, by: str = None, only_source: str = None) -> str:
+def cancel(
+    ref: str, *, note: str = None, by: str = None, only_source: str = None
+) -> str:
     """Withdraw loop REF (GTD's trash: not done, no longer wanted); cancels its scheduled push."""
     row = tools.cancel(ref, note=note, by=by, only_source=only_source)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
