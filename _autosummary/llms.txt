@@ -36,6 +36,7 @@
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
+- [openloops.task_body](openloops.task_body.html.md): The body of a &#96;manual-task&#96; issue as a record, and the labels that index it (ADR-015 §7).
 - [openloops.tasks](openloops.tasks.html.md): Everything you could act on, as one list of task records: gather, classify, merge.
 - [openloops.tools](openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.

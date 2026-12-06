@@ -99,6 +99,7 @@
    session_page
    skills
    store
+   task_body
    tasks
    tools
    transcripts

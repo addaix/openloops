@@ -1,0 +1,26 @@
+openloops.task\_body
+====================
+
+.. automodule:: openloops.task_body
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CONFIDENCES
+      LABELS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      labels_of
+      parse_task_body
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      TaskBody
+   
