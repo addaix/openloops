@@ -308,3 +308,33 @@ def test_ol_do_does_not_run_a_package_write_unannounced(command):
     from openloops.command_risk import risk_floor
 
     assert risk_floor(command)[0] != "run"
+
+
+HEREDOC_READS = [
+    "[ 3 \\> 2 ]",
+    "cat <<'EOF'\nrm -rf x > y 'unbalanced\nEOF",
+    "python3 f.py <<EOF\nprint(1>0)\nEOF",
+    "cat <<A <<B\n1\nA\n2\nB",
+]
+HEREDOC_REFUSED = [
+    "echo hi > x",
+    "echo '<<EOF'\nrm x\nEOF",  # a quoted << opens nothing
+    "cat <<EOF\n$(rm -rf x)\nEOF",  # an unquoted body expands
+    "cat <<EOF\n`rm -rf x`\nEOF",
+    "bash <<EOF\necho hi\nEOF",  # a shell fed a body runs its input
+    "cat <<EOF\nhi\nEOF\nrm x",
+    "cat <<EOF > out\nx\nEOF",
+    "cat <<EOF\nrm x",  # no closing line: nothing is hidden
+    "# cat <<EOF\nrm x\nEOF",
+    "cat <<-EOF\n\tx\n\tEOF\nrm y",
+]
+
+
+@pytest.mark.parametrize("command", HEREDOC_READS)
+def test_an_escaped_angle_and_a_quoted_heredoc_body_are_data(command):
+    assert write_effect(command) == ""
+
+
+@pytest.mark.parametrize("command", HEREDOC_REFUSED)
+def test_a_heredoc_never_hides_what_the_shell_would_run(command):
+    assert write_effect(command) != ""

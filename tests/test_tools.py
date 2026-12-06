@@ -130,6 +130,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "dashboard",
         "published",
         "in_flight",
+        "lint_body",
         "board_gather",
         "board_classify",
         "board_build",
@@ -184,3 +185,17 @@ def test_every_row_carries_every_documented_field():
     )
     assert set(tools.ROW_FIELDS) <= set(rows[0])
     assert rows[0]["title"] == "" and rows[0]["ai_title"] == ""
+
+
+def test_lint_body_flags_a_missing_or_refused_verify_before_the_task_is_posted():
+    assert (
+        tools.lint_body("**Verify:** `gh issue view 3 -R o/r --json state`")["problems"]
+        == []
+    )
+    assert (
+        tools.lint_body("**Verify:** none possible - a judgement call.")["problems"]
+        == []
+    )
+    assert tools.lint_body("**Ask:** x")["problems"] == ["no **Verify:** field"]
+    refused = tools.lint_body("**Verify:** `gh pr merge 3 -R o/r`")
+    assert refused["problems"] and "refused as a check" in refused["problems"][0]

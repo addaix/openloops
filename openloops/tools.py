@@ -1015,6 +1015,34 @@ def task_unblocks(ref: str, *, closed_loops: list[str] | None = None) -> dict[st
     return unblocks(ref, closed_loops=closed_loops or ())
 
 
+def lint_body(body: str) -> dict[str, Any]:
+    """What is wrong with a manual-task body before it is posted. Pure: no network, no write.
+
+    The ``**Verify:**`` predicate is run unattended by ``ol owed`` and as the check of
+    ``ol do`` / ``ol done``, so a missing one, or one the write guard refuses
+    (:func:`openloops.predicate_safety.write_effect`), makes the task impossible to close
+    by its check. ``problems`` is a list of one-line strings, empty when the body is fine;
+    ``verify`` is the predicate read, ``""`` for none or prose ("none possible").
+
+    >>> lint_body("**Verify:** `test -f x`")["problems"]
+    []
+    >>> lint_body("**Verify:** `rm x`")["problems"]
+    ['the Verify command is refused as a check: rm']
+    >>> lint_body("**Ask:** x")["problems"]
+    ['no **Verify:** field']
+    """
+    from openloops.obligations import parse_verify
+    from openloops.predicate_safety import write_effect
+
+    predicate, text = parse_verify(body or "")
+    problems = []
+    if not text:
+        problems.append("no **Verify:** field")
+    elif predicate and (effect := write_effect(predicate)):
+        problems.append(f"the Verify command is refused as a check: {effect}")
+    return {"verify": predicate, "problems": problems}
+
+
 def task_do(
     ref: str,
     command: str,
@@ -2057,6 +2085,7 @@ _dispatch_funcs = [
     dashboard,
     published,
     in_flight,
+    lint_body,
     board_gather,
     board_classify,
     board_build,
