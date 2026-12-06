@@ -77,7 +77,7 @@ the records.
 
 ```bash
 uv venv .venv && uv pip install -e . pytest ruff
-.venv/bin/pytest            # tests/ + doctests in openloops/ (testpaths in pyproject.toml)
+.venv/bin/pytest --doctest-modules   # tests/ + doctests in openloops/; CI passes --doctest-modules, plain pytest skips the doctests
 .venv/bin/ruff check .
 ```
 Or `wads ci-local` for the full matrix (Python 3.10 + 3.12, per `[tool.wads.ci]`).

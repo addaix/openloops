@@ -848,7 +848,7 @@ def test_the_closer_is_given_the_check_in_the_steps_folder(tmp_path):
         close=close,
         now=NOW,
     )
-    assert calls == [("o/r#1", "done", "cd /tmp && ( c1 )")]
+    assert calls == [("o/r#1", "done", "cd -- /tmp || exit 1\nc1")]
 
 
 def test_a_private_comment_formats_the_command_and_check_as_code_a_public_one_hides_them():
@@ -923,3 +923,34 @@ def test_the_venvs_bin_leaves_the_path_however_it_is_spelled():
         {"VIRTUAL_ENV": "/v", "PATH": "/v/bin/:/usr/bin:/v/binx", "PYTHONHOME": "/p"}
     )
     assert env["PATH"] == "/usr/bin:/v/binx" and "PYTHONHOME" not in env
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the check is POSIX shell")
+@pytest.mark.parametrize(
+    "check",
+    [
+        "true  # already published",
+        "true; # note",
+        "true\n",
+        "test -d .",
+        "cat <<EOF >/dev/null\nx\nEOF",
+    ],
+)
+def test_a_wrapped_check_exits_as_the_check_does(tmp_path, check):
+    from openloops.obligations import default_run_check
+    from openloops.predicate_safety import write_effect
+    from openloops.runbook_run import check_command
+
+    step = Step("s1", "o/r#1", "echo go", cwd=str(tmp_path), check=check)
+    wrapped = check_command(step)
+    assert default_run_check(check).status == 0
+    assert default_run_check(wrapped).status == 0  # a trailing comment stays a comment
+    assert write_effect(wrapped) == ""
+
+
+def test_a_wrapped_check_is_still_judged_whole():
+    from openloops.predicate_safety import write_effect
+    from openloops.runbook_run import check_command
+
+    step = Step("s1", "o/r#1", "echo go", cwd="/tmp", check="true # x\nrm y")
+    assert write_effect(check_command(step)) == "rm"

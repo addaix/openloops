@@ -140,7 +140,7 @@ Confirmation: `tests/test_receiver_job.py::test_a_plan_made_for_a_board_request_
 
 ## Amendment (2026-12-06): a check runs in its step's folder
 
-A publish plan's checks read `./package.json` while `run_task` ran them in the caller's folder: both sides of a comparison were empty, the check passed, and six first publishes were reported `already-done` without running (#113). `runbook_run.check_command` now wraps a step's check as `cd <cwd> && ( <check> )` wherever the executor runs it (the pre-run check and the one handed to the closer), and `ol runbook-issue`'s already-done test; every `run_check` seam keeps its one-argument shape. A folder that does not exist fails the check. The skill adds the rule that a check never compares two outputs that can both be empty.
+A publish plan's checks read `./package.json` while `run_task` ran them in the caller's folder: both sides of a comparison were empty, the check passed, and six first publishes were reported `already-done` without running (#113). `runbook_run.check_command` now runs a step's check after `cd -- <cwd> || exit 1`, on its own line (first written as `cd <cwd> && ( <check> )`, which a trailing `# comment` broke: #178) wherever the executor runs it (the pre-run check and the one handed to the closer), and `ol runbook-issue`'s already-done test; every `run_check` seam keeps its one-argument shape. A folder that does not exist fails the check. The skill adds the rule that a check never compares two outputs that can both be empty.
 
 ## Amendment (2026-12-06): a batch of issues
 
