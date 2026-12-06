@@ -50,6 +50,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -471,20 +472,37 @@ def is_remote_destination(destination: str) -> bool:
     return not Path(destination).expanduser().exists()
 
 
+#: The folder, inside a remote target, where a publish stages the board before moving it.
+REMOTE_STAGING = ".board-incoming"
+
+
 def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path], None]:
     """A publisher that copies the board's files to ``destination``.
 
     ``destination`` is a directory, or ``host:dir`` (see
     :func:`is_remote_destination`), which goes through ``scp -o BatchMode=yes`` (never a
     password prompt that would hang a timer) with ``timeout`` seconds. A local copy
-    replaces each file atomically; the remote copy does not (``scp`` writes in place),
-    so a reader on the host can, for a moment, see a partly written file. A failure
-    raises, so a timer's log says the board did not move.
+    replaces each file atomically. A remote copy is sent into a staging folder next to the
+    target and moved into place with one ``ssh`` call (``tasks.json`` last), so a reader
+    never sees a partly written file and an interrupted send leaves the previous complete
+    board. A failure raises, so a timer's log says the board did not move.
     """
 
     def publish(board_dir: Path) -> None:
         files = [board_dir / name for name in _board.BOARD_FILES]
         if is_remote_destination(destination):
+            host, _, folder = destination.partition(":")
+            folder = folder.rstrip("/") or "."
+            staging = f"{folder}/{REMOTE_STAGING}"
+            ssh = ["ssh", "-o", "BatchMode=yes", host]
+            names = [f.name for f in files]
+            names = [n for n in names if n != "tasks.json"] + (
+                ["tasks.json"] if "tasks.json" in names else []
+            )
+            quoted = shlex.quote
+            subprocess.run(
+                [*ssh, f"mkdir -p {quoted(staging)}"], check=True, timeout=timeout
+            )
             subprocess.run(
                 [
                     "scp",
@@ -492,8 +510,17 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
                     "-o",
                     "BatchMode=yes",
                     *map(str, files),
-                    destination.rstrip("/") + "/",
+                    f"{host}:{staging}/",
                 ],
+                check=True,
+                timeout=timeout,
+            )
+            moves = " && ".join(
+                f"mv -f {quoted(staging + '/' + n)} {quoted(folder + '/' + n)}"
+                for n in names
+            )
+            subprocess.run(
+                [*ssh, f"{moves} && rmdir {quoted(staging)}"],
                 check=True,
                 timeout=timeout,
             )
@@ -513,20 +540,38 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
 # The I/O shell.
 
 
-def _install_board(built: Path, board_dir: Path) -> None:
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _install_board(
+    built: Path, board_dir: Path, *, kit_hash: str | None = None
+) -> dict[str, str]:
     """Move a freshly built board into place, file by file, ``tasks.json`` last.
 
-    ``kit.html`` is left alone when the live one differs from the packaged template:
-    the owner edited it.
+    ``kit_hash`` is the hash of the ``kit.html`` the board was last built with (from
+    ``refresh.json``). The live ``kit.html`` follows the packaged template while it still
+    matches that hash (the owner has not edited it); an edited one is kept (``kit_hash`` then stays as it was), and so is one
+    with no recorded hash and a different content (it cannot be told from an edit). The
+    result says what happened: ``{"kit": "replaced" | "same" | "kept", "kit_hash": ...}``.
     """
     board_dir.mkdir(parents=True, exist_ok=True)
     kit = board_dir / "kit.html"
     packaged_kit = (_board.board_dir() / "kit.html").read_bytes()
+    packaged = _sha(packaged_kit)
+    live = _sha(kit.read_bytes()) if kit.exists() else None
+    if live is None or live == packaged:
+        kit_state, keep_kit = ("same" if live else "replaced"), False
+    elif kit_hash is not None and live == kit_hash:
+        kit_state, keep_kit = "replaced", False  # unedited, from an older release
+    else:
+        kit_state, keep_kit = "kept", True
     order = [n for n in _board.BOARD_FILES if n != "tasks.json"] + ["tasks.json"]
     for name in order:
-        if name == "kit.html" and kit.exists() and kit.read_bytes() != packaged_kit:
+        if name == "kit.html" and keep_kit:
             continue
         os.replace(built / name, board_dir / name)
+    return {"kit": kit_state, "kit_hash": kit_hash if keep_kit else packaged}
 
 
 def _record_refusal(work: Path, refused: Sequence[str]) -> None:
@@ -823,12 +868,15 @@ def refresh_board(
                     moved_to=config.get("moved_to"),
                     links=config.get("links"),
                 )
-                _install_board(Path(tmp), board_dir)
+                installed = _install_board(
+                    Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
+                )
             _save_state(
                 work,
                 {
                     **load_state(work),
                     "seen_updated": {c["id"]: c.get("updated") for c in candidates},
+                    "kit_hash": installed["kit_hash"],
                 },
             )
             _write_json(work / CANDIDATES_FILE, dict(report))
@@ -839,6 +887,7 @@ def refresh_board(
                 tasks=built["tasks"],
                 needs_enrichment=len(new_items),
                 new_items=str(work / NEW_ITEMS_FILE),
+                kit=installed["kit"],
                 needs_republish=store.get("kind", "artifact") == "artifact",
             )
             if refusal:
