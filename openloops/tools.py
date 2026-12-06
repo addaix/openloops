@@ -27,6 +27,7 @@ from openloops.dashboard import (
     render_dashboard,
 )
 from openloops.held_prs import held_prs  # noqa: F401 - the facade `ol owed` calls, so tests can stub it
+from openloops.claims import DFLT_STALE_DAYS as DFLT_CLAIM_STALE_DAYS
 from openloops.blockers import (
     DFLT_CANDIDATE_LIMIT,
     DFLT_QUERY,
@@ -67,6 +68,7 @@ __all__ = [
     "blocked",
     "dashboard",
     "published",
+    "in_flight",
     "board_gather",
     "board_classify",
     "board_build",
@@ -513,6 +515,8 @@ def dashboard(
     digests_store: MutableMapping[str, str] | None = None,
     published_report: Mapping[str, Any] | bool | None = None,
     published_limit: int = DFLT_PUBLISHED_LIMIT,
+    claimed: bool = False,
+    claimed_report: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """All three answers as one self-contained HTML page, for looking at rather than reading.
 
@@ -531,6 +535,8 @@ def dashboard(
     reaches no network and needs no ``gh`` or ``annals``, which is how the tests run.
     The "Handed to you" register (recent annals documents per session) comes from
     :func:`published`; pass ``published_report=False`` to leave it off the page.
+    ``claimed=True`` (or a ``claimed_report=`` from :func:`in_flight`) adds the "Claimed on
+    GitHub" register: the issues claimed ``In progress`` and who holds them. Off by default.
 
     ``counts`` comes back alongside the page and carries ``null`` — not ``0`` — for any
     figure that could not be established, so a caller reading the JSON is held to the
@@ -577,6 +583,8 @@ def dashboard(
         published_report = None
     else:
         published_report = dict(published_report)
+    if claimed_report is None and claimed:
+        claimed_report = in_flight(owners=owners)
     made_at = made_at or datetime.now(timezone.utc).isoformat()
     html = render_dashboard(
         owed_report,
@@ -588,6 +596,7 @@ def dashboard(
         max_sessions=max_sessions,
         standalone=standalone,
         published=published_report,
+        claimed=dict(claimed_report) if claimed_report is not None else None,
     )
     written = ""
     if path:
@@ -602,6 +611,19 @@ def dashboard(
         "made_at": made_at,
         "counts": headline_counts(owed_report, blocked_report, sessions),
     }
+
+
+def in_flight(
+    *,
+    owners: list[str] | None = None,
+    stale_days: int = DFLT_CLAIM_STALE_DAYS,
+) -> dict[str, Any]:
+    """The issues claimed ``In progress`` across the owners, with who holds each and the
+    stale ones named (:func:`openloops.claims.in_flight`): the GitHub side of "in flight".
+    Reads only. ``listed`` is false when nothing could be read."""
+    from openloops.claims import in_flight as _in_flight
+
+    return _in_flight(owners=owners, stale_days=stale_days)
 
 
 def published(
@@ -1965,6 +1987,7 @@ _dispatch_funcs = [
     blocked,
     dashboard,
     published,
+    in_flight,
     board_gather,
     board_classify,
     board_build,

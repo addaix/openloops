@@ -23,6 +23,7 @@ from openloops import job as _job
 from openloops import skills as _skills
 from openloops import tools
 from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
+from openloops.claims import DFLT_STALE_DAYS as DFLT_CLAIM_STALE_DAYS
 from openloops.obligations import DFLT_LIMIT
 from openloops.held_prs import DFLT_STALE_DAYS
 
@@ -429,6 +430,7 @@ def dashboard(
     fragment: bool = False,
     owners: str = None,
     no_published: bool = False,
+    claimed: bool = False,
 ):
     """Render all three answers as one self-contained HTML page you can look at.
 
@@ -443,8 +445,11 @@ def dashboard(
 
     A "Handed to you" register lists each session's recent annals documents (read with
     `annals ls`, never published from here); `--no-published` leaves it off.
+    `--claimed` adds a "Claimed on GitHub" register: the issues claimed In progress, who
+    holds each, the stale ones named (the same as `ol in-flight`).
     """
     result = tools.dashboard(
+        claimed=claimed,
         published_report=False if no_published else None,
         verify=not no_verify,
         resolve=not no_resolve,
@@ -1161,6 +1166,41 @@ def done(
         return json.dumps(row, indent=1)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"done: {row['id']} {row['title']}{warning}"
+
+
+def in_flight(
+    *,
+    owners: str = None,
+    stale_days: int = DFLT_CLAIM_STALE_DAYS,
+    json_out: bool = False,
+):
+    """The issues claimed In progress on GitHub, who holds each, and the stale claims.
+
+    The GitHub side of "in flight" (`ol` shows live sessions): one search per owner for
+    the native status In progress, each issue's holder read from the claim comment a
+    session left (only comments by your own login count). A claim is stale when no live
+    claim holds it and nothing happened for `--stale-days` (default 14). Read-only.
+    """
+    report = tools.in_flight(
+        owners=[o for o in (owners or "").replace(",", " ").split()] or None,
+        stale_days=stale_days,
+    )
+    if json_out:
+        return json.dumps(report, indent=1)
+    if not report["listed"]:
+        return "could not read the claims: " + "; ".join(report["errors"])
+    lines = [
+        f"{r['ref']}  {r['state']}  "
+        + (", ".join(h["session"][:8] for h in r["holders"]) or "-")
+        + f"  {r['age_days']}d  {r['title'][:60]}"
+        for r in report["rows"]
+    ]
+    c = report["counts"]
+    lines.append(
+        f"{c['in_flight']} in flight: {c['claimed']} claimed, "
+        f"{c['unexplained']} unexplained, {c['stale']} stale"
+    )
+    return "\n".join(lines + [f"could not read: {e}" for e in report["errors"]])
 
 
 def _unblocks_lines(plan: dict | None) -> list[str]:
@@ -2016,6 +2056,7 @@ _commands = [
     do,
     snooze,
     unblocks,
+    in_flight,
     unsnooze,
     until_done,
     remind_tick,
