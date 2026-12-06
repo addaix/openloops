@@ -50,6 +50,7 @@ __all__ = [
     "pile_repo",
     "parse_item",
     "items",
+    "working",
     "show",
     "heuristic_propose",
     "propose",
@@ -66,6 +67,10 @@ __all__ = [
 PILE_LABEL = "pile"
 #: Outcome labels (created in the pile repo; see its README).
 ROUTED, DROPPED, WORKING, NEEDS_OWNER = "routed", "dropped", "working", "needs-owner"
+#: GitHub's native issue status for "handed to a session, still open": the same fact as
+#: :data:`WORKING`, which it replaces (expand, migrate, contract: the label is still
+#: written and read while readers move over).
+IN_PROGRESS = "In progress"
 #: What :func:`apply` can do with an item.
 KINDS = ("loop", "idea", "issue", "work", "done", "drop", "ask")
 #: An item older than this many days makes :func:`nudge` keep a reminder pending.
@@ -202,6 +207,45 @@ def items(
         row["labels"] = (row.get("labels") or {}).get("nodes") or []
     found = [parse_item(r) for r in rows]
     return sorted(found, key=lambda i: (i.created, i.number))
+
+
+#: Open issues of one repository in a native status. Search, because the issue
+#: connection cannot filter by status; its few seconds of lag do not matter for items
+#: that were handed off, not captured, moments ago.
+_STATUS_QUERY = """
+query($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
+    nodes { ... on Issue {
+      number title body createdAt url state labels(first: 30) { nodes { name } }
+    } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"""
+
+
+def working(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
+) -> list[PileItem]:
+    """The open items handed to a session: native status ``In progress`` or the ``working`` label.
+
+    Either counts, so an item claimed the native way (a session's claim sets the status)
+    and one handed off before the status existed are both listed, once each.
+    """
+    repo = pile_repo(repo, run_gh=run_gh)
+    q = f'repo:{repo} is:issue is:open status:"{IN_PROGRESS}"'
+    out = _run(
+        run_gh,
+        ["api", "graphql", "--paginate", "-f", f"query={_STATUS_QUERY}",
+         "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
+    )  # fmt: skip
+    rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
+    for row in rows:
+        row["labels"] = (row.get("labels") or {}).get("nodes") or []
+    by_number = {i.number: i for i in items(repo=repo, label=WORKING, run_gh=run_gh)}
+    for item in (parse_item(r) for r in rows if r.get("number")):
+        by_number.setdefault(item.number, item)
+    return sorted(by_number.values(), key=lambda i: (i.created, i.number))
 
 
 def show(
@@ -465,7 +509,8 @@ def plan(
     - ``issue``: ``create_issue`` in ``target_repo`` (``title`` + ``issue_body``
       required); anything but a private repo of the pile's owner gets that text only,
       no pile link and no session link;
-    - ``work``: hand-off to a session; labelled ``working`` and left open; the session
+    - ``work``: hand-off to a session; labelled ``working``, its native status set to
+      ``In progress`` (the labels step's ``status``), and left open; the session
       posts :func:`signed` notes and finishes with ``done``;
     - ``done``: close as routed, ``reason`` = the evidence;
     - ``drop``: close as not planned, ``reason`` required (never silent);
@@ -476,7 +521,9 @@ def plan(
     remaining steps instead. The pile itself must be a private repo of its owner.
 
     Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``labels``, ``close``
-    (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's).
+    (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's). A ``labels``
+    step may carry ``status``, the native issue status to set as well; a caller that
+    cannot set one (no tool for it, a repository without statuses) skips it.
     """
     number = int(number)
     if kind not in KINDS:
@@ -580,8 +627,11 @@ def plan(
     note = f"{reading.strip()}\n\n{went}\n" + signature(who["by"], who["session"])
     steps: list[dict[str, Any]] = [first] if first else []
     steps.append({"op": "comment", "repo": repo, "number": number, "body": note})
-    steps.append({"op": "labels", "repo": repo, "number": number, "add": add,
-                  "remove": [x for x in remove if x in item.labels]})  # fmt: skip
+    labels = {"op": "labels", "repo": repo, "number": number, "add": add,
+              "remove": [x for x in remove if x in item.labels]}  # fmt: skip
+    if kind == "work":
+        labels["status"] = IN_PROGRESS
+    steps.append(labels)
     if close:
         steps.append({"op": "close", "repo": repo, "number": number, "reason": close,
                       "rest_reason": _REST_REASON[close]})  # fmt: skip
@@ -609,7 +659,7 @@ def nudge(
     """Keep one reminder coming while any pile item waits longer than ``stale_days``.
 
     Idempotent; run it from a timer. An item counts while it is on the pile (``pile``)
-    or handed to a session (``working``): a session that died leaves it there. When
+    or handed to a session (:func:`working`): a session that died leaves it there. When
     something is stale, no nudge is still to come, and none was made in the last
     :data:`NUDGE_EVERY_HOURS`, it closes the nudges that already fired and makes one loop
     (source ``pile-nudge``) for the next ``at`` in the owner's zone. The push says only the
@@ -620,9 +670,12 @@ def nudge(
 
     api = loops_api or _tools
     now = now or datetime.now(timezone.utc)
-    found = items(repo=repo, run_gh=run_gh) + items(
-        repo=repo, label=WORKING, run_gh=run_gh
-    )
+    found = list(
+        {
+            i.number: i
+            for i in items(repo=repo, run_gh=run_gh) + working(repo=repo, run_gh=run_gh)
+        }.values()
+    )  # an item both on the pile and in progress counts once
     stale = [i for i in found if i.age_days(now) >= stale_days]
     every = [
         lp

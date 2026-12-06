@@ -48,6 +48,16 @@ class FakeGh:
     def __call__(self, args, *, timeout):
         self.calls.append(list(args))
         verb = args[:2]
+        if verb == ["api", "graphql"] and any(a.startswith("q=") for a in args):
+            # The native-status search: only `status:"In progress"` is asked.
+            q = next(a for a in args if a.startswith("q="))
+            assert f"repo:{REPO} is:issue is:open" in q and 'status:"In progress"' in q
+            rows = [
+                {**i, "labels": {"nodes": i["labels"]}}
+                for i in self.issues.values()
+                if i["state"] == "OPEN" and i.get("status") == "In progress"
+            ]
+            return "\n".join(json.dumps(r) for r in rows)
         if verb == ["api", "graphql"]:
             label = next(a for a in args if a.startswith("label="))[len("label=") :]
             rows = [
@@ -202,6 +212,33 @@ def test_work_keeps_the_item_open_and_labels_it_working():
     assert (
         plan["steps"][1]["add"] == ["working"] and "pile" in plan["steps"][1]["remove"]
     )
+    assert plan["steps"][1]["status"] == "In progress"  # #95: the native status too
+
+
+@pytest.mark.parametrize("kind", ["done", "drop", "ask"])
+def test_only_a_hand_off_sets_a_native_status(kind):
+    gh = FakeGh([_issue(1, "x")])
+    plan = P.plan(1, kind, reading="r", reason="y", repo=REPO, run_gh=gh, **ME)
+    assert all("status" not in step for step in plan["steps"])
+
+
+def test_working_is_the_label_or_the_native_status_each_item_once():
+    gh = FakeGh(
+        [
+            _issue(1, "labelled only", labels=("working", "inbox")),
+            {**_issue(2, "status only", labels=("inbox",)), "status": "In progress"},
+            {**_issue(3, "both", labels=("working",)), "status": "In progress"},
+            {**_issue(4, "closed", labels=("working",)), "state": "CLOSED"},
+            _issue(5, "untriaged"),
+        ]
+    )
+    assert [i.number for i in P.working(repo=REPO, run_gh=gh)] == [1, 2, 3]
+
+
+def test_an_item_in_progress_without_the_label_still_nudges():
+    gh = FakeGh([{**_issue(1, "x", labels=("inbox",)), "status": "In progress"}])
+    r = P.nudge(repo=REPO, run_gh=gh, loops_api=FakeLoops(), now=NOW)
+    assert r["stale"] == 1 and r["count"] == 1
 
 
 def test_a_loop_uses_the_item_url_as_its_source():
