@@ -65,6 +65,8 @@ __all__ = [
     "snooze",
     "snooze_task",
     "task_closed",
+    "snoozed_tasks",
+    "unsnooze_task",
     "until_done",
     "issue_closed",
     "DFLT_REPEAT",
@@ -273,7 +275,7 @@ def loops_store(rootdir: str | Path | None = None) -> LoopsStore:
     return LoopsStore(AtomicTextFiles(root))
 
 
-_ISO = r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?)?"
+_ISO = r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d{3}|\.\d{6})?)?(Z|[+-]\d{2}:\d{2})?)?"
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*([smhdw])")
 _UNIT = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
 
@@ -301,6 +303,8 @@ def parse_at(text: str, *, now: datetime, zone) -> datetime:
     '2026-11-20T09:30:00+00:00'
     >>> parse_at("2026-11-21", now=now, zone=z).isoformat()
     '2026-11-21T09:00:00+00:00'
+    >>> parse_at("2026-12-07T09:00:00.000Z", now=now, zone=z).isoformat()  # a browser's toISOString()
+    '2026-12-07T09:00:00+00:00'
     """
     raw = text.strip()
     hint = f"not a time: {text!r} (use HH:MM, YYYY-MM-DD, or YYYY-MM-DDTHH:MM)"
@@ -1066,17 +1070,82 @@ def snooze_task(
         )
     kit = dict(store=store, deliver=deliver, settings=settings, now=now)
     if existing := _task_loops(store, issue):
-        return {**snooze(existing[0].id, until=when, by=by, **kit), "task": issue}
-    made = remind(
-        title or f"Manual task {issue}",
-        at=when,
-        source={"ref": issue, "kind": "issue"},
-        by=by,
-        issue=issue,
-        is_closed=lambda _ref: False,  # just asked
-        **kit,
+        made = snooze(existing[0].id, until=when, by=by, **kit)
+    else:
+        made = remind(
+            title or f"Manual task {issue}",
+            at=when,
+            source={"ref": issue, "kind": "issue"},
+            by=by,
+            issue=issue,
+            is_closed=lambda _ref: False,  # just asked
+            **kit,
+        )
+    # The snooze itself, apart from the loop's next push (a repeating loop's `remind_at`
+    # moves on after each push): `ol owed` sets the task aside only until this time.
+    loop = store[made["id"]]
+    store[loop.id] = replace(
+        loop, extra={**loop.extra, "snoozed_until": _loops.iso(_loops.to_utc(when))}
     )
-    return {**made, "task": issue}
+    return {**made, "task": issue, "snoozed_until": _loops.iso(_loops.to_utc(when))}
+
+
+def snoozed_tasks(
+    *,
+    store: Mapping[str, Loop] | None = None,
+    now: datetime | None = None,
+) -> dict[str, str]:
+    """``{owner/repo#N (lower case): until}`` for each manual task snoozed into the future.
+
+    Only a snooze counts (``extra.snoozed_until``, written by :func:`snooze_task`), never
+    a reminder's next push: a plain ``ol remind --issue`` does not hide its task, and a
+    snoozed task comes back to ``ol owed`` at its time even while its loop keeps
+    repeating. Read-only; an unreadable store, or a loop it cannot read, is skipped.
+    """
+    store = loops_store() if store is None else store
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    try:
+        loops = _load(store)[0]
+    except OSError:
+        return {}
+    out: dict[str, str] = {}
+    for loop in loops:
+        try:
+            issue, until = _issue_of(loop), loop.extra.get("snoozed_until")
+            if not (issue and loop.open and until) or _loops.to_utc(until) <= now:
+                continue
+        except (TypeError, ValueError, AttributeError):
+            continue
+        key = issue.lower()
+        out[key] = max(out.get(key, until), until)
+    return out
+
+
+def unsnooze_task(
+    issue: str,
+    *,
+    by: str = "owner",
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Take a manual task's snooze back: close the loops that bring it back. Returns their ids.
+
+    The task is chosen by its reference, never by a loop id a caller hands in (the board
+    receiver's undo reads its target from ``tasks.json``).
+    """
+    from openloops.runbook import normal_ref
+
+    store, deliver, settings = _resolve(store, deliver, settings)
+    issue = normal_ref(issue)
+    return [
+        done(
+            loop.id, note="snooze taken back", by=by,
+            store=store, deliver=deliver, settings=settings, now=now,
+        )["id"]
+        for loop in _task_loops(store, issue)
+    ]  # fmt: skip
 
 
 def task_closed(

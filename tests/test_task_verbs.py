@@ -246,7 +246,8 @@ def _cli(monkeypatch, argv, row):
 
 
 @pytest.mark.parametrize(
-    "action, code", [("closed", 0), ("refused", 1), ("attempted", 2), ("no-check", 2)]
+    "action, code",
+    [("closed", 0), ("refused", 1), ("attempted", 2), ("no-check", 2), ("error", 3)],
 )
 def test_ol_done_on_a_task_exits_by_what_happened(monkeypatch, capsys, action, code):
     row = {"kind": "task", "ref": "me/r#1", "action": action, "reason": "r",
@@ -260,3 +261,26 @@ def test_only_source_cannot_reach_a_task(monkeypatch, capsys, verb):
     argv = verb + ["me/r#1"] + (["1d"] if verb == ["snooze"] else [])
     assert _cli(monkeypatch, argv + ["--only-source", "claude-ai"], {}) == 1
     assert "is a manual task" in capsys.readouterr().err
+
+
+class FailingGh(FakeGh):
+    """FakeGh whose issue read (or close) fails, as a network blip would."""
+
+    fail = "view"
+
+    def __call__(self, args, *, input=None):
+        if list(args[:2]) == ["issue", self.fail]:
+            return 1, "HTTP 502"
+        return super().__call__(args, input=input)
+
+
+def test_a_gh_failure_is_an_error_to_retry_not_a_refusal():
+    gh = FailingGh({"me/r#1": _issue(f"**Verify:** `{CHECK}`")})
+    out = _done(gh, Checks({CHECK}))
+    assert out["action"] == "error" and gh.writes == []
+    gh.fail = "close"
+    out = _done(gh, Checks({CHECK}))
+    assert out["action"] == "error" and "after the comment" in out["reason"]
+    gh.fail = None
+    assert _done(gh, Checks({CHECK}))["action"] == "closed"
+    assert len(gh.issues["me/r#1"]["comments"]) == 1  # the retry posted no second one

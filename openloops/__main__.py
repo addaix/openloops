@@ -228,6 +228,14 @@ def _owed_report(report: dict) -> str:
             lines.append(f"          doc: {link}")
     if not report["rows"]:
         lines.append("(nothing owed)")
+    snoozed = report.get("snoozed") or ()
+    if snoozed:
+        lines += ["", f"snoozed ({len(snoozed)}), back at their time:"]
+        for row in snoozed:
+            where = f"{row['repo']}#{row['number']}"
+            lines.append(
+                f"  until {row['snoozed_until'][:16]} UTC  {where:<24} {row['title']}"
+            )
     return "\n".join(lines)
 
 
@@ -1069,8 +1077,9 @@ def loops(*, state: str = "open", json_out: bool = False):
 
 
 #: `ol done <task>` exit statuses: 0 closed, 1 refused, 2 reported but left open
-#: (the check fails, or there is none), so a script can tell "closed" from "not yet".
-_TASK_EXIT = {"closed": 0, "refused": 1}
+#: (the check fails, or there is none), 3 `gh` failed (retry), so a script can tell
+#: "closed" from "not yet" from "try again".
+_TASK_EXIT = {"closed": 0, "refused": 1, "error": 3}
 _TASK_NOT_CLOSED = 2
 
 
@@ -1096,7 +1105,7 @@ def done(
     runs, and the issue is closed only if it passes (one comment says so, and its
     reminder loops close too); on a fail it stays open, marked `attempted`. A task with
     no check is left for you to close. --dry-run says what would happen to a task and
-    writes nothing. Exit 0 closed, 1 refused, 2 left open.
+    writes nothing. Exit 0 closed, 1 refused, 2 left open, 3 gh failed (retry).
     `--only-source NAME` touches only a loop set with `--source NAME` (a surface's own).
     """
     if tools.is_task_ref(ref):
@@ -1132,11 +1141,19 @@ def done(
     return f"done: {row['id']} {row['title']}{warning}"
 
 
-def snooze(ref: str, when: str, *, only_source: str = None, max_days: int = 0):
+def snooze(
+    ref: str,
+    when: str,
+    *,
+    only_source: str = None,
+    max_days: int = 0,
+    json_out: bool = False,
+):
     """Bring loop REF back at WHEN (a duration or a time); re-schedules its push.
 
     REF may be a manual task (owner/repo#N): it comes back as a reminder, every day after,
-    until the issue is closed or `ol done <loop id>` drops the reminder (one per task).
+    until the issue is closed or `ol unsnooze` takes it back (one loop per task), and
+    `ol owed` sets it aside until WHEN.
     `--only-source NAME` as for `ol done`; `--max-days N` refuses a time further ahead.
     """
     if tools.is_task_ref(ref):
@@ -1146,8 +1163,23 @@ def snooze(ref: str, when: str, *, only_source: str = None, max_days: int = 0):
         row = tools.snooze(
             ref, when=when, only_source=only_source, max_days=max_days or None
         )
+    if json_out:
+        return json.dumps(row, indent=1)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"snoozed: {row['id']}\n  {row['echo']}{warning}"
+
+
+def unsnooze(ref: str, *, json_out: bool = False):
+    """Take back manual task REF's snooze (owner/repo#N): its reminder loops close."""
+    if not tools.is_task_ref(ref):
+        raise SystemExit(
+            f"{ref} is not a manual task (owner/repo#N): use `ol done` for a loop"
+        )
+    row = tools.task_unsnooze(ref)
+    if json_out:
+        return json.dumps(row, indent=1)
+    closed = ", ".join(row["loops_closed"]) or "none: it was not snoozed"
+    return f"unsnoozed: {row['task']} (loops closed: {closed})"
 
 
 def method(*, json_out: bool = False):
@@ -1883,6 +1915,7 @@ _commands = [
     loops,
     done,
     snooze,
+    unsnooze,
     until_done,
     remind_tick,
     method,

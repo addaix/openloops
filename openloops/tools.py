@@ -38,6 +38,7 @@ from openloops.obligations import (
     DFLT_LIST_TIMEOUT,
     DFLT_PREDICATE_TIMEOUT,
     owed as _owed,
+    set_aside_snoozed,
 )
 from openloops import board as _board
 from openloops import board_refresh as _refresh
@@ -355,6 +356,7 @@ def owed(
     predicate_timeout: float = DFLT_PREDICATE_TIMEOUT,
     issues_source: Any = None,
     run_predicate: Any = None,
+    snoozed: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """What you still owe your agents, with each obligation re-checked against the world.
 
@@ -368,11 +370,20 @@ def owed(
     The result is an envelope rather than a list, because ``listed=False`` — the query
     itself failed — must not be readable as "nothing owed".
 
-    >>> report = owed(issues_source=[], run_predicate=lambda command: 0)
-    >>> report['listed'], report['counts']['total']
-    (True, 0)
+    A task you snoozed (``ol snooze owner/repo#N WHEN``, the board's Snooze) is set
+    aside until its time: it moves from ``rows`` to ``snoozed`` (with ``snoozed_until``)
+    and out of the state counts, unless its check already passes (a done task is shown
+    whatever its snooze; :func:`openloops.obligations.set_aside_snoozed`). ``snoozed``
+    maps ``owner/repo#N`` (lower case) to that time; default: read from this machine's
+    reminder loops (:func:`openloops.remind.snoozed_tasks`), so a machine with no loops
+    sets nothing aside. ``runbook_issues(from_owed=True)`` leaves a snoozed task out too;
+    the core ``openloops.owed()`` and the block nudge do not read snoozes.
+
+    >>> report = owed(issues_source=[], run_predicate=lambda command: 0, snoozed={})
+    >>> report['listed'], report['counts']['total'], report['snoozed']
+    (True, 0, [])
     """
-    return _owed(
+    report = _owed(
         verify=verify,
         owners=owners,
         trusted_owners=trusted_owners,
@@ -383,6 +394,9 @@ def owed(
         issues_source=issues_source,
         run_predicate=run_predicate,
     )
+    if snoozed is None:
+        snoozed = _remind_module().snoozed_tasks()
+    return set_aside_snoozed(report, snoozed)
 
 
 def page(
@@ -958,6 +972,19 @@ def task_snooze(ref: str, *, when: str, max_days: int | None = None) -> dict[str
         settings=settings,
         now=now,
     )
+
+
+def task_unsnooze(ref: str) -> dict[str, Any]:
+    """Take manual task ``ref``'s snooze back: close the loops that bring it back.
+
+    Returns ``{task, loops_closed}``. Chosen by the task's reference, never a loop id.
+    """
+    from openloops.runbook import normal_ref
+
+    return {
+        "task": normal_ref(ref),
+        "loops_closed": _remind_module().unsnooze_task(ref),
+    }
 
 
 def remind_tick() -> dict[str, Any]:
