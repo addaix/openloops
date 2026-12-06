@@ -83,6 +83,120 @@ REFUSED = [
     "env FOO=1 sh -c 'rm x'",
 ]
 
+#: Package managers are allowlisted (#188): each of these passed as a read before.
+PACKAGE_WRITES = [
+    "npm trust github pkg",
+    "npm deprecate p 'x'",
+    "npm unpublish p@1",
+    "npm access set status=public p",
+    "npm token create",
+    "npm version patch",
+    "npm ci",
+    "npm i",
+    "npm i -g x",
+    "npm link",
+    "npm update",
+    "npm login",
+    "npm exec x",
+    "npm audit fix",
+    "npm dist-tag add p@1 latest",
+    "npm --prefix /x install",
+    "npm --version install",
+    "yarn",
+    "yarn --cwd x",
+    "yarn test",
+    "yarn dlx x",
+    "pnpm i",
+    "pnpm dlx x",
+    "pnpm audit --fix",
+    "npx -y create-thing",
+    "pnpx x",
+    "bunx x",
+    "uvx ruff format .",
+    "uv tree",
+    "uv sync",
+    "pipx run x",
+    "brew upgrade",
+    "brew reinstall x",
+    "brew tap a/b",
+    "cargo build",
+    "cargo --config k=v build",
+    "pip download x",
+    "python3 -m pip install x",
+    "python -mpip install x",
+    "python3 -m twine upload dist/x",
+    "twine upload dist/x",
+    # the review's findings: unknown options before the verb fail closed
+    "npm --loglevel info ci",
+    "npm --loglevel info install x",
+    "pnpm --loglevel info install",
+    "npm --cache ls install x",
+    "npm -C view install x",
+    "npm config --location get set x=y",
+    "npm --timeout view install x",
+    "brew -v install wget",
+    "brew -v upgrade",
+    "brew outdated wget",  # brew updates itself first
+    "npm fund react",
+    "npm fund react --browser=./x.sh",
+    "npm help install",
+    "python -Im pip install x",
+    "python3 -Impip install x",
+    "python -m pip.__main__ install x",
+    "pip3.12 install x",
+    "python3.12 -m pip install x",
+    "bun x cowsay",
+    "bun add x",
+    "corepack pnpm install",
+    "yarnpkg add x",
+    "yarn list",  # Yarn 2+ runs a `list` script
+    "NODE_OPTIONS='--require ./x.js' npm view p",
+]
+
+PACKAGE_READS = [
+    "npm view p version",
+    "npm view p@1.2.3 version 2>/dev/null",
+    "npm --registry https://registry.example.com view p",
+    "npm ls -g --depth 0",
+    "npm whoami",
+    "npm audit --json",
+    "npm dist-tag ls p",
+    "npm owner ls p",
+    "npm config get registry",
+    "npm -v",
+    "npm --prefix /x ls",
+    "yarn --version",
+    "yarn info p",
+    "pnpm ls",
+    "pnpm view p version",
+    "pip list",
+    "pip3 show x",
+    "pip index versions x",
+    "python3 -m pip show x",
+    "python3 -m json.tool f",
+    "uv pip list",
+    "uv --version",
+    "uv self version",
+    "brew --prefix node",
+    "brew list --versions node",
+    "brew info x",
+    "cargo search x",
+    "cargo --version",
+    "twine check dist/x",
+    "pipx list",
+    "npm view p version | grep -q 1.2.3",
+    "npm audit --audit-level high",
+    "npm -s --loglevel warn ls",
+    "uv --color auto pip list",
+    "npm pkg get version",
+    "npm view --json p versions",
+    "python3.12 -m pip show x",
+    "pip3.12 list",
+    "python3 -c 'import sys' -m pip install",
+    "bun pm ls",
+    "brew -v",
+]
+
 READS = [
     "git tag -l",
     "git tag --list 'v1.*'",
@@ -124,3 +238,22 @@ def test_an_evasion_is_refused(command):
 @pytest.mark.parametrize("command", READS)
 def test_a_harmless_read_is_not_refused(command):
     assert write_effect(command) == "", (command, write_effect(command))
+
+
+@pytest.mark.parametrize("command", PACKAGE_WRITES)
+def test_a_package_manager_write_or_runner_is_refused(command):
+    assert write_effect(command), command
+
+
+@pytest.mark.parametrize("command", PACKAGE_READS)
+def test_a_package_manager_read_is_not_refused(command):
+    assert write_effect(command) == "", (command, write_effect(command))
+
+
+@pytest.mark.parametrize("command", ["npm unpublish p@1", "npx -y x", "yarn"])
+def test_ol_do_does_not_run_a_package_write_unannounced(command):
+    """`command_risk` trusts the guard for npm/pnpm/uv/pip/brew: a write it missed was
+    `run`, with no word to the person (#188)."""
+    from openloops.command_risk import risk_floor
+
+    assert risk_floor(command)[0] != "run"
