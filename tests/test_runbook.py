@@ -915,3 +915,11 @@ def test_a_check_runs_in_the_same_environment_as_its_step(monkeypatch):
     monkeypatch.setenv("VIRTUAL_ENV", "/some/venv")
     outcome = rr.plan_check('test -z "$VIRTUAL_ENV"')
     assert outcome.status == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths")
+def test_the_venvs_bin_leaves_the_path_however_it_is_spelled():
+    env = rr.step_env(
+        {"VIRTUAL_ENV": "/v", "PATH": "/v/bin/:/usr/bin:/v/binx", "PYTHONHOME": "/p"}
+    )
+    assert env["PATH"] == "/usr/bin:/v/binx" and "PYTHONHOME" not in env

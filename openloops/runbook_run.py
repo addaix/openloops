@@ -370,13 +370,9 @@ def step_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     venv the owner happened to launch ``ol`` from, so ``VIRTUAL_ENV`` goes and so does that
     venv's ``bin`` on ``PATH``. A plan names the tools it needs (a full path, ``uv run``).
 
-    >>> env = step_env({"VIRTUAL_ENV": "/v", "PATH": "/v/bin:/usr/bin", "HOME": "/h"})
-    >>> env["PATH"], "VIRTUAL_ENV" in env, env["HOME"]
-    ('/usr/bin', False, '/h')
-    >>> step_env({"PATH": "/usr/bin"})["PATH"]
-    '/usr/bin'
-    >>> step_env({"VIRTUAL_ENV": "/v", "PATH": "/v/bin/:/usr/bin"})["PATH"]
-    '/usr/bin'
+    >>> env = step_env({"VIRTUAL_ENV": "/v", "HOME": "/h"})
+    >>> "VIRTUAL_ENV" in env, env["HOME"]
+    (False, '/h')
     """
     env = dict(os.environ if environ is None else environ)
     venv = env.pop("VIRTUAL_ENV", None)
