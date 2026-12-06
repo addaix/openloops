@@ -539,11 +539,12 @@ def check_command(step: Step) -> str | None:
     run elsewhere it reads nothing, and a check comparing two empty outputs passes without
     the task being done (issue #113). The check is wrapped, not given a ``cwd``, so every
     ``run_check`` seam keeps its one-argument shape. A folder that does not exist makes the
-    check fail, never pass. The check sits on its own lines, so a trailing ``# comment``
-    stays a comment and does not swallow the closing parenthesis (issue #178).
+    check fail, never pass. The check follows on its own line, with no group around it,
+    so a trailing ``# comment`` or a heredoc reads as it would alone (issue #178) and
+    nothing in the check can step outside a group to run where the ``cd`` failed.
 
     >>> check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp', check='test -f a'))
-    'cd /tmp && (\ntest -f a\n)'
+    'cd -- /tmp || exit 1\ntest -f a'
     >>> check_command(Step('s1', 'o/r#1', 'x', check='test -f a'))
     'test -f a'
     >>> check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp')) is None
@@ -554,7 +555,7 @@ def check_command(step: Step) -> str | None:
     if not step.cwd:
         return step.check
     folder = shlex.quote(os.path.expanduser(step.cwd))
-    return f"cd {folder} && (\n{step.check}\n)"
+    return f"cd -- {folder} || exit 1\n{step.check}"
 
 
 def run_task(
