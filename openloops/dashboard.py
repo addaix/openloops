@@ -131,7 +131,7 @@ class Sanitizer:
     ['github_token']
     """
 
-    def __init__(self, aliases: Mapping[str, str] | None = None):
+    def __init__(self, aliases: Mapping[str, str] | None = None) -> None:
         self.aliases = aliases
         self.withheld: list[str] = []
 

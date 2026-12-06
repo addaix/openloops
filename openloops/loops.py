@@ -150,7 +150,7 @@ class Loop:
     #: Keys a newer writer added that this version does not know: kept and written back.
     extra: Mapping[str, Any] = field(default_factory=dict)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.state not in STATES:
             raise ValueError(f"unknown state {self.state!r}; expected one of {STATES}")
         if not isinstance(self.list, str) or not self.list.strip():

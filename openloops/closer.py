@@ -121,7 +121,7 @@ class Deliver(Protocol):
 class GhDeliver:
     """The default :class:`Deliver`: the ``gh`` CLI, one call per write."""
 
-    def __init__(self, gh: Gh = _gh_cli):
+    def __init__(self, gh: Gh = _gh_cli) -> None:
         self.gh = gh
 
     def _repo(self, ref: str) -> tuple[str, str]:

@@ -207,7 +207,7 @@ def digests_store(rootdir: str | Path | None = None) -> MutableMapping[str, str]
     return _posix_keys(_DigestFiles(str(root), delete_func=os.remove))
 
 
-class AtomicTextFiles(MutableMapping):
+class AtomicTextFiles(MutableMapping[str, str]):
     """``<root>/<key>`` text files, each write atomic: temp file, ``fsync``, rename.
 
     A self-hosted board's store is read by every poll while it is written, by several
@@ -217,7 +217,7 @@ class AtomicTextFiles(MutableMapping):
     a key that would leave ``root`` is refused.
     """
 
-    def __init__(self, root: str | Path):
+    def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -255,7 +255,7 @@ class AtomicTextFiles(MutableMapping):
         except FileNotFoundError:
             raise KeyError(key) from None
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         for path in self.root.rglob("*"):
             if path.is_file() and not path.name.startswith("."):
                 yield path.relative_to(self.root).as_posix()

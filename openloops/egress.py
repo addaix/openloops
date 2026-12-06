@@ -65,7 +65,9 @@ class CredentialFound(ValueError):
     text: an exception that quotes a secret has moved the secret into a log file.
     """
 
-    def __init__(self, pattern_name: str, offset: int, *, where: str = ""):
+    def __init__(
+        self, pattern_name: str, offset: int, *, where: str = ""
+    ) -> None:
         self.pattern_name = pattern_name
         self.offset = offset
         self.where = where
