@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'blocked_by', 'facets', 'due', 'remind_at', 'state')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'blocked_by', 'facets', 'due', 'remind_at', 'state', 'manual_task', 'confidence', 'impact', 'task_labels')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required')
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required', manual_task=False, confidence='', impact='', task_labels=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -152,6 +152,13 @@ carries it (normalised, never raising) and the board page shows it.
 gives none or a value that is not one). `state` (an A2A name) is always
 `TASK_STATE` and never taken from a source: the task carries the desk’s fields.
 The command’s risk is the `risk` facet ([`openloops.facets`](openloops.facets.html.md#module-openloops.facets)).
+
+`manual_task` says the issue carries the `manual-task` label (its Done goes through
+`ol done`: the check decides). `confidence` ([`CONFIDENCES`](openloops.task_body.html.md#openloops.task_body.CONFIDENCES))
+and `impact` (`IMPACTS`) are the recommendation’s two words
+read from the body (`""` when it gives none), and `task_labels` the `do/*` and
+`needs/*` labels its fields give it ([`openloops.task_body.labels_of()`](openloops.task_body.html.md#openloops.task_body.labels_of), ADR-015 §7);
+they come from the body the gatherer read, never from a brief.
 
 ```pycon
 >>> Task.from_mapping({'id': 'a/b#1', 'tier': 'nope', 'pattern': 'x'}).tier
