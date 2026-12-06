@@ -62,7 +62,7 @@ comments, closes, labels or approves anything.
 | [`github_settings_url`](#openloops.tasks.github_settings_url)(repo, section)              | A repository settings page (a key of `GITHUB_SETTINGS`).                            |
 | [`heuristic_classify`](#openloops.tasks.heuristic_classify)(candidate, \*[, rules, ...]) | A task record from a gathered candidate, by patterns alone.                         |
 | [`load_records`](#openloops.tasks.load_records)(paths)                             | The records in JSON files (each a list, or an envelope with `candidates`).          |
-| [`merge_records`](#openloops.tasks.merge_records)(\*sources)                        | Records from several sources, one per item, later sources winning.                  |
+| [`merge_records`](#openloops.tasks.merge_records)(\*sources[, briefs])              | Records from several sources, one per item, later sources winning.                  |
 | [`npm_access_url`](#openloops.tasks.npm_access_url)(package)                         | npm package settings: trusted publisher, publishing access, 2FA requirement.        |
 | [`pypi_publishing_url`](#openloops.tasks.pypi_publishing_url)([project])                  | PyPI trusted publishers: a project's page, or the pending-publisher page.           |
 
@@ -291,7 +291,7 @@ quietly turn into a board built from the heuristic alone.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.tasks.merge_records(\*sources)
+### openloops.tasks.merge_records(\*sources, briefs=())
 
 Records from several sources, one per item, later sources winning.
 
@@ -302,6 +302,11 @@ the classifier brief reads threads, the gatherer knows dates; a `command` is kep
 when the later record has no `command` key. A `review` is kept
 when the later record has no `review` key and the same `decision`; a later
 record with the key (even `null`) replaces it, and a changed decision drops it.
+
+`briefs` are the positions (in `sources`) of classifier-brief sources. What the
+body says (`manual_task`, `confidence`, `impact`, `task_labels`) is read only
+by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+there is none), whereas any other source’s newer reading wins, as for every field.
 
 ```pycon
 >>> heuristic = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'browser', 'created': '2026-01-02'}]

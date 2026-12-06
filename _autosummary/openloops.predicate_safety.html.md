@@ -17,7 +17,7 @@ command they carry. So `--jq 'length > 0'` is an argument, not a redirect, and
 `ssh tw 'rm -rf x'` is an `rm`.
 
 `gh`, `git` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,
-pipx) are **allowlisted** (`GH_READS`, `GIT_READS`, `PACKAGE_READS`): a
+pipx, go) are **allowlisted**; poetry, pdm and gem are refused (they load plugin code on every command) (`GH_READS`, `GIT_READS`, `PACKAGE_READS`): a
 verb not known to read is refused, so `npm unpublish` or `yarn` (an install) never
 runs as a check. Package runners (`npx`, `uvx`, `bunx`…) fetch and run code and
 are refused. Everything else is denylisted by name (`MUTATORS`,

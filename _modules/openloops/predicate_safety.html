@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1a016164"></script>
+    <script src="../../_static/documentation_options.js?v=be79e57d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.118" />
+  <meta name="docsearch:version" content="0.1.119" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -729,7 +729,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``ssh tw 'rm -rf x'`` is an ``rm``.</span>
 
 <span class="sd">``gh``, ``git`` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,</span>
-<span class="sd">pipx) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a</span>
+<span class="sd">pipx, go) are **allowlisted**; poetry, pdm and gem are refused (they load plugin code on every command) (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a</span>
 <span class="sd">verb not known to read is refused, so ``npm unpublish`` or ``yarn`` (an install) never</span>
 <span class="sd">runs as a check. Package runners (``npx``, ``uvx``, ``bunx``...) fetch and run code and</span>
 <span class="sd">are refused. Everything else is denylisted by name (:data:`MUTATORS`,</span>
@@ -849,7 +849,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">RUNS_PROGRAM_ENV</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"(?i)^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"</span>
     <span class="sa">r</span><span class="s2">"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"</span>
-    <span class="sa">r</span><span class="s2">"|VISUAL|NODE_OPTIONS)="</span>
+    <span class="sa">r</span><span class="s2">"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"</span>
+    <span class="sa">r</span><span class="s2">"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"</span>
+    <span class="sa">r</span><span class="s2">"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
@@ -971,6 +973,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pipx"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"environment"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
     <span class="s2">"corepack"</span><span class="p">:</span> <span class="p">{},</span>  <span class="c1"># it runs the package manager it is given: version only</span>
     <span class="s2">"bun"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"pm"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"bin"</span><span class="p">})},</span>  <span class="c1"># `bun x`, `bun run`, `bun f.js` run code</span>
+    <span class="c1"># `go env` alone runs the C compiler to describe it; `go mod` verbs download.</span>
+    <span class="s2">"go"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
 <span class="c1">#: The options a package manager takes before its verb or sub-verb: those taking a value</span>
@@ -1019,6 +1023,25 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
 <span class="p">}</span>
 <span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
+<span class="c1">#: Options of a ``go`` read, compared without their leading dashes (Go takes ``-w`` and</span>
+<span class="c1">#: ``--w`` alike), that write the environment or ``go.mod``, run a program, or compile</span>
+<span class="c1">#: (``go env -w``, ``go list -toolexec=x``, ``-mod=mod``, ``-export``).</span>
+<span class="n">GO_RUNS_OR_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"w"</span><span class="p">,</span> <span class="s2">"u"</span><span class="p">,</span> <span class="s2">"toolexec"</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="s2">"overlay"</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">,</span> <span class="s2">"compiled"</span><span class="p">,</span> <span class="s2">"mod"</span><span class="p">,</span> <span class="s2">"modfile"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"m"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="s2">"http"</span><span class="p">}</span>  <span class="c1"># `-m` and a build need the network and the module cache</span>
+<span class="p">)</span>
+<span class="c1">#: ``go env`` variables that need no C compiler to read; any other name may run ``$CC``.</span>
+<span class="n">GO_ENV_SAFE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"GOPATH"</span><span class="p">,</span> <span class="s2">"GOROOT"</span><span class="p">,</span> <span class="s2">"GOVERSION"</span><span class="p">,</span> <span class="s2">"GOOS"</span><span class="p">,</span> <span class="s2">"GOARCH"</span><span class="p">,</span> <span class="s2">"GOMOD"</span><span class="p">,</span> <span class="s2">"GOFLAGS"</span><span class="p">,</span> <span class="s2">"GOPROXY"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"GOCACHE"</span><span class="p">,</span> <span class="s2">"GOENV"</span><span class="p">,</span> <span class="s2">"GOWORK"</span><span class="p">,</span> <span class="s2">"GOTOOLCHAIN"</span><span class="p">,</span> <span class="s2">"GOMODCACHE"</span><span class="p">,</span> <span class="s2">"GONOSUMDB"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Programs that load plugin code before they look at a verb or a version flag (a</span>
+<span class="c1">#: project's ``.pdm-plugins`` or ``.poetry/plugins`` folder, an installed gem's</span>
+<span class="c1">#: ``rubygems_plugin.rb``): no invocation of them is a read.</span>
+<span class="n">PLUGIN_LOADERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"poetry"</span><span class="p">,</span> <span class="s2">"pdm"</span><span class="p">,</span> <span class="s2">"gem"</span><span class="p">})</span>
+<span class="c1">#: Package managers that run no environment-prefixed command: ``CC=./x go env`` and the</span>
+<span class="c1">#: like are not a read whatever the variable.</span>
+<span class="n">NO_ENV_PREFIX</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"go"</span><span class="p">})</span>
 <span class="c1">#: A package manager's options that write, run or open something, whatever its verb</span>
 <span class="c1">#: (``pnpm audit --fix``, ``npm fund --browser=PROG``).</span>
 <span class="n">PACKAGE_WRITE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--fix"</span><span class="p">,</span> <span class="s2">"--write"</span><span class="p">,</span> <span class="s2">"--browser"</span><span class="p">,</span> <span class="s2">"--viewer"</span><span class="p">})</span>
@@ -1328,9 +1351,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">assignment</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">_strip_prefix</span><span class="p">(</span><span class="n">words</span><span class="p">))]:</span>
         <span class="k">if</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">assignment</span><span class="p">):</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"environment </span><span class="si">{</span><span class="n">assignment</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'='</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> runs a program"</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="n">words</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">_strip_prefix</span><span class="p">(</span><span class="n">words</span><span class="p">))]</span>
     <span class="n">words</span> <span class="o">=</span> <span class="n">_strip_prefix</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">PLUGIN_LOADERS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> loads plugin code on every command"</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">NO_ENV_PREFIX</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">prefix</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> with an environment prefix"</span>
     <span class="k">if</span> <span class="n">computed</span> <span class="o">:=</span> <span class="n">_computed</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="k">return</span> <span class="n">computed</span>
     <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">DEPLOY_MARKERS</span><span class="p">:</span>
@@ -1545,6 +1575,18 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">PACKAGE_WRITE_OPTIONS</span><span class="p">:</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'='</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"go"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="p">[</span><span class="s2">"version"</span><span class="p">]:</span>
+        <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">arg</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">GO_RUNS_OR_WRITES</span>
+            <span class="p">):</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"go </span><span class="si">{</span><span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'='</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">args</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"env"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">named</span> <span class="o">:=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)])</span>
+            <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">named</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">GO_ENV_SAFE</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"go env of a variable that may probe the C compiler"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (an install)"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">BARE_INSTALLS</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">PACKAGE_READ_FLAGS</span><span class="p">:</span>

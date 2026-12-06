@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=1a016164"></script>
+    <script src="../_static/documentation_options.js?v=be79e57d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.118" />
+  <meta name="docsearch:version" content="0.1.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -508,7 +508,7 @@ comments, closes, labels or approves anything.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tasks.load_records" title="openloops.tasks.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(paths)</p></td>
 <td><p>The records in JSON files (each a list, or an envelope with <code class="docutils literal notranslate"><span class="pre">candidates</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tasks.merge_records" title="openloops.tasks.merge_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_records</span></code></a>(*sources)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tasks.merge_records" title="openloops.tasks.merge_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_records</span></code></a>(*sources[, briefs])</p></td>
 <td><p>Records from several sources, one per item, later sources winning.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tasks.npm_access_url" title="openloops.tasks.npm_access_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">npm_access_url</span></code></a>(package)</p></td>
@@ -793,7 +793,7 @@ quietly turn into a board built from the heuristic alone.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.tasks.merge_records">
-<span class="sig-prename descclassname"><span class="pre">openloops.tasks.</span></span><span class="sig-name descname"><span class="pre">merge_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">sources</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tasks.html#merge_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tasks.merge_records" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.tasks.</span></span><span class="sig-name descname"><span class="pre">merge_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">briefs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tasks.html#merge_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tasks.merge_records" title="Link to this definition">#</a></dt>
 <dd><p>Records from several sources, one per item, later sources winning.</p>
 <p>Keyed by <code class="docutils literal notranslate"><span class="pre">id</span></code> (derived from the URL for a GitHub item, so the two sources agree);
 a record with no id and no URL is dropped. A later record replaces the
@@ -802,6 +802,10 @@ the classifier brief reads threads, the gatherer knows dates; a <code class="doc
 when the later record has no <code class="docutils literal notranslate"><span class="pre">command</span></code> key. A <code class="docutils literal notranslate"><span class="pre">review</span></code> is kept
 when the later record has no <code class="docutils literal notranslate"><span class="pre">review</span></code> key and the same <code class="docutils literal notranslate"><span class="pre">decision</span></code>; a later
 record with the key (even <code class="docutils literal notranslate"><span class="pre">null</span></code>) replaces it, and a changed decision drops it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">briefs</span></code> are the positions (in <code class="docutils literal notranslate"><span class="pre">sources</span></code>) of classifier-brief sources. What the
+body says (<code class="docutils literal notranslate"><span class="pre">manual_task</span></code>, <code class="docutils literal notranslate"><span class="pre">confidence</span></code>, <code class="docutils literal notranslate"><span class="pre">impact</span></code>, <code class="docutils literal notranslate"><span class="pre">task_labels</span></code>) is read only
+by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+there is none), whereas any other source’s newer reading wins, as for every field.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">heuristic</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'u1'</span><span class="p">,</span> <span class="s1">'tier'</span><span class="p">:</span> <span class="s1">'browser'</span><span class="p">,</span> <span class="s1">'created'</span><span class="p">:</span> <span class="s1">'2026-01-02'</span><span class="p">}]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">enriched</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'u1'</span><span class="p">,</span> <span class="s1">'tier'</span><span class="p">:</span> <span class="s1">'tap'</span><span class="p">,</span> <span class="s1">'ask'</span><span class="p">:</span> <span class="s1">'Say yes'</span><span class="p">}]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s1">'tier'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'ask'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'created'</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">merge_records</span><span class="p">(</span><span class="n">heuristic</span><span class="p">,</span> <span class="n">enriched</span><span class="p">)]</span>
