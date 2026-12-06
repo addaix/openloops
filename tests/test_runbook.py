@@ -800,6 +800,7 @@ def test_a_plan_with_a_value_still_to_fill_in_is_not_saved(tmp_path):
 # --- a step's check runs in the step's folder (issue #113) ----------------------------
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the check is a POSIX `test -f`")
 def test_a_relative_check_runs_in_the_steps_folder_not_the_callers(tmp_path):
     from openloops.obligations import default_run_check
     from openloops.runbook_run import check_command, run_task
@@ -832,8 +833,17 @@ def test_a_check_in_a_missing_folder_fails_it_does_not_pass(tmp_path):
 
 def test_the_closer_is_given_the_check_in_the_steps_folder(tmp_path):
     store = _store(tmp_path)
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi", cwd="/tmp", check="c1")])
+    plan = Plan(
+        "p1", "d", steps=[Step("s1", "o/r#1", "echo hi", cwd="/tmp", check="c1")]
+    )
     approve(plan, via="terminal", store=store, now=NOW)
     calls, close = _closes()
-    run_plan(plan, store=store, runner=FakeRunner(), run_check=_checks(set()), close=close, now=NOW)
+    run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner(),
+        run_check=_checks(set()),
+        close=close,
+        now=NOW,
+    )
     assert calls == [("o/r#1", "done", "cd /tmp && ( c1 )")]
