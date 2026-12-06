@@ -62,11 +62,11 @@ class Claim:
     def live(self, now: datetime) -> bool:
         return self.state == "claimed" and (_when(self.until) or now) > now
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def parse_body(body: str) -> dict | None:
+def parse_body(body: str) -> dict[str, Any] | None:
     """The claim a comment's body carries, or ``None``: the marker must be its last line,
     so a comment that quotes or discusses one is not a claim.
 
@@ -90,7 +90,9 @@ def parse_body(body: str) -> dict | None:
     return doc
 
 
-def claims_in(comments: Iterable[Mapping], *, author: str | None = None) -> list[Claim]:
+def claims_in(
+    comments: Iterable[Mapping[str, Any]], *, author: str | None = None
+) -> list[Claim]:
     """Each session's latest claim among ``comments`` (GitHub's issue-comment dicts),
     oldest comment first. With ``author``, only that login's comments count."""
     latest: dict[str, Claim] = {}
@@ -122,7 +124,7 @@ def holders(
     updated_at: str = "",
     stale_after: float = DFLT_HOURS,
     now: datetime | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Who holds the issue, first-come first: each live claim; else, when the status
     says someone has it (``category`` ``started``, or by name), no claim still marked
     claimed explains it, and the issue changed within ``stale_after`` hours, one

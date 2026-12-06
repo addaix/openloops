@@ -98,7 +98,7 @@ def _secret_assignment() -> re.Pattern:
 #: Named credential patterns, checked in order. Most are well-known vendor prefixes,
 #: which give near-zero false positives; the assignment rule at the end is the only
 #: heuristic among them, and the URL rule catches the shape a prefix list cannot.
-CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
+CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "aws_access_key_id",
         re.compile(r"(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])"),

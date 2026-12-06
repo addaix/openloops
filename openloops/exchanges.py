@@ -28,6 +28,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from openloops.transcripts import (
     _WRAPPER_PAIR_RE,
@@ -131,7 +132,7 @@ class Exchange:
     texts: tuple[str, ...] = ()
     followed_up_at: str = ""
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
         return {
             **asdict(self),
@@ -140,12 +141,12 @@ class Exchange:
         }
 
 
-def load_records(path: str | Path) -> list[dict]:
+def load_records(path: str | Path) -> list[dict[str, Any]]:
     """A transcript's records, tolerating blank and malformed lines (``OSError`` propagates)."""
     return _load_jsonl(Path(path))
 
 
-def _prompt_text(record: Mapping) -> str:
+def _prompt_text(record: Mapping[str, Any]) -> str:
     """A prompt's text with the CLI's wrappers removed, its line breaks kept."""
     text = _WRAPPER_PAIR_RE.sub(" ", _text_of(record))
     text = _WRAPPER_TAG_RE.sub(" ", text)
@@ -200,7 +201,9 @@ def _origin(record: Mapping, text: str) -> tuple[str, str]:
     return PEER, tagged.group(1) if tagged else ""
 
 
-def exchanges(records: Iterable[Mapping], *, key: str = "") -> tuple[Exchange, ...]:
+def exchanges(
+    records: Iterable[Mapping[str, Any]], *, key: str = ""
+) -> tuple[Exchange, ...]:
     """Every prompt of a transcript's main thread, in order, each with its turn's reply.
 
     Records are ordered by timestamp (a transcript's lines are not always written in

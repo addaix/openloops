@@ -389,7 +389,7 @@ def owners_in_gh_alias(
     return ()
 
 
-class IssueRows(list):
+class IssueRows(list[dict[str, Any]]):
     """The rows ``gh_issues`` returns, plus the owners whose own query hit its cap."""
 
     saturated: tuple[str, ...] = ()

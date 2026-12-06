@@ -165,7 +165,7 @@ def _pushed_branches(command: str) -> Iterable[str]:
             yield name
 
 
-def extract_refs(records: Iterable[Mapping]) -> tuple[Ref, ...]:
+def extract_refs(records: Iterable[Mapping[str, Any]]) -> tuple[Ref, ...]:
     """Every PR and branch the transcript refers to, first sighting each, by strongest role.
 
     Pure: the same records give the same refs. Order is by first sighting.

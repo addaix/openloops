@@ -238,7 +238,7 @@ def _default_place() -> str:
     return default_method().default_place
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     """``LISTS``, kept for old callers: the default method's places, read from it."""
     if name == "LISTS":
         import warnings

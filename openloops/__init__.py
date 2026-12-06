@@ -90,6 +90,8 @@ establish reads ``?`` rather than ``0``. ``ol dashboard`` writes one.
 event log, no cross-repo links, no session model, and no write path of any kind.
 """
 
+from typing import Any
+
 from openloops.base import (
     ARCHIVE,
     OPEN,
@@ -208,7 +210,7 @@ __all__ = [
 ]
 
 
-def __getattr__(name):
+def __getattr__(name: str) -> Any:
     """``ls``, ``show`` and ``status`` load ``openloops.tools`` on first use (PEP 562).
 
     tools imports this package's submodules, so importing it from here made a cycle that
