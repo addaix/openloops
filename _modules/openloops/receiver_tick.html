@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0c7ce844"></script>
+    <script src="../../_static/documentation_options.js?v=a8046c5d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.134" />
+  <meta name="docsearch:version" content="0.1.135" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -807,7 +807,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Pending">
 <a class="viewcode-back" href="../../_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.Pending">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Pending</span><span class="p">(</span><span class="nb">list</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Pending</span><span class="p">(</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""The reasons the receiver is needed; empty means nothing to do.</span>
 
 <span class="sd">    ``total`` counts the items behind those reasons (the heartbeat's ``pending``);</span>
@@ -817,7 +817,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">total</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">heartbeat</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="c1">#: The ids behind the reasons, so a start that would see the same set again backs off.</span>
-    <span class="n">keys</span><span class="p">:</span> <span class="nb">frozenset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="n">keys</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="c1">#: Another receiver whose heartbeat is live: a session started now would stop at once.</span>
     <span class="n">other_live</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1">#: What :func:`check` did with the run-plan requests' receipts (``plan_receipts``).</span>

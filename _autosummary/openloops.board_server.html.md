@@ -65,3 +65,6 @@ The board’s FastAPI app. `role_of` is the only authorisation it has.
 `ol board-build` writes). Another page that wants the same store rules over its own
 published files (a desk serving `snapshot.json`) passes its own names; `index.html`
 is always one of them, since `GET /board/` serves it.
+
+* **Return type:**
+  `FastAPI`

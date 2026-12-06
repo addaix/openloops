@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0c7ce844"></script>
+    <script src="../../_static/documentation_options.js?v=a8046c5d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.134" />
+  <meta name="docsearch:version" content="0.1.135" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -768,7 +768,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">GIT</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\bgit(\s+(-C|-c|--git-dir|--work-tree)\s+\S+)*\s+"</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_rx</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_rx</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
 
 
@@ -777,7 +777,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: danger words: deploying merged code and publishing are pre-authorised releases, so</span>
 <span class="c1">#: they run at ``show``; a credential or a login is not a level but needs his hands</span>
 <span class="c1">#: (:data:`HANDS`).</span>
-<span class="n">RULES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+<span class="n">RULES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="c1"># Never from a plan.</span>
     <span class="p">(</span>
         <span class="s2">"refuse"</span><span class="p">,</span>
@@ -950,7 +950,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: What needs the owner's own hands at a terminal: a login, a one-time code, a prompt,</span>
 <span class="c1">#: and every credential (he keeps credentials and access). Such a step is marked</span>
 <span class="c1">#: ``interactive`` and runs only in a run he starts from a terminal (``--tty``).</span>
-<span class="n">HANDS</span> <span class="o">=</span> <span class="p">(</span>
+<span class="n">HANDS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="p">(</span>
         <span class="s2">"a registry login or 2FA"</span><span class="p">,</span>
         <span class="n">_rx</span><span class="p">(</span>

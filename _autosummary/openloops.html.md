@@ -226,7 +226,7 @@ the blocked issue’s own repository and inventing a same-repo dependency.
 
 ### *class* openloops.ClaudeCodeTranscripts(root=None, , since_days=None, projects=None, skip_scratchpads=True)
 
-Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Session`](openloops.base.html.md#openloops.base.Session)]
 
 Claude Code’s persisted sessions, as a `Mapping[str, Session]`.
 
@@ -340,7 +340,7 @@ if none did. All three default to empty.
 JSON-ready form.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### *exception* openloops.GhUnavailable
 

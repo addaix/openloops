@@ -72,14 +72,14 @@ paid session every tick, all day.
 
 ### *class* openloops.receiver_tick.Pending(iterable=(),)
 
-Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
+Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 The reasons the receiver is needed; empty means nothing to do.
 
 `total` counts the items behind those reasons (the heartbeat’s `pending`);
 `heartbeat` says what [`check()`](#openloops.receiver_tick.check) did with the heartbeat.
 
-#### keys *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)* *= frozenset({})*
+#### keys *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({})*
 
 The ids behind the reasons, so a start that would see the same set again backs off.
 

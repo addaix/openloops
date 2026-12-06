@@ -42,7 +42,7 @@ and the tail of these same transcripts to say who is busy, idle or waiting on yo
 
 ### *class* openloops.transcripts.ClaudeCodeTranscripts(root=None, , since_days=None, projects=None, skip_scratchpads=True)
 
-Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Session`](openloops.base.html.md#openloops.base.Session)]
 
 Claude Code’s persisted sessions, as a `Mapping[str, Session]`.
 
