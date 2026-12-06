@@ -847,3 +847,51 @@ def test_the_closer_is_given_the_check_in_the_steps_folder(tmp_path):
         now=NOW,
     )
     assert calls == [("o/r#1", "done", "cd /tmp && ( c1 )")]
+
+
+def test_a_private_comment_formats_the_command_and_check_as_code_a_public_one_hides_them():
+    for public, shown in ((False, True), (True, False)):
+        gh = FakeGh(
+            {"me/r#1": _issue("**Verify:** `gh issue view 9`")},
+            public={"me/r"} if public else (),
+        )
+        row = closer.report(
+            "me/r#1",
+            attempt="a1",
+            ran="echo hi",
+            check="gh issue view 9",
+            gh=gh,
+            run_check=_checks({"gh issue view 9"}),
+            owners=("me",),
+            dry_run=True,
+        )
+        text = row["comment"]
+        assert ("`echo hi`" in text and "`gh issue view 9`" in text) is shown
+        assert ("echo hi" in text) is shown
+
+
+def test_a_multiline_command_is_a_fenced_block_and_a_backtick_is_left_alone():
+    assert closer._code("a\nb") == "\n```\na\nb\n```\n"
+    assert closer._code("echo `date`") == "echo `date`"
+
+
+def test_a_checks_only_plan_reads_ran_once_every_step_was_checked(tmp_path):
+    from openloops.runbook_run import plans
+
+    store = _store(tmp_path)
+    plan = Plan(
+        "p-checks",
+        "2026-12-06",
+        steps=[
+            Step("s1", "o/r#1", "true", check="c1"),
+            Step("s2", "o/r#2", "true", check="c2"),
+        ],
+    )
+    save_plan(plan, store=store)
+    assert {r["plan"]: r["state"] for r in plans(store=store)} == {"p-checks": "waiting"}
+    calls, close = _closes()
+    run_plan(plan, store=store, only=["s1"], only_checks=True, close=close, run_check=_checks(set()))
+    assert plans(store=store)[0]["state"] == "waiting"  # a pilot of one step is not the run
+    run_plan(plan, store=store, only_checks=True, close=close, run_check=_checks(set()))
+    assert plans(store=store) == []
+    assert plans(store=store, include_ran=True)[0]["state"] == "ran"

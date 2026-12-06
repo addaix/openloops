@@ -145,3 +145,7 @@ A publish plan's checks read `./package.json` while `run_task` ran them in the c
 ## Amendment (2026-12-06): a batch of issues
 
 `ol runbook-issue A#1 B#2 …` (or `--from-owed [--org OWNER]`) plans each issue as before, then merges the steps into one plan (`runbook_issue.merge_plans`, `tools.runbook_issues`): issues whose steps need the owner's hands come last, step ids are `i1.s1`, `i2.s1`, …, and a step waits only on its own issue's earlier steps, so a failed issue holds only itself. One review call and one approval cover the batch; a refused issue is listed under `skipped` and left out. The plan id is a hash of the set of issues, so the same set is the same batch. Not done: steps with no issue (an untracked command), which need `Step.issue` to be optional in the validator, the executor and the closer.
+
+## Amendment (2026-12-06): comment code formatting, checks-only plans
+
+On a private repository the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; public repositories still get no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
