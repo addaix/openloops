@@ -345,6 +345,19 @@ def _safe(text: str) -> str:
         return "(withheld: a path could not be rewritten)"
 
 
+def _code(text: str) -> str:
+    """*text* as Markdown code: inline when it fits, a fenced block when it spans lines.
+
+    >>> _code("npm view x"), _code("a\\nb")
+    ('`npm view x`', '\\n```\\na\\nb\\n```\\n')
+    >>> _code("echo `date`")
+    'echo `date`'
+    """
+    if "`" in text:
+        return text
+    return f"\n```\n{text}\n```\n" if "\n" in text else f"`{text}`"
+
+
 def _comment(
     ran: str,
     outcome: str,
@@ -353,10 +366,16 @@ def _comment(
     check: str,
     status: int | None,
     attempt: str,
+    code: bool = False,
 ) -> str:
+    """The one comment. ``code`` (the text is the real command, shown on a private
+    repository) formats the command and the check as Markdown code."""
+    show = _code if code else (lambda text: text)
     lines = []
     if ran:
-        lines.append(f"Ran (owner-approved): {_safe(ran)}, outcome **{outcome}**.")
+        lines.append(
+            f"Ran (owner-approved): {show(_safe(ran))}, outcome **{outcome}**."
+        )
     if not check:
         lines.append("This task has no check, so it stays open until you close it.")
     else:
@@ -365,7 +384,7 @@ def _comment(
             if status is None
             else f"exit status {status}"
         )
-        lines.append(f"Check ({source}): {_safe(check)} returned {shown}.")
+        lines.append(f"Check ({source}): {show(_safe(check))} returned {shown}.")
         lines.append(
             "Closing: the check passes."
             if status == 0
@@ -462,7 +481,8 @@ def report(
             "the check passes" if passed else "the check does not pass yet"
         )
 
-    if not issue.get("private"):
+    private = bool(issue.get("private"))
+    if not private:
         # A public issue is public: say which step ran and what the check returned,
         # never the text of either (it can carry hosts, paths and tokens).
         ran = ran_label or ("an owner-approved command" if ran else "")
@@ -470,7 +490,13 @@ def report(
     else:
         shown_check = command
     body = _comment(
-        ran, outcome, source=source, check=shown_check, status=status, attempt=attempt
+        ran,
+        outcome,
+        source=source,
+        check=shown_check,
+        status=status,
+        attempt=attempt,
+        code=private,
     )
     if dry_run:
         result["comment"] = body

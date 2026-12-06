@@ -196,6 +196,11 @@ def _reports(
 # Running one step.
 
 
+def _checks_only(plan: Plan) -> bool:
+    """A plan whose every command is ``true``: it exists to run its checks (no approval)."""
+    return bool(plan.steps) and all(s.command.strip() == "true" for s in plan.steps)
+
+
 def plans(
     *,
     store: MutableMapping[str, str],
@@ -222,7 +227,19 @@ def plans(
             continue
         approval = approval_of(plan, store=store, now=now)
         state = "waiting"
-        if approval:
+        if _checks_only(plan):
+            # Nothing to approve: a checks-mode run that covered every step is the run.
+            reports = _reports(store, plan, digest=plan_hash(plan))
+            covered = [
+                {r.get("step") for r in rep.get("steps", ())}
+                for rep in reports
+                if rep.get("mode") == "checks"
+                and not rep.get("only")
+                and not rep.get("refused")
+            ]
+            if any({s.id for s in plan.steps} <= done for done in covered):
+                state = "ran"
+        elif approval:
             full_runs = [
                 r
                 for r in _reports(store, plan, digest=plan_hash(plan))
