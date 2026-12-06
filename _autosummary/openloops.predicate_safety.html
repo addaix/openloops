@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=619bccd5"></script>
+    <script src="../_static/documentation_options.js?v=566346bf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.115" />
+  <meta name="docsearch:version" content="0.1.116" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -440,9 +440,12 @@ into simple commands at unquoted <code class="docutils literal notranslate"><spa
 <code class="docutils literal notranslate"><span class="pre">bash</span> <span class="pre">-c</span></code>, <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">host</span> <span class="pre">'...'</span></code>, <code class="docutils literal notranslate"><span class="pre">eval</span></code> and <code class="docutils literal notranslate"><span class="pre">$(...)</span></code> are read by recursing into the
 command they carry. So <code class="docutils literal notranslate"><span class="pre">--jq</span> <span class="pre">'length</span> <span class="pre">&gt;</span> <span class="pre">0'</span></code> is an argument, not a redirect, and
 <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">tw</span> <span class="pre">'rm</span> <span class="pre">-rf</span> <span class="pre">x'</span></code> is an <code class="docutils literal notranslate"><span class="pre">rm</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">gh</span></code> and <code class="docutils literal notranslate"><span class="pre">git</span></code> are <strong>allowlisted</strong> (<code class="xref py py-data docutils literal notranslate"><span class="pre">GH_READS</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">GIT_READS</span></code>): a verb
-not known to read is refused. Everything else is denylisted by name
-(<code class="xref py py-data docutils literal notranslate"><span class="pre">MUTATORS</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">SUBCOMMAND_WRITES</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">DEPLOY_MARKERS</span></code>). Ambiguity is
+<p><code class="docutils literal notranslate"><span class="pre">gh</span></code>, <code class="docutils literal notranslate"><span class="pre">git</span></code> and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,
+pipx) are <strong>allowlisted</strong> (<code class="xref py py-data docutils literal notranslate"><span class="pre">GH_READS</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">GIT_READS</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">PACKAGE_READS</span></code>): a
+verb not known to read is refused, so <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">unpublish</span></code> or <code class="docutils literal notranslate"><span class="pre">yarn</span></code> (an install) never
+runs as a check. Package runners (<code class="docutils literal notranslate"><span class="pre">npx</span></code>, <code class="docutils literal notranslate"><span class="pre">uvx</span></code>, <code class="docutils literal notranslate"><span class="pre">bunx</span></code>…) fetch and run code and
+are refused. Everything else is denylisted by name (<code class="xref py py-data docutils literal notranslate"><span class="pre">MUTATORS</span></code>,
+<code class="xref py py-data docutils literal notranslate"><span class="pre">SUBCOMMAND_WRITES</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">DEPLOY_MARKERS</span></code>). Ambiguity is
 refused, never run: the cost of a wrong refusal is one <code class="docutils literal notranslate"><span class="pre">?</span></code> row in <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code>; the
 cost of a wrong run is a write nobody asked for.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s1">'gh workflow run deploy.yml --repo o/r'</span><span class="p">)</span>

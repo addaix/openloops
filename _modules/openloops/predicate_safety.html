@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=619bccd5"></script>
+    <script src="../../_static/documentation_options.js?v=566346bf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.115" />
+  <meta name="docsearch:version" content="0.1.116" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -728,9 +728,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">command they carry. So ``--jq 'length &gt; 0'`` is an argument, not a redirect, and</span>
 <span class="sd">``ssh tw 'rm -rf x'`` is an ``rm``.</span>
 
-<span class="sd">``gh`` and ``git`` are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`): a verb</span>
-<span class="sd">not known to read is refused. Everything else is denylisted by name</span>
-<span class="sd">(:data:`MUTATORS`, :data:`SUBCOMMAND_WRITES`, :data:`DEPLOY_MARKERS`). Ambiguity is</span>
+<span class="sd">``gh``, ``git`` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,</span>
+<span class="sd">pipx) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a</span>
+<span class="sd">verb not known to read is refused, so ``npm unpublish`` or ``yarn`` (an install) never</span>
+<span class="sd">runs as a check. Package runners (``npx``, ``uvx``, ``bunx``...) fetch and run code and</span>
+<span class="sd">are refused. Everything else is denylisted by name (:data:`MUTATORS`,</span>
+<span class="sd">:data:`SUBCOMMAND_WRITES`, :data:`DEPLOY_MARKERS`). Ambiguity is</span>
 <span class="sd">refused, never run: the cost of a wrong refusal is one ``?`` row in ``ol owed``; the</span>
 <span class="sd">cost of a wrong run is a write nobody asked for.</span>
 
@@ -846,7 +849,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">RUNS_PROGRAM_ENV</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"(?i)^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"</span>
     <span class="sa">r</span><span class="s2">"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"</span>
-    <span class="sa">r</span><span class="s2">"|VISUAL)="</span>
+    <span class="sa">r</span><span class="s2">"|VISUAL|NODE_OPTIONS)="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
@@ -886,22 +889,153 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"truncate"</span><span class="p">,</span> <span class="s2">"cp"</span><span class="p">,</span> <span class="s2">"touch"</span><span class="p">,</span> <span class="s2">"mkdir"</span><span class="p">,</span> <span class="s2">"ln"</span><span class="p">,</span> <span class="s2">"unlink"</span><span class="p">,</span> <span class="s2">"shred"</span><span class="p">,</span> <span class="s2">"dd"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"rsync"</span><span class="p">,</span> <span class="s2">"scp"</span><span class="p">,</span> <span class="s2">"make"</span><span class="p">,</span> <span class="s2">"just"</span><span class="p">,</span> <span class="s2">"wget"</span><span class="p">}</span>
 <span class="p">)</span>
-<span class="c1">#: Package managers and runners: installing, syncing or running anything changes the</span>
-<span class="c1">#: machine or runs code (``uv run gh workflow run`` is a workflow run).</span>
-<span class="n">_PACKAGE_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"install"</span><span class="p">,</span>
-        <span class="s2">"uninstall"</span><span class="p">,</span>
-        <span class="s2">"sync"</span><span class="p">,</span>
-        <span class="s2">"add"</span><span class="p">,</span>
-        <span class="s2">"remove"</span><span class="p">,</span>
-        <span class="s2">"run"</span><span class="p">,</span>
-        <span class="s2">"exec"</span><span class="p">,</span>
-        <span class="s2">"publish"</span><span class="p">,</span>
-        <span class="s2">"upload"</span><span class="p">,</span>
-        <span class="s2">"push"</span><span class="p">,</span>
-    <span class="p">}</span>
+<span class="c1">#: Package managers, judged like ``gh``: ``{verb: None}`` reads whatever follows,</span>
+<span class="c1">#: ``{verb: {sub-verbs}}`` reads only with one of those sub-verbs (or none). Any other verb</span>
+<span class="c1">#: installs, publishes, changes a registry or runs code (``uv run gh workflow run`` is a</span>
+<span class="c1">#: workflow run; ``yarn test`` runs a script), and is refused. Aliases are listed.</span>
+<span class="n">_ANY</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">PACKAGE_READS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"npm"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"view"</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"la"</span><span class="p">,</span> <span class="s2">"ll"</span><span class="p">,</span> <span class="s2">"whoami"</span><span class="p">,</span> <span class="s2">"ping"</span><span class="p">),</span>
+            <span class="n">_ANY</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"search"</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">,</span> <span class="s2">"se"</span><span class="p">,</span> <span class="s2">"find"</span><span class="p">,</span> <span class="s2">"outdated"</span><span class="p">,</span> <span class="s2">"explain"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">),</span> <span class="n">_ANY</span>
+        <span class="p">),</span>
+        <span class="c1"># Not `help` (starts a pager or a browser) nor `fund` (opens a browser).</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"root"</span><span class="p">,</span> <span class="s2">"prefix"</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">,</span> <span class="s2">"query"</span><span class="p">,</span> <span class="s2">"sbom"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+        <span class="s2">"pkg"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">}),</span>
+        <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"c"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"audit"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"signatures"</span><span class="p">}),</span>
+        <span class="s2">"dist-tag"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"dist-tags"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"owner"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="s2">"access"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">}),</span>
+        <span class="s2">"team"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="s2">"org"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"token"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="s2">"profile"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="s2">"pnpm"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"ll"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">,</span> <span class="s2">"outdated"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">),</span> <span class="n">_ANY</span>
+        <span class="p">),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"root"</span><span class="p">,</span> <span class="s2">"audit"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+        <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="s2">"store"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">}),</span>
+        <span class="s2">"licenses"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="c1"># Yarn 2+ runs the package.json script of any name it has no command for (`yarn</span>
+    <span class="c1"># list` in a repository with a `list` script): only commands both versions have.</span>
+    <span class="s2">"yarn"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+        <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="s2">"npm"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"audit"</span><span class="p">,</span> <span class="s2">"whoami"</span><span class="p">}),</span>
+        <span class="s2">"workspaces"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+        <span class="p">(</span><span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip3"</span><span class="p">),</span>
+        <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"freeze"</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"debug"</span><span class="p">,</span> <span class="s2">"inspect"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+            <span class="s2">"index"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"versions"</span><span class="p">}),</span>
+            <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"debug"</span><span class="p">}),</span>
+            <span class="s2">"cache"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"dir"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="p">},</span>
+    <span class="p">),</span>
+    <span class="s2">"uv"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"pip"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"freeze"</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">}),</span>
+        <span class="s2">"python"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"find"</span><span class="p">,</span> <span class="s2">"dir"</span><span class="p">}),</span>
+        <span class="s2">"tool"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"dir"</span><span class="p">}),</span>
+        <span class="s2">"cache"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"dir"</span><span class="p">}),</span>
+        <span class="s2">"self"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"version"</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="c1"># Not `outdated`, `upgrade` and the like: brew updates itself (a git fetch of its</span>
+    <span class="c1"># checkout and taps) before those, so they write even when they only list.</span>
+    <span class="s2">"brew"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"abv"</span><span class="p">,</span> <span class="s2">"desc"</span><span class="p">,</span> <span class="s2">"search"</span><span class="p">,</span> <span class="s2">"config"</span><span class="p">),</span> <span class="n">_ANY</span>
+        <span class="p">),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"deps"</span><span class="p">,</span> <span class="s2">"uses"</span><span class="p">,</span> <span class="s2">"leaves"</span><span class="p">,</span> <span class="s2">"doctor"</span><span class="p">,</span> <span class="s2">"dr"</span><span class="p">,</span> <span class="s2">"commands"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">),</span> <span class="n">_ANY</span>
+        <span class="p">),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"missing"</span><span class="p">,</span> <span class="s2">"tap-info"</span><span class="p">,</span> <span class="s2">"formulae"</span><span class="p">,</span> <span class="s2">"casks"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+        <span class="s2">"services"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="s2">"cargo"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+        <span class="p">(</span><span class="s2">"search"</span><span class="p">,</span> <span class="s2">"locate-project"</span><span class="p">,</span> <span class="s2">"verify-project"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">),</span> <span class="n">_ANY</span>
+    <span class="p">),</span>
+    <span class="s2">"twine"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"check"</span><span class="p">:</span> <span class="n">_ANY</span><span class="p">},</span>
+    <span class="s2">"pipx"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"environment"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+    <span class="s2">"corepack"</span><span class="p">:</span> <span class="p">{},</span>  <span class="c1"># it runs the package manager it is given: version only</span>
+    <span class="s2">"bun"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"pm"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"bin"</span><span class="p">})},</span>  <span class="c1"># `bun x`, `bun run`, `bun f.js` run code</span>
+<span class="p">}</span>
+<span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
+<span class="c1">#: The options a package manager takes before its verb or sub-verb: those taking a value</span>
+<span class="c1">#: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option</span>
+<span class="c1">#: followed by a word is refused: its value could be read as the verb, and a write would</span>
+<span class="c1">#: pass as ``view`` (``npm --loglevel info ci``). An ``--option=value`` is always one word.</span>
+<span class="n">_NPM_VALUES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"--registry"</span><span class="p">,</span> <span class="s2">"--prefix"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--workspace"</span><span class="p">,</span> <span class="s2">"-w"</span><span class="p">,</span> <span class="s2">"--userconfig"</span><span class="p">}</span>
+<span class="n">_NPM_VALUES</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--cache"</span><span class="p">,</span> <span class="s2">"--loglevel"</span><span class="p">,</span> <span class="s2">"--location"</span><span class="p">,</span> <span class="s2">"--audit-level"</span><span class="p">,</span> <span class="s2">"--depth"</span><span class="p">}</span>
+<span class="n">_NPM_VALUES</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--omit"</span><span class="p">,</span> <span class="s2">"--include"</span><span class="p">,</span> <span class="s2">"--tag"</span><span class="p">,</span> <span class="s2">"--before"</span><span class="p">}</span>
+<span class="n">_NPM_FLAGS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--global"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--silent"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">}</span>
+<span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--long"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">,</span> <span class="s2">"--parseable"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--all"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"--offline"</span><span class="p">}</span>
+<span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--prefer-online"</span><span class="p">,</span> <span class="s2">"--prefer-offline"</span><span class="p">,</span> <span class="s2">"--no-color"</span><span class="p">,</span> <span class="s2">"--workspaces"</span><span class="p">}</span>
+<span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"-ws"</span><span class="p">,</span> <span class="s2">"--include-workspace-root"</span><span class="p">,</span> <span class="s2">"--production"</span><span class="p">,</span> <span class="s2">"--dev"</span><span class="p">}</span>
+<span class="n">_PIP_VALUES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"--python"</span><span class="p">,</span> <span class="s2">"--index-url"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"--proxy"</span><span class="p">,</span> <span class="s2">"--log"</span><span class="p">,</span> <span class="s2">"--cache-dir"</span><span class="p">}</span>
+<span class="n">_PIP_FLAGS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--no-cache-dir"</span><span class="p">,</span> <span class="s2">"--isolated"</span><span class="p">}</span>
+<span class="n">_PIP_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--disable-pip-version-check"</span><span class="p">,</span> <span class="s2">"--no-input"</span><span class="p">,</span> <span class="s2">"--no-color"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">}</span>
+<span class="n">_PIP_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--require-virtualenv"</span><span class="p">,</span> <span class="s2">"--outdated"</span><span class="p">,</span> <span class="s2">"--uptodate"</span><span class="p">,</span> <span class="s2">"--format=json"</span><span class="p">}</span>
+<span class="n">PACKAGE_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"npm"</span><span class="p">:</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">_NPM_VALUES</span><span class="p">),</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_NPM_FLAGS</span><span class="p">)),</span>
+    <span class="s2">"pnpm"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--dir"</span><span class="p">,</span> <span class="s2">"--filter"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"--registry"</span><span class="p">,</span> <span class="s2">"--loglevel"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--reporter"</span><span class="p">,</span> <span class="s2">"--depth"</span><span class="p">}),</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"--recursive"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--global"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--silent"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--long"</span><span class="p">,</span> <span class="s2">"--parseable"</span><span class="p">,</span> <span class="s2">"--prod"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">,</span> <span class="s2">"--dev"</span><span class="p">,</span> <span class="s2">"-D"</span><span class="p">}),</span>
+    <span class="p">),</span>
+    <span class="s2">"yarn"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--cwd"</span><span class="p">}),</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--silent"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"--offline"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">}),</span>
+    <span class="p">),</span>
+    <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip3"</span><span class="p">),</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">_PIP_VALUES</span><span class="p">),</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_PIP_FLAGS</span><span class="p">))),</span>
+    <span class="s2">"uv"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--directory"</span><span class="p">,</span> <span class="s2">"--project"</span><span class="p">,</span> <span class="s2">"--python"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--cache-dir"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--color"</span><span class="p">,</span> <span class="s2">"--config-file"</span><span class="p">}),</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--offline"</span><span class="p">,</span> <span class="s2">"--no-cache"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--native-tls"</span><span class="p">,</span> <span class="s2">"--no-progress"</span><span class="p">,</span> <span class="s2">"--preview"</span><span class="p">,</span> <span class="s2">"--system"</span><span class="p">}),</span>
+    <span class="p">),</span>
+    <span class="s2">"brew"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">(),</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"--debug"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--json=v2"</span><span class="p">,</span> <span class="s2">"--installed"</span><span class="p">,</span> <span class="s2">"--versions"</span><span class="p">,</span> <span class="s2">"--formula"</span><span class="p">,</span> <span class="s2">"--cask"</span><span class="p">}),</span>
+    <span class="p">),</span>
+    <span class="s2">"cargo"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-Z"</span><span class="p">,</span> <span class="s2">"--color"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">}),</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--frozen"</span><span class="p">,</span> <span class="s2">"--locked"</span><span class="p">})</span>
+        <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--offline"</span><span class="p">}),</span>
+    <span class="p">),</span>
+<span class="p">}</span>
+<span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
+<span class="c1">#: A package manager's options that write, run or open something, whatever its verb</span>
+<span class="c1">#: (``pnpm audit --fix``, ``npm fund --browser=PROG``).</span>
+<span class="n">PACKAGE_WRITE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--fix"</span><span class="p">,</span> <span class="s2">"--write"</span><span class="p">,</span> <span class="s2">"--browser"</span><span class="p">,</span> <span class="s2">"--viewer"</span><span class="p">})</span>
+<span class="c1">#: A package manager given only these reads (``npm --version``, ``cargo --list``).</span>
+<span class="n">PACKAGE_READ_FLAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"-V"</span><span class="p">,</span> <span class="s2">"--version"</span><span class="p">,</span> <span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">,</span> <span class="s2">"--list"</span><span class="p">})</span>
+<span class="c1">#: ``brew`` options that are commands, and read (``brew --prefix node``), as its first</span>
+<span class="c1">#: word. Not ``-v``: brew moves a leading ``-v`` to the end (``brew -v install x``).</span>
+<span class="n">BREW_READ_COMMANDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"--prefix"</span><span class="p">,</span> <span class="s2">"--cellar"</span><span class="p">,</span> <span class="s2">"--repository"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">,</span> <span class="s2">"--caskroom"</span><span class="p">,</span> <span class="s2">"--cache"</span><span class="p">,</span> <span class="s2">"--env"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--config"</span><span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: Package managers whose bare name installs (``yarn`` alone is ``yarn install``).</span>
+<span class="n">BARE_INSTALLS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"yarn"</span><span class="p">,</span> <span class="s2">"yarnpkg"</span><span class="p">})</span>
+<span class="c1">#: Programs that fetch a package and run it: never a read.</span>
+<span class="n">PACKAGE_RUNNERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"npx"</span><span class="p">,</span> <span class="s2">"pnpx"</span><span class="p">,</span> <span class="s2">"bunx"</span><span class="p">,</span> <span class="s2">"uvx"</span><span class="p">})</span>
+<span class="c1">#: ``pip3.12``, ``python3.12``: a versioned name is looked up without its version.</span>
+<span class="n">_VERSION_SUFFIX</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[A-Za-z])\d+(\.\d+)*$"</span><span class="p">)</span>
 <span class="n">_DOCKER_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"up"</span><span class="p">,</span>
@@ -924,10 +1058,6 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="s2">"launchctl"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
         <span class="p">{</span><span class="s2">"kickstart"</span><span class="p">,</span> <span class="s2">"load"</span><span class="p">,</span> <span class="s2">"unload"</span><span class="p">,</span> <span class="s2">"bootstrap"</span><span class="p">,</span> <span class="s2">"bootout"</span><span class="p">,</span> <span class="s2">"start"</span><span class="p">,</span> <span class="s2">"stop"</span><span class="p">}</span>
-    <span class="p">),</span>
-    <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
-        <span class="p">(</span><span class="s2">"npm"</span><span class="p">,</span> <span class="s2">"pnpm"</span><span class="p">,</span> <span class="s2">"yarn"</span><span class="p">,</span> <span class="s2">"uv"</span><span class="p">,</span> <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip3"</span><span class="p">,</span> <span class="s2">"brew"</span><span class="p">,</span> <span class="s2">"cargo"</span><span class="p">,</span> <span class="s2">"twine"</span><span class="p">),</span>
-        <span class="n">_PACKAGE_WRITES</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"docker"</span><span class="p">:</span> <span class="n">_DOCKER_WRITES</span><span class="p">,</span>
     <span class="s2">"crontab"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">}),</span>
@@ -1233,6 +1363,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> runs code that cannot be read"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">INTERPRETERS</span> <span class="ow">and</span> <span class="n">_interpreter_reads_stdin</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> runs code from its input"</span>
+    <span class="n">unversioned</span> <span class="o">=</span> <span class="n">_VERSION_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">INTERPRETERS</span> <span class="ow">and</span> <span class="p">(</span><span class="n">module</span> <span class="o">:=</span> <span class="n">_module_run</span><span class="p">(</span><span class="n">args</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>  <span class="c1"># `python -m pip install x`</span>
+    <span class="k">if</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">PACKAGE_RUNNERS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (fetches and runs a package)"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="ow">or</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_package_effect</span><span class="p">(</span><span class="n">name</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="n">unversioned</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">:</span>
         <span class="n">host_at</span> <span class="o">=</span> <span class="n">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">SSH_OPTIONS_WITH_VALUE</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
@@ -1360,6 +1497,96 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="n">has_script</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">return</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_script</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_module_run</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``python -m MODULE ARGS``: ``[MODULE, *ARGS]`` when MODULE is a package manager</span>
+<span class="sd">    (``pip``, ``uv``, ``twine``...), whose verbs are then judged; else ``[]``. Flags are</span>
+<span class="sd">    read as CPython reads them: in a group (``-Im``), ``m`` takes the rest of the group or</span>
+<span class="sd">    the next word, and ``c`` ends the options (what follows is code).</span>
+
+<span class="sd">    &gt;&gt;&gt; _module_run(['-m', 'pip', 'install', 'x']), _module_run(['-m', 'json.tool'])</span>
+<span class="sd">    (['pip', 'install', 'x'], [])</span>
+<span class="sd">    &gt;&gt;&gt; _module_run(['-Im', 'pip', 'install']), _module_run(['-Impip.__main__', 'install'])</span>
+<span class="sd">    (['pip', 'install'], ['pip', 'install'])</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># a script, or the end of the options</span>
+        <span class="n">letters</span> <span class="o">=</span> <span class="n">arg</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="k">if</span> <span class="s2">"c"</span> <span class="ow">in</span> <span class="n">letters</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># `-c CODE`: inline code, judged as such elsewhere</span>
+        <span class="k">if</span> <span class="s2">"m"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">letters</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">module</span> <span class="o">=</span> <span class="n">letters</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">module</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">[]</span>
+            <span class="n">module</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rest</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="n">top</span> <span class="o">=</span> <span class="n">_VERSION_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">module</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">top</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span><span class="p">]</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_package_effect</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A package manager reads only with a verb (and sub-verb) of :data:`PACKAGE_READS`,</span>
+<span class="sd">    reached through options it knows (:data:`PACKAGE_OPTIONS`).</span>
+
+<span class="sd">    &gt;&gt;&gt; _package_effect('npm', ['view', 'p', 'version']), _package_effect('npm', ['i'])</span>
+<span class="sd">    ('', 'npm i')</span>
+<span class="sd">    &gt;&gt;&gt; _package_effect('npm', ['audit', 'fix']), _package_effect('yarn', [])</span>
+<span class="sd">    ('npm audit fix', 'yarn (an install)')</span>
+<span class="sd">    &gt;&gt;&gt; _package_effect('npm', ['--loglevel', 'info', 'ci'])</span>
+<span class="sd">    'npm ci'</span>
+<span class="sd">    &gt;&gt;&gt; _package_effect('npm', ['--timeout', 'view', 'install', 'x'])</span>
+<span class="sd">    'npm --timeout (an option this guard does not know)'</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">PACKAGE_WRITE_OPTIONS</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'='</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (an install)"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">BARE_INSTALLS</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">PACKAGE_READ_FLAGS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"brew"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">BREW_READ_COMMANDS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">operand</span><span class="p">(</span><span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The next operand's index at or after *start*, or a refusal."""</span>
+        <span class="n">values</span><span class="p">,</span> <span class="n">flags</span> <span class="o">=</span> <span class="n">PACKAGE_OPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(),</span> <span class="nb">frozenset</span><span class="p">()))</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">start</span>
+        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"-"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"--"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">""</span>
+            <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">elif</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+            <span class="k">elif</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">i</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2"> (an option this guard does not know)"</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">i</span><span class="p">,</span> <span class="s2">""</span>
+
+    <span class="n">verb_at</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">operand</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">why</span>
+    <span class="k">if</span> <span class="n">verb_at</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>  <span class="c1"># options only: `npm -g`, `pip --version`, `yarn --cwd x`?</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (an install)"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">BARE_INSTALLS</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">verb</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">verb_at</span><span class="p">]</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">verb</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reads</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">subs</span> <span class="o">=</span> <span class="n">reads</span><span class="p">[</span><span class="n">verb</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">subs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">sub_at</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">operand</span><span class="p">(</span><span class="n">verb_at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">why</span>
+    <span class="k">if</span> <span class="n">sub_at</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">subs</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_computed</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
