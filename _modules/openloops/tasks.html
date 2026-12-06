@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=5d5d822f"></script>
+    <script src="../../_static/documentation_options.js?v=f9250636"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.100" />
+  <meta name="docsearch:version" content="0.1.101" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -830,6 +830,11 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"other"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">)</span>
+<span class="c1">#: What a task asks of the human, as an A2A state name (:data:`openloops.loops.STATES`).</span>
+<span class="c1">#: Every task is ``input-required``: ``status`` carries the classifier's guess that it is</span>
+<span class="c1">#: done or moot, which is advisory, while the loop states ``completed``/``canceled``/</span>
+<span class="c1">#: ``rejected`` are final.</span>
+<span class="n">TASK_STATE</span> <span class="o">=</span> <span class="s2">"input-required"</span>
 <span class="c1">#: A task card shows the command; a longer one is cut (the issue holds the whole of it).</span>
 <span class="n">MAX_COMMAND_CHARS</span> <span class="o">=</span> <span class="mi">2000</span>
 <span class="c1">#: The preference step's vocabularies for :attr:`Task.review`.</span>
@@ -868,8 +873,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    by a separate, external preference step at board-build time; this package only</span>
 <span class="sd">    carries it (normalised, never raising) and the board page shows it.</span>
 
+<span class="sd">    ``due`` and ``remind_at`` are ISO dates or datetimes a source gives (``None`` when it</span>
+<span class="sd">    gives none or a value that is not one). ``state`` (an A2A name) is always</span>
+<span class="sd">    :data:`TASK_STATE` and never taken from a source: the task carries the desk's fields.</span>
+<span class="sd">    The command's risk is the ``risk`` facet (:mod:`openloops.facets`).</span>
+
 <span class="sd">    &gt;&gt;&gt; Task.from_mapping({'id': 'a/b#1', 'tier': 'nope', 'pattern': 'x'}).tier</span>
 <span class="sd">    'session'</span>
+<span class="sd">    &gt;&gt;&gt; t = Task.from_mapping({'id': 'a/b#1', 'status': 'likely-done', 'due': '2026-12-09'})</span>
+<span class="sd">    &gt;&gt;&gt; t.state, t.due</span>
+<span class="sd">    ('input-required', '2026-12-09')</span>
 <span class="sd">    """</span>
 
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
@@ -897,6 +910,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">blocked_by</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">facets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">remind_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"input-required"</span>
 
 <div class="viewcode-block" id="Task.from_mapping">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.Task.from_mapping">[docs]</a>
@@ -941,6 +957,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="n">task</span><span class="o">.</span><span class="n">run</span> <span class="o">=</span> <span class="n">_run_line</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">due</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">due</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">remind_at</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">TASK_STATE</span>
         <span class="k">return</span> <span class="n">task</span></div>
 
 
@@ -1014,6 +1033,33 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"concerns"</span><span class="p">:</span> <span class="n">concerns</span><span class="p">,</span>
     <span class="p">}</span>
     <span class="k">return</span> <span class="n">cleaned</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">cleaned</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="n">_ISO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">(?:T\d</span><span class="si">{2}</span><span class="s2">:\d</span><span class="si">{2}</span><span class="s2">(?::\d</span><span class="si">{2}</span><span class="s2">(?:\.\d+)?)?(?:Z|[+-]\d</span><span class="si">{2}</span><span class="s2">:\d</span><span class="si">{2}</span><span class="s2">)?)?"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iso_or_none</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*value* if it is a ``YYYY-MM-DD`` date or a full ISO datetime, else ``None``.</span>
+
+<span class="sd">    The same on every Python version (compact and week forms are refused).</span>
+
+<span class="sd">    &gt;&gt;&gt; _iso_or_none('2026-12-09'), _iso_or_none('2026-12-09T09:00:00Z'), _iso_or_none('soon')</span>
+<span class="sd">    ('2026-12-09', '2026-12-09T09:00:00Z', None)</span>
+<span class="sd">    &gt;&gt;&gt; _iso_or_none('20261209'), _iso_or_none('2026-02-30'), _iso_or_none(20261209)</span>
+<span class="sd">    (None, None, None)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+
+    <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_ISO</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">text</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_int_or_none</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1788,6 +1834,9 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># Dependency edges are read by the refresh, not by a brief: same rule.</span>
             <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="s2">"blocked_by"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
                 <span class="n">task</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"blocked_by"</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"due"</span><span class="p">,</span> <span class="s2">"remind_at"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
+                    <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="c1"># A review survives a reclassification only if the later record is silent</span>
             <span class="c1"># about it (no key at all; an explicit null clears) and the decision it</span>
             <span class="c1"># annotated is unchanged.</span>

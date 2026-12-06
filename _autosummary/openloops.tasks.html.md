@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'blocked_by', 'facets')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'blocked_by', 'facets', 'due', 'remind_at', 'state')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, blocked_by=None, facets=dict())
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -148,9 +148,17 @@ edges, `owner/name#number`): `[]` when none, `None` when they were not read
 by a separate, external preference step at board-build time; this package only
 carries it (normalised, never raising) and the board page shows it.
 
+`due` and `remind_at` are ISO dates or datetimes a source gives (`None` when it
+gives none or a value that is not one). `state` (an A2A name) is always
+`TASK_STATE` and never taken from a source: the task carries the desk’s fields.
+The command’s risk is the `risk` facet ([`openloops.facets`](openloops.facets.html.md#module-openloops.facets)).
+
 ```pycon
 >>> Task.from_mapping({'id': 'a/b#1', 'tier': 'nope', 'pattern': 'x'}).tier
 'session'
+>>> t = Task.from_mapping({'id': 'a/b#1', 'status': 'likely-done', 'due': '2026-12-09'})
+>>> t.state, t.due
+('input-required', '2026-12-09')
 ```
 
 #### as_dict()
