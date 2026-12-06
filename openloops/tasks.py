@@ -1115,10 +1115,11 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             for name in ("due", "remind_at"):
                 if earlier and name not in record:
                     task[name] = earlier.get(name)
-            # What the body says about the task is read from the body: same rule.
-            for name in ("manual_task", "confidence", "impact", "task_labels"):
-                if earlier and name not in record:
-                    task[name] = earlier.get(name)
+            # What the body says about the task comes from the body, which only the
+            # gatherer read: a brief never overrides it (the bulk-accept guard rests on it).
+            if earlier:
+                for name in ("manual_task", "confidence", "impact", "task_labels"):
+                    task[name] = earlier[name]
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it
             # annotated is unchanged.

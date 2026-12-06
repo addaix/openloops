@@ -220,19 +220,20 @@ const ACCEPT = "Accept the recommendation";
 const SNOOZE_LIMIT = 3;                      // after this many snoozes the next Snooze tap offers do, drop or decide
 const NEVER_BULK = ["irreversible", "needs/money"];   // task labels that keep a card out of "accept several at once", whatever its words say
 const DO_CHIPS = { "do/decide": ["decide", "tap"], "do/run": ["runs", "session"], "do/hands": ["your hands", "mac-only"], "do/browse": ["browser", "browser"] };
-const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check, so only you can close it", refused: "Not done" };
+const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check, so only you can close it", refused: "Not done", failed: "Failed" };
 const undoneIds = evs => new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
 const snoozeCount = evs => { const u = undoneIds(evs); return evs.filter(e => e.action === "snooze" && !u.has(e.id)).length };
 /* What the receiver said the check decided for the newest live Done: {task, reason}, or null (no Done, or no receipt yet). */
 function doneVerdict(evs, receipts) {
   const u = undoneIds(evs); let last = null;
   for (const e of evs) if (e.action === "done" && !u.has(e.id)) last = e;
-  const res = last && receipts[last.id]?.result;
-  return res?.task ? { task: res.task, reason: res.reason || "" } : null;
+  const r = last && receipts[last.id], res = r?.result;
+  if (res?.task) return { task: res.task, reason: res.reason || "" };
+  return r?.status === "failed" ? { task: "failed", reason: res?.error || "" } : null;   // a failed receipt left the issue open too
 }
-const verdictLabel = v => (VERDICT[v.task] || v.task) + (v.task === "refused" && v.reason ? ": " + v.reason : "");
+const verdictLabel = v => (VERDICT[v.task] || v.task) + ((v.task === "refused" || v.task === "failed") && v.reason ? ": " + v.reason : "");
 /* A Done that the check did not accept leaves the task open: it goes back to To do, with its verdict. */
-const leftOpen = v => !!v && (v.task === "attempted" || v.task === "no-check");
+const leftOpen = v => !!v && v.task !== "closed";   // any verdict but closed keeps the task in To do
 /* In the "accept several at once" set: a manual task whose recommendation is reversible and held with high or moderate confidence, never one labelled irreversible or needs/money. */
 const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t.impact === "reversible" && ["high", "moderate"].includes(t.confidence) && !(t.task_labels || []).some(l => NEVER_BULK.includes(l));
 const snoozeOpen = new Set();
@@ -633,7 +634,7 @@ function card(t) {
     el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask")));
   kids.push(el("div", { class: "sub" },
     el("button", { class: "btn", disabled: !w, onclick: () => act(t, "note") }, "Post note only"),
-    isIssue && !readOnlyOrg && (t.manual_task ? !!d.verdict : !isOn) ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, t.manual_task ? "Close anyway" : "Done & close issue") : null,
+    isIssue && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn) ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, t.manual_task ? "Close anyway" : "Done & close issue") : null,
     st === "snoozed" ? el("button", { class: "btn", disabled: !w, onclick: () => undo(t) }, "Unsnooze") : null,
     !isOn ? el("button", { class: "btn", disabled: !w, "aria-expanded": String(snoozeOpen.has(t.id)), onclick: () => { if (guard()) return; snoozeOpen.has(t.id) ? snoozeOpen.delete(t.id) : snoozeOpen.add(t.id); render() } }, "Snooze ▾") : null));
   const snoozed = snoozeCount(eventsByTask()[t.id] || []);

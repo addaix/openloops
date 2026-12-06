@@ -1109,6 +1109,27 @@ console.log(JSON.stringify({
     assert out["refused"] == "Not done: not your task"
 
 
+def test_every_verdict_but_closed_keeps_the_task_in_to_do_and_a_failed_receipt_counts():
+    out = _node_json(
+        """
+const evs = [{id: "e1", action: "done"}];
+const v = r => doneVerdict(evs, {e1: r});
+console.log(JSON.stringify({
+  refused: leftOpen(v({status: "recorded", result: {task: "refused", reason: "x"}})),
+  failed: leftOpen(v({status: "failed", result: {error: "gh down"}})),
+  closed: leftOpen(v({status: "posted", result: {task: "closed"}})),
+  failedLabel: verdictLabel(v({status: "failed", result: {error: "gh down"}})),
+}));
+"""
+    )
+    assert out == {
+        "refused": True,
+        "failed": True,
+        "closed": False,
+        "failedLabel": "Failed: gh down",
+    }
+
+
 def test_the_fourth_snooze_is_counted_from_the_tasks_live_snoozes():
     out = _node_json(
         """
@@ -1174,7 +1195,9 @@ def test_a_processed_receipt_renders_its_label_not_a_reference_error():
     page = _page_text()
     fn = page[page.index("function receipt(taskId)") : page.index("function score(t)")]
     consts = "\n".join(
-        line for line in page.splitlines() if line.startswith(("const RECEIPT", "const FINAL"))
+        line
+        for line in page.splitlines()
+        if line.startswith(("const RECEIPT", "const FINAL"))
     )
     script = (
         consts

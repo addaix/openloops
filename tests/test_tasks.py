@@ -752,3 +752,16 @@ def test_a_due_reads_the_same_on_every_python(due, kept):
     from openloops.tasks import Task
 
     assert (Task.from_mapping({"id": "a/b#1", "due": due}).due == due) is kept
+
+
+def test_a_brief_cannot_override_what_the_body_says_about_impact_and_labels():
+    body = "**Ask:** x\n**Options:** a, b\n**Recommendation:** a\n**Impact:** irreversible\n"
+    first = tasks.heuristic_classify(_task_cand(body))
+    assert first["impact"] == "irreversible" and "irreversible" in first["task_labels"]
+    brief = {"id": first["id"], "url": first["url"], "impact": "reversible",
+             "confidence": "high", "task_labels": ["do/decide"], "manual_task": False}  # fmt: skip
+    (merged,) = tasks.merge_records([first], [brief])
+    assert (
+        merged["impact"] == "irreversible" and "irreversible" in merged["task_labels"]
+    )
+    assert merged["manual_task"] is True and merged["confidence"] == first["confidence"]
