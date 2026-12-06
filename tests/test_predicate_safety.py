@@ -126,6 +126,31 @@ PACKAGE_WRITES = [
     "python -mpip install x",
     "python3 -m twine upload dist/x",
     "twine upload dist/x",
+    # the review's findings: unknown options before the verb fail closed
+    "npm --loglevel info ci",
+    "npm --loglevel info install x",
+    "pnpm --loglevel info install",
+    "npm --cache ls install x",
+    "npm -C view install x",
+    "npm config --location get set x=y",
+    "npm --timeout view install x",
+    "brew -v install wget",
+    "brew -v upgrade",
+    "brew outdated wget",  # brew updates itself first
+    "npm fund react",
+    "npm fund react --browser=./x.sh",
+    "npm help install",
+    "python -Im pip install x",
+    "python3 -Impip install x",
+    "python -m pip.__main__ install x",
+    "pip3.12 install x",
+    "python3.12 -m pip install x",
+    "bun x cowsay",
+    "bun add x",
+    "corepack pnpm install",
+    "yarnpkg add x",
+    "yarn list",  # Yarn 2+ runs a `list` script
+    "NODE_OPTIONS='--require ./x.js' npm view p",
 ]
 
 PACKAGE_READS = [
@@ -160,6 +185,16 @@ PACKAGE_READS = [
     "twine check dist/x",
     "pipx list",
     "npm view p version | grep -q 1.2.3",
+    "npm audit --audit-level high",
+    "npm -s --loglevel warn ls",
+    "uv --color auto pip list",
+    "npm pkg get version",
+    "npm view --json p versions",
+    "python3.12 -m pip show x",
+    "pip3.12 list",
+    "python3 -c 'import sys' -m pip install",
+    "bun pm ls",
+    "brew -v",
 ]
 
 READS = [
