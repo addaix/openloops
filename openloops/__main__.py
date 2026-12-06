@@ -1119,8 +1119,10 @@ def done(
                 "--note is for a loop, or for --outcome blocked|needs-owner; a done "
                 "task's comment says what its check returned"
             )
-        if outcome not in ("done", "blocked", "needs-owner"):
-            raise SystemExit("--outcome is done, blocked or needs-owner")
+        from openloops.closer import TASK_OUTCOMES
+
+        if outcome not in TASK_OUTCOMES:
+            raise SystemExit(f"--outcome is {', '.join(TASK_OUTCOMES)}")
         row = tools.task_done(
             ref, outcome=outcome, by=by, note=note or "", dry_run=dry_run
         )

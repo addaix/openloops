@@ -307,7 +307,7 @@ def test_a_blocked_report_posts_one_comment_runs_no_check_and_closes_nothing(out
     (comment,) = issue["comments"]
     assert f"Reported **{outcome}** by `a browser agent`" in comment
     assert "Why: `the login asks for a code`" in comment
-    assert comment.rstrip().endswith(f"<!-- ol-close:done-20261206-{outcome} -->")
+    assert comment.rstrip().endswith(f"<!-- ol-close:report-20261206-{outcome} -->")
 
 
 def test_the_same_blocked_report_the_same_day_posts_once_and_a_later_pass_still_closes():
