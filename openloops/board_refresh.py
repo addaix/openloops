@@ -55,6 +55,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +78,7 @@ __all__ = [
     "pin_env_scope",
     "plan_refresh",
     "refresh_board",
+    "refresh_status",
     "remember_scope",
 ]
 
@@ -121,7 +123,9 @@ class RefreshPlan:
     """What a fresh sweep changes relative to the live board.
 
     ``withheld`` are ids missing from a saturated sweep, kept rather than closed;
-    ``updated`` are kept ids whose title or url changed on GitHub.
+    ``updated`` are kept ids whose title or url changed on GitHub; ``stale`` are kept ids
+    changed on GitHub since the last build (their ``updated`` date moved), whose record
+    may need another look: listed for re-enrichment, never re-classified.
     """
 
     kept: tuple[str, ...]
@@ -129,10 +133,11 @@ class RefreshPlan:
     closed: tuple[str, ...]
     withheld: tuple[str, ...] = ()
     updated: tuple[str, ...] = ()
+    stale: tuple[str, ...] = ()
 
     @property
     def changed(self) -> bool:
-        return bool(self.added or self.closed or self.updated)
+        return bool(self.added or self.closed or self.updated or self.stale)
 
 
 def plan_refresh(current: Iterable[str], previous: Iterable[str]) -> RefreshPlan:
@@ -159,6 +164,7 @@ def merge_refresh(
     *,
     saturated: Sequence[str] = (),
     withhold_closes: bool = False,
+    seen_updated: Mapping[str, str | None] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], RefreshPlan]:
     """The rebuild's records, the new candidates, and the plan. No I/O.
 
@@ -166,7 +172,9 @@ def merge_refresh(
     :data:`REFRESHED_FIELDS` taken from the sweep; new ids get the heuristic record. A
     ``saturated`` sweep did not list everything, so an id it did not see is kept
     (``withheld``), never closed; ``withhold_closes`` does the same for a sweep whose
-    closes were refused.
+    closes were refused. ``seen_updated`` (id to the ``updated`` date at the last build)
+    makes a kept id whose date has moved ``stale`` in the plan: the record is left as it
+    is (an id never seen before is not stale).
 
     >>> live = [{'id': 'a/b#1', 'title': 'Old', 'ask': 'ENRICHED'}, {'id': 'a/b#2'}]
     >>> seen = [{'id': 'a/b#1', 'title': 'New', 'url': 'https://github.com/a/b/issues/1'}]
@@ -176,6 +184,11 @@ def merge_refresh(
     >>> records, _, plan = merge_refresh(live, seen, saturated=['label:manual-task'])
     >>> [r['id'] for r in records], plan.closed, plan.withheld
     (['a/b#1', 'a/b#2'], (), ('a/b#2',))
+    >>> c = [{'id': 'a/b#1', 'title': 'Old', 'updated': '2026-12-05'}]
+    >>> merge_refresh(live[:1], c, seen_updated={'a/b#1': '2026-12-01'})[2].stale
+    ('a/b#1',)
+    >>> merge_refresh(live[:1], c, seen_updated={})[2].stale
+    ()
     """
     raw = plan_refresh((c["id"] for c in candidates), (t["id"] for t in live))
     earlier = {t["id"]: t for t in live}
@@ -192,12 +205,19 @@ def merge_refresh(
     withheld = raw.closed if withhold else ()
     fresh = [dict(by_id[i]) for i in raw.added]
     records = kept + [dict(earlier[i]) for i in withheld] + _tasks.classify(fresh)
+    seen = seen_updated or {}
+    stale = tuple(
+        i
+        for i in raw.kept
+        if i in seen and by_id[i].get("updated") and by_id[i]["updated"] != seen[i]
+    )
     plan = RefreshPlan(
         kept=raw.kept,
         added=raw.added,
         closed=() if withhold else raw.closed,
         withheld=tuple(withheld),
         updated=tuple(updated),
+        stale=stale,
     )
     return records, fresh, plan
 
@@ -553,6 +573,63 @@ def _with_edges(
         record["blocked_by"] = None if found is None else found.get(record["id"], [])
 
 
+def refresh_status(
+    work_dir: str | Path,
+    *,
+    job_status: Callable[..., Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Is the board's rebuild job alive, and is the board where it should be? Read-only.
+
+    ``installed``/``loaded`` come from the job (``job_status``, default
+    :func:`openloops.job.job_status` for the refresh label); ``last_run`` and
+    ``last_status`` are what the last tick wrote into ``WORK/refresh.json``;
+    ``last_rebuild`` is when ``tasks.json`` last changed; ``published`` says whether the
+    files at ``publish_to`` are the local ones (``None`` when nothing is published
+    anywhere); ``pending_enrichment`` counts the items in ``new-items.json``. ADR-012's
+    removal rule (take the job away only once it has done nothing useful) reads this.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as tmp:
+    ...     row = refresh_status(tmp, job_status=lambda **kw: {'installed': False})
+    >>> row['installed'], row['last_run'], row['tasks'], row['published']
+    (False, None, None, None)
+    """
+    from openloops import job as _job
+
+    job_status = job_status or _job.job_status
+    work = Path(work_dir).expanduser()
+    state = load_state(work)
+    job = job_status(label=_job.REFRESH_LABEL)
+    tasks_path = work / "board" / "tasks.json"
+    destination = state.get("last_published_to")
+    digest = _board_digest(work / "board")
+    stamp = (
+        datetime.fromtimestamp(tasks_path.stat().st_mtime, timezone.utc).isoformat(
+            timespec="seconds"
+        )
+        if tasks_path.exists()
+        else None
+    )
+    items = _read_json(work / NEW_ITEMS_FILE, default=[], kind=list)
+    return {
+        "work_dir": str(work),
+        "installed": bool(job.get("installed")),
+        "loaded": job.get("loaded"),
+        "last_run": state.get("last_run"),
+        "last_status": state.get("last_status"),
+        "last_rebuild": stamp,
+        "tasks": len(_live_tasks(tasks_path)) if tasks_path.exists() else None,
+        "publish_to": state.get("publish_to"),
+        "published": (
+            None
+            if not (state.get("publish_to") or destination)
+            else digest is not None and state.get("last_published") == digest
+        ),
+        "pending_enrichment": len(items),
+        "refused_closes": state.get("refused_closes", 0),
+    }
+
+
 def refresh_board(
     work_dir: str | Path,
     *,
@@ -655,7 +732,10 @@ def refresh_board(
             # the timer, which lacks the shell's environment, sweeps the same owners.
             _save_state(work, {**load_state(work), "owners": list(report["owners"])})
         candidates = list(report["candidates"])
-        records, fresh, plan = merge_refresh(live, candidates, saturated=saturated)
+        seen_updated = load_state(work).get("seen_updated")
+        records, fresh, plan = merge_refresh(
+            live, candidates, saturated=saturated, seen_updated=seen_updated
+        )
         remedy = f"ol board-refresh {work} --force"
         refusal = (
             None
@@ -666,7 +746,11 @@ def refresh_board(
         if refusal:
             refused = plan.closed
             records, fresh, plan = merge_refresh(
-                live, candidates, saturated=saturated, withhold_closes=True
+                live,
+                candidates,
+                saturated=saturated,
+                withhold_closes=True,
+                seen_updated=seen_updated,
             )
         outcome.update(
             added=len(plan.added),
@@ -674,6 +758,7 @@ def refresh_board(
             kept=len(plan.kept),
             withheld=0 if refused else len(plan.withheld),
             updated=len(plan.updated),
+            reenrich=len(plan.stale),
             refused_closes=len(refused),
             refused_close_ids=list(refused),
         )
@@ -687,9 +772,11 @@ def refresh_board(
             )
         else:
             open_ids = {r["id"] for r in records}
+            by_id = {c["id"]: c for c in candidates}
+            again = [{**by_id[i], "reenrich": True} for i in plan.stale]
             new_items = _accumulated_new_items(
                 _read_json(work / NEW_ITEMS_FILE, default=[], kind=list),
-                fresh,
+                [*fresh, *again],
                 open_ids,
             )
             _with_edges(records, edges or _blockers.blocked_edges, scope["owners"])
@@ -713,6 +800,13 @@ def refresh_board(
                     links=config.get("links"),
                 )
                 _install_board(Path(tmp), board_dir)
+            _save_state(
+                work,
+                {
+                    **load_state(work),
+                    "seen_updated": {c["id"]: c.get("updated") for c in candidates},
+                },
+            )
             _write_json(work / CANDIDATES_FILE, dict(report))
             _write_json(work / NEW_ITEMS_FILE, new_items)
             outcome.update(
@@ -728,7 +822,12 @@ def refresh_board(
 
     outcome["published"] = False
     digest = _board_digest(board_dir)
-    state = load_state(work)
+    state = {
+        **load_state(work),
+        "last_run": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "last_status": outcome.get("status"),
+    }
+    _save_state(work, state)
     unpublished = (
         state.get("last_published") != digest
         or state.get("last_published_to") != destination

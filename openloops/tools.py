@@ -766,6 +766,13 @@ def board_refresh(
     )
 
 
+def refresh_status(*, work_dir: str) -> dict[str, Any]:
+    """Whether the board rebuild job is installed and when it last ran and rebuilt, whether
+    the published board is the local one, how many items await enrichment. Reads files
+    only."""
+    return _refresh.refresh_status(work_dir)
+
+
 def _remind_module():
     # Imported on use: the reminder runner is not part of `import openloops` (ADR-013).
     from openloops import remind as _remind
@@ -1808,6 +1815,7 @@ _dispatch_funcs = [
     board_classify,
     board_build,
     board_refresh,
+    refresh_status,
     remind,
     loops,
     done,
