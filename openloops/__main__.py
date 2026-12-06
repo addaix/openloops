@@ -957,6 +957,7 @@ def remind(
     waiting_on: str = None,
     until_done: bool = False,
     issue: str = None,
+    idempotency_key: str = None,
 ):
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
 
@@ -973,7 +974,9 @@ def remind(
     `--daily-cap N` refuses a new reminder once N came from the same `--source` in the
     last 24 hours (a surface a model drives pins it). `--place someday` (or another of
     `ol method`'s lists) files it there instead of Next; `--place waiting` needs
-    `--waiting-on WHO`.
+    `--waiting-on WHO`. `--idempotency-key K` makes a retry safe: the same key prints the
+    reminder the first call made (no second push); the same key with another title or
+    time is refused.
     """
     row = tools.remind(
         title,
@@ -986,6 +989,7 @@ def remind(
         waiting_on=waiting_on,
         until_done=until_done,
         issue=issue,
+        idempotency_key=idempotency_key,
     )
     return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
 
