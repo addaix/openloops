@@ -623,7 +623,9 @@ def refresh_status(
         "published": (
             None
             if not (state.get("publish_to") or destination)
-            else digest is not None and state.get("last_published") == digest
+            else digest is not None
+            and state.get("last_published") == digest
+            and destination == state.get("publish_to")
         ),
         "pending_enrichment": len(items),
         "refused_closes": state.get("refused_closes", 0),
@@ -765,11 +767,33 @@ def refresh_board(
         if refused:
             outcome.update(remedy=remedy)
         _record_refusal(work, refused)
-        if not plan.changed and not force and tasks_path.exists():
-            outcome.update(
-                status="refused" if refused else "unchanged",
-                reason=refusal or "no item opened, closed or retitled",
-            )
+        # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
+        rebuild = bool(plan.added or plan.closed or plan.updated)
+        if not rebuild and not force and tasks_path.exists():
+            seen_now = {c["id"]: c.get("updated") for c in candidates}
+            if plan.stale:
+                by_id = {c["id"]: c for c in candidates}
+                again = [{**by_id[i], "reenrich": True} for i in plan.stale]
+                new_items = _accumulated_new_items(
+                    _read_json(work / NEW_ITEMS_FILE, default=[], kind=list),
+                    again,
+                    {r["id"] for r in records},
+                )
+                _write_json(work / NEW_ITEMS_FILE, new_items)
+                outcome.update(
+                    status="reenrich",
+                    reason="no card changed; items updated on GitHub are listed for re-enrichment",
+                    needs_enrichment=len(new_items),
+                    new_items=str(work / NEW_ITEMS_FILE),
+                )
+            else:
+                outcome.update(
+                    status="refused" if refused else "unchanged",
+                    reason=refusal or "no item opened, closed or retitled",
+                )
+            # Recorded on every run that does not rebuild, so a board upgraded to this
+            # version starts noticing changes without waiting for a rebuild.
+            _save_state(work, {**load_state(work), "seen_updated": seen_now})
         else:
             open_ids = {r["id"] for r in records}
             by_id = {c["id"]: c for c in candidates}
