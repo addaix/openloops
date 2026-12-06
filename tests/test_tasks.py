@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from openloops import tasks
+from openloops import loops, tasks
 from openloops.obligations import GhRateLimited, GhUnavailable
 
 
@@ -631,3 +631,32 @@ def test_an_unreadable_visibility_list_leaves_unknown_and_the_sweep_listed():
         owners=["acme"], run_gh=Broken({("acme", "label"): [_row("acme/w", 1, "a")]})
     )
     assert report["listed"] and report["candidates"][0]["visibility"] is None
+
+
+def test_a_task_carries_due_remind_at_and_the_input_required_state():
+    t = tasks.Task.from_mapping(
+        {
+            "id": "a/b#1",
+            "due": "2026-12-09",
+            "remind_at": "2026-12-08T09:00:00Z",
+            "state": "failed",  # never taken from a source
+            "status": "likely-done",  # the guess does not make the state final
+        }
+    )
+    assert t.state == tasks.TASK_STATE == "input-required"
+    assert t.state in loops.STATES
+    assert (t.due, t.remind_at) == ("2026-12-09", "2026-12-08T09:00:00Z")
+    for bad in ("soon", 5, "20261209", "2026-W50-1", "2026-02-30"):
+        assert tasks.Task.from_mapping({"id": "a/b#2", "due": bad}).due is None
+
+
+def test_a_brief_that_never_mentions_due_keeps_the_gatherers_value():
+    heuristic = tasks.Task.from_mapping({"id": "a/b#1", "due": "2026-12-09"}).as_dict()
+    brief = {"id": "a/b#1", "ask": "x"}
+    (merged,) = tasks.merge_records([heuristic], [brief])
+    assert merged["due"] == "2026-12-09"
+
+
+def test_the_new_fields_survive_a_round_trip_through_as_dict():
+    t = tasks.Task.from_mapping({"id": "a/b#1", "due": "2026-12-09", "command": "ls"})
+    assert tasks.Task.from_mapping(t.as_dict()) == t
