@@ -31,6 +31,7 @@ def make(kind: str) -> str:
         "anthropic": "sk-" + "ant-" + "C" * 30,
         "openai": "sk-" + "D" * 30,
         "slack": "xo" + "xb-" + "1" * 20,
+        "slack_webhook": "https://hooks." + "slack.com/services/T0" + "A" * 8 + "/B0" + "B" * 8 + "/" + "c" * 24,
         "google": "AI" + "za" + "E" * 35,
         "pem": "-----BEG" + "IN RSA PRIVATE KEY-----",
         "assignment": 'api_key = "' + "aB3" * 8 + '"',
@@ -54,6 +55,7 @@ def make(kind: str) -> str:
         "anthropic",
         "openai",
         "slack",
+        "slack_webhook",
         "google",
         "pem",
         "assignment",
@@ -184,3 +186,26 @@ def test_scan_accumulates_every_problem_instead_of_stopping_at_the_first():
     assert len(problems) == 2
     assert all(p.startswith("f.md:") for p in problems)
     assert make("github") not in " ".join(problems)
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "AK" + "IAIOSFODNN7EXAMPLE",
+        "aws_secret_" + "access_key = wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY",
+        "sk_" + "test_4eC39HqLyjWDarjtT1zdp7dc",
+    ],
+)
+def test_a_documented_example_key_is_not_a_credential(example):
+    assert scrub("the docs show " + example) == "the docs show " + example
+
+
+def test_an_example_allowlist_never_covers_a_real_key_that_starts_like_one():
+    with pytest.raises(CredentialFound):
+        scrub("aws_secret_" + "access_key = wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY" + "x" * 8)
+
+
+def test_the_example_allowlist_can_be_turned_off():
+    from openloops.egress import find_credentials
+
+    assert find_credentials("AK" + "IAIOSFODNN7EXAMPLE", examples=())

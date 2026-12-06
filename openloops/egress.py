@@ -46,6 +46,7 @@ from pathlib import Path
 __all__ = [
     "CredentialFound",
     "CREDENTIAL_PATTERNS",
+    "EXAMPLE_KEYS",
     "apply_aliases",
     "default_aliases",
     "find_credentials",
@@ -117,6 +118,11 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
     ("huggingface_token", re.compile(r"\bhf_[A-Za-z0-9]{30,}\b")),
     ("sendgrid_key", re.compile(r"\bSG\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\b")),
     ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}\b")),
+    # An incoming webhook is the whole credential: anyone holding the URL can post.
+    (
+        "slack_webhook_url",
+        re.compile(r"\bhooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_\-]{20,}"),
+    ),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("google_oauth_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_\-]{20,}\b")),
     (
@@ -130,6 +136,19 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
         re.compile(r"\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]{6,}@"),
     ),
     ("secret_assignment", _secret_assignment()),
+)
+
+#: Keys the vendors print in their own documentation, so they appear in transcripts
+#: wherever someone pastes a doc snippet. A credential check that stops a session for one
+#: teaches nobody anything. Spelled in split literals: this module is scanned by the rule
+#: it implements. An entry matches only as the whole token (or the whole value of an
+#: assignment), never as a prefix, so a real key that merely starts like one is still found.
+EXAMPLE_KEYS: frozenset[str] = frozenset(
+    {
+        "AKIA" + "IOSFODNN7EXAMPLE",
+        "wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY",
+        "sk_" + "test_4eC39HqLyjWDarjtT1zdp7dc",
+    }
 )
 
 #: The three home roots, spelled in split literals so that this module — which is
@@ -255,20 +274,44 @@ def rewrite_paths(text: str, aliases: Mapping[str, str] | None = None) -> str:
     return _ENCODED_PATH_RE.sub(FOREIGN_HOME, text)
 
 
-def find_credentials(text: str) -> list[tuple[str, int]]:
+def _is_example(matched: str, examples: Iterable[str]) -> bool:
+    """Whether a credential match is a documented example key: the whole token, or the
+    whole value of an ``name = value`` assignment.
+
+    >>> ex = {"abc123"}
+    >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex)
+    (True, True)
+    >>> _is_example("abc1234", ex), _is_example("key = abc123456", ex)
+    (False, False)
+    """
+    value = re.split(r"[:=]\s*", matched)[-1].strip("'\"")
+    return matched in examples or value in examples
+
+
+def find_credentials(
+    text: str, *, examples: Iterable[str] = EXAMPLE_KEYS
+) -> list[tuple[str, int]]:
     """Every credential-pattern hit, as ``(pattern_name, offset)`` pairs.
 
-    The matched text is never returned — only where it is and what it looked like.
+    The matched text is never returned — only where it is and what it looked like. A hit
+    that is one of the *examples* (vendor documentation keys) is not a credential; pass
+    ``examples=()`` to count them.
 
     >>> find_credentials("nothing to see here")
     []
     >>> find_credentials("AKIA" + "B" * 16)
     [('aws_access_key_id', 0)]
+    >>> find_credentials("AKIA" + "IOSFODNN7EXAMPLE")
+    []
+    >>> find_credentials("AKIA" + "IOSFODNN7EXAMPLE", examples=())
+    [('aws_access_key_id', 0)]
     """
+    examples = frozenset(examples)
     hits: list[tuple[str, int]] = []
     for name, pattern in CREDENTIAL_PATTERNS:
         for m in pattern.finditer(text):
-            hits.append((name, m.start()))
+            if not _is_example(m.group(0), examples):
+                hits.append((name, m.start()))
     return sorted(hits, key=lambda t: t[1])
 
 
