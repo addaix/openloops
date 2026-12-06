@@ -116,25 +116,11 @@ PATTERNS = (
     "other",
 )
 KINDS = ("issue", "pr")
-#: A2A task state names, so a task is a desk item without an adapter (equerry's
-#: organisation layer uses them). What a task asks of the human is ``input-required``.
-STATES = (
-    "submitted",
-    "working",
-    "input-required",
-    "completed",
-    "failed",
-    "canceled",
-    "rejected",
-)
-#: Each :data:`STATUSES` value to its A2A state: the item still asks (``input-required``),
-#: looks done (``completed``), is not the owner's (``rejected``), or went quiet (``canceled``).
-STATE_OF_STATUS = {
-    "open": "input-required",
-    "likely-done": "completed",
-    "not-for-user": "rejected",
-    "stale": "canceled",
-}
+#: What a task asks of the human, as an A2A state name (:data:`openloops.loops.STATES`).
+#: Every task is ``input-required``: ``status`` carries the classifier's guess that it is
+#: done or moot, which is advisory, while the loop states ``completed``/``canceled``/
+#: ``rejected`` are final.
+TASK_STATE = "input-required"
 #: A task card shows the command; a longer one is cut (the issue holds the whole of it).
 MAX_COMMAND_CHARS = 2000
 #: The preference step's vocabularies for :attr:`Task.review`.
@@ -172,15 +158,15 @@ class Task:
     carries it (normalised, never raising) and the board page shows it.
 
     ``due`` and ``remind_at`` are ISO dates or datetimes a source gives (``None`` when it
-    gives none or a value that is not one). ``state`` (an A2A name, :data:`STATES`) and
-    ``risk`` (the command's floor level, ``None`` without a command) are derived, so a
-    task is a desk item without an adapter; they are never taken from a source.
+    gives none or a value that is not one). ``state`` (an A2A name) is always
+    :data:`TASK_STATE` and never taken from a source: the task carries the desk's fields.
+    The command's risk is the ``risk`` facet (:mod:`openloops.facets`).
 
     >>> Task.from_mapping({'id': 'a/b#1', 'tier': 'nope', 'pattern': 'x'}).tier
     'session'
-    >>> t = Task.from_mapping({'id': 'a/b#1', 'status': 'likely-done', 'due': '2026-12-09', 'command': 'ls'})
-    >>> t.state, t.risk, t.due
-    ('completed', 'run', '2026-12-09')
+    >>> t = Task.from_mapping({'id': 'a/b#1', 'status': 'likely-done', 'due': '2026-12-09'})
+    >>> t.state, t.due
+    ('input-required', '2026-12-09')
     """
 
     id: str
@@ -211,7 +197,6 @@ class Task:
     due: str | None = None
     remind_at: str | None = None
     state: str = "input-required"
-    risk: str | None = None
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -256,8 +241,7 @@ class Task:
         task.run = _run_line(task)
         task.due = _iso_or_none(task.due)
         task.remind_at = _iso_or_none(task.remind_at)
-        task.state = STATE_OF_STATUS[task.status]
-        task.risk = _command_risk(task.command)
+        task.state = TASK_STATE
         return task
 
     def as_dict(self) -> dict[str, Any]:
@@ -328,27 +312,31 @@ def _clean_review(review: Any) -> dict[str, Any] | None:
     return cleaned if any(cleaned.values()) else None
 
 
+_ISO = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?"
+)
+
+
 def _iso_or_none(value: Any) -> str | None:
-    """*value* if it is an ISO date or datetime, else ``None``.
+    """*value* if it is a ``YYYY-MM-DD`` date or a full ISO datetime, else ``None``.
+
+    The same on every Python version (compact and week forms are refused).
 
     >>> _iso_or_none('2026-12-09'), _iso_or_none('2026-12-09T09:00:00Z'), _iso_or_none('soon')
     ('2026-12-09', '2026-12-09T09:00:00Z', None)
+    >>> _iso_or_none('20261209'), _iso_or_none('2026-02-30'), _iso_or_none(20261209)
+    (None, None, None)
     """
     from datetime import datetime
 
-    text = str(value or "").strip()
+    text = value.strip() if isinstance(value, str) else ""
+    if not _ISO.fullmatch(text):
+        return None
     try:
         datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return text or None
-
-
-def _command_risk(command: str | None) -> str | None:
-    """The deterministic floor level of the task's command (``command_risk``), else ``None``."""
-    from openloops.command_risk import risk_floor
-
-    return risk_floor(command)[0] if command else None
+    return text
 
 
 def _int_or_none(value: Any) -> int | None:
@@ -1100,6 +1088,9 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             # Dependency edges are read by the refresh, not by a brief: same rule.
             if earlier and "blocked_by" not in record:
                 task["blocked_by"] = earlier["blocked_by"]
+            for name in ("due", "remind_at"):
+                if earlier and name not in record:
+                    task[name] = earlier.get(name)
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it
             # annotated is unchanged.
