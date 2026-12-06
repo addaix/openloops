@@ -14,9 +14,12 @@ into simple commands at unquoted ``|``, ``;``, ``&&``, ``||``, ``&`` and newline
 command they carry. So ``--jq 'length > 0'`` is an argument, not a redirect, and
 ``ssh tw 'rm -rf x'`` is an ``rm``.
 
-``gh`` and ``git`` are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`): a verb
-not known to read is refused. Everything else is denylisted by name
-(:data:`MUTATORS`, :data:`SUBCOMMAND_WRITES`, :data:`DEPLOY_MARKERS`). Ambiguity is
+``gh``, ``git`` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,
+pipx) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a
+verb not known to read is refused, so ``npm unpublish`` or ``yarn`` (an install) never
+runs as a check. Package runners (``npx``, ``uvx``, ``bunx``...) fetch and run code and
+are refused. Everything else is denylisted by name (:data:`MUTATORS`,
+:data:`SUBCOMMAND_WRITES`, :data:`DEPLOY_MARKERS`). Ambiguity is
 refused, never run: the cost of a wrong refusal is one ``?`` row in ``ol owed``; the
 cost of a wrong run is a write nobody asked for.
 
@@ -172,22 +175,107 @@ MUTATORS = frozenset(
     | {"truncate", "cp", "touch", "mkdir", "ln", "unlink", "shred", "dd"}
     | {"rsync", "scp", "make", "just", "wget"}
 )
-#: Package managers and runners: installing, syncing or running anything changes the
-#: machine or runs code (``uv run gh workflow run`` is a workflow run).
-_PACKAGE_WRITES = frozenset(
-    {
-        "install",
-        "uninstall",
-        "sync",
-        "add",
-        "remove",
-        "run",
-        "exec",
-        "publish",
-        "upload",
-        "push",
-    }
+#: Package managers, judged like ``gh``: ``{verb: None}`` reads whatever follows,
+#: ``{verb: {sub-verbs}}`` reads only with one of those sub-verbs (or none). Any other verb
+#: installs, publishes, changes a registry or runs code (``uv run gh workflow run`` is a
+#: workflow run; ``yarn test`` runs a script), and is refused. Aliases are listed.
+_ANY = None
+PACKAGE_READS: dict[str, dict[str, frozenset[str] | None]] = {
+    "npm": {
+        **dict.fromkeys(
+            ("view", "v", "info", "show", "ls", "list", "la", "ll", "whoami", "ping"),
+            _ANY,
+        ),
+        **dict.fromkeys(
+            ("search", "s", "se", "find", "outdated", "explain", "why", "help"), _ANY
+        ),
+        **dict.fromkeys(("root", "prefix", "get", "query", "sbom", "fund"), _ANY),
+        "config": frozenset({"get", "list", "ls"}),
+        "c": frozenset({"get", "list", "ls"}),
+        "audit": frozenset({"signatures"}),
+        "dist-tag": frozenset({"ls"}),
+        "dist-tags": frozenset({"ls"}),
+        "owner": frozenset({"ls", "list"}),
+        "access": frozenset({"list", "get"}),
+        "team": frozenset({"ls", "list"}),
+        "org": frozenset({"ls"}),
+        "token": frozenset({"list", "ls"}),
+        "profile": frozenset({"get"}),
+    },
+    "pnpm": {
+        **dict.fromkeys(
+            ("list", "ls", "ll", "why", "outdated", "view", "info", "show", "v"), _ANY
+        ),
+        **dict.fromkeys(("root", "help", "audit"), _ANY),
+        "config": frozenset({"get", "list"}),
+        "store": frozenset({"path", "status"}),
+        "licenses": frozenset({"list", "ls"}),
+    },
+    "yarn": {
+        **dict.fromkeys(("info", "list", "why", "outdated", "audit", "help"), _ANY),
+        "config": frozenset({"get", "list"}),
+        "npm": frozenset({"info", "audit", "whoami"}),
+        "workspaces": frozenset({"info", "list"}),
+        "licenses": frozenset({"list", "ls"}),
+    },
+    **dict.fromkeys(
+        ("pip", "pip3"),
+        {
+            **dict.fromkeys(("list", "show", "freeze", "check", "help"), _ANY),
+            **dict.fromkeys(("debug", "inspect"), _ANY),
+            "index": frozenset({"versions"}),
+            "config": frozenset({"get", "list", "debug"}),
+            "cache": frozenset({"dir", "info", "list"}),
+        },
+    ),
+    "uv": {
+        "pip": frozenset({"list", "show", "freeze", "tree", "check"}),
+        "python": frozenset({"list", "find", "dir"}),
+        "tool": frozenset({"list", "dir"}),
+        "cache": frozenset({"dir"}),
+        "self": frozenset({"version"}),
+        "help": _ANY,
+    },
+    "brew": {
+        **dict.fromkeys(
+            ("list", "ls", "info", "abv", "desc", "search", "outdated", "config"), _ANY
+        ),
+        **dict.fromkeys(
+            ("deps", "uses", "leaves", "doctor", "dr", "commands", "help", "cat"), _ANY
+        ),
+        **dict.fromkeys(("missing", "tap-info", "formulae", "casks"), _ANY),
+        "services": frozenset({"list", "info"}),
+    },
+    "cargo": dict.fromkeys(
+        ("search", "locate-project", "verify-project", "info", "help", "version"), _ANY
+    ),
+    "twine": {"check": _ANY},
+    "pipx": dict.fromkeys(("list", "environment"), _ANY),
+}
+#: Options of a package manager that take a value before its verb (``npm --registry R
+#: view p``). An unknown one makes its value read as the verb: refused, never run.
+PACKAGE_OPTIONS_WITH_VALUE: dict[str, frozenset[str]] = {
+    "npm": frozenset({"--registry", "--prefix", "--workspace", "-w", "--userconfig"}),
+    "pnpm": frozenset({"-C", "--dir", "--filter", "-F", "--registry"}),
+    "yarn": frozenset({"--cwd"}),
+    "pip": frozenset({"--python", "--index-url", "-i", "--proxy", "--log"}),
+    "pip3": frozenset({"--python", "--index-url", "-i", "--proxy", "--log"}),
+    "uv": frozenset({"--directory", "--project", "--python", "-p", "--cache-dir"}),
+    "cargo": frozenset({"-Z", "--color", "--config", "-C"}),
+}
+#: A package manager's options that write or run whatever its verb (``pnpm audit --fix``).
+PACKAGE_WRITE_OPTIONS = frozenset({"--fix", "--write"})
+#: A package manager given only these reads (``npm --version``, ``cargo --list``).
+PACKAGE_READ_FLAGS = frozenset({"-v", "-V", "--version", "-h", "--help", "--list"})
+#: ``brew`` options that are commands, and read (``brew --prefix node``).
+BREW_READ_COMMANDS = frozenset(
+    {"--prefix", "--cellar", "--repository", "--repo", "--caskroom", "--cache", "--env"}
+    | {"--config", "--version", "-v"}
 )
+#: Package managers whose bare name installs (``yarn`` alone is ``yarn install``).
+BARE_INSTALLS = frozenset({"yarn"})
+#: Programs that fetch a package and run it: never a read.
+PACKAGE_RUNNERS = frozenset({"npx", "pnpx", "bunx", "uvx"})
 _DOCKER_WRITES = frozenset(
     {
         "up",
@@ -210,10 +298,6 @@ SUBCOMMAND_WRITES: dict[str, frozenset[str]] = {
     ),
     "launchctl": frozenset(
         {"kickstart", "load", "unload", "bootstrap", "bootout", "start", "stop"}
-    ),
-    **dict.fromkeys(
-        ("npm", "pnpm", "yarn", "uv", "pip", "pip3", "brew", "cargo", "twine"),
-        _PACKAGE_WRITES,
     ),
     "docker": _DOCKER_WRITES,
     "crontab": frozenset({"-r", "-e", "-"}),
@@ -510,6 +594,12 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return f"{name} runs code that cannot be read"
     if name in INTERPRETERS and _interpreter_reads_stdin(args):
         return f"{name} runs code from its input"
+    if name in INTERPRETERS and (module := _module_run(args)):
+        return _command_effect(module, depth=depth)  # `python -m pip install x`
+    if name in PACKAGE_RUNNERS:
+        return f"{name} (fetches and runs a package)"
+    if name in PACKAGE_READS:
+        return _package_effect(name, args)
     if name == "ssh":
         host_at = _operand_index(args, 0, SSH_OPTIONS_WITH_VALUE)
         if any(
@@ -637,6 +727,60 @@ def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
     )
     has_script = any(not a.startswith("-") for a in args)
     return not inline and not has_script
+
+
+def _module_run(args: Sequence[str]) -> list[str]:
+    """``python -m MODULE ARGS``: ``[MODULE, *ARGS]`` when MODULE is a package manager
+    (``pip``, ``uv``, ``twine``...), whose verbs are then judged; else ``[]``.
+
+    >>> _module_run(['-m', 'pip', 'install', 'x']), _module_run(['-m', 'json.tool'])
+    (['pip', 'install', 'x'], [])
+    """
+    for i, arg in enumerate(args):
+        module = arg[2:] if arg.startswith("-m") and len(arg) > 2 else ""
+        if arg == "-m" and i + 1 < len(args):
+            module, rest = args[i + 1], args[i + 2 :]
+        elif module:
+            rest = args[i + 1 :]
+        else:
+            continue
+        return [module, *rest] if module in PACKAGE_READS else []
+    return []
+
+
+def _package_effect(name: str, args: Sequence[str]) -> str:
+    """A package manager reads only with a verb (and sub-verb) of :data:`PACKAGE_READS`.
+
+    >>> _package_effect('npm', ['view', 'p', 'version']), _package_effect('npm', ['i'])
+    ('', 'npm i')
+    >>> _package_effect('npm', ['audit', 'fix']), _package_effect('yarn', [])
+    ('npm audit fix', 'yarn (an install)')
+    """
+    if any(a.split("=", 1)[0] in PACKAGE_WRITE_OPTIONS for a in args):
+        return f"{name} {next(a for a in args if a.split('=', 1)[0] in PACKAGE_WRITE_OPTIONS)}"
+    if not args:
+        return f"{name} (an install)" if name in BARE_INSTALLS else ""
+    if set(args) <= PACKAGE_READ_FLAGS:
+        return ""
+    if name == "brew" and args[0] in BREW_READ_COMMANDS:
+        return ""
+    with_value = PACKAGE_OPTIONS_WITH_VALUE.get(name, frozenset())
+    verb_at = _operand_index(args, 0, with_value)
+    if verb_at >= len(args):  # options only: `npm -g`, `pip --version`
+        if name in BARE_INSTALLS and not set(args) <= PACKAGE_READ_FLAGS:
+            return f"{name} (an install)"
+        return ""
+    verb = args[verb_at]
+    reads = PACKAGE_READS[name]
+    if verb not in reads:
+        return f"{name} {verb}"
+    subs = reads[verb]
+    if subs is None:
+        return ""
+    sub_at = _operand_index(args, verb_at + 1, with_value)
+    if sub_at < len(args) and args[sub_at] not in subs:
+        return f"{name} {verb} {args[sub_at]}"
+    return ""
 
 
 def _computed(word: str) -> str:
