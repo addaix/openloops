@@ -1,5 +1,6 @@
 """`ol do <task> -- <command>` (ADR-015 §2-3): check first, the safety seam, a receipt, one report."""
 
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -134,10 +135,9 @@ def test_neither_the_receipt_nor_the_comment_carries_the_commands_text(tmp_path)
         command=command,
     )
     (path,) = tmp_path.glob("*.json")
-    assert (
-        "hunter2" not in path.read_text()
-        and oct(path.stat().st_mode & 0o777) == "0o600"
-    )
+    assert "hunter2" not in path.read_text()
+    if sys.platform != "win32":  # POSIX modes
+        assert oct(path.stat().st_mode & 0o777) == "0o600"
     (comment,) = gh.issues["me/r#1"]["comments"]
     assert "hunter2" not in comment and "S3cretPass" not in comment
     assert "a command run with `ol do`" in comment
