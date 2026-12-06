@@ -713,7 +713,64 @@ def test_scp_publishing_never_prompts(monkeypatch, tmp_path):
     ran = []
     monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
     refresh.dir_publisher("host:/srv/board")(tmp_path)
-    assert ran[0][:4] == ["scp", "-q", "-o", "BatchMode=yes"]
+    scp = next(a for a in ran if a[0] == "scp")
+    assert scp[:4] == ["scp", "-q", "-o", "BatchMode=yes"]
+
+
+def test_a_remote_publish_stages_then_moves_tasks_json_last_in_one_ssh_call(
+    monkeypatch, tmp_path
+):
+    ran = []
+    monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
+    refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
+    assert [a[0] for a in ran] == ["ssh", "scp", "ssh"]
+    assert ran[1][-1].startswith("me@host:/srv/board/.board-incoming-")  # not the target
+    assert ran[1][-1].endswith("/")
+    assert all("BatchMode=yes" in a for a in ran)
+    assert ran[0][:5] == ["ssh", "-o", "BatchMode=yes", "--", "me@host"]
+    moves = ran[2][-1]
+    assert moves.index("/runs.json /srv/board/runs.json") < moves.index(
+        "/tasks.json /srv/board/tasks.json"
+    )
+    assert moves.endswith(ran[1][-1].partition(":")[2].rstrip("/"))  # rm -rf staging
+
+
+def test_a_failed_send_never_reaches_the_move(monkeypatch, tmp_path):
+    ran = []
+
+    def run(args, **kw):
+        ran.append(args[0])
+        if args[0] == "scp":
+            raise RuntimeError("connection lost")
+
+    monkeypatch.setattr(refresh.subprocess, "run", run)
+    with pytest.raises(RuntimeError):
+        refresh.dir_publisher("host:/srv/board")(tmp_path)
+    assert ran == ["ssh", "scp"]  # the previous board was never touched
+
+
+def test_an_unedited_kit_follows_a_release_and_an_edited_one_is_kept(tmp_path):
+    built = tmp_path / "built"
+    live = tmp_path / "live"
+    built.mkdir()
+    live.mkdir()
+    for n in board.BOARD_FILES:
+        (built / n).write_text("new")
+    (built / "kit.html").write_bytes((board.board_dir() / "kit.html").read_bytes())
+    old = b"KIT FROM AN OLDER RELEASE"
+    (live / "kit.html").write_bytes(old)
+    sha = refresh._sha
+    # built from that older release and never edited: it follows
+    out = refresh._install_board(built, live, kit_hash=sha(old))
+    assert out["kit"] == "replaced" and (live / "kit.html").read_bytes() != old
+    # edited since: kept, and the recorded hash stays the one it was built from
+    (live / "kit.html").write_bytes(b"MY EDIT")
+    for n in board.BOARD_FILES:
+        (built / n).write_text("new")
+    (built / "kit.html").write_bytes((board.board_dir() / "kit.html").read_bytes())
+    out = refresh._install_board(built, live, kit_hash=sha(old))
+    assert out["kit"] == "kept" and out["kit_hash"] == sha(old)
+    assert (live / "kit.html").read_bytes() == b"MY EDIT"
 
 
 # G: kept records follow GitHub's title, and are never re-classified.
@@ -1281,3 +1338,19 @@ def test_status_is_not_published_when_the_destination_moved(tmp_path):
     (work / "refresh.json").write_text(json.dumps(state))
     row = refresh.refresh_status(work, job_status=lambda **kw: {"installed": False})
     assert row["published"] is True
+
+
+def test_a_remote_home_relative_destination_is_not_quoted_into_a_literal_tilde(
+    monkeypatch, tmp_path
+):
+    ran = []
+    monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
+    refresh.dir_publisher("tw:~/board")(tmp_path)
+    assert "'~" not in " ".join(map(str, ran))
+    assert ran[1][-1].startswith("tw:board/.board-incoming-")
+    refresh.dir_publisher("tw:~")(tmp_path)
+    assert ran[-2][-1].startswith("tw:./.board-incoming-")
+    refresh.dir_publisher("tw:/")(tmp_path)
+    assert ran[-2][-1].startswith("tw:/.board-incoming-")
+    uniq = {a[-1] for a in ran if a[0] == "scp"}
+    assert len(uniq) == 3  # each run stages in its own folder
