@@ -274,7 +274,7 @@ _NPM_FLAGS = {"-g", "--global", "-s", "--silent", "-q", "--quiet", "-d", "--json
 _NPM_FLAGS |= {"--long", "-l", "--parseable", "-p", "--all", "-a", "--offline"}
 _NPM_FLAGS |= {"--prefer-online", "--prefer-offline", "--no-color", "--workspaces"}
 _NPM_FLAGS |= {"-ws", "--include-workspace-root", "--production", "--dev"}
-_PIP_VALUES = {"--python", "--index-url", "-i", "--proxy", "--log", "--cache-dir"}
+_PIP_VALUES = {"--python", "--index-url", "-i", "--proxy", "--cache-dir"}
 _PIP_FLAGS = {"-q", "--quiet", "-v", "--verbose", "--no-cache-dir", "--isolated"}
 _PIP_FLAGS |= {"--disable-pip-version-check", "--no-input", "--no-color", "--user"}
 _PIP_FLAGS |= {"--require-virtualenv", "--outdated", "--uptodate", "--format=json"}
@@ -330,7 +330,9 @@ PLUGIN_LOADERS = frozenset({"poetry", "pdm", "gem"})
 NO_ENV_PREFIX = frozenset({"go"})
 #: A package manager's options that write, run or open something, whatever its verb
 #: (``pnpm audit --fix``, ``npm fund --browser=PROG``).
-PACKAGE_WRITE_OPTIONS = frozenset({"--fix", "--write", "--browser", "--viewer"})
+PACKAGE_WRITE_OPTIONS = frozenset(
+    {"--fix", "--write", "--browser", "--viewer", "--log", "--log-file", "--local-log"}
+)
 #: A package manager given only these reads (``npm --version``, ``cargo --list``).
 PACKAGE_READ_FLAGS = frozenset({"-v", "-V", "--version", "-h", "--help", "--list"})
 #: ``brew`` options that are commands, and read (``brew --prefix node``), as its first
@@ -647,6 +649,10 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
+        if name == "env" and (split := _env_split_command(args)):
+            if split == "\x00":
+                return "env -S with escapes that cannot be read"
+            return _check(split, depth=depth + 1)  # `env -S "npm install x"`
         for i, word in enumerate(args):
             if word.startswith("-"):
                 continue
@@ -720,6 +726,41 @@ def _strip_prefix(words: Sequence[str]) -> Sequence[str]:
     while i < len(words) and (words[i] in KEYWORDS or _ASSIGNMENT.match(words[i])):
         i += 1
     return words[i:]
+
+
+def _env_split_command(args: Sequence[str]) -> str:
+    """The command ``env -S STRING`` / ``--split-string=STRING`` runs (STRING, then any
+    words after it), or ``""`` when *args* has no such option.
+
+    >>> _env_split_command(['-S', 'npm install x']), _env_split_command(['-Snpm i', 'y'])
+    ('npm install x', 'npm i y')
+    >>> _env_split_command(['--split-string=a b']), _env_split_command(['A=1', 'ls'])
+    ('a b', '')
+    """
+    for i, word in enumerate(args):
+        if word.startswith("--"):
+            if word == "--split-string":
+                value, rest = (
+                    (args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", [])
+                )
+            elif word.startswith("--split-string="):
+                value, rest = word.partition("=")[2], args[i + 1 :]
+            else:
+                continue
+        elif word.startswith("-") and len(word) > 1 and "S" in word:
+            # short options group like getopt: `-iS STR`, `-vSSTR`; S takes the rest or the next
+            tail = word.split("S", 1)[1]
+            value, rest = (
+                (tail, args[i + 1 :])
+                if tail
+                else ((args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", []))
+            )
+        else:
+            continue
+        if "\\" in value:
+            return "\x00"  # env's own escapes (`\_` splits a word): not readable
+        return " ".join([value, *map(shlex.quote, rest)]).strip()
+    return ""
 
 
 def _operand_index(args: Sequence[str], start: int, with_value: frozenset) -> int:
@@ -816,23 +857,33 @@ def _module_run(args: Sequence[str]) -> list[str]:
     (['pip', 'install', 'x'], [])
     >>> _module_run(['-Im', 'pip', 'install']), _module_run(['-Impip.__main__', 'install'])
     (['pip', 'install'], ['pip', 'install'])
+    >>> _module_run(['-X', 'importtime', '-W', 'ignore', '-m', 'pip', 'install'])
+    ['pip', 'install']
     """
+    skip = 0
     for i, arg in enumerate(args):
+        if skip:
+            skip -= 1  # the value of `-X OPT` / `-W ACTION` given as its own word
+            continue
+        if arg == "--check-hash-based-pycs":
+            skip = 1
+            continue
         if not arg.startswith("-") or arg.startswith("--") or arg == "-":
             return []  # a script, or the end of the options
-        letters = arg[1:]
-        if "c" in letters.split("m", 1)[0]:
-            return []  # `-c CODE`: inline code, judged as such elsewhere
-        if "m" not in letters:
-            continue
-        module = letters.split("m", 1)[1]
-        rest = args[i + 1 :]
-        if not module:
-            if not rest:
-                return []
-            module, rest = rest[0], rest[1:]
-        top = _VERSION_SUFFIX.sub("", module.split(".", 1)[0])
-        return [top, *rest] if top in PACKAGE_READS else []
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter == "c":
+                return []  # `-c CODE`: inline code, judged as such elsewhere
+            if letter in "XW":  # takes the rest of the group, else the next word
+                skip = 0 if arg[j + 1 :] else 1
+                break
+            if letter == "m":
+                module, rest = arg[j + 1 :], args[i + 1 :]
+                if not module:
+                    if not rest:
+                        return []
+                    module, rest = rest[0], rest[1:]
+                top = _VERSION_SUFFIX.sub("", module.split(".", 1)[0])
+                return [top, *rest] if top in PACKAGE_READS else []
     return []
 
 
