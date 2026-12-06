@@ -50,7 +50,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -1071,7 +1071,18 @@ def classify(
 # --------------------------------------------------------------------------------
 
 
-def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+_BODY_FIELDS = ("manual_task", "confidence", "impact", "task_labels")
+_BODY_DEFAULTS: dict[str, Any] = {
+    "manual_task": False,
+    "confidence": "",
+    "impact": "",
+    "task_labels": [],
+}
+
+
+def merge_records(
+    *sources: Iterable[Mapping[str, Any]], briefs: Collection[int] = ()
+) -> list[dict[str, Any]]:
     """Records from several sources, one per item, later sources winning.
 
     Keyed by ``id`` (derived from the URL for a GitHub item, so the two sources agree);
@@ -1081,6 +1092,11 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
     when the later record has no ``command`` key. A ``review`` is kept
     when the later record has no ``review`` key and the same ``decision``; a later
     record with the key (even ``null``) replaces it, and a changed decision drops it.
+
+    ``briefs`` are the positions (in ``sources``) of classifier-brief sources. What the
+    body says (``manual_task``, ``confidence``, ``impact``, ``task_labels``) is read only
+    by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+    there is none), whereas any other source's newer reading wins, as for every field.
 
     >>> heuristic = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'browser', 'created': '2026-01-02'}]
     >>> enriched = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'tap', 'ask': 'Say yes'}]
@@ -1094,7 +1110,7 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
     'high'
     """
     merged: dict[str, dict[str, Any]] = {}
-    for source in sources:
+    for position, source in enumerate(sources):
         for record in source:
             task = Task.from_mapping(record).as_dict()
             key = task["id"]
@@ -1116,9 +1132,12 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
                 if earlier and name not in record:
                     task[name] = earlier.get(name)
             # What the body says about the task comes from the body, which only the
-            # gatherer read: a brief never overrides it (the bulk-accept guard rests on it).
-            if earlier:
-                for name in ("manual_task", "confidence", "impact", "task_labels"):
+            # gatherer read: a brief never sets it (the bulk-accept guard rests on it), and
+            # a record silent about it keeps the earlier reading.
+            for name in _BODY_FIELDS:
+                if position in briefs:
+                    task[name] = earlier[name] if earlier else _BODY_DEFAULTS[name]
+                elif earlier and name not in record:
                     task[name] = earlier[name]
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it

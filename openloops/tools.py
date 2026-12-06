@@ -705,7 +705,7 @@ def board_classify(
     """
     gathered = _tasks.load_records(candidates)
     records = _tasks.merge_records(
-        _tasks.classify(gathered), _tasks.load_records(enriched or [])
+        _tasks.classify(gathered), _tasks.load_records(enriched or []), briefs=(1,)
     )
     tiers: dict[str, int] = {}
     for record in records:

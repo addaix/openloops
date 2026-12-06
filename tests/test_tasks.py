@@ -760,8 +760,34 @@ def test_a_brief_cannot_override_what_the_body_says_about_impact_and_labels():
     assert first["impact"] == "irreversible" and "irreversible" in first["task_labels"]
     brief = {"id": first["id"], "url": first["url"], "impact": "reversible",
              "confidence": "high", "task_labels": ["do/decide"], "manual_task": False}  # fmt: skip
-    (merged,) = tasks.merge_records([first], [brief])
+    (merged,) = tasks.merge_records([first], [brief], briefs=(1,))
     assert (
         merged["impact"] == "irreversible" and "irreversible" in merged["task_labels"]
     )
     assert merged["manual_task"] is True and merged["confidence"] == first["confidence"]
+
+
+def test_a_newer_gatherer_reading_of_the_body_beats_an_older_one():
+    def cand(impact):
+        return _task_cand(
+            f"**Ask:** x\n**Options:** a, b\n**Recommendation:** a\n**Impact:** {impact}\n"
+        )
+
+    old = tasks.classify([cand("reversible")])
+    new = tasks.classify([cand("irreversible")])
+    (merged,) = tasks.merge_records(old, new)
+    assert (
+        merged["impact"] == "irreversible" and "irreversible" in merged["task_labels"]
+    )
+
+
+def test_a_brief_with_no_earlier_reading_gets_no_body_fields_at_all():
+    brief = {"id": "o/r#1", "url": "https://github.com/o/r/issues/1", "impact": "reversible",
+             "confidence": "high", "task_labels": ["do/decide"], "manual_task": True}  # fmt: skip
+    (merged,) = tasks.merge_records([brief], briefs=(0,))
+    assert (merged["impact"], merged["confidence"], merged["task_labels"]) == (
+        "",
+        "",
+        [],
+    )
+    assert merged["manual_task"] is False
