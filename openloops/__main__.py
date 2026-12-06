@@ -1097,6 +1097,8 @@ def done(
     note: str = None,
     only_source: str = None,
     dry_run: bool = False,
+    outcome: str = "done",
+    by: str = "",
     json_out: bool = False,
 ):
     """Close loop REF (an id or a unique prefix) as done; cancels its scheduled push.
@@ -1105,21 +1107,34 @@ def done(
     runs, and the issue is closed only if it passes (one comment says so, and its
     reminder loops close too); on a fail it stays open, marked `attempted`. A task with
     no check is left for you to close. --dry-run says what would happen to a task and
-    writes nothing. Exit 0 closed, 1 refused, 2 left open, 3 gh failed (retry).
+    writes nothing. `--outcome blocked|needs-owner` reports instead that the task could
+    not be finished: one comment (--note says why), no check, nothing closed, so a
+    browser agent or a script can say so on the record; `--by WHO` names who reports. Exit 0 closed, 1 refused, 2 left open, 3 gh failed (retry).
     `--only-source NAME` touches only a loop set with `--source NAME` (a surface's own).
     """
     if tools.is_task_ref(ref):
         _no_task_from_surface(ref, only_source)
-        if note:
+        if note and outcome == "done":
             raise SystemExit(
-                "--note is for a loop; a task's comment says what its check returned"
+                "--note is for a loop, or for --outcome blocked|needs-owner; a done "
+                "task's comment says what its check returned"
             )
-        row = tools.task_done(ref, dry_run=dry_run)
+        from openloops.closer import TASK_OUTCOMES
+
+        if outcome not in TASK_OUTCOMES:
+            raise SystemExit(f"--outcome is {', '.join(TASK_OUTCOMES)}")
+        row = tools.task_done(
+            ref, outcome=outcome, by=by, note=note or "", dry_run=dry_run
+        )
         if json_out:
             print(json.dumps(row, indent=1))
         else:
             act = row["action"]
-            would = "would be " if dry_run and act in ("closed", "attempted") else ""
+            would = (
+                "would be "
+                if dry_run and act in ("closed", "attempted", "reported")
+                else ""
+            )
             loops = (
                 f"; closed loop(s) {', '.join(row['loops_closed'])}"
                 if row.get("loops_closed")
@@ -1134,6 +1149,8 @@ def done(
         return None
     if dry_run:
         raise SystemExit("--dry-run is for a manual task (owner/repo#N)")
+    if outcome != "done" or by:
+        raise SystemExit("--outcome and --by are for a manual task (owner/repo#N)")
     row = tools.done(ref, note=note, only_source=only_source)
     if json_out:
         return json.dumps(row, indent=1)
