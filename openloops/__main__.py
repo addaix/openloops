@@ -228,6 +228,14 @@ def _owed_report(report: dict) -> str:
             lines.append(f"          doc: {link}")
     if not report["rows"]:
         lines.append("(nothing owed)")
+    snoozed = report.get("snoozed") or ()
+    if snoozed:
+        lines += ["", f"snoozed ({len(snoozed)}), back at their time:"]
+        for row in snoozed:
+            where = f"{row['repo']}#{row['number']}"
+            lines.append(
+                f"  until {row['snoozed_until'][:16]}  {where:<26} {row['title']}"
+            )
     return "\n".join(lines)
 
 

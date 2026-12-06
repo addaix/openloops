@@ -33,6 +33,7 @@ from openloops.blockers import (
     blocked as _blocked,
 )
 from openloops.obligations import (
+    DISCHARGED,
     DFLT_LABEL,
     DFLT_LIMIT,
     DFLT_LIST_TIMEOUT,
@@ -355,6 +356,7 @@ def owed(
     predicate_timeout: float = DFLT_PREDICATE_TIMEOUT,
     issues_source: Any = None,
     run_predicate: Any = None,
+    snoozed: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """What you still owe your agents, with each obligation re-checked against the world.
 
@@ -368,11 +370,17 @@ def owed(
     The result is an envelope rather than a list, because ``listed=False`` — the query
     itself failed — must not be readable as "nothing owed".
 
-    >>> report = owed(issues_source=[], run_predicate=lambda command: 0)
-    >>> report['listed'], report['counts']['total']
-    (True, 0)
+    A task you snoozed (``ol snooze owner/repo#N WHEN``, the board's Snooze) is set
+    aside until its time: it moves from ``rows`` to ``snoozed`` (with ``snoozed_until``)
+    and out of the state counts, unless its check already passes (a done task is shown
+    whatever its snooze). ``snoozed`` maps ``owner/repo#N`` (lower case) to that time;
+    default: read from the reminder loops (:func:`openloops.remind.snoozed_tasks`).
+
+    >>> report = owed(issues_source=[], run_predicate=lambda command: 0, snoozed={})
+    >>> report['listed'], report['counts']['total'], report['snoozed']
+    (True, 0, [])
     """
-    return _owed(
+    report = _owed(
         verify=verify,
         owners=owners,
         trusted_owners=trusted_owners,
@@ -383,6 +391,45 @@ def owed(
         issues_source=issues_source,
         run_predicate=run_predicate,
     )
+    if snoozed is None:
+        snoozed = _remind_module().snoozed_tasks()
+    return set_aside_snoozed(report, snoozed)
+
+
+def set_aside_snoozed(
+    report: dict[str, Any], snoozed: Mapping[str, str]
+) -> dict[str, Any]:
+    """Move the rows of snoozed tasks from ``rows`` to ``snoozed``, and out of the counts.
+
+    A discharged row (its check passes) stays: it is done, whatever its snooze.
+
+    >>> r = {"listed": True, "rows": [{"repo": "O/r", "number": 1, "state": "open"}],
+    ...      "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1}}
+    >>> out = set_aside_snoozed(r, {"o/r#1": "2026-12-07T09:00:00Z"})
+    >>> out["rows"], out["snoozed"][0]["snoozed_until"], out["counts"]["open"], out["counts"]["snoozed"]
+    ([], '2026-12-07T09:00:00Z', 0, 1)
+    """
+    report = {**report, "snoozed": []}
+    if not report.get("listed") or not snoozed:
+        report.setdefault("counts", {})
+        report["counts"] = {**report["counts"], "snoozed": 0}
+        return report
+    counts = dict(report.get("counts") or {})
+    shown = []
+    for row in report.get("rows") or ():
+        until = snoozed.get(f"{row['repo']}#{row['number']}".lower())
+        if until and row.get("state") != DISCHARGED:
+            report["snoozed"].append({**row, "snoozed_until": until})
+            if row.get("state") in counts:
+                counts[row["state"]] -= 1
+            if "total" in counts:
+                counts["total"] -= 1
+            if row.get("predicate") and "with_predicate" in counts:
+                counts["with_predicate"] -= 1
+        else:
+            shown.append(row)
+    counts["snoozed"] = len(report["snoozed"])
+    return {**report, "rows": shown, "counts": counts}
 
 
 def page(

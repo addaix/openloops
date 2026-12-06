@@ -65,6 +65,7 @@ __all__ = [
     "snooze",
     "snooze_task",
     "task_closed",
+    "snoozed_tasks",
     "until_done",
     "issue_closed",
     "DFLT_REPEAT",
@@ -1077,6 +1078,34 @@ def snooze_task(
         **kit,
     )
     return {**made, "task": issue}
+
+
+def snoozed_tasks(
+    *,
+    store: Mapping[str, Loop] | None = None,
+    now: datetime | None = None,
+) -> dict[str, str]:
+    """``{owner/repo#N (lower case): remind_at}`` for each manual task snoozed into the future.
+
+    A task is snoozed while an open loop brings it back (``done_when.issue``) at a time
+    still to come: ``ol owed`` sets it aside until then. Read-only; an unreadable store
+    reads as no snoozes.
+    """
+    store = loops_store() if store is None else store
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    try:
+        loops = _load(store)[0]
+    except OSError:
+        return {}
+    out: dict[str, str] = {}
+    for loop in loops:
+        issue = _issue_of(loop)
+        if not (issue and loop.open and loop.remind_at):
+            continue
+        if _loops.to_utc(loop.remind_at) > now:
+            key = issue.lower()
+            out[key] = min(out.get(key, loop.remind_at), loop.remind_at)
+    return out
 
 
 def task_closed(
