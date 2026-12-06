@@ -59,6 +59,7 @@ from typing import Any
 
 from openloops.base import OPEN
 from openloops.blockers import BLOCKED, UNBLOCKED
+from openloops.claims import DFLT_STALE_DAYS
 from openloops.egress import CredentialFound, scrub
 from openloops.obligations import DISCHARGED, UNKNOWN
 
@@ -789,6 +790,7 @@ def render_dashboard(
     aliases: Mapping[str, str] | None = None,
     published: Mapping[str, Any] | None = None,
     published_per_session: int = DFLT_PUBLISHED_PER_SESSION,
+    claimed: Mapping[str, Any] | None = None,
 ) -> str:
     """The three envelopes as one self-contained HTML page. No network, no script.
 
@@ -813,6 +815,10 @@ def render_dashboard(
     (``published_per_session`` of them, with the true total stated); an envelope that
     never listed renders as unknown, not as "nothing published". When omitted the
     register is left out, so the page is the one it always was.
+
+    ``claimed`` is the envelope :func:`openloops.claims.in_flight` returns: the GitHub
+    side of "in flight", the issues claimed ``In progress`` with who holds each and the
+    stale ones named. Omitted, the "Claimed on GitHub" register is left out.
 
     >>> page = render_dashboard(
     ...     {'listed': False, 'error': 'gh: not logged in', 'counts': {}},
@@ -850,6 +856,7 @@ def render_dashboard(
             if published is not None
             else ""
         ),
+        _claimed_register(safe, claimed) if claimed is not None else "",
         _unknown_register(safe, unknowns, counts["unknown"], owed, blocked, sessions),
         _footer(safe, stamp),
     ]
@@ -1070,6 +1077,49 @@ def _flight_register(
         rule="What your sessions left open, newest last turn first. A digest says what a "
         "session <em>said</em>, dated — never what is true now, which is why none of these "
         "rows has been verified against anything.",
+        body=body,
+    )
+
+
+def _claimed_register(safe: Sanitizer, claimed: Mapping[str, Any]) -> str:
+    """The issues claimed ``In progress`` on GitHub: who holds each, the stale ones named."""
+    claimed = dict(claimed)
+    if not claimed.get("listed"):
+        body = _cannot(
+            safe, "ol in-flight", "; ".join(claimed.get("errors") or ()) or None,
+            "no claim was read",
+        )  # fmt: skip
+        figure = "?"
+    else:
+        rows = list(claimed.get("rows") or [])
+        if not rows:
+            body = _empty("No issue is claimed In progress.")
+        else:
+            items = []
+            for row in rows:
+                who = ", ".join(
+                    safe.text(str(h.get("session") or "?")[:8]) for h in row["holders"]
+                ) or {"stale": "nobody, stale", "unexplained": "no claim says who"}.get(
+                    row["state"], "?"
+                )
+                link = safe.url(row.get("url"))
+                name = safe.text(row["ref"])
+                label = f'<a href="{link}">{name}</a>' if link else name
+                items.append(
+                    f'<li class="{safe.text(row["state"])}">{label} '
+                    f'<span class="when">{who}, {safe.text(str(row["age_days"]))}d</span></li>'
+                )
+            body = f'<ul class="rows">{"".join(items)}</ul>'
+        figure = str(len(rows))
+    stale = (claimed.get("counts") or {}).get("stale")
+    return register(
+        ident="claimed",
+        name="Claimed on GitHub",
+        figure=figure,
+        tone="flight",
+        rule="Issues whose status is In progress, with the session that claimed each "
+        "(a live claim comment). Stale: no live claim and no activity for "
+        f"{DFLT_STALE_DAYS} days{f' ({stale} now)' if stale else ''}.",
         body=body,
     )
 
