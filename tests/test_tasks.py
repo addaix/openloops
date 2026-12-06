@@ -737,3 +737,18 @@ def test_a_brief_that_says_nothing_about_them_keeps_what_the_body_gave():
         and merged["task_labels"] == ["do/decide", "do/run"]
         and merged["manual_task"]
     )
+
+
+@pytest.mark.parametrize(
+    "due, kept",
+    [
+        ("2026-12-09T09:00:00.123Z", True),
+        ("2026-12-09T09:00:00.123456+01:00", True),
+        ("2026-12-09T09:00:00.12Z", False),  # 3.10's fromisoformat refuses it, 3.12 not
+        ("2026-12-09T09:00:00.1234Z", False),
+    ],
+)
+def test_a_due_reads_the_same_on_every_python(due, kept):
+    from openloops.tasks import Task
+
+    assert (Task.from_mapping({"id": "a/b#1", "due": due}).due == due) is kept

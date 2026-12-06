@@ -533,11 +533,11 @@ function receipt(taskId) {
   if (!show) { const e = evs[evs.length - 1]; show = { e, r: server.receipts[e.id], st: server.receipts[e.id]?.status } }
   const { r, st } = show;
   const rs = receiverState(), dead = st === "waiting" && rs.down;
+  const verdict = r?.result?.task ? verdictLabel({ task: r.result.task, reason: r.result.reason || "" }) : null;
   const label = st === "stuck" ? "Refused by the store" : st === "local" ? "Saving…"
     : st === "waiting" ? (dead ? `Saved · not picked up: Claude last checked ${rs.seen}` : "Saved · waiting for Claude (checks every 5 min)")
     : (verdict || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
     + (r?.at && st !== "waiting" ? " · " + new Date(r.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
-  const verdict = r?.result?.task ? verdictLabel({ task: r.result.task, reason: r.result.reason || "" }) : null;
   const href = r?.result?.comment_url;
   const bad = st === "failed" || st === "stuck" || dead || ["attempted", "no-check", "refused"].includes(r?.result?.task);
   return href ? el("a", { class: "receipt", href, target: "_blank", rel: "noopener" }, label + " ↗") : el("span", { class: "receipt" + (bad ? " failed" : "") }, label);

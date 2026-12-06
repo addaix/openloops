@@ -1162,3 +1162,36 @@ def test_the_receiver_logs_each_answer_beside_the_recommendation_and_its_two_wor
     ).read_text(encoding="utf-8")
     assert "result.answered = {recommended, confidence, impact, answer}" in ref
     assert "never from the event" in ref
+
+
+def test_a_processed_receipt_renders_its_label_not_a_reference_error():
+    """`receipt()` read `verdict` before declaring it, so every card whose newest receipt
+    was processed (`posted`, `recorded`, `failed`...) threw and the list stopped rendering
+    (#180). Run the function itself, with its neighbours stubbed."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page_text()
+    fn = page[page.index("function receipt(taskId)") : page.index("function score(t)")]
+    consts = "\n".join(
+        line for line in page.splitlines() if line.startswith(("const RECEIPT", "const FINAL"))
+    )
+    script = (
+        consts
+        + "\nconst server = {receipts: {e1: {status: 'posted', result: {task: 'attempted'}},"
+        + " e2: {status: 'recorded'}}};"
+        + "\nconst evsOf = {a: [{id: 'e1', action: 'done'}], b: [{id: 'e2', action: 'skip'}]};"
+        + "\nconst eventsByTask = () => evsOf;"
+        + "\nconst receiverState = () => ({down: false, seen: ''});"
+        + "\nconst verdictLabel = v => 'verdict:' + v.task;"
+        + "\nconst el = (tag, attrs, text) => ({tag, cls: attrs.class, text});"
+        + "\n"
+        + fn
+        + "\nconsole.log(JSON.stringify([receipt('a'), receipt('b')]));"
+    )
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    with_verdict, plain = json.loads(res.stdout)
+    assert with_verdict["text"].startswith("verdict:attempted")
+    assert "failed" in with_verdict["cls"]
+    assert plain["text"].startswith("Recorded")
