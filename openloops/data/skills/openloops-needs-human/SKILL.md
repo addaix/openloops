@@ -192,86 +192,12 @@ gh repo view --json nameWithOwner -q .nameWithOwner   # from inside a checkout
 
 ### 2. Decide where you are allowed to file it
 
-Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE`
-cannot. Ask GitHub rather than guessing:
-
-```bash
-case "$(gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission)" in
-  ADMIN|MAINTAIN|WRITE|TRIAGE) echo "can label — file here" ;;
-  *)                           echo "cannot label — use the fallback" ;;
-esac
-```
-
-Three cases, and the rule is the same one each time: **the obligation must be recorded
-somewhere the human will actually query, and never posted into a tracker that is
-somebody else's channel.**
-
-| The affected repo | What you do |
-|---|---|
-| the human owns it, or you have `TRIAGE` or better | **File it there.** That is where someone working on this repo will find it. |
-| you can only read it, or it has no GitHub remote at all | **File in the fallback repo** (below), with an `**Affected repo:**` line naming the real one, and the affected repo at the start of the title. |
-| it belongs to a client, a customer, or another team | **Post nothing in their tracker** — create neither the issue nor the label. File in the fallback repo, then show the human the draft you *would* post in theirs, and post it only once they say so. |
-
-**The fallback repo is one the human nominates, once.** It is where cross-cutting asks go
-that have no home of their own: a repo they own, ideally private (so machine-level detail
-is safe there), that already carries the `manual-task` label. If you do not know which
-repo that is, **ask** — one question now beats an obligation filed where nobody looks.
-When you file there because the affected repo would not take it, name that repo in the
-body, otherwise the ask is untraceable:
-
-```markdown
-**Affected repo:** `OWNER/REPO` — filed here because this account has READ on it and
-cannot apply `manual-task` there.
-```
-
-and start the title with the affected repo, so the fallback repo's issue list stays
-readable: `OWNER/REPO: grant push so the CI fix can be merged`.
-
-The fallback is a fallback, not a default. A blocker with a repo you *can* write to,
-filed in the fallback, is a blocker nobody finds when they are working on that repo.
-
-**If the label does not exist yet**, create it — but only in a repo the check above said
-you can label:
-
-```bash
-[ -n "$(gh label list --repo OWNER/REPO --search manual-task --json name -q '.[].name')" ] \
-  || gh label create manual-task --repo OWNER/REPO --color d93f0b \
-       --description "Requires the repo owner at the keyboard — agent cannot proceed on its own."
-```
-
-Keep the name exactly as above. The label is the query surface — it is what
-`gh search issues --label manual-task` and `ol owed` both key on — and a variant spelling
-is invisible to both.
+Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE` cannot. Ask GitHub, not a guess: `gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission` must be ADMIN, MAINTAIN, WRITE or TRIAGE. The rule: **record the obligation where the human will query it, and never in somebody else's tracker.** The human's own repo, or one you can label: file it there. A repo you can only read, or one with no GitHub remote: file in the fallback repo the human nominated (an `**Affected repo:**` line in the body, the repo in the title). A client's, a customer's or another team's repo: post nothing there; file in the fallback and show the human the draft. Never file in the fallback when you can label the affected repo. Create the label (exactly `manual-task`) only where you may label. The table, the fallback's rules and the label command are in [references/where-and-duplicates.md](references/where-and-duplicates.md): read it before your first filing of a session.
 
 ### 3. Check you are not filing a duplicate
 
-```bash
-gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url
-```
+List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing; if the ask has grown, say so and give the new predicate. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
 
-Two asks are the same when **one action discharges both**. A near-miss in the same area is
-not a duplicate — file a new issue.
-
-**If one matches, you comment on it instead of opening a second issue. Nothing else
-changes.** A comment is published in the same place as a body, so it takes the same fields
-and the same egress check. Keep going through steps 4–6, then swap the last command in
-step 7 for the comment form shown there. Say what is *newly* blocked rather than
-restating the issue:
-
-```markdown
-**Ask:** <unchanged, or the new action if the ask has grown>
-
-**Blocks:** now also blocks <name what it now blocks>.
-
-<details>
-<summary>What I found</summary>
-
-<what changed since the issue was filed>
-</details>
-```
-
-If the ask has grown and the old predicate no longer covers it, say so and give the new
-one — a predicate that passes while half the ask is outstanding is worse than none.
 
 ### 4. What goes in the body
 
@@ -361,49 +287,7 @@ A predicate is good when:
   on your machine, no state from this session;
 - **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring.
 
-Worked examples, one per ask shape. Run yours before you write it down.
-
-```bash
-# A secret now exists on the repo
-gh secret list --repo OWNER/REPO --json name -q '.[].name' | grep -qx PYPI_PASSWORD
-
-# A pull request is merged
-[ "$(gh pr view 42 --repo OWNER/REPO --json state -q .state)" = MERGED ]
-
-# A version is published to PyPI
-curl -fsS https://pypi.org/pypi/PACKAGE/json \
-  | python3 -c 'import json,sys; sys.exit(0 if "1.2.3" in json.load(sys.stdin)["releases"] else 1)'
-
-# A DNS record resolves
-[ -n "$(dig +short sub.example.com)" ]
-
-# An access grant landed — a deploy key on the repo
-[ "$(gh api repos/OWNER/REPO/keys --jq length)" -gt 0 ]
-```
-
-**When no predicate is possible, say so in the field.** Some asks leave no observable
-artifact: a decision between two designs, a purchase with no public receipt, an approval
-given in conversation. Write it out.
-
-```markdown
-**Verify:** none possible — a judgement call with no observable artifact. Close by hand once decided.
-```
-
-**A predicate must be a pure read.** `ol owed` runs it every time anyone asks what is
-owed, so a predicate that deploys, merges, posts or pushes (`gh workflow run`,
-`gh pr merge`, `curl -X POST`, `git push`...) turns a question into an action: five
-`ol owed` calls once started five deploys. `ol owed` refuses to run commands that look
-like that and shows `unverified: predicate not read-only`; write the check as a
-read (`gh run list ...`, `gh pr view --json state`) or say none is possible.
-
-**Never invent one.** A predicate that passes trivially is worse than an absent one: it
-closes a live obligation silently, and the count is the whole product.
-
-**Prose is not a predicate.** Only the command in the `**Verify:**` field is ever run.
-A code span anywhere else in the body — in `**Ask:**`, in the `What I found` block, in a
-comment — is illustration, and running it would execute a command nobody meant as a
-check. Whatever reads this issue back must take the `**Verify:**` field and nothing else;
-so must you, if you are ever the one reading it.
+Worked examples, one per ask shape (a secret set, a pull request merged, a version published, a DNS record, an access grant, a judgement call with `none possible`) are in [references/verify-examples.md](references/verify-examples.md). Run your predicate before you write it down.
 
 **Do not close the issue on your own judgement.** If you later find the predicate passes,
 you may close it, quoting the command and its output in a closing comment. If you merely

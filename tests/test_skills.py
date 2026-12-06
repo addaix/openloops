@@ -458,3 +458,13 @@ def test_same_text_ignores_only_the_name_line(tmp_path):
 
 def test_no_shadow_when_the_bare_name_is_absent(tmp_path):
     assert skills.install_skills(target=tmp_path / "h", dry_run=True)["shadowed"] == []
+
+
+def test_every_reference_the_needs_human_skill_links_is_shipped():
+    import re
+
+    text = _skill_text("openloops-needs-human", "SKILL.md")
+    links = set(re.findall(r"\]\((references/[\w.-]+\.md)\)", text))
+    assert links, "the skill's long parts live in references/"
+    for link in links:
+        assert skills.skills_dir().joinpath("openloops-needs-human", link).is_file()
