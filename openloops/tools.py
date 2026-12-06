@@ -1471,8 +1471,15 @@ def runbook_save(
     store: str | None = None,
     allow_unknown_flags: bool = False,
     help_of: Any = None,
+    history_of: Any = None,
+    login: str | None = None,
 ) -> dict[str, Any]:
     """Copy a plan JSON file into the runbooks store under its id; returns ``{plan, hash}``.
+
+    Refuses a plan with a step for an issue whose body anyone but the person's login
+    edited (#189: the agent-built plan gets the check ``ol runbook-issue`` makes).
+    ``history_of`` (``ref -> GraphQL issue``, default
+    :func:`openloops.runbook_issue.issue_history`) and ``login`` are its seams.
 
     Refuses a plan whose commands pass a flag their program's ``--help`` does not list
     (a step that would die on its first word), unless ``allow_unknown_flags``: the help
@@ -1489,6 +1496,8 @@ def runbook_save(
         p = Plan.from_mapping(_json.load(handle))
     if unfilled := placeholders(p):
         raise ValueError("not saved: " + "; ".join(unfilled))
+    if refused := _foreign_edited(p, history_of=history_of, login=login):
+        raise ValueError("not saved: " + "; ".join(refused))
     syntax = _syntax(p, help_of=help_of)
     if syntax and not allow_unknown_flags:
         raise ValueError(
@@ -1497,6 +1506,30 @@ def runbook_save(
         )
     out = {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
     return {**out, "syntax": syntax} if syntax else out
+
+
+def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[str]:
+    """For each issue a plan's steps name, why its body is not the person's own text."""
+    from openloops import closer as _closer
+    from openloops import runbook_issue as ri
+
+    issues = sorted({s.issue for s in plan.steps if s.issue})
+    if not issues:
+        return []
+    login = _closer._login(_closer._gh_cli) if login is None else login
+    if not login:
+        return ["cannot tell whose issues these are (no gh login)"]
+    read = history_of or ri.issue_history
+    out = []
+    for ref in issues:
+        try:
+            history = read(ref)
+        except (LookupError, ValueError, OSError) as exc:
+            out.append(f"{ref}: could not read who edited it ({exc})")
+            continue
+        if why := ri.foreign_edit_refusal(ref, history, login):
+            out.append(why)
+    return out
 
 
 def runbook_split(plan_file: str, *, out_dir: str | None = None) -> dict[str, Any]:
@@ -1651,9 +1684,27 @@ def _issue_plan(
     ]
     if waiting:
         raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+    history = ri.issue_history(where, **gh_kw)
+    # The plan runs the body's blocks: they must be the person's own text (#189).
+    if why := ri.foreign_edit_refusal(
+        where, history, login, body=issue.get("body") or ""
+    ):
+        raise ValueError(why)
+    comments = ri.comments_since_edit(where, history=history)
+    # A command in someone else's comment is theirs: never a step, never to copy (#189).
+    for comment in comments:
+        if comment["author"] != login and (
+            newer := ri.newer_commands(issue.get("body") or "", [comment["body"]])
+        ):
+            raise ValueError(
+                f"{where}: a comment by {comment['author']} gives a command its body "
+                f"does not ({newer[-1].splitlines()[0][:80]!r}). A command from someone "
+                "else is not yours to run: read it, and if you mean it, file a fresh "
+                "manual-task issue with it"
+            )
     # The plan runs the body's blocks; a command refreshed in a comment would be missed.
     if newer := ri.newer_commands(
-        issue.get("body") or "", ri.comment_bodies(where, **gh_kw)
+        issue.get("body") or "", [c["body"] for c in comments]
     ):
         first = newer[-1].splitlines()[0][:80]
         raise ValueError(

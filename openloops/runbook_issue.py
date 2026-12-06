@@ -56,6 +56,10 @@ __all__ = [
     "DFLT_REVIEW_TIMEOUT",
     "newer_commands",
     "comment_bodies",
+    "comments_since_edit",
+    "foreign_editors",
+    "foreign_edit_refusal",
+    "issue_history",
 ]
 
 #: The reviewer runs on the strongest tier (the agent definition says ``model: opus``).
@@ -203,20 +207,21 @@ def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
     return out
 
 
-#: The issue's creation and last body edit, and its comments (the newest 100).
+#: The issue's body, its creation and last body edit, who edited the body (the newest 100
+#: edits), and its comments with their authors (the newest 100).
 _COMMENTS_QUERY = (
     "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"
-    "{createdAt lastEditedAt comments(last:100){nodes{createdAt body}}}}}"
+    "{body createdAt lastEditedAt userContentEdits(last:100){totalCount nodes{editor{login}}}"
+    " comments(last:100){nodes{createdAt body author{login}}}}}}"
 )
 
 
-def comment_bodies(
+def issue_history(
     ref: str, *, gh: Callable[..., tuple[int, str]] | None = None
-) -> list[str]:
-    """The comments of issue *ref* posted after its body was last edited, oldest first.
+) -> dict[str, Any]:
+    """Issue *ref*'s body edits and comments, as GitHub's GraphQL gives them (one read).
 
-    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than
-    the body's last edit was already folded into it, or superseded by it.
+    :func:`comment_bodies` and :func:`foreign_editors` take it, so a plan reads it once.
     """
     from openloops.closer import _gh_cli
 
@@ -243,9 +248,106 @@ def comment_bodies(
         issue = json.loads(out)
     except ValueError as exc:
         raise LookupError(f"{ref}: could not read its comments ({exc})") from exc
+    if not isinstance(issue, dict):
+        raise LookupError(f"{ref}: could not read its comments (no issue)")
+    return issue
+
+
+def comment_bodies(
+    ref: str,
+    *,
+    gh: Callable[..., tuple[int, str]] | None = None,
+    history: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """The comments of issue *ref* posted after its body was last edited, oldest first.
+
+    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than
+    the body's last edit was already folded into it, or superseded by it. ``history``
+    (:func:`issue_history`) saves the read when the caller already has it.
+    """
+    return [c["body"] for c in comments_since_edit(ref, gh=gh, history=history)]
+
+
+def comments_since_edit(
+    ref: str,
+    *,
+    gh: Callable[..., tuple[int, str]] | None = None,
+    history: Mapping[str, Any] | None = None,
+) -> list[dict[str, str]]:
+    """:func:`comment_bodies` with each comment's author: ``[{body, author}]``, oldest
+    first; a deleted account is ``"ghost"``."""
+    issue = history if history is not None else issue_history(ref, gh=gh)
     since = issue.get("lastEditedAt") or issue.get("createdAt") or ""
     nodes = (issue.get("comments") or {}).get("nodes") or []
-    return [c.get("body") or "" for c in nodes if (c.get("createdAt") or "") > since]
+    return [
+        {
+            "body": c.get("body") or "",
+            "author": (c.get("author") or {}).get("login") or "ghost",
+        }
+        for c in nodes
+        if (c.get("createdAt") or "") > since
+    ]
+
+
+def foreign_editors(history: Mapping[str, Any], login: str) -> list[str]:
+    """Who, other than *login*, edited the issue's body: its text is then not only the
+    person's own, and a command in it is not theirs to run from a plan (#189).
+
+    Anyone with write access to a repository (an organisation member, an outside
+    collaborator) can edit a body the person filed. An edit history that could not be read
+    whole (missing, or more edits than were read) counts as foreign: ``["(unread)"]``. A
+    deleted account reads as ``"ghost"``.
+
+    >>> edits = lambda *who: {'userContentEdits': {'totalCount': len(who),
+    ...     'nodes': [{'editor': {'login': w} if w else None} for w in who]}}
+    >>> foreign_editors(edits(), 'me'), foreign_editors(edits('me', 'me'), 'me')
+    ([], [])
+    >>> foreign_editors(edits('me', 'mallory', None), 'me')
+    ['ghost', 'mallory']
+    >>> foreign_editors({}, 'me')
+    ['(unread)']
+    """
+    edits = history.get("userContentEdits")
+    if not isinstance(edits, Mapping):
+        return ["(unread)"]
+    nodes = edits.get("nodes") or []
+    if int(edits.get("totalCount") or 0) > len(nodes):
+        return ["(unread)"]
+    who = {((n or {}).get("editor") or {}).get("login") or "ghost" for n in nodes}
+    return sorted(w for w in who if w != login)
+
+
+def foreign_edit_refusal(
+    ref: str, history: Mapping[str, Any], login: str, *, body: str | None = None
+) -> str:
+    """Why issue *ref*'s body is not the person's own text to run, or ``""`` (#189).
+
+    *body* (the body as another read gave it) must be the one the history describes:
+    two reads that disagree saw an edit land between them.
+
+    >>> h = {'body': 'x', 'userContentEdits': {'totalCount': 0, 'nodes': []}}
+    >>> foreign_edit_refusal('o/r#1', h, 'me', body='x')
+    ''
+    >>> foreign_edit_refusal('o/r#1', {**h, 'userContentEdits': None}, 'me')[:52]
+    'o/r#1: its edit history could not be read whole, so '
+    """
+    if body is not None and isinstance(history.get("body"), str):
+        if history["body"].replace("\r\n", "\n") != body.replace("\r\n", "\n"):
+            return f"{ref}: its body changed while it was being read: run this again"
+    others = foreign_editors(history, login)
+    if others == ["(unread)"]:
+        return (
+            f"{ref}: its edit history could not be read whole, so nothing shows the "
+            f"body is only yours ({login}): file a fresh manual-task issue and plan that"
+        )
+    if others:
+        return (
+            f"{ref}: its body was edited by {', '.join(o for o in others if o != '(unread)')}, "
+            f"not only by you ({login}): a command in it is not yours to run from here. "
+            "Read the body, file a fresh manual-task issue with the commands you mean, "
+            "and plan that"
+        )
+    return ""
 
 
 def plan_from_issue(
