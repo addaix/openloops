@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=68b33800"></script>
+    <script src="../../_static/documentation_options.js?v=cccbbc19"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.124" />
+  <meta name="docsearch:version" content="0.1.125" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -988,7 +988,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--long"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">,</span> <span class="s2">"--parseable"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--all"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"--offline"</span><span class="p">}</span>
 <span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--prefer-online"</span><span class="p">,</span> <span class="s2">"--prefer-offline"</span><span class="p">,</span> <span class="s2">"--no-color"</span><span class="p">,</span> <span class="s2">"--workspaces"</span><span class="p">}</span>
 <span class="n">_NPM_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"-ws"</span><span class="p">,</span> <span class="s2">"--include-workspace-root"</span><span class="p">,</span> <span class="s2">"--production"</span><span class="p">,</span> <span class="s2">"--dev"</span><span class="p">}</span>
-<span class="n">_PIP_VALUES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"--python"</span><span class="p">,</span> <span class="s2">"--index-url"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"--proxy"</span><span class="p">,</span> <span class="s2">"--log"</span><span class="p">,</span> <span class="s2">"--cache-dir"</span><span class="p">}</span>
+<span class="n">_PIP_VALUES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"--python"</span><span class="p">,</span> <span class="s2">"--index-url"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"--proxy"</span><span class="p">,</span> <span class="s2">"--cache-dir"</span><span class="p">}</span>
 <span class="n">_PIP_FLAGS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--no-cache-dir"</span><span class="p">,</span> <span class="s2">"--isolated"</span><span class="p">}</span>
 <span class="n">_PIP_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--disable-pip-version-check"</span><span class="p">,</span> <span class="s2">"--no-input"</span><span class="p">,</span> <span class="s2">"--no-color"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">}</span>
 <span class="n">_PIP_FLAGS</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"--require-virtualenv"</span><span class="p">,</span> <span class="s2">"--outdated"</span><span class="p">,</span> <span class="s2">"--uptodate"</span><span class="p">,</span> <span class="s2">"--format=json"</span><span class="p">}</span>
@@ -1044,7 +1044,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">NO_ENV_PREFIX</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"go"</span><span class="p">})</span>
 <span class="c1">#: A package manager's options that write, run or open something, whatever its verb</span>
 <span class="c1">#: (``pnpm audit --fix``, ``npm fund --browser=PROG``).</span>
-<span class="n">PACKAGE_WRITE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--fix"</span><span class="p">,</span> <span class="s2">"--write"</span><span class="p">,</span> <span class="s2">"--browser"</span><span class="p">,</span> <span class="s2">"--viewer"</span><span class="p">})</span>
+<span class="n">PACKAGE_WRITE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"--fix"</span><span class="p">,</span> <span class="s2">"--write"</span><span class="p">,</span> <span class="s2">"--browser"</span><span class="p">,</span> <span class="s2">"--viewer"</span><span class="p">,</span> <span class="s2">"--log"</span><span class="p">,</span> <span class="s2">"--log-file"</span><span class="p">,</span> <span class="s2">"--local-log"</span><span class="p">}</span>
+<span class="p">)</span>
 <span class="c1">#: A package manager given only these reads (``npm --version``, ``cargo --list``).</span>
 <span class="n">PACKAGE_READ_FLAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"-V"</span><span class="p">,</span> <span class="s2">"--version"</span><span class="p">,</span> <span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">,</span> <span class="s2">"--list"</span><span class="p">})</span>
 <span class="c1">#: ``brew`` options that are commands, and read (``brew --prefix node``), as its first</span>
@@ -1228,9 +1230,142 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="n">words</span> <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">commands</span> <span class="k">if</span> <span class="n">words</span><span class="p">],</span> <span class="s2">""</span>
 
 
+<span class="n">_HEREDOC</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"&lt;&lt;(-?)[ \t]*(?P&lt;q&gt;['</span><span class="se">\"</span><span class="s2">]?)(?P&lt;word&gt;[A-Za-z_][A-Za-z0-9_]*)(?P=q)"</span>
+<span class="p">)</span>
+
+
+<span class="c1">#: Programs that only read their input as data: a here-document body fed to one of them is</span>
+<span class="c1">#: text. Any other program (``ssh``, ``sh``, ``kubectl exec``, ``psql``...) may run it.</span>
+<span class="n">HEREDOC_DATA_READERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"cat"</span><span class="p">,</span>
+        <span class="s2">"grep"</span><span class="p">,</span>
+        <span class="s2">"egrep"</span><span class="p">,</span>
+        <span class="s2">"fgrep"</span><span class="p">,</span>
+        <span class="s2">"jq"</span><span class="p">,</span>
+        <span class="s2">"wc"</span><span class="p">,</span>
+        <span class="s2">"head"</span><span class="p">,</span>
+        <span class="s2">"tail"</span><span class="p">,</span>
+        <span class="s2">"sort"</span><span class="p">,</span>
+        <span class="s2">"uniq"</span><span class="p">,</span>
+        <span class="s2">"diff"</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"cmp"</span><span class="p">,</span> <span class="s2">"tr"</span><span class="p">,</span> <span class="s2">"cut"</span><span class="p">,</span> <span class="s2">"column"</span><span class="p">,</span> <span class="s2">"nl"</span><span class="p">,</span> <span class="s2">"tac"</span><span class="p">,</span> <span class="s2">"rev"</span><span class="p">,</span> <span class="s2">"fold"</span><span class="p">,</span> <span class="s2">"base64"</span><span class="p">,</span> <span class="s2">"shasum"</span><span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_data_reader_line</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether every command on *line* is a :data:`HEREDOC_DATA_READERS` one, and the line</span>
+<span class="sd">    has no arithmetic (where ``&lt;&lt;`` is a shift).</span>
+
+<span class="sd">    &gt;&gt;&gt; _data_reader_line("cat &lt;&lt;EOF | grep x"), _data_reader_line("ssh h &lt;&lt;EOF")</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; _data_reader_line("cat &lt;&lt;EOF &amp;&amp; ssh h"), _data_reader_line("echo $((1&lt;&lt;2))")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">"(("</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"$("</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">segments</span> <span class="o">=</span> <span class="p">[</span><span class="n">seg</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[|;&amp;]+"</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span> <span class="k">if</span> <span class="n">seg</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">segments</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">seg</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">HEREDOC_DATA_READERS</span> <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">segments</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_strip_heredocs</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""*command* without here-document bodies, and the bodies the shell would expand.</span>
+
+<span class="sd">    A body is data for the command it feeds only when that is a known data reader</span>
+<span class="sd">    (:data:`HEREDOC_DATA_READERS`, ``cat &lt;&lt;EOF``): parsed as shell it gives false refusals</span>
+<span class="sd">    (a ``&gt;`` in prose, an unbalanced quote). A body fed to any other program (``ssh``, a</span>
+<span class="sd">    shell, ``psql``) stays in place, checked as shell as before. Where the delimiter is</span>
+<span class="sd">    quoted nothing in it is expanded; where it is not, ``$(...)`` and backticks in it run,</span>
+<span class="sd">    so those bodies are returned to be checked. A ``&lt;&lt;`` inside quotes, a comment or</span>
+<span class="sd">    ``&lt;&lt;&lt;`` opens nothing, and a body with no closing line is left in place (checked as</span>
+<span class="sd">    shell). A shell or interpreter fed a body is still refused as running its input.</span>
+
+<span class="sd">    &gt;&gt;&gt; _strip_heredocs("cat &lt;&lt;'EOF'\nrm -rf x &gt; y\nEOF\necho done")</span>
+<span class="sd">    ('cat &lt;&lt;EOF\necho done', [])</span>
+<span class="sd">    &gt;&gt;&gt; _strip_heredocs("cat &lt;&lt;EOF\nhi $(date)\nEOF")[1]</span>
+<span class="sd">    ['hi $(date)']</span>
+<span class="sd">    &gt;&gt;&gt; _strip_heredocs("echo '&lt;&lt;EOF'\nrm x\nEOF")[0]</span>
+<span class="sd">    "echo '&lt;&lt;EOF'\nrm x\nEOF"</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">command</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">kept</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">expanded</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="n">line</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="c1"># A quote left open by the lines so far: this line may be inside it.</span>
+        <span class="n">quote_open</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kept</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">"'"</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span>
+            <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kept</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'"'</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span>
+        <span class="p">)</span>
+        <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">opened</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># (delimiter, quoted, dash)</span>
+        <span class="n">in_single</span> <span class="o">=</span> <span class="n">in_double</span> <span class="o">=</span> <span class="n">escaped</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">while</span> <span class="n">pos</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">char</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">pos</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">escaped</span><span class="p">:</span>
+                <span class="n">escaped</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">elif</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_single</span><span class="p">:</span>
+                <span class="n">escaped</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">elif</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"'"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_double</span><span class="p">:</span>
+                <span class="n">in_single</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">in_single</span>
+            <span class="k">elif</span> <span class="n">char</span> <span class="o">==</span> <span class="s1">'"'</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_single</span><span class="p">:</span>
+                <span class="n">in_double</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">in_double</span>
+            <span class="k">elif</span> <span class="p">(</span>
+                <span class="n">char</span> <span class="o">==</span> <span class="s2">"#"</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">in_single</span> <span class="ow">or</span> <span class="n">in_double</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="n">pos</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">line</span><span class="p">[</span><span class="n">pos</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">" </span><span class="se">\t</span><span class="s2">;&amp;|("</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">break</span>  <span class="c1"># a comment: no heredoc opens in it</span>
+            <span class="k">elif</span> <span class="p">(</span>
+                <span class="n">char</span> <span class="o">==</span> <span class="s2">"&lt;"</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">in_single</span> <span class="ow">or</span> <span class="n">in_double</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;&lt;"</span><span class="p">,</span> <span class="n">pos</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;&lt;&lt;"</span><span class="p">,</span> <span class="n">pos</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_HEREDOC</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">pos</span><span class="p">))</span>
+            <span class="p">):</span>
+                <span class="n">after</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="n">_data_reader_line</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="p">(</span><span class="n">after</span> <span class="o">==</span> <span class="s2">""</span> <span class="ow">or</span> <span class="n">after</span> <span class="ow">in</span> <span class="s2">" </span><span class="se">\t</span><span class="s2">;&amp;|)"</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">quote_open</span>
+                <span class="p">):</span>
+                    <span class="n">opened</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"word"</span><span class="p">),</span> <span class="nb">bool</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"q"</span><span class="p">)),</span> <span class="nb">bool</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+                    <span class="p">)</span>
+                <span class="n">pos</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+                <span class="k">continue</span>
+            <span class="n">pos</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">quoted</span><span class="p">,</span> <span class="n">dash</span> <span class="ow">in</span> <span class="n">opened</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
+                <span class="n">body_line</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">dash</span> <span class="k">else</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">body_line</span> <span class="o">==</span> <span class="n">word</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span><span class="p">:</span>
+                        <span class="n">expanded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">j</span><span class="p">]))</span>
+                    <span class="n">kept</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">_HEREDOC</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+                        <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"&lt;&lt;</span><span class="si">{</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s1">'word'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">count</span><span class="o">=</span><span class="mi">1</span>
+                    <span class="p">)</span>
+                    <span class="n">i</span> <span class="o">=</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span>
+                    <span class="k">break</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">break</span>  <span class="c1"># unterminated: leave the rest to be read as shell</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span> <span class="n">expanded</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_check</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;</span> <span class="n">MAX_DEPTH</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"nested too deeply to read"</span>
+    <span class="n">command</span><span class="p">,</span> <span class="n">bodies</span> <span class="o">=</span> <span class="n">_strip_heredocs</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">:</span>  <span class="c1"># an unquoted here-document expands $(...) and backticks</span>
+        <span class="k">for</span> <span class="n">inner</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">_substitutions</span><span class="p">(</span><span class="n">body</span><span class="p">),</span> <span class="o">*</span><span class="n">_backtick_bodies</span><span class="p">(</span><span class="n">body</span><span class="p">)]:</span>
+            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_check</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">reason</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">tokens</span> <span class="o">=</span> <span class="n">_tokens</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -1252,12 +1387,43 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span>
 
 
+<span class="n">_LITERAL_ANGLES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"&gt;"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\ue000</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"&lt;"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\ue001</span><span class="s2">"</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unescaped_redirects</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""*command* with an unquoted ``\&gt;`` or ``\&lt;`` (a literal character, as in</span>
+<span class="sd">    ``[ 3 \&gt; 2 ]``) turned into a private character, so it is not read as a redirect.</span>
+
+<span class="sd">    &gt;&gt;&gt; _unescaped_redirects(r"[ 3 \&gt; 2 ] &amp;&amp; echo '\&gt;' x &gt; y") == "[ 3 \ue000 2 ] &amp;&amp; echo '\\&gt;' x &gt; y"</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">in_single</span><span class="p">,</span> <span class="n">in_double</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+        <span class="n">char</span> <span class="o">=</span> <span class="n">command</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_single</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+            <span class="n">nxt</span> <span class="o">=</span> <span class="n">command</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">in_double</span> <span class="ow">and</span> <span class="n">nxt</span> <span class="ow">in</span> <span class="n">_LITERAL_ANGLES</span><span class="p">:</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_LITERAL_ANGLES</span><span class="p">[</span><span class="n">nxt</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">((</span><span class="n">char</span><span class="p">,</span> <span class="n">nxt</span><span class="p">))</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"'"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_double</span><span class="p">:</span>
+            <span class="n">in_single</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">in_single</span>
+        <span class="k">elif</span> <span class="n">char</span> <span class="o">==</span> <span class="s1">'"'</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_single</span><span class="p">:</span>
+            <span class="n">in_double</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">in_double</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">char</span><span class="p">)</span>
+        <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_tokens</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Shell words, with each run of unquoted operator characters as its own token.</span>
 
 <span class="sd">    &gt;&gt;&gt; _tokens("a 'b &gt; c' 2&gt;&amp;1 | d\\ne")</span>
 <span class="sd">    ['a', 'b &gt; c', '2', '&gt;&amp;', '1', '|', 'd', '\\n', 'e']</span>
 <span class="sd">    """</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="n">_unescaped_redirects</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="n">lexer</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">shlex</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">posix</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">punctuation_chars</span><span class="o">=</span><span class="n">OPERATOR_CHARS</span><span class="p">)</span>
     <span class="n">lexer</span><span class="o">.</span><span class="n">whitespace</span> <span class="o">=</span> <span class="s2">" </span><span class="se">\t\r</span><span class="s2">"</span>  <span class="c1"># a newline separates commands: it is an operator</span>
     <span class="n">lexer</span><span class="o">.</span><span class="n">whitespace_split</span> <span class="o">=</span> <span class="kc">True</span>
@@ -1370,6 +1536,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">WRAPPERS</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"command"</span> <span class="ow">and</span> <span class="n">_lookup_only</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># `command -v rm` looks a name up; it runs nothing</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"env"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">split</span> <span class="o">:=</span> <span class="n">_env_split_command</span><span class="p">(</span><span class="n">args</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">split</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s2">"env -S with escapes that cannot be read"</span>
+            <span class="k">return</span> <span class="n">_check</span><span class="p">(</span><span class="n">split</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># `env -S "npm install x"`</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
                 <span class="k">continue</span>
@@ -1443,6 +1613,41 @@ window.runMermaid = runMermaid;</script>
     <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">in</span> <span class="n">KEYWORDS</span> <span class="ow">or</span> <span class="n">_ASSIGNMENT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">])):</span>
         <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">return</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_env_split_command</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The command ``env -S STRING`` / ``--split-string=STRING`` runs (STRING, then any</span>
+<span class="sd">    words after it), or ``""`` when *args* has no such option.</span>
+
+<span class="sd">    &gt;&gt;&gt; _env_split_command(['-S', 'npm install x']), _env_split_command(['-Snpm i', 'y'])</span>
+<span class="sd">    ('npm install x', 'npm i y')</span>
+<span class="sd">    &gt;&gt;&gt; _env_split_command(['--split-string=a b']), _env_split_command(['A=1', 'ls'])</span>
+<span class="sd">    ('a b', '')</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">word</span> <span class="o">==</span> <span class="s2">"--split-string"</span><span class="p">:</span>
+                <span class="n">value</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:])</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--split-string="</span><span class="p">):</span>
+                <span class="n">value</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">],</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">continue</span>
+        <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="s2">"S"</span> <span class="ow">in</span> <span class="n">word</span><span class="p">:</span>
+            <span class="c1"># short options group like getopt: `-iS STR`, `-vSSTR`; S takes the rest or the next</span>
+            <span class="n">tail</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"S"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">value</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">tail</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:])</span>
+                <span class="k">if</span> <span class="n">tail</span>
+                <span class="k">else</span> <span class="p">((</span><span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:])</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="p">[]))</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span>  <span class="c1"># env's own escapes (`\_` splits a word): not readable</span>
+        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">rest</span><span class="p">)])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">with_value</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1539,23 +1744,33 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (['pip', 'install', 'x'], [])</span>
 <span class="sd">    &gt;&gt;&gt; _module_run(['-Im', 'pip', 'install']), _module_run(['-Impip.__main__', 'install'])</span>
 <span class="sd">    (['pip', 'install'], ['pip', 'install'])</span>
+<span class="sd">    &gt;&gt;&gt; _module_run(['-X', 'importtime', '-W', 'ignore', '-m', 'pip', 'install'])</span>
+<span class="sd">    ['pip', 'install']</span>
 <span class="sd">    """</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">-=</span> <span class="mi">1</span>  <span class="c1"># the value of `-X OPT` / `-W ACTION` given as its own word</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"--check-hash-based-pycs"</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># a script, or the end of the options</span>
-        <span class="n">letters</span> <span class="o">=</span> <span class="n">arg</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-        <span class="k">if</span> <span class="s2">"c"</span> <span class="ow">in</span> <span class="n">letters</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
-            <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># `-c CODE`: inline code, judged as such elsewhere</span>
-        <span class="k">if</span> <span class="s2">"m"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">letters</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="n">module</span> <span class="o">=</span> <span class="n">letters</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="n">rest</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">module</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
-                <span class="k">return</span> <span class="p">[]</span>
-            <span class="n">module</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rest</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-        <span class="n">top</span> <span class="o">=</span> <span class="n">_VERSION_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">module</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">top</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span><span class="p">]</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">letter</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">arg</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="o">==</span> <span class="s2">"c"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># `-c CODE`: inline code, judged as such elsewhere</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="ow">in</span> <span class="s2">"XW"</span><span class="p">:</span>  <span class="c1"># takes the rest of the group, else the next word</span>
+                <span class="n">skip</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">arg</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="k">else</span> <span class="mi">1</span>
+                <span class="k">break</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="o">==</span> <span class="s2">"m"</span><span class="p">:</span>
+                <span class="n">module</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">arg</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:],</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">module</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="p">[]</span>
+                    <span class="n">module</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rest</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+                <span class="n">top</span> <span class="o">=</span> <span class="n">_VERSION_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">module</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="k">return</span> <span class="p">[</span><span class="n">top</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span><span class="p">]</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="p">[]</span>
 
 

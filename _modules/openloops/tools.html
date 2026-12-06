@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=68b33800"></script>
+    <script src="../../_static/documentation_options.js?v=cccbbc19"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.124" />
+  <meta name="docsearch:version" content="0.1.125" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1786,6 +1786,34 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">unblocks</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">closed_loops</span><span class="o">=</span><span class="n">closed_loops</span> <span class="ow">or</span> <span class="p">())</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">lint_body</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What is wrong with a manual-task body before it is posted. Pure: no network, no write.</span>
+
+<span class="sd">    The ``**Verify:**`` predicate is run unattended by ``ol owed`` and as the check of</span>
+<span class="sd">    ``ol do`` / ``ol done``, so a missing one, or one the write guard refuses</span>
+<span class="sd">    (:func:`openloops.predicate_safety.write_effect`), makes the task impossible to close</span>
+<span class="sd">    by its check. ``problems`` is a list of one-line strings, empty when the body is fine;</span>
+<span class="sd">    ``verify`` is the predicate read, ``""`` for none or prose ("none possible").</span>
+
+<span class="sd">    &gt;&gt;&gt; lint_body("**Verify:** `test -f x`")["problems"]</span>
+<span class="sd">    []</span>
+<span class="sd">    &gt;&gt;&gt; lint_body("**Verify:** `rm x`")["problems"]</span>
+<span class="sd">    ['the Verify command is refused as a check: rm']</span>
+<span class="sd">    &gt;&gt;&gt; lint_body("**Ask:** x")["problems"]</span>
+<span class="sd">    ['no **Verify:** field']</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_verify</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+
+    <span class="n">predicate</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no **Verify:** field"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">predicate</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">predicate</span><span class="p">)):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the Verify command is refused as a check: </span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"verify"</span><span class="p">:</span> <span class="n">predicate</span><span class="p">,</span> <span class="s2">"problems"</span><span class="p">:</span> <span class="n">problems</span><span class="p">}</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">task_do</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -2337,6 +2365,19 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">ri</span><span class="o">.</span><span class="n">foreign_edit_refusal</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">history</span><span class="p">,</span> <span class="n">login</span><span class="p">):</span>
             <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="c1"># A command in a comment that someone else wrote or edited is theirs, not the</span>
+        <span class="c1"># person's: the plan names this issue, so it is refused here as in `_issue_plan`.</span>
+        <span class="k">for</span> <span class="n">comment</span> <span class="ow">in</span> <span class="n">ri</span><span class="o">.</span><span class="n">comments_since_edit</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">history</span><span class="p">):</span>
+            <span class="n">strangers</span> <span class="o">=</span> <span class="p">{</span><span class="n">comment</span><span class="p">[</span><span class="s2">"author"</span><span class="p">],</span> <span class="o">*</span><span class="n">comment</span><span class="p">[</span><span class="s2">"editors"</span><span class="p">]}</span> <span class="o">-</span> <span class="p">{</span><span class="n">login</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">strangers</span> <span class="ow">and</span> <span class="n">ri</span><span class="o">.</span><span class="n">newer_commands</span><span class="p">(</span>
+                <span class="n">history</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[</span><span class="n">comment</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]]</span>
+            <span class="p">):</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: a comment by or edited by </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">strangers</span><span class="p">))</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="s2">"carries a command the body does not: not yours to run from here"</span>
+                <span class="p">)</span>
+                <span class="k">break</span>
     <span class="k">return</span> <span class="n">out</span>
 
 
@@ -2501,11 +2542,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comments</span> <span class="o">=</span> <span class="n">ri</span><span class="o">.</span><span class="n">comments_since_edit</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">history</span><span class="p">)</span>
     <span class="c1"># A command in someone else's comment is theirs: never a step, never to copy (#189).</span>
     <span class="k">for</span> <span class="n">comment</span> <span class="ow">in</span> <span class="n">comments</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">comment</span><span class="p">[</span><span class="s2">"author"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">login</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">strangers</span> <span class="o">=</span> <span class="p">{</span><span class="n">comment</span><span class="p">[</span><span class="s2">"author"</span><span class="p">],</span> <span class="o">*</span><span class="n">comment</span><span class="p">[</span><span class="s2">"editors"</span><span class="p">]}</span> <span class="o">-</span> <span class="p">{</span><span class="n">login</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">strangers</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="n">newer</span> <span class="o">:=</span> <span class="n">ri</span><span class="o">.</span><span class="n">newer_commands</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[</span><span class="n">comment</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]])</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: a comment by </span><span class="si">{</span><span class="n">comment</span><span class="p">[</span><span class="s1">'author'</span><span class="p">]</span><span class="si">}</span><span class="s2"> gives a command its body "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: a comment by </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">strangers</span><span class="p">))</span><span class="si">}</span><span class="s2"> gives a command its body "</span>
                 <span class="sa">f</span><span class="s2">"does not (</span><span class="si">{</span><span class="n">newer</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">80</span><span class="p">]</span><span class="si">!r}</span><span class="s2">). A command from someone "</span>
                 <span class="s2">"else is not yours to run: read it, and if you mean it, file a fresh "</span>
                 <span class="s2">"manual-task issue with it"</span>
@@ -2852,6 +2894,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">dashboard</span><span class="p">,</span>
     <span class="n">published</span><span class="p">,</span>
     <span class="n">in_flight</span><span class="p">,</span>
+    <span class="n">lint_body</span><span class="p">,</span>
     <span class="n">board_gather</span><span class="p">,</span>
     <span class="n">board_classify</span><span class="p">,</span>
     <span class="n">board_build</span><span class="p">,</span>
