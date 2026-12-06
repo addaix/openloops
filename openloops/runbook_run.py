@@ -479,6 +479,30 @@ def run_step(
     return row
 
 
+def check_command(step: Step) -> str | None:
+    """The command that runs *step*'s check: in the step's own folder, as its command does.
+
+    A check is written beside its command and may read a relative path (``./package.json``);
+    run elsewhere it reads nothing, and a check comparing two empty outputs passes without
+    the task being done (issue #113). The check is wrapped, not given a ``cwd``, so every
+    ``run_check`` seam keeps its one-argument shape. A folder that does not exist makes the
+    check fail, never pass.
+
+    >>> check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp', check='test -f a'))
+    'cd /tmp && ( test -f a )'
+    >>> check_command(Step('s1', 'o/r#1', 'x', check='test -f a'))
+    'test -f a'
+    >>> check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp')) is None
+    True
+    """
+    if not step.check:
+        return None
+    if not step.cwd:
+        return step.check
+    folder = shlex.quote(os.path.expanduser(step.cwd))
+    return f"cd {folder} && ( {step.check} )"
+
+
 def run_task(
     step: Step,
     *,
@@ -496,7 +520,7 @@ def run_task(
     ``tty``), ``ok`` or ``failed``. ADR-015 §2's ``ol do`` is this plus
     :func:`openloops.closer.report`.
     """
-    if step.check and run_check(step.check).status == 0:
+    if step.check and run_check(check_command(step)).status == 0:
         return {
             "result": "already-done",
             "why": "its check already passes; the command did not run",
@@ -796,7 +820,7 @@ def _report_issues(
                 _closer.report, owners=owners, login=login, shared_repos=shared
             )
         # Checks-only needs no approval, so it may close only on the issue's own check.
-        check = None if only_checks else final.check
+        check = None if only_checks else check_command(final)
         rows.append(
             close(
                 issue,
