@@ -273,7 +273,7 @@ def comment_bodies(
 def _editors(edits: Any) -> list[str]:
     """The logins in a ``userContentEdits`` block (``[]`` when it names none)."""
     if not isinstance(edits, Mapping):
-        return []
+        return ["(unread)"]  # an edit list GitHub did not give is not "no edits"
     nodes = edits.get("nodes") or []
     who = {((n or {}).get("editor") or {}).get("login") or "ghost" for n in nodes}
     if int(edits.get("totalCount") or 0) > len(nodes):
@@ -297,7 +297,9 @@ def comments_since_edit(
         {
             "body": c.get("body") or "",
             "author": (c.get("author") or {}).get("login") or "ghost",
-            "editors": _editors(c.get("userContentEdits")),
+            "editors": _editors(c["userContentEdits"])
+            if "userContentEdits" in c
+            else [],
         }
         for c in nodes
         if (c.get("createdAt") or "") > since

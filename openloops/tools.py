@@ -1542,6 +1542,19 @@ def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[st
             continue
         if why := ri.foreign_edit_refusal(ref, history, login):
             out.append(why)
+            continue
+        # A command in a comment that someone else wrote or edited is theirs, not the
+        # person's: the plan names this issue, so it is refused here as in `_issue_plan`.
+        for comment in ri.comments_since_edit(ref, history=history):
+            strangers = {comment["author"], *comment["editors"]} - {login}
+            if strangers and ri.newer_commands(
+                history.get("body") or "", [comment["body"]]
+            ):
+                out.append(
+                    f"{ref}: a comment by or edited by {', '.join(sorted(strangers))} "
+                    "carries a command the body does not: not yours to run from here"
+                )
+                break
     return out
 
 

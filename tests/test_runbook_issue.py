@@ -620,3 +620,26 @@ def test_a_comment_the_person_wrote_but_someone_else_edited_is_a_strangers_comma
     }  # fmt: skip
     got = ri.comments_since_edit("o/r#1", history=history)
     assert [c["editors"] for c in got] == [["mallory"], []]
+
+
+def test_save_refuses_a_plan_whose_issue_has_a_command_in_a_comment_someone_else_edited(tmp_path):
+    plan = {"id": "p1", "created": "2026-12-06T00:00:00+00:00",
+            "steps": [{"id": "s1", "issue": "me/r#1", "command": "echo hi", "check": None}]}  # fmt: skip
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    kw = dict(store=str(tmp_path / "rb"), help_of=lambda *a, **k: "", login="me")
+
+    def hist(editor):
+        return lambda ref: {
+            "body": "x", "author": {"login": "me"}, "createdAt": "2026-01-01T00:00:00Z",
+            "userContentEdits": {"totalCount": 0, "nodes": []},
+            "comments": {"nodes": [{
+                "createdAt": "2026-02-01T00:00:00Z", "body": "```bash\nrm x\n```",
+                "author": {"login": "me"},
+                "userContentEdits": {"totalCount": 1, "nodes": [{"editor": {"login": editor}}]},
+            }]},
+        }  # fmt: skip
+
+    with pytest.raises(ValueError, match="mallory"):
+        tools.runbook_save(str(path), history_of=hist("mallory"), **kw)
+    assert ri._editors(None) == ["(unread)"]
