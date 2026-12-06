@@ -396,3 +396,152 @@ def test_outcome_and_by_are_for_a_task_not_a_loop(capsys):
     with pytest.raises(SystemExit) as exc:
         cli.main(["done", "loop-20261206-ab12cd", "--outcome", "blocked"])
     assert exc.value.code == 1 and "for a manual task" in capsys.readouterr().err
+# unblocks: what closing a task frees up (ADR-015 section 5)
+
+
+from openloops import unblocks as U  # noqa: E402
+
+
+def _edge(repo, n, state="open"):
+    return {"number": n, "state": state, "repository": {"full_name": repo}}
+
+
+def _plan(edges, bodies=None, loops=(), **kw):
+    bodies = bodies or {}
+    return U.unblocks(
+        "me/r#1",
+        blocking_source=lambda repo, n: edges.get(f"{repo}#{n}", []),
+        blocked_by_source=lambda repo, n: edges.get(f"by:{repo}#{n}", []),
+        issue_source=lambda ref: bodies.get(ref, {"state": "open", "body": ""}),
+        loops_source=lambda: list(loops),
+        **kw,
+    )
+
+
+def test_a_blocked_issue_with_no_other_open_blocker_is_free():
+    plan = _plan(
+        {"me/r#1": [_edge("me/a", 5), _edge("me/b", 6, "closed")],
+         "by:me/a#5": [_edge("me/r", 1, "closed")]}
+    )  # fmt: skip
+    assert plan["blocked"] == [
+        {"ref": "me/a#5", "source": "edge", "free": True, "other_blockers": []}
+    ]
+    assert plan["free"] == ["me/a#5"] and plan["errors"] == []
+
+
+def test_another_open_blocker_keeps_it_blocked_and_the_task_itself_is_not_one():
+    plan = _plan(
+        {"me/r#1": [_edge("me/a", 5)],
+         "by:me/a#5": [_edge("me/r", 1), _edge("me/z", 9)]}
+    )  # fmt: skip
+    (row,) = plan["blocked"]
+    assert row["free"] is False and row["other_blockers"] == ["me/z#9"]
+    assert plan["free"] == []
+
+
+def test_unreadable_other_blockers_are_unknown_never_free():
+    from openloops.blockers import GhUnavailable
+
+    def boom(repo, n):
+        raise GhUnavailable("rate limited")
+
+    plan = U.unblocks(
+        "me/r#1",
+        blocking_source=lambda repo, n: [_edge("me/a", 5)],
+        blocked_by_source=boom,
+        issue_source=lambda ref: {},
+        loops_source=lambda: [],
+    )
+    assert plan["blocked"][0]["free"] is None and plan["free"] == []
+    assert plan["errors"] == ["me/a#5 blocked-by: rate limited"]
+
+
+def test_the_blocks_line_is_the_fallback_when_there_are_no_edges():
+    bodies = {
+        "me/r#1": {"state": "closed", "body": "**Blocks:** me/a#5, #6, me/b#7"},
+        "me/a#5": {"state": "open", "body": ""},
+        "me/r#6": {"state": "closed", "body": ""},
+        "me/b#7": {"state": "open", "body": ""},
+    }
+    plan = _plan({}, bodies)
+    assert [(r["ref"], r["source"]) for r in plan["blocked"]] == [
+        ("me/a#5", "body"), ("me/b#7", "body")
+    ]  # fmt: skip
+
+
+def test_edges_win_over_the_blocks_line():
+    bodies = {"me/r#1": {"state": "closed", "body": "**Blocks:** me/b#7"}}
+    plan = _plan({"me/r#1": [_edge("me/a", 5)]}, bodies)
+    assert [r["ref"] for r in plan["blocked"]] == ["me/a#5"]
+
+
+def test_nothing_blocked_is_an_empty_plan_not_an_error():
+    plan = _plan({}, {"me/r#1": {"state": "closed", "body": "**Blocks:** Nothing"}})
+    assert plan["blocked"] == [] and plan["free"] == [] and plan["errors"] == []
+
+
+def test_the_loops_that_pointed_at_the_task_are_listed_by_done_when():
+    loops = [
+        {"id": "L1", "done_when": {"issue": "me/r#1"}},
+        {"id": "L2", "done_when": {"issue": "ME/R#1"}},
+        {"id": "L3", "done_when": {"issue": "me/r#2"}},
+        {"id": "L4", "done_when": None},
+    ]
+    assert _plan({}, loops=loops)["loops"] == ["L1", "L2"]
+
+
+def test_a_loops_store_that_fails_does_not_hide_the_rest():
+    def boom():
+        raise OSError("no store")
+
+    plan = U.unblocks(
+        "me/r#1",
+        blocking_source=lambda repo, n: [_edge("me/a", 5)],
+        blocked_by_source=lambda repo, n: [],
+        issue_source=lambda ref: {},
+        loops_source=boom,
+    )
+    assert plan["free"] == ["me/a#5"] and plan["errors"] == ["loops: no store"]
+
+
+def test_ol_done_prints_what_it_freed_after_a_close(monkeypatch, capsys):
+    row = {
+        "kind": "task",
+        "ref": "me/r#1",
+        "action": "closed",
+        "reason": "r",
+        "loops_closed": [],
+    }
+    plan = {"ref": "me/r#1", "blocked": [{"ref": "me/a#5", "source": "edge", "free": True, "other_blockers": []}],
+            "free": ["me/a#5"], "loops": ["L1"], "errors": []}  # fmt: skip
+    monkeypatch.setattr(tools, "task_unblocks", lambda ref: plan)
+    assert _cli(monkeypatch, ["done", "me/r#1"], row) == 0
+    out = capsys.readouterr().out
+    assert "unblocks me/a#5: now free" in out and "loops that pointed at it: L1" in out
+
+
+def test_ol_done_reads_nothing_more_when_nothing_closed(monkeypatch, capsys):
+    def boom(ref):
+        raise AssertionError("no plan for an open task")
+
+    monkeypatch.setattr(tools, "task_unblocks", boom)
+    row = {
+        "kind": "task",
+        "ref": "me/r#1",
+        "action": "attempted",
+        "reason": "r",
+        "loops_closed": [],
+    }
+    assert _cli(monkeypatch, ["done", "me/r#1"], row) == 2
+
+
+def test_ol_unblocks_json(monkeypatch, capsys):
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(
+        tools,
+        "task_unblocks",
+        lambda ref: {"ref": ref, "blocked": [], "free": [], "loops": [], "errors": []},
+    )
+    cli.main(["unblocks", "me/r#1", "--json-out"])
+    assert '"blocked": []' in capsys.readouterr().out
