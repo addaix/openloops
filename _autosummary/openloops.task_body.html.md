@@ -77,7 +77,8 @@ The labels a task’s fields give it, in [`LABELS`](#openloops.task_body.LABELS)
 Read the template’s fields out of an issue body. Pure; an older body, with none of
 the newer fields, gives the same record it always did (those fields empty).
 
-`Command` is the one fenced (or inline) command; `Browser prompt` the one fenced
+`Command` is the one fenced (or inline) command, else the first shell block of the body
+(`openloops.obligations.command_blocks()`, what `tasks.command` reads); `Browser prompt` the one fenced
 block; `Options` the bullets under it (or one line); `Confidence` and `Impact`
 only if their first word is one of [`CONFIDENCES`](#openloops.task_body.CONFIDENCES) and `IMPACTS`.
 

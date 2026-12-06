@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=9dead672"></script>
+    <script src="../_static/documentation_options.js?v=aa125c18"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.111" />
+  <meta name="docsearch:version" content="0.1.112" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -528,7 +528,8 @@ buy, subscribe or upgrade a plan.</p></li>
 <span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">parse_task_body</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#parse_task_body"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.parse_task_body" title="Link to this definition">#</a></dt>
 <dd><p>Read the template’s fields out of an issue body. Pure; an older body, with none of
 the newer fields, gives the same record it always did (those fields empty).</p>
-<p><code class="docutils literal notranslate"><span class="pre">Command</span></code> is the one fenced (or inline) command; <code class="docutils literal notranslate"><span class="pre">Browser</span> <span class="pre">prompt</span></code> the one fenced
+<p><code class="docutils literal notranslate"><span class="pre">Command</span></code> is the one fenced (or inline) command, else the first shell block of the body
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.command_blocks()</span></code>, what <code class="docutils literal notranslate"><span class="pre">tasks.command</span></code> reads); <code class="docutils literal notranslate"><span class="pre">Browser</span> <span class="pre">prompt</span></code> the one fenced
 block; <code class="docutils literal notranslate"><span class="pre">Options</span></code> the bullets under it (or one line); <code class="docutils literal notranslate"><span class="pre">Confidence</span></code> and <code class="docutils literal notranslate"><span class="pre">Impact</span></code>
 only if their first word is one of <a class="reference internal" href="#openloops.task_body.CONFIDENCES" title="openloops.task_body.CONFIDENCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONFIDENCES</span></code></a> and <code class="xref py py-data docutils literal notranslate"><span class="pre">IMPACTS</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="s2">"**Ask:** pick</span><span class="se">\n</span><span class="s2">**Options:**</span><span class="se">\n</span><span class="s2">- A</span><span class="se">\n</span><span class="s2">- B</span><span class="se">\n</span><span class="s2">**Confidence:** High"</span><span class="p">)</span>

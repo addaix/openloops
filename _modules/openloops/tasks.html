@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=9dead672"></script>
+    <script src="../../_static/documentation_options.js?v=aa125c18"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.111" />
+  <meta name="docsearch:version" content="0.1.112" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1861,10 +1861,11 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"due"</span><span class="p">,</span> <span class="s2">"remind_at"</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
                     <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-            <span class="c1"># What the body says about the task is read from the body: same rule.</span>
-            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"manual_task"</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record</span><span class="p">:</span>
-                    <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="c1"># What the body says about the task comes from the body, which only the</span>
+            <span class="c1"># gatherer read: a brief never overrides it (the bulk-accept guard rests on it).</span>
+            <span class="k">if</span> <span class="n">earlier</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"manual_task"</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">):</span>
+                    <span class="n">task</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
             <span class="c1"># A review survives a reclassification only if the later record is silent</span>
             <span class="c1"># about it (no key at all; an explicit null clears) and the decision it</span>
             <span class="c1"># annotated is unchanged.</span>

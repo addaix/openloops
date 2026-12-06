@@ -30,11 +30,11 @@ go through three seams so a test needs no network.
 
 ### Functions
 
-| [`unblocks`](#openloops.unblocks.unblocks)(ref, \*[, blocking_source, ...])   | What closing manual task *ref* frees up. Returns::.                                        |
-|----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s). |
-| [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                |
-| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body}` of one issue (state lower-case).               |
+| [`unblocks`](#openloops.unblocks.unblocks)(ref, \*[, blocking_source, ...])   | What closing manual task *ref* frees up. Returns::.                                                        |
+|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s).                 |
+| [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                                |
+| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case). |
 
 ### openloops.unblocks.blocks_line_refs(body, , repo)
 
@@ -59,12 +59,13 @@ The default `blocking_source`: the issues GitHub says *repo#number* blocks.
 
 ### openloops.unblocks.gh_issue(ref)
 
-The default `issue_source`: `{state, body}` of one issue (state lower-case).
+The default `issue_source`: `{state, body, pull_request}` of one issue or pull
+request (state lower-case).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.unblocks.unblocks(ref, \*, blocking_source=<function gh_blocking>, blocked_by_source=<function gh_blocked_by>, issue_source=<function gh_issue>, loops_source=<function \_default_loops>)
+### openloops.unblocks.unblocks(ref, \*, blocking_source=<function gh_blocking>, blocked_by_source=<function gh_blocked_by>, issue_source=<function gh_issue>, loops_source=<function \_default_loops>, closed_loops=())
 
 What closing manual task *ref* frees up. Returns:
 
@@ -76,7 +77,9 @@ What closing manual task *ref* frees up. Returns:
 ```
 
 `free` on a blocked row is `True` / `False`, or `None` when its other
-blockers could not be read (never guessed ready). Only open issues are listed. A read
+blockers could not be read (never guessed ready). Only open issues are listed.
+`closed_loops` are loops already closed for the task (`ol done` closes them first):
+they are listed with the open ones, so the plan says which loops pointed at it. A read
 that fails lands in `errors` and the rest is still answered.
 
 * **Return type:**

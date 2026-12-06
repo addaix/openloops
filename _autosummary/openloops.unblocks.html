@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=9dead672"></script>
+    <script src="../_static/documentation_options.js?v=aa125c18"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.111" />
+  <meta name="docsearch:version" content="0.1.112" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -464,7 +464,7 @@ go through three seams so a test needs no network.</p>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">blocking_source</span></code>: the issues GitHub says <em>repo#number</em> blocks.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.unblocks.gh_issue" title="openloops.unblocks.gh_issue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_issue</span></code></a>(ref)</p></td>
-<td><p>The default <code class="docutils literal notranslate"><span class="pre">issue_source</span></code>: <code class="docutils literal notranslate"><span class="pre">{state,</span> <span class="pre">body}</span></code> of one issue (state lower-case).</p></td>
+<td><p>The default <code class="docutils literal notranslate"><span class="pre">issue_source</span></code>: <code class="docutils literal notranslate"><span class="pre">{state,</span> <span class="pre">body,</span> <span class="pre">pull_request}</span></code> of one issue or pull request (state lower-case).</p></td>
 </tr>
 </tbody>
 </table>
@@ -500,7 +500,8 @@ go through three seams so a test needs no network.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.unblocks.gh_issue">
 <span class="sig-prename descclassname"><span class="pre">openloops.unblocks.</span></span><span class="sig-name descname"><span class="pre">gh_issue</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/unblocks.html#gh_issue"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.unblocks.gh_issue" title="Link to this definition">#</a></dt>
-<dd><p>The default <code class="docutils literal notranslate"><span class="pre">issue_source</span></code>: <code class="docutils literal notranslate"><span class="pre">{state,</span> <span class="pre">body}</span></code> of one issue (state lower-case).</p>
+<dd><p>The default <code class="docutils literal notranslate"><span class="pre">issue_source</span></code>: <code class="docutils literal notranslate"><span class="pre">{state,</span> <span class="pre">body,</span> <span class="pre">pull_request}</span></code> of one issue or pull
+request (state lower-case).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -510,7 +511,7 @@ go through three seams so a test needs no network.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.unblocks.unblocks">
-<span class="sig-prename descclassname"><span class="pre">openloops.unblocks.</span></span><span class="sig-name descname"><span class="pre">unblocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocking_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_blocking&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocked_by_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_blocked_by&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_issue&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loops_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_default_loops&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/unblocks.html#unblocks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.unblocks.unblocks" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.unblocks.</span></span><span class="sig-name descname"><span class="pre">unblocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocking_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_blocking&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocked_by_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_blocked_by&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_issue&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loops_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_default_loops&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed_loops</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/unblocks.html#unblocks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.unblocks.unblocks" title="Link to this definition">#</a></dt>
 <dd><p>What closing manual task <em>ref</em> frees up. Returns:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="n">ref</span><span class="p">,</span> <span class="n">blocked</span><span class="p">:</span> <span class="p">[{</span><span class="n">ref</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="s2">"edge"</span><span class="o">|</span><span class="s2">"body"</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">other_blockers</span><span class="p">}],</span>
  <span class="n">free</span><span class="p">:</span> <span class="p">[</span><span class="n">refs</span> <span class="n">of</span> <span class="n">the</span> <span class="n">blocked</span> <span class="n">issues</span> <span class="k">with</span> <span class="n">no</span> <span class="n">other</span> <span class="nb">open</span> <span class="n">blocker</span><span class="p">],</span>
@@ -519,7 +520,9 @@ go through three seams so a test needs no network.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">free</span></code> on a blocked row is <code class="docutils literal notranslate"><span class="pre">True</span></code> / <code class="docutils literal notranslate"><span class="pre">False</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when its other
-blockers could not be read (never guessed ready). Only open issues are listed. A read
+blockers could not be read (never guessed ready). Only open issues are listed.
+<code class="docutils literal notranslate"><span class="pre">closed_loops</span></code> are loops already closed for the task (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> closes them first):
+they are listed with the open ones, so the plan says which loops pointed at it. A read
 that fails lands in <code class="docutils literal notranslate"><span class="pre">errors</span></code> and the rest is still answered.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>

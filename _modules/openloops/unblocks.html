@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=9dead672"></script>
+    <script src="../../_static/documentation_options.js?v=aa125c18"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.111" />
+  <meta name="docsearch:version" content="0.1.112" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -799,11 +799,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="gh_issue">
 <a class="viewcode-back" href="../../_autosummary/openloops.unblocks.html#openloops.unblocks.gh_issue">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gh_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The default ``issue_source``: ``{state, body}`` of one issue (state lower-case)."""</span>
+<span class="w">    </span><span class="sd">"""The default ``issue_source``: ``{state, body, pull_request}`` of one issue or pull</span>
+<span class="sd">    request (state lower-case)."""</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">row</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">_gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="n">path</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">}</span></div>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"state"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
+        <span class="s2">"body"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"pull_request"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pull_request"</span><span class="p">)),</span>
+    <span class="p">}</span></div>
 
 
 
@@ -833,6 +838,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span> <span class="o">=</span> <span class="n">gh_blocked_by</span><span class="p">,</span>
     <span class="n">issue_source</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">gh_issue</span><span class="p">,</span>
     <span class="n">loops_source</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">_default_loops</span><span class="p">,</span>
+    <span class="n">closed_loops</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What closing manual task *ref* frees up. Returns::</span>
 
@@ -842,7 +848,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">         errors: [what could not be read]}</span>
 
 <span class="sd">    ``free`` on a blocked row is ``True`` / ``False``, or ``None`` when its other</span>
-<span class="sd">    blockers could not be read (never guessed ready). Only open issues are listed. A read</span>
+<span class="sd">    blockers could not be read (never guessed ready). Only open issues are listed.</span>
+<span class="sd">    ``closed_loops`` are loops already closed for the task (``ol done`` closes them first):</span>
+<span class="sd">    they are listed with the open ones, so the plan says which loops pointed at it. A read</span>
 <span class="sd">    that fails lands in ``errors`` and the rest is still answered.</span>
 <span class="sd">    """</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
@@ -858,11 +866,19 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">candidates</span><span class="p">:</span>  <span class="c1"># no edges (or none readable): the body's line</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">body</span> <span class="o">=</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-            <span class="k">for</span> <span class="n">named</span> <span class="ow">in</span> <span class="n">blocks_line_refs</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">named</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"open"</span><span class="p">:</span>
-                    <span class="n">candidates</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">named</span><span class="p">),</span> <span class="s2">"body"</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="n">GhUnavailable</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">body</span> <span class="o">=</span> <span class="s2">""</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Blocks line: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">named</span> <span class="ow">in</span> <span class="n">blocks_line_refs</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>  <span class="c1"># one unreadable reference must not hide the rest</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">named</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">GhUnavailable</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">named</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pull_request"</span><span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># a pull request is not a blocked issue</span>
+            <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"open"</span><span class="p">:</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">named</span><span class="p">),</span> <span class="s2">"body"</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">blocked</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">b_owner</span><span class="p">,</span> <span class="n">b_repo</span><span class="p">,</span> <span class="n">b_number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">blocked</span><span class="p">)</span>
@@ -894,6 +910,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - a loops store problem must not hide the rest</span>
         <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"loops: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">loops</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">loops</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">loops</span><span class="p">,</span> <span class="o">*</span><span class="n">closed_loops</span><span class="p">})</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span>
         <span class="s2">"blocked"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
