@@ -55,6 +55,16 @@ class FakeGh:
                 {
                     "createdAt": "2026-01-01T00:00:00Z",
                     "lastEditedAt": issue.get("edited"),
+                    # Who edited the body; `editors: None` is a history GitHub withheld.
+                    "userContentEdits": None
+                    if issue.get("editors", ()) is None
+                    else {
+                        "totalCount": len(issue.get("editors", ())),
+                        "nodes": [
+                            {"editor": {"login": e} if e else None}
+                            for e in issue.get("editors", ())
+                        ],
+                    },
                     "comments": {
                         "nodes": [
                             {"createdAt": "2026-02-01T00:00:00Z", "body": c}

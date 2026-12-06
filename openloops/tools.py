@@ -1651,9 +1651,17 @@ def _issue_plan(
     ]
     if waiting:
         raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+    history = ri.issue_history(where, **gh_kw)
+    # The plan runs the body's blocks: they must be the person's own text (#189).
+    if others := ri.foreign_editors(history, login):
+        raise ValueError(
+            f"{where}: its body was edited by {', '.join(others)}, not only by you "
+            f"({login}): a command in it is not yours to run from here. Read the body, "
+            "file a fresh manual-task issue with the commands you mean, and plan that"
+        )
     # The plan runs the body's blocks; a command refreshed in a comment would be missed.
     if newer := ri.newer_commands(
-        issue.get("body") or "", ri.comment_bodies(where, **gh_kw)
+        issue.get("body") or "", ri.comment_bodies(where, history=history)
     ):
         first = newer[-1].splitlines()[0][:80]
         raise ValueError(
