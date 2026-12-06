@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=c5e348cc"></script>
+    <script src="../../_static/documentation_options.js?v=619bccd5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.114" />
+  <meta name="docsearch:version" content="0.1.115" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -792,7 +792,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_LINKS_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"&lt;script&gt;(function(){var n=document.querySelector('nav.links');if(!n)return;"</span>
     <span class="s2">"var d=n.querySelector('details');"</span>
-    <span class="s2">"if(d&amp;&amp;matchMedia('(min-width:601px)').matches)d.open=true;"</span>
+    <span class="s2">"if(d){var m=matchMedia('(min-width:601px)');"</span>
+    <span class="s2">"if(m.matches)d.open=true;"</span>
+    <span class="s2">"var f=function(e){if(e.matches)d.open=true};"</span>
+    <span class="s2">"if(m.addEventListener)m.addEventListener('change',f);else if(m.addListener)m.addListener(f)}"</span>
     <span class="s2">"n.querySelectorAll('a').forEach(function(a){"</span>
     <span class="s2">"if(a.origin===location.origin&amp;&amp;a.pathname===location.pathname)"</span>
     <span class="s2">"a.setAttribute('aria-current','page')})})()&lt;/script&gt;"</span>
