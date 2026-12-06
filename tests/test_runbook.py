@@ -908,3 +908,10 @@ def test_a_step_starts_without_the_callers_virtualenv(tmp_path, monkeypatch):
     )
     assert status == 0
     assert "[]" in out and "/some/venv" not in out
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell")
+def test_a_check_runs_in_the_same_environment_as_its_step(monkeypatch):
+    monkeypatch.setenv("VIRTUAL_ENV", "/some/venv")
+    outcome = rr.plan_check('test -z "$VIRTUAL_ENV"')
+    assert outcome.status == 0

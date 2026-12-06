@@ -433,7 +433,7 @@ def test_an_untracked_command_joins_the_batch_runs_and_closes_nothing(tmp_path):
     assert [s["id"] for s in row["steps"]] == ["i1.s1", "i2.s1", "u1"]
     assert row["steps"][-1]["issue"] == "" and len(row["issues"]) == 2
     other = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
-    assert other["plan"] != row["plan"]  # the command is part of what was approved
+    assert other["hash"] != row["hash"]  # the command is part of what was approved
     store = rr.runbooks_store(str(tmp_path))
     plan = rr.load_plan(row["plan"], store=store)
     rr.approve(plan, via="terminal", store=store)
@@ -467,3 +467,34 @@ def test_a_step_with_no_issue_validates_but_cannot_close_one():
     assert validate(ok) == []
     bad = Plan("p", "2026-12-06", steps=[Step("u1", "", "ls", close=True, level="show")])
     assert any("nothing to close" in p for p in validate(bad))
+
+
+def test_a_ref_after_also_is_refused_not_run_as_a_command(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    with pytest.raises(ValueError, match="put the REFs before --also"):
+        _batch(gh, tmp_path, ["me/r#1"], also=["touch /x", "me/r#2"])
+
+
+def test_an_untracked_command_with_a_placeholder_or_unknown_flag_is_left_out(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET)})
+    row = _batch(
+        gh,
+        tmp_path,
+        ["me/r#1"],
+        also=["echo <TOKEN> > /x", "touch /nonexistent/ok"],
+    )
+    assert [s["id"] for s in row["steps"]] == ["i1.s1", "u1"]
+    assert row["steps"][-1]["command"] == "touch /nonexistent/ok"
+    assert any("<TOKEN>" in s["why"] for s in row["skipped"])
+
+
+def test_commands_that_need_nobody_run_before_an_issue_that_needs_his_hands():
+    hands = ri.plan_from_issue(
+        {"ref": "o/r#1", "title": "A", "body": "**Verify:** `true`\n```bash\nnpm publish\n```"}
+    )
+    plain = ri.plan_from_issue(
+        {"ref": "o/r#2", "title": "B", "body": "**Verify:** `true`\n```bash\ntouch x\n```"}
+    )
+    steps = ri.merge_plans([hands, plain], also=["ls /tmp"]).steps
+    assert [s.id for s in steps] == ["i1.s1", "u1", "i2.s1"]  # hands issue last
+    assert ri.batch_id(["o/r#1"], ["a", "b"]) == ri.batch_id(["o/r#1"], ["b", "a"])

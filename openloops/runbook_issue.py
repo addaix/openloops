@@ -91,7 +91,7 @@ def batch_id(refs: Sequence[str], also: Sequence[str] = ()) -> str:
     >>> batch_id(['o/r#1'], ['rm x']) != batch_id(['o/r#1'])
     True
     """
-    key = "\n".join(sorted(normal_ref(r) for r in refs) + ["", *also])
+    key = "\n".join(sorted(normal_ref(r) for r in refs) + ["", *sorted(also)])
     return "batch-" + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
 
 
@@ -140,7 +140,7 @@ def merge_plans(
     [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]
     >>> merge_plans([b, a]).steps == m.steps
     True
-    >>> [(s.id, s.issue, s.close) for s in merge_plans([a], also=['ls']).steps[-1:]]
+    >>> [(s.id, s.issue, s.close) for s in merge_plans([b], also=['ls']).steps[-1:]]
     [('u1', '', False)]
     """
     if not plans:
@@ -153,14 +153,19 @@ def merge_plans(
             normal_ref(p.steps[0].issue),
         ),
     )
+    loose = [untracked_step(f"u{n}", command) for n, command in enumerate(also, 1)]
     steps: list[Step] = []
     for k, plan in enumerate(ordered, 1):
+        # The commands that need nobody go before the first issue that needs his hands.
+        if any(s.interactive for s in plan.steps) and loose:
+            steps += [s for s in loose if not s.interactive]
+            loose = [s for s in loose if s.interactive]
         rename = {s.id: f"i{k}.{s.id}" for s in plan.steps}
         steps += [
             replace(s, id=rename[s.id], after=[rename[a] for a in s.after])
             for s in plan.steps
         ]
-    steps += [untracked_step(f"u{n}", command) for n, command in enumerate(also, 1)]
+    steps += loose
     refs = [p.steps[0].issue for p in plans]
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
     return Plan(

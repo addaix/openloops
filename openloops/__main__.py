@@ -1490,7 +1490,9 @@ def _run_report_text(report):
     lines = [f"plan {report['plan']} ({report['hash'][:12]}), {report['mode']}"]
     for row in report["steps"]:
         why = f": {row['why']}" if row.get("why") else ""
-        lines.append(f"  {row['step']:<5}{row['result']:<15}{row['issue']}{why}")
+        lines.append(
+            f"  {row['step']:<5}{row['result']:<15}{row['issue'] or 'no issue'}{why}"
+        )
     for row in report["issues"]:
         lines.append(f"  {row['ref']}: {row['action']} ({row.get('reason', '')})")
     counts = ", ".join(f"{k} {v}" for k, v in sorted(report.get("counts", {}).items()))

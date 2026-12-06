@@ -1546,8 +1546,8 @@ def runbook_issues(
     """
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
-    from openloops.obligations import default_run_check, parse_verify
-    from openloops.runbook import normal_ref
+    from openloops.obligations import parse_verify
+    from openloops.runbook import normal_ref, parse_ref
 
     if org and not from_owed:
         raise ValueError("--org narrows --from-owed; it picks nothing by itself")
@@ -1571,8 +1571,20 @@ def runbook_issues(
         ]
     wanted = list(dict.fromkeys(normal_ref(r) for r in wanted))
     if not wanted:
-        raise ValueError("no issues to plan: give owner/repo#N, or --from-owed")
-    commands = [c for c in dict.fromkeys(c.strip() for c in also) if c]
+        raise ValueError(
+            "no issues to plan: give owner/repo#N, or --from-owed "
+            "(--also adds commands to a batch of issues; it plans none by itself)"
+        )
+    commands = sorted({c.strip() for c in also if c.strip()})
+    for command in commands:
+        try:
+            parse_ref(command)
+        except ValueError:
+            continue
+        raise ValueError(
+            f"--also takes commands, and {command!r} is an issue: put the REFs "
+            "before --also"
+        )
     gh_kw = {"gh": gh} if gh is not None else {}
     try:
         who = _closer.who(**gh_kw)
@@ -1589,6 +1601,8 @@ def runbook_issues(
             )
         except (ValueError, LookupError, RuntimeError, OSError) as exc:
             skipped.append({"issue": ref, "why": str(exc)})
+    skipped += _vet_untracked(commands, help_of=help_of)
+    commands = [c for c in commands if c not in {s.get("command") for s in skipped}]
     while planned:
         plan, digest, discuss, problems = _review_and_save(
             ri.merge_plans([p for _, p in planned], also=commands),
@@ -1613,7 +1627,8 @@ def runbook_issues(
         bad.discard("")
         if refused:
             skipped += [
-                {"issue": "(no issue)", "why": f"{c}: {w}"} for c, w in refused.items()
+                {"issue": "(no issue)", "command": c, "why": f"{c}: {w}"}
+                for c, w in refused.items()
             ]
             commands = [c for c in commands if c not in refused]
             if not bad:
@@ -1636,8 +1651,8 @@ def runbook_issues(
         raise ValueError(
             "nothing to run: " + "; ".join(f"{s['issue']}: {s['why']}" for s in skipped)
         )
-    check = run_check or default_run_check
     rr = _runbook_run_module()
+    check = run_check or rr.plan_check
     by_issue: dict[str, list[Any]] = {}
     for s in plan.steps:
         by_issue.setdefault(s.issue, []).append(s)
@@ -1673,6 +1688,27 @@ def runbook_issues(
         "steps": _step_rows(plan),
         "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
     }
+
+
+def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, str]]:
+    """The untracked commands that fail what every issue's steps pass at planning: an
+    unfilled placeholder, a flag its program does not know. Each as a ``skipped`` row."""
+    from openloops import runbook_issue as ri
+    from openloops.runbook import Plan, placeholders
+
+    steps = [ri.untracked_step(f"u{n}", c) for n, c in enumerate(commands, 1)]
+    plan = Plan("untracked", "", steps=steps)
+    problems = [*placeholders(plan), *_syntax(plan, help_of=help_of)]
+    return [
+        {
+            "issue": "(no issue)",
+            "command": step.command,
+            "why": f"{step.command}: "
+            + "; ".join(p for p in problems if p.split(":", 1)[0] == step.id),
+        }
+        for step in steps
+        if any(p.split(":", 1)[0] == step.id for p in problems)
+    ]
 
 
 def _step_rows(plan: Any) -> list[dict[str, Any]]:
@@ -1714,7 +1750,7 @@ def runbook_issue(
     discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so
     ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.
     """
-    from openloops.obligations import default_run_check, parse_verify
+    from openloops.obligations import parse_verify
 
     rr = _runbook_run_module()
     issue, plan = _issue_plan(ref, gh=gh, blockers_of=blockers_of, help_of=help_of)
@@ -1727,8 +1763,7 @@ def runbook_issue(
     verify = parse_verify(issue.get("body") or "")[0]
     already = (
         bool(verify)
-        and (run_check or default_run_check)(rr.check_command(plan.steps[-1])).status
-        == 0
+        and (run_check or rr.plan_check)(rr.check_command(plan.steps[-1])).status == 0
     )
     last = plan.steps[-1]
     line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"

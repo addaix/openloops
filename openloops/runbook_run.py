@@ -51,7 +51,11 @@ except ImportError:  # pragma: no cover - Windows
     termios = None  # type: ignore[assignment]
 
 from openloops import closer as _closer
-from openloops.obligations import PredicateOutcome, default_run_check
+from openloops.obligations import (
+    DFLT_CHECK_TIMEOUT,
+    PredicateOutcome,
+    shell_predicate,
+)
 from openloops.runbook import Plan, Step, plan_hash, steps_by_issue, validate
 from openloops.predicate_safety import write_effect
 from openloops.store import AtomicTextFiles, data_dir
@@ -354,6 +358,11 @@ def _set_terminal(attrs: list | None) -> None:
 _SIGINT_STATUSES = (128 + signal.SIGINT, -signal.SIGINT)
 
 
+def plan_check(command: str) -> PredicateOutcome:
+    """Run a step's check as its command runs: in :func:`step_env`, not the caller's venv."""
+    return shell_predicate(command, timeout=DFLT_CHECK_TIMEOUT, env=step_env())
+
+
 def step_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     """The environment a step starts with: the caller's, without its active virtualenv.
 
@@ -366,14 +375,18 @@ def step_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     ('/usr/bin', False, '/h')
     >>> step_env({"PATH": "/usr/bin"})["PATH"]
     '/usr/bin'
+    >>> step_env({"VIRTUAL_ENV": "/v", "PATH": "/v/bin/:/usr/bin"})["PATH"]
+    '/usr/bin'
     """
     env = dict(os.environ if environ is None else environ)
     venv = env.pop("VIRTUAL_ENV", None)
     env.pop("PYTHONHOME", None)
     if venv and "PATH" in env:
-        drop = {os.path.join(venv, sub) for sub in ("bin", "Scripts")}
+        drop = {os.path.normpath(os.path.join(venv, s)) for s in ("bin", "Scripts")}
         env["PATH"] = os.pathsep.join(
-            part for part in env["PATH"].split(os.pathsep) if part not in drop
+            part
+            for part in env["PATH"].split(os.pathsep)
+            if os.path.normpath(part) not in drop
         )
     return env
 
@@ -551,7 +564,7 @@ def run_task(
     step: Step,
     *,
     runner: Runner = shell_runner,
-    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    run_check: Callable[[str], PredicateOutcome] = plan_check,
     tty: bool = False,
     log_path: Path | None = None,
     checks_only: bool = False,
@@ -601,7 +614,7 @@ def run_plan(
     *,
     store: MutableMapping[str, str],
     runner: Runner = shell_runner,
-    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    run_check: Callable[[str], PredicateOutcome] = plan_check,
     close: Callable[..., dict[str, Any]] | None = None,
     log_dir: Path | None = None,
     tty: bool = False,
