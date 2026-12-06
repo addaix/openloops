@@ -100,6 +100,12 @@ GIT_CONFIG_READS = frozenset(
 #: A ``git -c key=...`` whose key holds one of these runs a program or rewrites a command.
 GIT_CONFIG_RUNS = (
     "command",
+    "protocol",
+    "clean",
+    "smudge",
+    "process",
+    "uploadpack",
+    "receivepack",
     "pager",
     "editor",
     "external",
@@ -112,8 +118,24 @@ GIT_CONFIG_RUNS = (
     "textconv",
     "proxy",
 )
-#: Options that make ``git`` write the named file (``git diff --output=F``).
-GIT_WRITES_FILE = ("--output=", "--output-directory=")
+#: Options that make ``git`` write the named file (``git diff --output=F`` or ``--output F``).
+GIT_WRITES_FILE = ("--output", "--output-directory")
+#: ``git`` options that name a program to run on the remote end or locally.
+GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--exec")
+#: Options of ``git stash`` that may precede ``list`` or ``show`` and still read.
+GIT_STASH_READ_OPTIONS = frozenset({"-p", "--patch", "--stat"})
+#: ``git config`` options that write.
+GIT_CONFIG_WRITES = frozenset(
+    {"--add", "--unset", "--unset-all", "--replace-all", "-e", "--edit"}
+)
+#: An environment assignment before a command that makes it run something else.
+RUNS_PROGRAM_ENV = re.compile(
+    r"(?i)^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
+    r"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"
+    r"|VISUAL)="
+)
+#: ``ssh -o`` options that run a local program.
+SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
 
@@ -125,9 +147,18 @@ CURL_LONG_VALUES = frozenset(
     | {"--data-ascii", "--json", "--form", "--form-string", "--upload-file"}
     | {"--header", "--output", "--user", "--user-agent", "--write-out", "--url"}
     | {"--max-time", "--connect-timeout", "--cookie", "--cookie-jar", "--proxy"}
+    | {"--dump-header", "--trace", "--trace-ascii", "--stderr", "--etag-save"}
+    | {"--libcurl", "--output-dir", "--config"}
 )
 #: ``curl`` options that write a local file (the value may be ``/dev/null``).
-CURL_WRITES_FILE = frozenset({"-o", "--output", "-c", "--cookie-jar", "--output-dir"})
+CURL_WRITES_FILE = frozenset(
+    {"-o", "--output", "-c", "--cookie-jar", "--output-dir", "-D", "--dump-header"}
+    | {"--trace", "--trace-ascii", "--stderr", "--etag-save", "--libcurl"}
+)
+#: Where ``curl`` may "write" without touching a file.
+CURL_HARMLESS_TARGETS = frozenset({"-", "/dev/null", "/dev/stdout", "/dev/stderr"})
+#: ``curl`` options that read a config file (which can carry any option, ``-o`` included).
+CURL_CONFIG_FILES = frozenset({"-K", "--config"})
 #: ``curl`` options that name the file after the URL and write it.
 CURL_REMOTE_NAME = frozenset({"-O", "--remote-name", "--remote-name-all"})
 #: ``curl`` options that send a body even with ``-G`` (which turns ``-d`` into a query).
@@ -201,6 +232,24 @@ WRAPPERS = frozenset(
 )
 #: Programs that only read: where a wrapper's operands reach one of these, the rest are
 #: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).
+#: Options that give an interpreter its code inline.
+INLINE_CODE_OPTIONS = frozenset({"--eval", "--print", "-p", "-E", "-r"})
+INTERPRETERS = frozenset(
+    {
+        "python",
+        "python3",
+        "node",
+        "perl",
+        "ruby",
+        "php",
+        "deno",
+        "bun",
+        "lua",
+        "Rscript",
+    }
+)
+#: Programs that read their code from a file and run it in this shell.
+SOURCERS = frozenset({"source", "."})
 READERS = frozenset(
     {"grep", "egrep", "fgrep", "rg", "cat", "ls", "head", "tail", "wc", "echo"}
     | {"printf", "test", "[", "true", "false", "sort", "uniq", "cut", "tr", "stat"}
@@ -397,7 +446,8 @@ def _backtick_bodies(command: str) -> list[str]:
     >>> _backtick_bodies("echo `rm -rf x` and '`not this`' \\`escaped\\` `a`")
     ['rm -rf x', 'a']
     """
-    bodies, current, in_single, in_tick, escaped = [], [], False, False, False
+    bodies, current = [], []
+    in_single = in_double = in_tick = escaped = False
     for char in command:
         if escaped:
             escaped = False
@@ -406,9 +456,10 @@ def _backtick_bodies(command: str) -> list[str]:
             continue
         if char == "\\" and not in_single:
             escaped = True
-            continue
-        if char == "'" and not in_tick:
+        elif char == "'" and not (in_tick or in_double):
             in_single = not in_single
+        elif char == '"' and not (in_tick or in_single):
+            in_double = not in_double
         elif char == "`" and not in_single:
             if in_tick:
                 bodies.append("".join(current))
@@ -421,37 +472,59 @@ def _backtick_bodies(command: str) -> list[str]:
 
 def _command_effect(words: Sequence[str], *, depth: int) -> str:
     """Why one simple command (a list of words) is refused, or ``""``."""
+    for assignment in words[: len(words) - len(_strip_prefix(words))]:
+        if RUNS_PROGRAM_ENV.match(assignment):
+            return f"environment {assignment.partition('=')[0]} runs a program"
     words = _strip_prefix(words)
     if not words:
         return ""
+    if computed := _computed(words[0]):
+        return computed
     for marker in DEPLOY_MARKERS:
         if any(marker in word for word in words):
             return f"deploy ({marker})"
     name, args = os.path.basename(words[0]), list(words[1:])
     if name in WRAPPERS:
-        if name == "command" and any(a in ("-v", "-V") for a in args):
+        if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
         for i, word in enumerate(args):
             if word.startswith("-"):
                 continue
             if reason := _command_effect(args[i:], depth=depth):
                 return reason
-            if os.path.basename(word) in READERS:
-                return ""  # a reader: what follows are its arguments
+            # A reader ends the scan only as the first word, never as the value of an
+            # option (`sudo -u test rm x`: `test` is a user name there).
+            if os.path.basename(word) in READERS and not (
+                i and args[i - 1].startswith("-")
+            ):
+                return ""  # what follows are its arguments
         return ""
     if name in SHELLS:
         script = _shell_script(args)
         if script:
-            return _check(script, depth=depth + 1)
-        if _shell_reads_only(args):
+            return _computed(script) or _check(script, depth=depth + 1)
+        if _shell_reads_only(args) or _shell_runs_a_file(args):
             return ""
-        return f"{name} runs code that cannot be read (no -c)"
+        return f"{name} runs code that cannot be read (no -c, no script file)"
+    if name in SOURCERS:
+        return f"{name} runs code that cannot be read"
+    if name in INTERPRETERS and _interpreter_reads_stdin(args):
+        return f"{name} runs code from its input"
     if name == "ssh":
         host_at = _operand_index(args, 0, SSH_OPTIONS_WITH_VALUE)
-        remote = list(args[host_at + 1 :])
+        if any(
+            word in ("-o", "-F") or word.startswith("-o") for word in args[:host_at]
+        ) and any(
+            marker in " ".join(args[:host_at]).lower() for marker in SSH_RUNS_PROGRAM
+        ):
+            return "ssh option that runs a local program"
+        rest = list(args[host_at + 1 :])
+        # OpenSSH reads options after the host too, then an optional `--`.
+        start = _operand_index(rest, 0, SSH_OPTIONS_WITH_VALUE)
+        remote = rest[start:]
         if remote[:1] == ["--"]:
             remote = remote[1:]
-        return _check(" ".join(remote), depth=depth + 1)
+        return _computed(" ".join(remote)) or _check(" ".join(remote), depth=depth + 1)
     if name == "eval":
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
@@ -543,6 +616,47 @@ def _shell_reads_only(args: Sequence[str]) -> bool:
     return bool(args) and all(a in ("--version", "-h", "--help", "-V") for a in args)
 
 
+def _shell_runs_a_file(args: Sequence[str]) -> bool:
+    """``bash script.sh``: a script file, which is not read, like any other program.
+    ``bash`` alone, ``bash -s`` and ``bash -`` read their code from the input."""
+    if any(
+        a == "-s" or (a.startswith("-") and not a.startswith("--") and "s" in a[1:])
+        for a in args
+    ):
+        return False
+    return any(not a.startswith(("-", "+")) for a in args)
+
+
+def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
+    """``python3`` or ``node`` with no script, no ``-c``/``-e``/``-m``: code comes in on
+    the input (``curl ... | python3``). ``--version`` and the like run nothing."""
+    if _shell_reads_only(args):
+        return False
+    inline = any(
+        a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
+    )
+    has_script = any(not a.startswith("-") for a in args)
+    return not inline and not has_script
+
+
+def _computed(word: str) -> str:
+    """The refusal for a command (or script) that is a bare ``$var`` / backtick, or ``""``:
+    what it runs is decided at run time, so it cannot be read."""
+    if word.lstrip().startswith(("$", "`")):
+        return "a command computed at run time"
+    return ""
+
+
+def _lookup_only(args: Sequence[str]) -> bool:
+    """``command -v NAME`` / ``-V``: the flag comes before the operand."""
+    for arg in args:
+        if arg in ("-v", "-V"):
+            return True
+        if not arg.startswith("-"):
+            return False
+    return False
+
+
 def _sed_in_place(args: Sequence[str]) -> bool:
     return any(
         arg.startswith("--in-place")
@@ -610,8 +724,10 @@ def _git_effect(args: Sequence[str]) -> str:
     verb, rest = args[verb_at], args[verb_at + 1 :]
     options = {arg for arg in rest if arg.startswith("-")}
     operands = [arg for arg in rest if not arg.startswith("-")]
-    if any(arg.startswith(GIT_WRITES_FILE) for arg in rest):
+    if any(arg.split("=", 1)[0] in GIT_WRITES_FILE for arg in rest):
         return f"git {verb} --output (writes a file)"
+    if any(arg.split("=", 1)[0] in GIT_RUNS_PROGRAM for arg in rest):
+        return f"git {verb} runs a program (--upload-pack and the like)"
     if verb in GIT_READS:
         return ""
     if verb == "tag" and all(
@@ -626,19 +742,14 @@ def _git_effect(args: Sequence[str]) -> str:
             return ""
     if (
         verb == "stash"
-        and operands[:1] in (["list"], ["show"])
-        and not options
-        - {
-            "-p",
-            "--patch",
-            "--stat",
-        }
+        and rest[:1] in (["list"], ["show"])
+        and not options - GIT_STASH_READ_OPTIONS
     ):
         return ""
     if verb == "worktree" and operands[:1] == ["list"]:
         return ""
     if verb == "config" and options & GIT_CONFIG_READS:
-        if not options & {"--add", "--unset", "--unset-all", "--replace-all", "-e"}:
+        if not options & GIT_CONFIG_WRITES:
             return ""
     if verb == "branch" and options <= GIT_BRANCH_LISTS:
         if not operands or options & {"--list", "-l"}:
@@ -675,7 +786,9 @@ def _curl_effect(args: Sequence[str]) -> str:
             upload = upload or option
         elif option in CURL_REMOTE_NAME:
             writes = writes or option
-        elif option in CURL_WRITES_FILE and value != "/dev/null":
+        elif option in CURL_CONFIG_FILES:
+            writes = writes or f"{option} (a config file can set any option)"
+        elif option in CURL_WRITES_FILE and value not in CURL_HARMLESS_TARGETS:
             writes = writes or option
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
