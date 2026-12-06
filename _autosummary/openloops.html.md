@@ -374,7 +374,7 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='')
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -397,6 +397,17 @@ JSON-ready form.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### attempted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+a check was run and did not pass.
+
+* **Type:**
+  The issue carries the `attempted` label
+
+#### blocks *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The issues the body’s `**Blocks:**` line names (`owner/repo#N`), unverified.
 
 ### *class* openloops.PredicateOutcome(status, output='')
 

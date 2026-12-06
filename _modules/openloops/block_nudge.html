@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=94c222a7"></script>
+    <script src="../../_static/documentation_options.js?v=07422cd4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.120" />
+  <meta name="docsearch:version" content="0.1.122" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -780,6 +780,56 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_Unread</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A read the Blocks-line fallback needed failed: the answer is unknown."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_body_edges</span><span class="p">(</span>
+    <span class="n">edges</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">open_tasks</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">issue_source</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*edges* plus the ``**Blocks:**`` line of each open task, for the issues GitHub has no</span>
+<span class="sd">    edge from that task to.</span>
+
+<span class="sd">    "Blocks" is read from GitHub's edges first. A ref on a task's Blocks line that is not</span>
+<span class="sd">    already one of that task's edges is asked about, once per run (refs are compared</span>
+<span class="sd">    without case): an issue still open becomes an edge; a pull request or a closed issue</span>
+<span class="sd">    does not. A read that fails raises :class:`_Unread`, never "not blocked".</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">issue_source</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.unblocks</span><span class="w"> </span><span class="kn">import</span> <span class="n">gh_issue</span> <span class="k">as</span> <span class="n">issue_source</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">edges</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_open</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ref</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">got</span> <span class="o">=</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - any failed read is "unknown"</span>
+                <span class="k">raise</span> <span class="n">_Unread</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="n">seen</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"open"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="s2">"pull_request"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">seen</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span>
+
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">task</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">open_tasks</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"blocks"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
+                <span class="k">continue</span>  <span class="c1"># GitHub already has this edge</span>
+            <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>  <span class="c1"># that issue's edges are unknown: not ours to guess</span>
+            <span class="k">if</span> <span class="n">is_open</span><span class="p">(</span><span class="n">ref</span><span class="p">):</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
 <div class="viewcode-block" id="nudge">
 <a class="viewcode-back" href="../../_autosummary/openloops.block_nudge.html#openloops.block_nudge.nudge">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">nudge</span><span class="p">(</span>
@@ -790,6 +840,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">owed_rows</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">loops_api</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">issue_source</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Keep one count-only reminder coming while an open manual task blocks an open issue.</span>
 
@@ -828,6 +879,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
         <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">"open"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"open"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">)</span>
     <span class="p">}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_with_body_edges</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">open_tasks</span><span class="p">,</span> <span class="n">issue_source</span><span class="o">=</span><span class="n">issue_source</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">_Unread</span><span class="p">:</span>
+        <span class="n">report</span><span class="p">[</span><span class="s2">"unread"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">True</span>  <span class="c1"># a failed read is not "nothing is blocked": change nothing</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">report</span>
     <span class="n">tasks</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="n">blocking</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">open_tasks</span><span class="p">)</span>
     <span class="n">report</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
         <span class="n">tasks</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">tasks</span><span class="p">),</span>

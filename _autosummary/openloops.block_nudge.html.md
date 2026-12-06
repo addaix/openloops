@@ -61,7 +61,7 @@ ours to remind about.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.block_nudge.nudge(, at='09:00', owners=None, edges=None, owed_rows=None, loops_api=None, now=None)
+### openloops.block_nudge.nudge(, at='09:00', owners=None, edges=None, owed_rows=None, loops_api=None, now=None, issue_source=None)
 
 Keep one count-only reminder coming while an open manual task blocks an open issue.
 

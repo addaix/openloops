@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=94c222a7"></script>
+    <script src="../../_static/documentation_options.js?v=07422cd4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.120" />
+  <meta name="docsearch:version" content="0.1.122" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -905,7 +905,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The issue fields the listing asks for. ``body`` is here because the predicate lives</span>
 <span class="c1">#: in it; everything else is what a reader needs to act on the row.</span>
-<span class="n">_ISSUE_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"createdAt"</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">,</span> <span class="s2">"repository"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">)</span>
+<span class="n">_ISSUE_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"createdAt"</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">,</span> <span class="s2">"repository"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">,</span> <span class="s2">"labels"</span><span class="p">)</span>
 
 <span class="n">_SECONDS_PER_DAY</span> <span class="o">=</span> <span class="mf">86400.0</span>
 
@@ -984,6 +984,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">documents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="c1">#: The issue carries the ``attempted`` label: a check was run and did not pass.</span>
+    <span class="n">attempted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: The issues the body's ``**Blocks:**`` line names (``owner/repo#N``), unverified.</span>
+    <span class="n">blocks</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
 <div class="viewcode-block" id="Obligation.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.Obligation.as_dict">[docs]</a>
@@ -1773,6 +1777,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">issues_source</span><span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The label names on a ``gh`` row (``{"name": ...}`` dicts or bare strings)."""</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="n">lab</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+    <span class="p">}</span>
+
+
 <div class="viewcode-block" id="owed">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.owed">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">owed</span><span class="p">(</span>
@@ -1886,6 +1898,8 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># Truncated when the rows exceed what we report, or when one owner's own query hit</span>
     <span class="c1"># the search ceiling (GitHub would not say more).</span>
     <span class="n">truncated</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">limit</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"saturated"</span><span class="p">,</span> <span class="p">()))</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.unblocks</span><span class="w"> </span><span class="kn">import</span> <span class="n">blocks_line_refs</span>
+
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[:</span><span class="n">limit</span><span class="p">]:</span>
         <span class="n">repo</span> <span class="o">=</span> <span class="n">_repo_of</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
@@ -1917,6 +1931,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">run</span><span class="o">=</span><span class="n">runbook_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
                 <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="n">attempted</span><span class="o">=</span><span class="s2">"attempted"</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span>
+                <span class="n">blocks</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">blocks_line_refs</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)),</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
