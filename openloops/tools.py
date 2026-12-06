@@ -975,6 +975,31 @@ def task_unblocks(ref: str) -> dict[str, Any]:
     return unblocks(ref)
 
 
+def task_do(
+    ref: str,
+    command: str,
+    *,
+    dry_run: bool = False,
+    attended: bool = True,
+    ask: Any = None,
+    say: Any = None,
+) -> dict[str, Any]:
+    """Run *command* for manual task ``ref`` at the person's terminal and report it
+    (``ol do REF -- COMMAND``, ADR-015 §2): stop if the task is closed or its check already
+    passes; refuse a command the safety check refuses (``ask`` confirms one that needs
+    the person's word); run it with the terminal attached; on exit 0 let the check decide
+    (:func:`openloops.task_do.do_task`). Like :func:`task_done`, only ``ol`` reaches it."""
+    from openloops.task_do import do_task
+
+    row = do_task(ref, command, dry_run=dry_run, attended=attended, ask=ask, say=say)
+    row["loops_closed"] = (
+        _remind_module().task_closed(row["ref"])
+        if row["action"] == "closed" and not dry_run
+        else []
+    )
+    return row
+
+
 def task_snooze(ref: str, *, when: str, max_days: int | None = None) -> dict[str, Any]:
     """Bring manual task ``ref`` back at ``when``, as a loop whose source is the issue.
 

@@ -15,6 +15,7 @@ the useful thing.
 from __future__ import annotations
 
 import json
+import shlex
 import sys
 from datetime import datetime, timezone
 
@@ -1193,6 +1194,52 @@ def unblocks(ref: str, *, json_out: bool = False):
     return "\n".join([plan["ref"], *lines])
 
 
+def do(
+    ref: str,
+    *command: str,
+    dry_run: bool = False,
+    json_out: bool = False,
+):
+    """Run COMMAND for manual task REF, then let its Verify check decide: `ol do owner/repo/N -- COMMAND`.
+
+    Stops, running nothing, when the task is closed or its check already passes (a pass
+    closes it, so pasting the line twice is harmless). A command the safety check
+    refuses does not run; one it wants your word for asks you to type the task number.
+    The command runs on this terminal with your keys and output, nothing captured, no
+    time limit. Exit 0, then a passing check closes the task (one comment); any other
+    exit is recorded here and the task stays open. A receipt (start time, command hash)
+    is written first, so a killed run reads as stalled. Quote a command line with pipes or
+    && as one argument; options (--dry-run, --json-out) go before REF. Needs a terminal. Exit 0 closed, 1 not run, 2 ran and left open, 3 gh failed.
+    """
+    if not command:
+        raise SystemExit("ol do REF -- COMMAND: the command to run is missing")
+    text = command[0] if len(command) == 1 else shlex.join(command)
+    attended = sys.stdin.isatty()
+    row = tools.task_do(
+        ref,
+        text,
+        dry_run=dry_run,
+        attended=attended,
+        ask=_ask if attended else None,
+        say=_say,
+    )
+    if json_out:
+        print(json.dumps(row, indent=1))
+    else:
+        loops = (
+            f"; closed loop(s) {', '.join(row['loops_closed'])}"
+            if row.get("loops_closed")
+            else ""
+        )
+        print(f"{row['ref']}: {row['action']}: {row['reason']}{loops}")
+    from openloops.task_do import EXIT
+
+    status = EXIT.get(row["action"], 2)
+    if status:
+        sys.exit(status)
+    return None
+
+
 def snooze(
     ref: str,
     when: str,
@@ -1966,6 +2013,7 @@ _commands = [
     remind,
     loops,
     done,
+    do,
     snooze,
     unblocks,
     unsnooze,
