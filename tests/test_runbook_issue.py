@@ -300,15 +300,6 @@ def test_from_owed_takes_the_runnable_ones_of_one_org(tmp_path):
     assert [i["issue"] for i in row["issues"]] == ["me/r#2", "me/r#4"]
 
 
-def test_one_issue_failing_holds_only_itself(tmp_path):
-    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
-    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
-    plan = tools._runbook_run_module().load_plan(
-        row["plan"], store=tools._runbook_run_module().runbooks_store(str(tmp_path))
-    )
-    assert plan.steps[1].after == []  # i2.s1 does not wait on i1's steps
-
-
 def test_a_batch_runs_each_issue_to_its_own_outcome_under_one_plan_id(tmp_path):
     from openloops import runbook_run as rr
     from test_runbook import FakeRunner, _closes
@@ -335,3 +326,99 @@ def test_a_batch_runs_each_issue_to_its_own_outcome_under_one_plan_id(tmp_path):
         ("me/r#2", "done"),
     ]
     assert report["plan"] == row["plan"]
+
+
+def test_the_same_set_is_the_same_plan_in_any_order(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    a = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    b = _batch(gh, tmp_path, ["me/r#2", "me/r#1"])
+    assert (a["plan"], a["hash"]) == (b["plan"], b["hash"])
+
+
+def test_an_issue_the_review_refuses_is_left_out_not_the_batch(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+
+    def reviewer(plan, facts):
+        return [
+            {
+                "id": s.id,
+                "level": "refuse" if s.issue == "me/r#1" else "show",
+                "undo": "x",
+            }
+            for s in plan.steps
+        ]
+
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"], reviewer=reviewer)
+    assert [i["issue"] for i in row["issues"]] == ["me/r#2"]
+    assert (
+        row["skipped"][0]["issue"] == "me/r#1" and "refused" in row["skipped"][0]["why"]
+    )
+    assert [s["issue"] for s in row["steps"]] == [
+        "me/r#2"
+    ]  # and it is not in the saved plan
+
+
+def test_a_github_error_on_one_issue_skips_that_issue_only(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+
+    def blockers(repo, number):
+        if number == 1:
+            raise RuntimeError("gh: rate limited")
+        return []
+
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"], blockers_of=blockers)
+    assert [i["issue"] for i in row["issues"]] == ["me/r#2"]
+    assert "rate limited" in row["skipped"][0]["why"]
+
+
+def test_org_matches_a_whole_owner_name_and_needs_from_owed(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me2/r#1": _issue(QUIET)})
+    rows = [
+        {"repo": "me/r", "number": 1, "run": "x"},
+        {"repo": "me2/r", "number": 1, "run": "x"},
+    ]
+    row = _batch(gh, tmp_path, [], from_owed=True, org="ME", owed_rows=lambda: rows)
+    assert [i["issue"] for i in row["issues"]] == ["me/r#1"]
+    with pytest.raises(ValueError, match="--org narrows --from-owed"):
+        _batch(gh, tmp_path, ["me/r#1"], org="me")
+
+
+def test_an_already_done_issue_is_said_so_in_the_batch(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    row = _batch(
+        gh,
+        tmp_path,
+        ["me/r#1", "me/r#2"],
+        run_check=lambda c: PredicateOutcome(0, ""),
+    )
+    assert all(i["already_done"] for i in row["issues"])
+
+
+def test_the_batch_screen_shows_what_the_single_screen_shows(tmp_path):
+    from openloops.__main__ import _batch_plan_text
+
+    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+
+    def reviewer(plan, facts):
+        return [
+            {"id": s.id, "level": "show", "undo": "rebuild it", "where": "this machine"}
+            for s in plan.steps
+        ]
+
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2", "me/r#9"], reviewer=reviewer)
+    text = _batch_plan_text(row)
+    assert "undo: rebuild it" in text and "where: this machine" in text
+    assert "check (run first, and after): test -f /nonexistent/done" in text
+    assert "skipped me/r#9" in text and "$ npm publish --access public" in text
+
+
+def test_merge_plans_sorts_hands_last_and_by_issue():
+    mk = lambda ref, cmd: ri.plan_from_issue(  # noqa: E731
+        {"ref": ref, "title": "t", "body": f"**Verify:** `true`\n```bash\n{cmd}\n```"}
+    )
+    merged = ri.merge_plans(
+        [mk("o/r#3", "npm publish"), mk("o/r#2", "ls"), mk("o/r#1", "ls")]
+    )
+    assert [s.issue for s in merged.steps] == ["o/r#1", "o/r#2", "o/r#3"]
+    with pytest.raises(ValueError):
+        ri.merge_plans([])

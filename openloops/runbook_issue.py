@@ -62,6 +62,8 @@ __all__ = [
 DFLT_REVIEW_MODEL = "opus"
 #: Seconds the reviewer may take before the plan is refused for want of a review.
 DFLT_REVIEW_TIMEOUT = 300
+#: The review timeout is allowed again for each this many steps of one plan.
+DFLT_REVIEW_STEPS_PER_TIMEOUT = 12
 #: A step's working directory when the issue's block sets its own with ``cd``.
 DFLT_CWD = "~"
 
@@ -101,7 +103,8 @@ def merge_plans(
     """One plan from several one-issue plans, run one after another. Pure.
 
     Issues whose steps need the owner's hands (a login, a one-time code) come last, so the
-    unattended ones are done before he is asked; otherwise the given order stands. Each
+    unattended ones are done before he is asked; within each group they are sorted by
+    reference, so the same set of issues is the same plan (and hash) in any order. Each
     issue's steps keep their own order and ``after`` links (renamed ``i1.s1``, ``i1.s2``,
     ``i2.s1`` ...) and never wait on another issue's, so one failed issue holds only
     itself. Each issue keeps its own ``close`` step: the batch closes what passes.
@@ -111,10 +114,19 @@ def merge_plans(
     >>> m = merge_plans([a, b])
     >>> [(s.id, s.issue) for s in m.steps]
     [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]
+    >>> merge_plans([b, a]).steps == m.steps
+    True
     """
     if not plans:
         raise ValueError("a batch needs at least one plan")
-    ordered = sorted(plans, key=lambda p: any(s.interactive for s in p.steps))
+    # By hands, then by issue: the same set of issues is the same plan, in any order given.
+    ordered = sorted(
+        plans,
+        key=lambda p: (
+            any(s.interactive for s in p.steps),
+            normal_ref(p.steps[0].issue),
+        ),
+    )
     steps: list[Step] = []
     for k, plan in enumerate(ordered, 1):
         rename = {s.id: f"i{k}.{s.id}" for s in plan.steps}
@@ -481,18 +493,22 @@ def claude_reviewer(
         argv.append(review_prompt(plan, facts))
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_")}
         env.pop("CLAUDECODE", None)
+        # A batch is judged in one call: the time allowed grows with its steps.
+        allowed = timeout * max(1, -(-len(plan.steps) // DFLT_REVIEW_STEPS_PER_TIMEOUT))
         try:
             done = subprocess.run(  # noqa: S603 - fixed argv; the prompt is data
                 argv,
                 capture_output=True,
                 text=True,
-                timeout=timeout,
+                timeout=allowed,
                 check=False,
                 env=env,
                 stdin=subprocess.DEVNULL,
             )
         except subprocess.TimeoutExpired:
-            raise RuntimeError(f"the reviewer gave no answer in {timeout:g}s") from None
+            raise RuntimeError(f"the reviewer gave no answer in {allowed:g}s") from None
+        except OSError as exc:  # e.g. the prompt is too long for one argument
+            raise RuntimeError(f"the reviewer could not be started: {exc}") from exc
         if done.returncode != 0:
             tail = (done.stderr or done.stdout).strip()[-300:]
             raise RuntimeError(f"the reviewer failed ({shlex.quote(claude)}): {tail}")

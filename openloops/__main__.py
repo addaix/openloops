@@ -1542,40 +1542,51 @@ def _ask(prompt):
         return "q"
 
 
+def _step_lines(step):
+    """One step as the owner reads it before he says yes: command, reviewer, reasons."""
+    hands = ", at your terminal" if step["interactive"] else ""
+    lines = [f"  {step['id']}  [{step['level']}{hands}]"]
+    lines += [f"      $ {part}" for part in step["command"].splitlines()]
+    review = step.get("review") or {}
+    for key in ("changes", "where", "undo"):
+        if review.get(key):
+            lines.append(f"      {key}: {review[key]}")
+    for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
+        lines.append(f"      - {reason}")
+    return lines
+
+
+def _discuss_line(row):
+    return (
+        f"  {', '.join(row['discuss'])} cannot be undone or reach beyond your own "
+        "machine: your yes below covers them by name"
+    )
+
+
+def _unreviewed(row):
+    return "" if row["reviewed"] else "  (NOT reviewed: the deterministic floor alone)"
+
+
 def _issue_plan_text(row):
     lines = [
         f"{row['issue']}: {row['title']}",
-        f"  plan {row['plan']} at hash {row['hash'][:12]}"
-        + (
-            "" if row["reviewed"] else "  (NOT reviewed: the deterministic floor alone)"
-        ),
+        f"  plan {row['plan']} at hash {row['hash'][:12]}{_unreviewed(row)}",
     ]
     for step in row["steps"]:
-        hands = ", at your terminal" if step["interactive"] else ""
-        lines.append(f"  {step['id']}  [{step['level']}{hands}]")
-        lines += [f"      $ {part}" for part in step["command"].splitlines()]
-        review = step.get("review") or {}
-        for key in ("changes", "where", "undo"):
-            if review.get(key):
-                lines.append(f"      {key}: {review[key]}")
-        for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
-            lines.append(f"      - {reason}")
+        lines += _step_lines(step)
     check = row["steps"][-1]["check"]
     lines.append(f"  check (run first, and after): {check}" if check else "  no check")
     if not row["closes"]:
         lines.append(f"  {row['keep_open']}")
     if row["discuss"]:
-        lines.append(
-            f"  {', '.join(row['discuss'])} cannot be undone or reach beyond your own "
-            "machine: your yes below covers them by name"
-        )
+        lines.append(_discuss_line(row))
     return "\n".join(lines)
 
 
 def _batch_plan_text(row):
     lines = [
-        f"batch {row['plan']} at hash {row['hash'][:12]}: {len(row['issues'])} issue(s)"
-        + ("" if row["reviewed"] else "  (NOT reviewed: the deterministic floor alone)")
+        f"batch {row['plan']} at hash {row['hash'][:12]}: "
+        f"{len(row['issues'])} issue(s){_unreviewed(row)}"
     ]
     by_id = {s["id"]: s for s in row["steps"]}
     for item in row["issues"]:
@@ -1586,21 +1597,43 @@ def _batch_plan_text(row):
         )
         lines.append(f"{item['issue']}: {item['title']}{state}")
         for sid in item["steps"]:
-            step = by_id[sid]
-            hands = ", at your terminal" if step["interactive"] else ""
-            lines.append(f"  {sid}  [{step['level']}{hands}]")
-            lines += [f"      $ {part}" for part in step["command"].splitlines()]
-            review = step.get("review") or {}
-            for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
-                lines.append(f"      - {reason}")
+            lines += _step_lines(by_id[sid])
+        lines.append(
+            f"  check (run first, and after): {item['check']}"
+            if item["check"]
+            else "  no check"
+        )
     for item in row["skipped"]:
         lines.append(f"skipped {item['issue']}: {item['why']}")
-    if row["discuss"]:
+    if row["truncated"]:
         lines.append(
-            f"  {', '.join(row['discuss'])} cannot be undone or reach beyond your own "
-            "machine: your yes below covers them by name"
+            "the list of manual tasks was cut short: run it again for the rest"
         )
+    if row["discuss"]:
+        lines.append(_discuss_line(row))
     return "\n".join(lines)
+
+
+def _approve_and_run(row, *, what, via):
+    """Ask the owner's yes to a planned *row*, run it at his terminal, report it."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return f"to run it at your terminal:\n  {row['run_line']}"
+    try:
+        answer = input(f"Run {what} now, here? Type yes to approve this plan: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        return f"not run. Later:\n  {row['run_line']}"
+    report = tools.runbook_run(
+        row["plan"],
+        tty=True,
+        approve_hash=row["hash"][:12],
+        discussed=row["discuss"],
+        via=via,
+        say=_say,
+        ask=_ask,
+    )
+    return _run_report_text(report)
 
 
 def runbook_issue(
@@ -1634,45 +1667,17 @@ def runbook_issue(
         return json.dumps(row, indent=1)
     print(_batch_plan_text(row) if batch else _issue_plan_text(row))
     if batch:
-        return _run_batch(row)
+        return _approve_and_run(
+            row,
+            what="the batch",
+            via=f"terminal: ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
+        )
     if row["already_done"]:
         print("its check already passes: closing it, nothing runs")
         return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return f"to run it at your terminal:\n  {row['run_line']}"
-    try:
-        answer = input("Run it now, here? Type yes to approve this plan: ")
-    except EOFError:
-        answer = ""
-    if answer.strip().lower() not in ("y", "yes"):
-        return f"not run. Later:\n  {row['run_line']}"
-    report = tools.runbook_run(
-        row["plan"],
-        tty=True,
-        approve_hash=row["hash"][:12],
-        discussed=row["discuss"],
-        via=f"terminal: ol runbook-issue {row['issue']}",
+    return _approve_and_run(
+        row, what="it", via=f"terminal: ol runbook-issue {row['issue']}"
     )
-    return _run_report_text(report)
-
-
-def _run_batch(row):
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return f"to run it at your terminal:\n  {row['run_line']}"
-    try:
-        answer = input("Run the batch now, here? Type yes to approve this plan: ")
-    except EOFError:
-        answer = ""
-    if answer.strip().lower() not in ("y", "yes"):
-        return f"not run. Later:\n  {row['run_line']}"
-    report = tools.runbook_run(
-        row["plan"],
-        tty=True,
-        approve_hash=row["hash"][:12],
-        discussed=row["discuss"],
-        via=f"terminal: ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
-    )
-    return _run_report_text(report)
 
 
 def close_issue(
