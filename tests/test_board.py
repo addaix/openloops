@@ -1017,7 +1017,8 @@ def test_a_kept_item_changed_on_github_is_listed_for_re_enrichment_not_reclassif
     assert quiet["status"] == "unchanged"
     moved = {**one, "updated": "2026-12-05"}
     again = refresh.refresh_board(tmp_path, gather=_sweep(moved))
-    assert again["rebuilt"] and again["reenrich"] == 1 and again["added"] == 0
+    assert again["reenrich"] == 1 and again["added"] == 0
+    assert not again["rebuilt"] and not again["needs_republish"]  # no card changed
     assert (tmp_path / "board" / "tasks.json").read_text() == tasks_before
     listed = json.loads((tmp_path / refresh.NEW_ITEMS_FILE).read_text())
     assert [(i["id"], i.get("reenrich")) for i in listed][-1] == ("a/b#1", True)
@@ -1245,3 +1246,38 @@ def test_the_links_menu_opens_when_the_width_crosses_the_breakpoint():
         [node, "-e", harness], capture_output=True, text=True, check=True
     )
     assert json.loads(res.stdout) == {"before": False, "after": True}
+
+
+def test_unchanged_runs_record_the_dates_so_a_board_without_them_starts_noticing(
+    tmp_path,
+):
+    _seeded(tmp_path)
+    state_path = tmp_path / "refresh.json"
+    one = {**_item(1), "updated": "2026-12-03"}
+    refresh.refresh_board(tmp_path, gather=_sweep(one))
+    state = json.loads(state_path.read_text())
+    state.pop("seen_updated", None)  # a board from before this was recorded
+    state_path.write_text(json.dumps(state))
+    assert refresh.refresh_board(tmp_path, gather=_sweep(one))["status"] == "unchanged"
+    assert json.loads(state_path.read_text())["seen_updated"] == {"a/b#1": "2026-12-03"}
+    moved = {**one, "updated": "2026-12-04"}
+    assert refresh.refresh_board(tmp_path, gather=_sweep(moved))["reenrich"] == 1
+
+
+def test_status_is_not_published_when_the_destination_moved(tmp_path):
+    work = tmp_path
+    (work / "board").mkdir()
+    (work / "board" / "tasks.json").write_text("[]")
+    digest = refresh._board_digest(work / "board")
+    state = {
+        "last_published": digest,
+        "last_published_to": "old:/d",
+        "publish_to": "new:/d",
+    }
+    (work / "refresh.json").write_text(json.dumps(state))
+    row = refresh.refresh_status(work, job_status=lambda **kw: {"installed": False})
+    assert row["published"] is False
+    state["last_published_to"] = "new:/d"
+    (work / "refresh.json").write_text(json.dumps(state))
+    row = refresh.refresh_status(work, job_status=lambda **kw: {"installed": False})
+    assert row["published"] is True
