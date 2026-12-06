@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-06 10:23 UTC** from commit <a href="https://github.com/addaix/openloops/commit/a4e167a3a9fd27bf052e8e2185b5146a291aa317"><code>a4e167a</code></a> on branch <code>main</code>, for **openloops 0.1.91** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:28 UTC** from commit <a href="https://github.com/addaix/openloops/commit/fac8b757d3bc06b1910f4c58a8b9f13f84820b97"><code>fac8b75</code></a> on branch <code>main</code>, for **openloops 0.1.92** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.91) is behind the latest release on PyPI (0.1.92): `pip install openloops` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/openloops/commit/a4e167a3a9fd27bf052e8e2185b5146a291aa317"><code>a4e167a3a9fd27bf052e8e2185b5146a291aa317</code></a> |
+| Commit              | <a href="https://github.com/addaix/openloops/commit/fac8b757d3bc06b1910f4c58a8b9f13f84820b97"><code>fac8b757d3bc06b1910f4c58a8b9f13f84820b97</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/openloops</code>                                                              |
-| Run          | <a href="https://github.com/addaix/openloops/actions/runs/47637975547">47637975547</a>     |
+| Run          | <a href="https://github.com/addaix/openloops/actions/runs/47638438664">47638438664</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a4e167a3a9fd27bf052e8e2185b5146a291aa317</code> (in the history of the built commit) |
+| Event commit | <code>fac8b757d3bc06b1910f4c58a8b9f13f84820b97</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.92/">0.1.92</a>, newer than the documented version (0.1.91).
+Latest release: <a href="https://pypi.org/project/openloops/0.1.92/">0.1.92</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/openloops && cd openloops
-git checkout a4e167a3a9fd27bf052e8e2185b5146a291aa317
+git checkout fac8b757d3bc06b1910f4c58a8b9f13f84820b97
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
