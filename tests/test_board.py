@@ -1221,3 +1221,27 @@ def test_a_processed_receipt_renders_its_label_not_a_reference_error():
     assert with_verdict["text"].startswith("verdict:attempted")
     assert "failed" in with_verdict["cls"]
     assert plain["text"].startswith("Recorded")
+
+
+def test_the_links_menu_opens_when_the_width_crosses_the_breakpoint():
+    """A page loaded narrow and then widened (a phone turned to landscape) must not leave
+    a closed menu whose button is hidden: the script listens for the media query's change."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    script = board._LINKS_SCRIPT.removeprefix("<script>").removesuffix("</script>")
+    harness = (
+        "let listener = null, wide = false;"
+        "const d = {open: false};"
+        "const nav = {querySelector: s => s === 'details' ? d : null, querySelectorAll: () => []};"
+        "global.document = {querySelector: () => nav};"
+        "global.location = {origin: 'x', pathname: '/'};"
+        "global.matchMedia = () => ({get matches() { return wide }, addEventListener: (t, f) => listener = f});"
+        + script
+        + ";const out = {before: d.open}; wide = true; listener({matches: true}); out.after = d.open;"
+        "console.log(JSON.stringify(out))"
+    )
+    res = subprocess.run(
+        [node, "-e", harness], capture_output=True, text=True, check=True
+    )
+    assert json.loads(res.stdout) == {"before": False, "after": True}
