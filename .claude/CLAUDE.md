@@ -31,7 +31,7 @@ the records.
   found in repo X, where X is never told when Y ships.
 - `dashboard.py` — `render_dashboard()`: one self-contained static HTML page from
   `owed()`/`blocked()`/`ls()` — no script, no network call.
-- `tasks.py` — the phone board's read side: the `Task` record schema (SSOT),
+- `tasks.py` — the phone board's read side: the `Task` record schema (SSOT; it carries `manual_task`, `confidence`, `impact` and `task_labels` read from the body by `task_body`),
   `gather()` (multi-owner `gh search`, no 50 cap, exclusions), `heuristic_classify()`
   (no model; `classifier=` seam), `merge_records()` for classifier-brief records.
 - `facets.py` — the board's facet families as data (`FAMILIES`) and `task_facets()`: presence, ready, where, risk, touches, org, time, each derived from the task (its command through `command_risk`, its `blocked_by`, org, minutes); ADR-019. Pure.

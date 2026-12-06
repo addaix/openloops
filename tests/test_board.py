@@ -1022,7 +1022,9 @@ def test_a_kept_item_changed_on_github_is_listed_for_re_enrichment_not_reclassif
     listed = json.loads((tmp_path / refresh.NEW_ITEMS_FILE).read_text())
     assert [(i["id"], i.get("reenrich")) for i in listed][-1] == ("a/b#1", True)
     # and it is listed once, not at every tick
-    assert refresh.refresh_board(tmp_path, gather=_sweep(moved))["status"] == "unchanged"
+    assert (
+        refresh.refresh_board(tmp_path, gather=_sweep(moved))["status"] == "unchanged"
+    )
 
 
 def test_refresh_status_says_what_the_job_and_the_board_are_doing(tmp_path):
@@ -1044,3 +1046,119 @@ def test_refresh_status_says_what_the_job_and_the_board_are_doing(tmp_path):
         refresh.refresh_status(tmp_path, job_status=lambda **kw: {})["published"]
         is False
     )
+
+
+# --------------------------------------------------------------------------------
+# The manual-task card (#170, #171): the check's verdict, Close anyway, the snooze limit, the bulk set
+
+
+def _page_text():
+    return (board.board_dir() / "index.html").read_text(encoding="utf-8")
+
+
+def _node_json(script_tail):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page_text()
+    block = page[
+        page.index("/* ---------- manual-task cards") : page.index(
+            "const snoozeOpen = new Set();"
+        )
+    ]
+    res = subprocess.run(
+        [node, "-e", block + "\n" + script_tail],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(res.stdout)
+
+
+def test_the_pages_script_still_parses(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the syntax check needs it")
+    import re
+
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", _page_text(), flags=re.S)
+    path = tmp_path / "page.js"
+    path.write_text("\n".join(scripts), encoding="utf-8")
+    subprocess.run([node, "--check", str(path)], check=True)
+
+
+def test_a_done_the_check_refused_reads_as_its_verdict_and_leaves_the_task_open():
+    out = _node_json(
+        """
+const evs = [{id: "e1", action: "done"}, {id: "e2", action: "snooze"}];
+const ok = {e1: {result: {task: "closed", reason: "the check passes"}}};
+const bad = {e1: {result: {task: "attempted", reason: "the check does not pass yet"}}};
+const none = {e1: {result: {task: "no-check"}}};
+console.log(JSON.stringify({
+  closed: leftOpen(doneVerdict(evs, ok)), attempted: leftOpen(doneVerdict(evs, bad)),
+  nocheck: leftOpen(doneVerdict(evs, none)), noreceipt: doneVerdict(evs, {}),
+  undone: doneVerdict([...evs, {id: "e3", action: "undo", undoes: "e1"}], bad),
+  label: verdictLabel(doneVerdict(evs, bad)),
+  refused: verdictLabel({task: "refused", reason: "not your task"}),
+}));
+"""
+    )
+    assert out["closed"] is False and out["attempted"] and out["nocheck"]
+    assert out["noreceipt"] is None and out["undone"] is None
+    assert out["label"] == "Left open: its check does not pass yet"
+    assert out["refused"] == "Not done: not your task"
+
+
+def test_the_fourth_snooze_is_counted_from_the_tasks_live_snoozes():
+    out = _node_json(
+        """
+const s = n => ({id: "s" + n, action: "snooze"});
+const evs = [s(1), s(2), s(3), {id: "u", action: "undo", undoes: "s2"}, {id: "d", action: "done"}];
+console.log(JSON.stringify({live: snoozeCount(evs), limit: SNOOZE_LIMIT, three: snoozeCount([s(1), s(2), s(3)])}));
+"""
+    )
+    assert out == {"live": 2, "limit": 3, "three": 3}
+
+
+def test_the_bulk_set_never_holds_an_irreversible_or_money_task_whatever_its_words():
+    out = _node_json(
+        """
+const base = {manual_task: true, decision: {recommendation: "Do it"}, impact: "reversible", confidence: "high", task_labels: ["do/decide"]};
+const t = over => ({...base, ...over});
+console.log(JSON.stringify({
+  sure: bulkAcceptable(base), moderate: bulkAcceptable(t({confidence: "moderate"})),
+  low: bulkAcceptable(t({confidence: "low"})), costly: bulkAcceptable(t({impact: "costly"})),
+  irreversibleLabel: bulkAcceptable(t({task_labels: ["do/decide", "irreversible"]})),
+  money: bulkAcceptable(t({task_labels: ["needs/money"]})),
+  noRecommendation: bulkAcceptable(t({decision: {recommendation: null}})),
+  notManual: bulkAcceptable(t({manual_task: false})), plain: bulkAcceptable({}),
+}));
+"""
+    )
+    assert out["sure"] and out["moderate"]
+    assert not any(
+        out[k]
+        for k in (
+            "low costly irreversibleLabel money noRecommendation notManual plain".split()
+        )
+    )
+
+
+def test_the_card_offers_close_anyway_only_after_a_done_the_check_refused():
+    page = _page_text()
+    assert "t.manual_task ? !!d.verdict : !isOn" in page
+    assert '"Close anyway" : "Done & close issue"' in page
+    # the tier chip is replaced by the do/* chips only when the task has them
+    assert "function tierChips" in page and "dos.length ? dos.map" in page
+    # a bulk accept needs a second tap and sends only the answers the set allows
+    assert (
+        "Tap again to accept" in page and "list.filter(t => bulkAcceptable(t)" in page
+    )
+
+
+def test_the_receiver_logs_each_answer_beside_the_recommendation_and_its_two_words():
+    ref = (
+        board.board_dir().parent / "skills/openloops-phone-board/references/receiver.md"
+    ).read_text(encoding="utf-8")
+    assert "result.answered = {recommended, confidence, impact, answer}" in ref
+    assert "never from the event" in ref

@@ -215,6 +215,26 @@ const SNOOZES = [
   ["1 week", () => new Date(Date.now() + 7 * 86400e3)],
   ["1 month", () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d }]];
 const ACCEPT = "Accept the recommendation";
+/* ---------- manual-task cards (ADR-015, #170 #171): the check's verdict, Close anyway, the snooze limit, the bulk set ----------
+   Pure on purpose: they read events, receipts and a task record, so the page and its test share them. */
+const SNOOZE_LIMIT = 3;                      // after this many snoozes the next Snooze tap offers do, drop or decide
+const NEVER_BULK = ["irreversible", "needs/money"];   // task labels that keep a card out of "accept several at once", whatever its words say
+const DO_CHIPS = { "do/decide": ["decide", "tap"], "do/run": ["runs", "session"], "do/hands": ["your hands", "mac-only"], "do/browse": ["browser", "browser"] };
+const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check, so only you can close it", refused: "Not done" };
+const undoneIds = evs => new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
+const snoozeCount = evs => { const u = undoneIds(evs); return evs.filter(e => e.action === "snooze" && !u.has(e.id)).length };
+/* What the receiver said the check decided for the newest live Done: {task, reason}, or null (no Done, or no receipt yet). */
+function doneVerdict(evs, receipts) {
+  const u = undoneIds(evs); let last = null;
+  for (const e of evs) if (e.action === "done" && !u.has(e.id)) last = e;
+  const res = last && receipts[last.id]?.result;
+  return res?.task ? { task: res.task, reason: res.reason || "" } : null;
+}
+const verdictLabel = v => (VERDICT[v.task] || v.task) + (v.task === "refused" && v.reason ? ": " + v.reason : "");
+/* A Done that the check did not accept leaves the task open: it goes back to To do, with its verdict. */
+const leftOpen = v => !!v && (v.task === "attempted" || v.task === "no-check");
+/* In the "accept several at once" set: a manual task whose recommendation is reversible and held with high or moderate confidence, never one labelled irreversible or needs/money. */
+const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t.impact === "reversible" && ["high", "moderate"].includes(t.confidence) && !(t.task_labels || []).some(l => NEVER_BULK.includes(l));
 const snoozeOpen = new Set();
 const RETRY_MS = 15000, DRAFT_MS = 1000, MAX_INFLIGHT = 4, TAP_GUARD_MS = 400;
 const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran" };
@@ -232,7 +252,7 @@ const inflight = new Set(), draftTimers = {}, acted = new Set(), armed = {};
 /* ---------- browser journal ---------- */
 function load(k, d) { try { const v = localStorage.getItem("ptb:" + k); return v == null ? d : JSON.parse(v) } catch { storageOk = false; return d } }
 function save(k, v) { try { localStorage.setItem("ptb:" + k, JSON.stringify(v)); return true } catch { storageOk = false; return false } }
-const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo", cmd: false });
+const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo", cmd: false, bulk: false });
 /* "Runnable by command" (ADR-018): the tasks whose issue carries a shell command (`command` in tasks.json), picked here for one run plan.
    The pick lives on this phone only; "Make a run plan" sends the ids as one event, and an agent plans, has the commands reviewed and asks once. */
 /* Selection state lives here and only here, behind the commands below, so a shared select module (or the in-app assistant, through a
@@ -374,6 +394,10 @@ function derived(taskId) {
     else if (e.action === "answer") st = { status: "done", answered: e.answer, ev: e };
     else if (e.action === "run") st = { status: "done", ran: true, ev: e };
   }
+  if (st.status === "done" && st.ev?.action === "done" && TASKS.some(t => t.id === taskId && t.manual_task)) {
+    const v = doneVerdict(evs, server.receipts);
+    if (leftOpen(v)) st = { status: "todo", verdict: v };
+  }
   return st;
 }
 function stOf(t) {
@@ -511,10 +535,11 @@ function receipt(taskId) {
   const rs = receiverState(), dead = st === "waiting" && rs.down;
   const label = st === "stuck" ? "Refused by the store" : st === "local" ? "Saving…"
     : st === "waiting" ? (dead ? `Saved · not picked up: Claude last checked ${rs.seen}` : "Saved · waiting for Claude (checks every 5 min)")
-    : (RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
+    : (verdict || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
     + (r?.at && st !== "waiting" ? " · " + new Date(r.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const verdict = r?.result?.task ? verdictLabel({ task: r.result.task, reason: r.result.reason || "" }) : null;
   const href = r?.result?.comment_url;
-  const bad = st === "failed" || st === "stuck" || dead;
+  const bad = st === "failed" || st === "stuck" || dead || ["attempted", "no-check", "refused"].includes(r?.result?.task);
   return href ? el("a", { class: "receipt", href, target: "_blank", rel: "noopener" }, label + " ↗") : el("span", { class: "receipt" + (bad ? " failed" : "") }, label);
 }
 function score(t) { return TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
@@ -527,6 +552,7 @@ function filtersBar() {
   for (const s of SHOWS) f.append(chip(s.label, ui.show === s.k, () => ui.show = s.k, count(s.k)));
   f.append(el("span", { class: "sep" }));
   f.append(el("button", { class: "chip", "aria-pressed": String(!!ui.cmd), onclick: () => setCmdFilter(!ui.cmd) }, "Runnable by command", el("span", { class: "n" }, TASKS.filter(t => t.command && stOf(t) === "todo").length)));
+  f.append(el("button", { class: "chip", "aria-pressed": String(!!ui.bulk), title: "Manual tasks whose recommendation is reversible and held with high or moderate confidence; never one labelled irreversible or needs/money", onclick: () => { ui.bulk = !ui.bulk; acted.clear(); save("ui", ui); render() } }, "Reversible, sure", el("span", { class: "n" }, TASKS.filter(t => bulkAcceptable(t) && stOf(t) === "todo").length)));
   f.append(el("span", { class: "sep" }));
   { const o = OPENED.find(x => x.k === ui.opened) || OPENED[0]; f.append(chip(o.label, !!ui.opened, () => setOpened(ui.opened ? null : o.k))) }
   f.append(el("span", { class: "sep" }));
@@ -548,13 +574,20 @@ function noteBox(key, taskId, label) {
   return [ta, status];
 }
 
+/* A task whose body gave it do/* labels shows them in place of its tier; any other task keeps the tier chip. */
+function tierChips(t) {
+  const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
+  return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
+}
 function card(t) {
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite();
   const open = t.links?.[0]?.url || t.url;
   const isIssue = t.kind === "issue", readOnlyOrg = readOnly(t.org);
   const kids = [
     el("div", { class: "meta" },
-      el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier), el("span", {}, `${t.minutes ?? "?"} min`), el("span", {}, t.id),
+      ...tierChips(t), el("span", {}, `${t.minutes ?? "?"} min`), el("span", {}, t.id),
+      t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
+      ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l)),
       t.created ? el("span", { title: "opened " + t.created }, "opened " + (age(t.created) === "today" ? "today" : age(t.created) + " ago")) : null,
       t.unblocks?.length ? el("span", { class: "flag ok" }, `unblocks ${t.unblocks.length}`) : null,
       t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
@@ -600,23 +633,43 @@ function card(t) {
     el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask")));
   kids.push(el("div", { class: "sub" },
     el("button", { class: "btn", disabled: !w, onclick: () => act(t, "note") }, "Post note only"),
-    isIssue && !readOnlyOrg && !isOn ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, "Done & close issue") : null,
+    isIssue && !readOnlyOrg && (t.manual_task ? !!d.verdict : !isOn) ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, t.manual_task ? "Close anyway" : "Done & close issue") : null,
     st === "snoozed" ? el("button", { class: "btn", disabled: !w, onclick: () => undo(t) }, "Unsnooze") : null,
     !isOn ? el("button", { class: "btn", disabled: !w, "aria-expanded": String(snoozeOpen.has(t.id)), onclick: () => { if (guard()) return; snoozeOpen.has(t.id) ? snoozeOpen.delete(t.id) : snoozeOpen.add(t.id); render() } }, "Snooze ▾") : null));
-  if (!isOn && snoozeOpen.has(t.id)) kids.push(el("div", { class: "picker", role: "group", "aria-label": "Snooze until" },
+  const snoozed = snoozeCount(eventsByTask()[t.id] || []);
+  if (!isOn && snoozeOpen.has(t.id)) kids.push(snoozed >= SNOOZE_LIMIT
+    ? el("div", { class: "picker", role: "group", "aria-label": "Snoozed too often" },
+      el("p", { class: "small" }, `Snoozed ${snoozed} times already. Do it now, drop it, or decide it.`),
+      el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, "Do it now"),
+      el("button", { class: "btn", disabled: !w, onclick: () => { snoozeOpen.delete(t.id); act(t, "skip") } }, "Drop it"),
+      el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") } }, "Decide"),
+      el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); render() } }, "Cancel"))
+    : el("div", { class: "picker", role: "group", "aria-label": "Snooze until" },
     ...SNOOZES.map(([label, until]) => el("button", { class: "btn", disabled: !w, onclick: () => { snoozeOpen.delete(t.id); act(t, "snooze", { until: until().toISOString() }) } }, label)),
     el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); render() } }, "Cancel")));
   if (readOnlyOrg) kids.push(el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so closing is off. Reload the page."));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : "") }, kids);
 }
 
+/* Accept the recommendation of every card in view, in one tap that has to be repeated (the clean-up run's guard). Only the set bulkAcceptable allows is ever offered. */
+function bulkBar(list) {
+  const targets = list.filter(t => bulkAcceptable(t) && stOf(t) === "todo" && !readOnly(t.org));
+  const isArmed = armed.bulk && Date.now() - armed.bulk < 6000, w = canWrite();
+  return el("div", { class: "sub" }, el("button", { class: "btn warn", disabled: !w || !targets.length,
+    onclick: () => {
+      if (!isArmed) { armed.bulk = Date.now(); render(); setTimeout(render, 6100); return }
+      armed.bulk = 0;
+      for (const t of targets) newEvent(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: t.decision.recommendation });
+      evCache = null; toast(`Saved: ${targets.length} recommendations accepted`); render();
+    } }, !targets.length ? "Nothing to accept" : isArmed ? `Tap again to accept ${targets.length}` : `Accept the ${targets.length} recommendations`));
+}
 function viewTasks(m) {
   const tm = TIMES.find(x => x.k === ui.time);
   const op = OPENED.find(x => x.k === ui.opened), since = op?.since();
   const onOrAfter = t => { const d = openedDay(t.created); return !!d && d >= since };
-  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
+  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && (!ui.bulk || bulkAcceptable(t)) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
     .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : ui.cmd ? sortOrder() : (a, b) => score(a) - score(b));
-  const head = ui.cmd ? [planRequestsCard(), runPlanBar(list)] : [];
+  const head = ui.cmd ? [planRequestsCard(), runPlanBar(list)] : ui.bulk ? [bulkBar(list)] : [];
   if (!since) { m.replaceChildren(...head, ...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
   /* With the "Opened" filter on, the page says which day it counts from and that the order changed; an empty list names the date as the cause. */
   const widen = k => el("button", { class: "btn", onclick: () => { setOpened(k); acted.clear(); save("ui", ui); render() } }, k ? "Show the last 7 days" : "Show all dates");
@@ -1048,7 +1101,7 @@ function render() {
   for (const k of ["tasks", "run", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   $("#filters").hidden = v !== "tasks";
   const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
-  const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0);
+  const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0) + (ui.bulk ? 1 : 0);
   $("#navlabel").textContent = v === "tasks" ? `${VIEW} · ${SHOWS.find(x => x.k === ui.show)?.label || ""}${nf ? ` · ${nf} filter${nf > 1 ? "s" : ""}` : ""}` : VIEW;
   $("#tally").textContent = `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine(); filtersBar();
