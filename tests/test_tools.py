@@ -120,6 +120,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "runbook_approve",
         "runbook_run",
         "runbook_issue",
+        "runbook_issues",
         "sync",
         "ls",
         "show",

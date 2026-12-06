@@ -24,6 +24,7 @@ the one place openloops asks a model, and only when the owner runs this command.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import posixpath
@@ -39,11 +40,13 @@ from typing import Any
 
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import command_blocks, parse_verify
-from openloops.runbook import Plan, Step, parse_ref
+from openloops.runbook import Plan, Step, normal_ref, parse_ref
 
 __all__ = [
     "plan_id",
     "plan_from_issue",
+    "batch_id",
+    "merge_plans",
     "gather_facts",
     "review_prompt",
     "parse_review",
@@ -59,6 +62,8 @@ __all__ = [
 DFLT_REVIEW_MODEL = "opus"
 #: Seconds the reviewer may take before the plan is refused for want of a review.
 DFLT_REVIEW_TIMEOUT = 300
+#: The review timeout is allowed again for each this many steps of one plan.
+DFLT_REVIEW_STEPS_PER_TIMEOUT = 12
 #: A step's working directory when the issue's block sets its own with ``cd``.
 DFLT_CWD = "~"
 
@@ -74,6 +79,71 @@ def plan_id(ref: str) -> str:
     """
     owner, repo, number = parse_ref(ref)
     return re.sub(r"[^\w.-]", "-", f"issue-{owner}-{repo}-{number}")
+
+
+def batch_id(refs: Sequence[str]) -> str:
+    """The plan id of a batch: the same set of issues is the same batch, in any order.
+
+    >>> batch_id(['o/r#2', 'o/r#1']) == batch_id(['o/r#1', 'o/r#2'])
+    True
+    >>> batch_id(['o/r#1']).startswith('batch-')
+    True
+    """
+    key = "\n".join(sorted(normal_ref(r) for r in refs))
+    return "batch-" + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
+
+
+def merge_plans(
+    plans: Sequence[Plan],
+    *,
+    plan_id_: str | None = None,
+    made_by: str = "ol runbook-issue (batch)",
+    now: datetime | None = None,
+) -> Plan:
+    """One plan from several one-issue plans, run one after another. Pure.
+
+    Issues whose steps need the owner's hands (a login, a one-time code) come last, so the
+    unattended ones are done before he is asked; within each group they are sorted by
+    reference, so the same set of issues is the same plan (and hash) in any order. Each
+    issue's steps keep their own order and ``after`` links (renamed ``i1.s1``, ``i1.s2``,
+    ``i2.s1`` ...) and never wait on another issue's, so one failed issue holds only
+    itself. Each issue keeps its own ``close`` step: the batch closes what passes.
+
+    >>> a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})
+    >>> b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})
+    >>> m = merge_plans([a, b])
+    >>> [(s.id, s.issue) for s in m.steps]
+    [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]
+    >>> merge_plans([b, a]).steps == m.steps
+    True
+    """
+    if not plans:
+        raise ValueError("a batch needs at least one plan")
+    # By hands, then by issue: the same set of issues is the same plan, in any order given.
+    ordered = sorted(
+        plans,
+        key=lambda p: (
+            any(s.interactive for s in p.steps),
+            normal_ref(p.steps[0].issue),
+        ),
+    )
+    steps: list[Step] = []
+    for k, plan in enumerate(ordered, 1):
+        rename = {s.id: f"i{k}.{s.id}" for s in plan.steps}
+        steps += [
+            replace(s, id=rename[s.id], after=[rename[a] for a in s.after])
+            for s in plan.steps
+        ]
+    refs = [p.steps[0].issue for p in plans]
+    stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    return Plan(
+        id=plan_id_ or batch_id(refs),
+        created=stamp,
+        steps=steps,
+        made_by=made_by,
+        title=f"batch of {len(plans)} manual tasks: "
+        + ", ".join(p.steps[0].issue for p in ordered),
+    )
 
 
 def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
@@ -423,18 +493,22 @@ def claude_reviewer(
         argv.append(review_prompt(plan, facts))
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_")}
         env.pop("CLAUDECODE", None)
+        # A batch is judged in one call: the time allowed grows with its steps.
+        allowed = timeout * max(1, -(-len(plan.steps) // DFLT_REVIEW_STEPS_PER_TIMEOUT))
         try:
             done = subprocess.run(  # noqa: S603 - fixed argv; the prompt is data
                 argv,
                 capture_output=True,
                 text=True,
-                timeout=timeout,
+                timeout=allowed,
                 check=False,
                 env=env,
                 stdin=subprocess.DEVNULL,
             )
         except subprocess.TimeoutExpired:
-            raise RuntimeError(f"the reviewer gave no answer in {timeout:g}s") from None
+            raise RuntimeError(f"the reviewer gave no answer in {allowed:g}s") from None
+        except OSError as exc:  # e.g. the prompt is too long for one argument
+            raise RuntimeError(f"the reviewer could not be started: {exc}") from exc
         if done.returncode != 0:
             tail = (done.stderr or done.stdout).strip()[-300:]
             raise RuntimeError(f"the reviewer failed ({shlex.quote(claude)}): {tail}")
