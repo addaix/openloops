@@ -354,6 +354,30 @@ def _set_terminal(attrs: list | None) -> None:
 _SIGINT_STATUSES = (128 + signal.SIGINT, -signal.SIGINT)
 
 
+def step_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment a step starts with: the caller's, without its active virtualenv.
+
+    A bare ``python`` in an approved command means the system interpreter, not whichever
+    venv the owner happened to launch ``ol`` from, so ``VIRTUAL_ENV`` goes and so does that
+    venv's ``bin`` on ``PATH``. A plan names the tools it needs (a full path, ``uv run``).
+
+    >>> env = step_env({"VIRTUAL_ENV": "/v", "PATH": "/v/bin:/usr/bin", "HOME": "/h"})
+    >>> env["PATH"], "VIRTUAL_ENV" in env, env["HOME"]
+    ('/usr/bin', False, '/h')
+    >>> step_env({"PATH": "/usr/bin"})["PATH"]
+    '/usr/bin'
+    """
+    env = dict(os.environ if environ is None else environ)
+    venv = env.pop("VIRTUAL_ENV", None)
+    env.pop("PYTHONHOME", None)
+    if venv and "PATH" in env:
+        drop = {os.path.join(venv, sub) for sub in ("bin", "Scripts")}
+        env["PATH"] = os.pathsep.join(
+            part for part in env["PATH"].split(os.pathsep) if part not in drop
+        )
+    return env
+
+
 def _terminal_run(
     command: str, *, cwd: str | None, timeout: float | None, log_path: Path | None
 ) -> tuple[int | None, str]:
@@ -371,7 +395,9 @@ def _terminal_run(
     sane = _sane_terminal()
     try:
         try:
-            process = subprocess.Popen(["/bin/bash", "-c", command], cwd=cwd)  # noqa: S603
+            process = subprocess.Popen(
+                ["/bin/bash", "-c", command], cwd=cwd, env=step_env()
+            )  # noqa: S603
         except OSError as exc:
             return None, f"could not start: {exc}"
         try:
@@ -399,6 +425,7 @@ def _piped_run(
         process = subprocess.Popen(  # noqa: S603 - running the approved command IS the job
             ["/bin/bash", "-c", command],
             cwd=cwd,
+            env=step_env(),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

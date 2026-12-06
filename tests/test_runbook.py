@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -11,6 +12,7 @@ import pytest
 from pathlib import Path
 
 from openloops import closer, tools
+from openloops import runbook_run as rr
 from openloops.obligations import PredicateOutcome
 from openloops.command_risk import risk_floor
 from openloops.runbook import Plan, Step, plan_hash, validate
@@ -895,3 +897,14 @@ def test_a_checks_only_plan_reads_ran_once_every_step_was_checked(tmp_path):
     run_plan(plan, store=store, only_checks=True, close=close, run_check=_checks(set()))
     assert plans(store=store) == []
     assert plans(store=store, include_ran=True)[0]["state"] == "ran"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs /bin/bash")
+def test_a_step_starts_without_the_callers_virtualenv(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIRTUAL_ENV", "/some/venv")
+    monkeypatch.setenv("PATH", "/some/venv/bin" + os.pathsep + os.environ["PATH"])
+    status, out = rr._piped_run(
+        'echo "[$VIRTUAL_ENV]"; echo "$PATH"', cwd=str(tmp_path), timeout=20, log_path=None
+    )
+    assert status == 0
+    assert "[]" in out and "/some/venv" not in out

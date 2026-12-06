@@ -105,7 +105,7 @@ A JSON file (schema: `openloops/runbook.py`, `Plan` and `Step`):
  "skipped": [{"issue": "o/r#4", "why": "its check already passes"}]}
 ```
 
-`close: true` only on an issue's last step. Then:
+`close: true` only on an issue's last step. **One step per unit of work** (one app deployed, one repo pushed), each with its own `timeout`: a loop inside one step shares one limit, and since `timeout` is hashed, running out of it costs a new plan and a new approval. A step starts without the caller's virtualenv (`VIRTUAL_ENV` and its `bin` are dropped from `PATH`), so name what it needs by full path or `uv run`. Then:
 
 ```bash
 ol runbook-save plan.json        # stores it under its id; prints the hash
