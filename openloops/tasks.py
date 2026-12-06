@@ -539,6 +539,7 @@ def gather(
             ):
                 continue
             seen[candidate["url"]] = candidate
+    _tag_visibility(seen.values(), run, timeout=timeout)
     return _envelope(
         list(seen.values()),
         owners=resolved,
@@ -546,6 +547,66 @@ def gather(
         saturated=saturated,
         queries=[f"{o} {n}" for o, n, _ in queries],
     )
+
+
+def _tag_visibility(
+    candidates: Iterable[dict[str, Any]],
+    run: Callable[..., str],
+    *,
+    timeout: float,
+) -> None:
+    """Set each candidate's ``visibility`` to ``public``, ``private``, ``internal`` or None.
+
+    One ``gh repo list OWNER`` per owner (not per repo, and not a search: the search rate
+    limit is the scarce one). A repository the list does not show, or an owner whose list
+    could not be read, stays None: *unknown*, never public, so a consumer's default-deny
+    holds.
+
+    >>> rows = [{'repo': 'acme/w', 'visibility': None}, {'repo': 'acme/x', 'visibility': None}]
+    >>> ask = lambda args, timeout: '[{"nameWithOwner": "acme/w", "visibility": "PUBLIC"}]'
+    >>> _tag_visibility(rows, ask, timeout=1); [r['visibility'] for r in rows]
+    ['public', None]
+    """
+    by_owner: dict[str, list[dict[str, Any]]] = {}
+    for candidate in candidates:
+        by_owner.setdefault(candidate["repo"].split("/")[0].lower(), []).append(
+            candidate
+        )
+    for owner, group in by_owner.items():
+        try:
+            listing = json.loads(
+                run(
+                    [
+                        "repo",
+                        "list",
+                        owner,
+                        "--limit",
+                        str(DFLT_REPO_LIST_LIMIT),
+                        "--json",
+                        "nameWithOwner,visibility",
+                    ],
+                    timeout=timeout,
+                )
+                or "[]"
+            )
+        except (GhUnavailable, ValueError):
+            continue
+        if not isinstance(listing, list):
+            continue
+        known = {
+            str(r["nameWithOwner"]).lower(): str(r["visibility"]).lower()
+            for r in listing
+            if isinstance(r, Mapping) and r.get("nameWithOwner") and r.get("visibility")
+        }
+        for candidate in group:
+            found = known.get(candidate["repo"].lower())
+            candidate["visibility"] = found if found in _VISIBILITIES else None
+
+
+#: The values a candidate's ``visibility`` may take besides None (unknown).
+_VISIBILITIES = ("public", "private", "internal")
+#: How many repositories ``gh repo list OWNER`` is asked for: more than any owner here has.
+DFLT_REPO_LIST_LIMIT = 1000
 
 
 def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
@@ -573,6 +634,7 @@ def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
         "src": src,
         "created": (row.get("createdAt") or "")[:10] or None,
         "updated": (row.get("updatedAt") or "")[:10] or None,
+        "visibility": None,
     }
 
 
