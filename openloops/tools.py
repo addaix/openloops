@@ -865,10 +865,15 @@ def remind(
     r = _remind_module()
     settings = r.RemindSettings.from_env()
     now = datetime.now(timezone.utc)
-    at = r.parse_when(when, now=now, zone=settings.zone) if when else None
+    try:  # a duration goes as given, so a retry of `3h` is the same request (#185)
+        in_ = when if when and r.parse_in(when) else None
+    except ValueError:
+        in_ = None
+    at = r.parse_when(when, now=now, zone=settings.zone) if when and not in_ else None
     return r.remind(
         title,
         at=at,
+        in_=in_,
         due=due,
         reveal=reveal,
         source={"kind": "ref", "ref": source} if source else None,

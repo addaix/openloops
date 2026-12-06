@@ -454,3 +454,16 @@ def test_the_key_survives_the_stored_form():
     made = R.remind("A", in_="1h", idempotency_key="k", now=NOW, **kit)
     stored = Loop.from_dict(kit["store"][made["id"]].to_dict())
     assert stored.extra["idempotency_key"] == "k"
+
+
+def test_a_retry_through_tools_with_a_duration_is_replayed(monkeypatch):
+    """`ol remind --when 3h --idempotency-key k` goes through `tools.remind`, which turned
+    the duration into a time before the fingerprint, so a retry was refused (#185)."""
+    from openloops import tools
+
+    monkeypatch.setenv("OPENLOOPS_REMIND_DELIVER", "")
+    first = tools.remind("Call back", when="3h", idempotency_key="k1")
+    again = tools.remind("Call back", when="3h", idempotency_key="k1")
+    assert again["replayed"] is True and again["id"] == first["id"]
+    with pytest.raises(ValueError, match="already used"):
+        tools.remind("Call back", when="4h", idempotency_key="k1")

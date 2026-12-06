@@ -77,7 +77,7 @@ def nudge(
     ``edges`` (default :func:`openloops.blockers.blocked_edges`) and ``owed_rows`` (default
     :func:`openloops.obligations.owed` without running the checks) are the two reads;
     ``loops_api`` (default :mod:`openloops.tools`) makes and closes the loops. Unreadable
-    edges change nothing (a failed read is not "nothing is blocked"). Returns
+    edges or tasks change nothing (a failed read is not "nothing is blocked"). Returns
     ``{tasks, blocked, oldest_days, made, closed}``.
     """
     from openloops import blockers as _blockers
@@ -99,11 +99,15 @@ def nudge(
         return report
     read = owed_rows or (lambda **kw: _obligations.owed(verify=False, **kw))
     rows = read(owners=owners)
+    if isinstance(rows, Mapping) and not rows.get("listed", True):
+        report["unread"] = True  # the tasks could not be listed: change nothing
+        return report
     rows = rows["rows"] if isinstance(rows, Mapping) else rows
+    # Without running the checks a task with a Verify line reads `unknown`: still owed.
     open_tasks = {
         f"{r['repo']}#{r['number']}": float(r.get("age_days") or 0.0)
         for r in rows
-        if r.get("state", "open") == "open"
+        if r.get("state", "open") in ("open", "unknown")
     }
     tasks, issues = blocking(found, open_tasks)
     report.update(

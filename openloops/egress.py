@@ -121,7 +121,7 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
     # An incoming webhook is the whole credential: anyone holding the URL can post.
     (
         "slack_webhook_url",
-        re.compile(r"\bhooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_\-]{20,}"),
+        re.compile(r"\bhooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}"),
     ),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("google_oauth_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_\-]{20,}\b")),

@@ -102,3 +102,23 @@ def test_an_unreadable_graph_changes_nothing():
 
 def test_an_unknown_edge_is_not_a_block():
     assert block_nudge.blocking({"o/r#9": None}, {"o/r#1": 1.0}) == ([], [])
+
+
+def test_a_task_with_a_verify_line_counts_when_the_checks_are_not_run():
+    """`owed(verify=False)` marks a task with a Verify line `unknown`: it is still owed,
+    and it blocks (#182). Only a discharged task does not."""
+    loops = Loops()
+    report = _run(
+        {"o/r#9": ["o/r#1"], "o/r#8": ["o/r#2"]},
+        [_task(1, state="unknown"), _task(2, state="discharged")],
+        loops,
+    )
+    assert report["tasks"] == 1 and report["blocked"] == 1 and len(loops.made) == 1
+
+
+def test_tasks_that_could_not_be_listed_change_nothing():
+    """A failed GitHub read (`listed: False`, no rows) is not "nothing is blocked": the
+    pending reminder stays (#182)."""
+    loops = Loops([_pending()])
+    report = _run({"o/r#9": ["o/r#1"]}, {"listed": False, "rows": []}, loops)
+    assert report["unread"] and loops.closed == [] and loops.made == []
