@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2a665092"></script>
+    <script src="../../_static/documentation_options.js?v=8e1ed48b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.90" />
+  <meta name="docsearch:version" content="0.1.91" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1540,8 +1540,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">waiting_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">until_done</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Make a loop that comes back at ``when`` and push it to the phone then.</span>
+
+<span class="sd">    ``idempotency_key``: a retried call with the same key returns the loop the first</span>
+<span class="sd">    call made (``replayed: true``) instead of making a second reminder and a second push;</span>
+<span class="sd">    the same key with a different title, time or place is refused.</span>
 
 <span class="sd">    ``until_done`` (or ``issue``, ``owner/repo#N``) makes it come back after each push,</span>
 <span class="sd">    daily at that time of day, every 3 days after a week, until ``ol done`` drops it or</span>
@@ -1571,6 +1576,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">waiting</span><span class="o">=</span><span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="n">waiting_on</span><span class="p">}</span> <span class="k">if</span> <span class="n">waiting_on</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">until_done</span><span class="o">=</span><span class="n">until_done</span><span class="p">,</span>
         <span class="n">issue</span><span class="o">=</span><span class="n">issue</span><span class="p">,</span>
+        <span class="n">idempotency_key</span><span class="o">=</span><span class="n">idempotency_key</span><span class="p">,</span>
         <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span></div>

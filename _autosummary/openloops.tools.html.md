@@ -308,9 +308,13 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None)
+### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None, idempotency_key=None)
 
 Make a loop that comes back at `when` and push it to the phone then.
+
+`idempotency_key`: a retried call with the same key returns the loop the first
+call made (`replayed: true`) instead of making a second reminder and a second push;
+the same key with a different title, time or place is refused.
 
 `until_done` (or `issue`, `owner/repo#N`) makes it come back after each push,
 daily at that time of day, every 3 days after a week, until `ol done` drops it or

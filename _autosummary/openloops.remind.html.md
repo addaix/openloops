@@ -321,9 +321,14 @@ A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](#openloops.remin
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, until_done=False, issue=None, is_closed=None, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.remind(title, , at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, until_done=False, issue=None, is_closed=None, idempotency_key=None, store=None, deliver=None, settings=None, now=None)
 
 Make a loop that comes back at `at` (or after `in_`), arm it, and say when.
+
+`idempotency_key` makes a retry safe (a caller whose call timed out, an agent
+re-running a step): the same key returns the loop the first call made (`replayed:
+true`, no second loop, no second push); the same key with a different request (title,
+time, place…) is refused, never silently mapped to the first.
 
 `until_done` makes it come back after each push ([`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT): daily at the
 first push’s time of day, every 3 days after a week) until it is closed: `ol done`,
