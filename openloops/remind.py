@@ -63,6 +63,7 @@ __all__ = [
     "list_loops",
     "done",
     "snooze",
+    "snooze_task",
     "until_done",
     "issue_closed",
     "DFLT_REPEAT",
@@ -1007,6 +1008,69 @@ def snooze(
         **_summary(loop),
         "echo": _echo(loop, settings, now),
         **_warning(pending, settings),
+    }
+
+
+def _task_loop(store: Mapping[str, Loop], issue: str) -> Loop | None:
+    """The open loop that already brings back manual task *issue*, if any."""
+    return next(
+        (loop for loop in _load(store)[0] if loop.open and _issue_of(loop) == issue),
+        None,
+    )
+
+
+def snooze_task(
+    issue: str,
+    *,
+    until: str | datetime | None = None,
+    for_: str | timedelta | None = None,
+    title: str | None = None,
+    by: str = "owner",
+    is_closed: Any = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Snooze a manual task (an issue, ``owner/repo#N``): bring it back at a time, as a loop.
+
+    ADR-015 §2: a snooze on a task is a loop whose source is the issue, so every surface
+    sees it and the reminder runner brings it back. The loop repeats after its first push
+    until the issue is closed or ``ol done`` drops it (:func:`remind` with ``issue``). A task
+    that already has an open loop is snoozed there: one loop per task, never a second.
+    Nothing is written to the issue. ``title`` is the loop's title (default: the
+    reference); a push shows it only for a revealed loop.
+    """
+    from openloops.runbook import normal_ref
+
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    issue = normal_ref(issue)
+    if (existing := _task_loop(store, issue)) is not None:
+        return {
+            **snooze(
+                existing.id, until=until, for_=for_, by=by, store=store,
+                deliver=deliver, settings=settings, now=now,
+            ),
+            "task": issue,
+        }  # fmt: skip
+    if (until is None) == (for_ is None):
+        raise ValueError("give either until (a time) or for (a duration)")
+    return {
+        **remind(
+            title or f"Manual task {issue}",
+            at=until,
+            in_=for_,
+            source={"ref": issue, "kind": "issue"},
+            by=by,
+            issue=issue,
+            is_closed=is_closed,
+            store=store,
+            deliver=deliver,
+            settings=settings,
+            now=now,
+        ),
+        "task": issue,
     }
 
 

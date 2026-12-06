@@ -1068,18 +1068,47 @@ def loops(*, state: str = "open", json_out: bool = False):
     return "\n".join(_loop_line(r) for r in rows) or f"(no {state} loops)"
 
 
-def done(ref: str, *, note: str = None, only_source: str = None):
+def done(
+    ref: str,
+    *,
+    note: str = None,
+    only_source: str = None,
+    dry_run: bool = False,
+    json_out: bool = False,
+):
     """Close loop REF (an id or a unique prefix) as done; cancels its scheduled push.
 
+    REF may be a manual task (owner/repo#N, owner/repo/N or its URL): its Verify check
+    runs, and the issue is closed only if it passes (one comment says so); on a fail it
+    stays open, marked `attempted`. A task with no check is left for you to close.
+    --dry-run says what would happen to a task and writes nothing. Exit 1 if refused.
     `--only-source NAME` touches only a loop set with `--source NAME` (a surface's own).
     """
-    row = tools.done(ref, note=note, only_source=only_source)
+    row = tools.done(ref, note=note, only_source=only_source, dry_run=dry_run)
+    if row.get("kind") == "task":
+        if json_out:
+            print(json.dumps(row, indent=1))
+        else:
+            would = (
+                "would be "
+                if dry_run and row["action"] in ("closed", "attempted")
+                else ""
+            )
+            print(f"{row['ref']}: {would}{row['action']}: {row['reason']}")
+        if row["action"] == "refused":
+            sys.exit(1)
+        return None
+    if json_out:
+        return json.dumps(row, indent=1)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"done: {row['id']} {row['title']}{warning}"
 
 
 def snooze(ref: str, when: str, *, only_source: str = None, max_days: int = 0):
     """Bring loop REF back at WHEN (a duration or a time); re-schedules its push.
+
+    REF may be a manual task (owner/repo#N): it comes back as a reminder, every day after,
+    until the issue is closed or `ol done` drops the reminder.
 
     `--only-source NAME` as for `ol done`; `--max-days N` refuses a time further ahead.
     """

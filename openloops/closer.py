@@ -26,8 +26,8 @@ output, and their text goes through :func:`openloops.egress.scrub` first (an iss
 public repository is public).
 
 Nothing in the core imports this module: ``import openloops`` still reaches no network
-and writes nothing. Its callers are the run-plan executor (:mod:`openloops.runbook_run`)
-and, later, ``ol do`` (ADR-015 §2).
+and writes nothing. Its callers are the run-plan executor (:mod:`openloops.runbook_run`),
+``ol done <task>`` (:func:`task_done`, ADR-015 §2) and, later, ``ol do``.
 
 Two seams (ADR-015's table): ``gh=`` reads, ``(args, *, input=None) -> (status, stdout)``;
 ``deliver=`` writes, a :class:`Deliver` (default :class:`GhDeliver`, the ``gh`` CLI the
@@ -47,6 +47,7 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -68,6 +69,7 @@ __all__ = [
     "read_issue",
     "refusal",
     "report",
+    "task_done",
     "trusted_owners",
     "who",
 ]
@@ -522,3 +524,68 @@ def report(
                 f" (the `{ATTEMPTED_LABEL}` label could not be added: {detail[:120]})"
             )
     return result
+
+
+def task_done(
+    ref: str,
+    *,
+    gh: Gh = _gh_cli,
+    deliver: Deliver | None = None,
+    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    owners: Sequence[str] | None = None,
+    login: str | None = None,
+    shared_repos: Sequence[str] | None = None,
+    now: datetime | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """The person says a manual task is done (``ol done <task>``): close it only if its check passes.
+
+    ADR-015 §1: the report is a hint and the issue's ``**Verify:**`` check is the
+    evidence. A pass posts one comment naming the check and closes; a fail posts one
+    comment and marks the issue ``attempted``; with no check nothing is written (only
+    the person's own close ends such a task). Every condition of :func:`refusal` holds as
+    for any other report.
+
+    The attempt id is the UTC day and the outcome, so repeating the same report on the
+    same day posts nothing new, while a pass after a fail still says so. The check runs
+    once: the outcome is decided in a dry pass whose check result the real pass reuses.
+
+    Returns :func:`report`'s record, with ``kind: "task"``.
+    """
+    seen: dict[str, PredicateOutcome] = {}
+
+    def check_once(command: str) -> PredicateOutcome:
+        if command not in seen:
+            seen[command] = run_check(command)
+        return seen[command]
+
+    common: dict[str, Any] = dict(
+        outcome="done",
+        gh=gh,
+        deliver=deliver,
+        run_check=check_once,
+        owners=owners,
+        login=login,
+        shared_repos=shared_repos,
+    )
+    if owners is None or shared_repos is None or login is None:
+        # Resolve the settings once, so the dry pass and the real one judge alike.
+        settings = close_settings()
+        common["login"] = _login(gh) if login is None else login
+        common["owners"] = (
+            trusted_owners(gh=gh, settings=settings) if owners is None else owners
+        )
+        common["shared_repos"] = (
+            settings.shared_repos if shared_repos is None else shared_repos
+        )
+    first = report(ref, attempt="preview", dry_run=True, **common)
+    if dry_run or first["action"] in ("refused", "no-check"):
+        if first["action"] == "no-check":
+            first["reason"] = (
+                "no Verify check, so a report cannot close it: close it yourself "
+                "if it is done"
+            )
+        return {**first, "kind": "task"}
+    day = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    attempt = f"done-{day:%Y%m%d}-{first['action']}"
+    return {**report(ref, attempt=attempt, **common), "kind": "task"}

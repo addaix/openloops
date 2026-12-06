@@ -862,13 +862,60 @@ def loops(*, state: str = "open") -> dict[str, Any]:
     return {"loops": _remind_module().list_loops(state=state)}
 
 
+def _task_ref(ref: str) -> bool:
+    """Whether *ref* names an issue (a manual task) rather than a loop.
+
+    >>> _task_ref("acme/widget#12"), _task_ref("https://github.com/acme/widget/issues/3")
+    (True, True)
+    >>> _task_ref("loop-20261206-ab12cd"), _task_ref("ab12cd")
+    (False, False)
+    """
+    from openloops.runbook import parse_ref
+
+    try:
+        parse_ref(ref)
+    except ValueError:
+        return False
+    return True
+
+
+def _refuse_task_from_surface(ref: str, only_source: str | None) -> None:
+    if only_source is not None:
+        raise ValueError(
+            f"{ref} is a manual task, and this surface may touch only its own reminders "
+            f"(--only-source {only_source}); report a task at the Mac"
+        )
+
+
 def done(
-    ref: str, *, note: str | None = None, only_source: str | None = None
+    ref: str,
+    *,
+    note: str | None = None,
+    only_source: str | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.
 
-    ``only_source``: touch only a loop whose ``source.ref`` is that (a surface's own).
+    ``ref`` may also name a manual task (``owner/repo#N``, ``owner/repo/N`` or its URL):
+    then its ``**Verify:**`` check is run and the issue is closed only if it passes, or
+    marked ``attempted`` if it fails (ADR-015 §1, :func:`openloops.closer.task_done`); a
+    task with no check is left open. ``dry_run`` says what would happen to a task and
+    writes nothing. The result then has ``kind: "task"`` and ``action``.
+
+    ``only_source``: touch only a loop whose ``source.ref`` is that (a surface's own);
+    such a surface may not report a task.
     """
+    if _task_ref(ref):
+        _refuse_task_from_surface(ref, only_source)
+        if note:
+            raise ValueError(
+                "--note is for a loop; a task's comment says what its check returned"
+            )
+        from openloops.closer import task_done
+
+        return task_done(ref, dry_run=dry_run)
+    if dry_run:
+        raise ValueError("--dry-run is for a manual task (owner/repo#N)")
     return _remind_module().done(ref, note=note, only_source=only_source)
 
 
@@ -881,11 +928,21 @@ def snooze(
 ) -> dict[str, Any]:
     """Bring a loop back at ``when`` (a duration or a time, as for :func:`remind`); re-arms its push.
 
+    ``ref`` may also name a manual task (``owner/repo#N``): it is brought back as a loop
+    whose source is the issue, repeating until the issue is closed (ADR-015 §2,
+    :func:`openloops.remind.snooze_task`); a second snooze moves that same loop.
+
     ``only_source`` as for :func:`done`; ``max_days`` refuses a time further ahead than that.
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
     now = datetime.now(timezone.utc)
+    if _task_ref(ref):
+        _refuse_task_from_surface(ref, only_source)
+        until = r.parse_when(when, now=now, zone=settings.zone)
+        if max_days and until - now > timedelta(days=max_days):
+            raise ValueError(f"a snooze from here moves at most {max_days} days ahead")
+        return r.snooze_task(ref, until=until, settings=settings, now=now)
     return r.snooze(
         ref,
         until=r.parse_when(when, now=now, zone=settings.zone),
