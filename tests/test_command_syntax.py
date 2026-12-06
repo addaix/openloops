@@ -85,13 +85,20 @@ def _plan_file(tmp_path, command):
     return str(path)
 
 
+#: The plan's issue is the person's own text (#189): an unedited body, no GitHub read.
+MINE = dict(
+    history_of=lambda ref: {"userContentEdits": {"totalCount": 0, "nodes": []}},
+    login="me",
+)
+
+
 def test_save_refuses_a_plan_with_an_unknown_flag_unless_allowed(tmp_path):
     path = _plan_file(tmp_path, "crowsnest revive yoga --trust")
     store = str(tmp_path / "store")
     with pytest.raises(ValueError, match="--trust"):
-        tools.runbook_save(path, store=store, help_of=fake_help)
+        tools.runbook_save(path, store=store, help_of=fake_help, **MINE)
     row = tools.runbook_save(
-        path, store=store, help_of=fake_help, allow_unknown_flags=True
+        path, store=store, help_of=fake_help, allow_unknown_flags=True, **MINE
     )
     assert row["plan"] == "p1" and row["syntax"]
     checked = tools.runbook_check("p1", store=store, help_of=fake_help)
