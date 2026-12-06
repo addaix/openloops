@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=8520101b"></script>
+    <script src="../../_static/documentation_options.js?v=6d3ab3d9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.87" />
+  <meta name="docsearch:version" content="0.1.88" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1083,6 +1083,19 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">"(withheld: a path could not be rewritten)"</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_code</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* as Markdown code: inline when it fits, a fenced block when it spans lines.</span>
+
+<span class="sd">    &gt;&gt;&gt; _code("npm view x"), _code("a\\nb")</span>
+<span class="sd">    ('`npm view x`', '\\n```\\na\\nb\\n```\\n')</span>
+<span class="sd">    &gt;&gt;&gt; _code("echo `date`")</span>
+<span class="sd">    'echo `date`'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">text</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n</span><span class="s2">"</span> <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">`"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_comment</span><span class="p">(</span>
     <span class="n">ran</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -1091,10 +1104,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">check</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">attempt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">code</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one comment. ``code`` (the text is the real command, shown on a private</span>
+<span class="sd">    repository) formats the command and the check as Markdown code."""</span>
+    <span class="n">show</span> <span class="o">=</span> <span class="n">_code</span> <span class="k">if</span> <span class="n">code</span> <span class="k">else</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">text</span><span class="p">:</span> <span class="n">text</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">ran</span><span class="p">:</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Ran (owner-approved): </span><span class="si">{</span><span class="n">_safe</span><span class="p">(</span><span class="n">ran</span><span class="p">)</span><span class="si">}</span><span class="s2">, outcome **</span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">**."</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Ran (owner-approved): </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">_safe</span><span class="p">(</span><span class="n">ran</span><span class="p">))</span><span class="si">}</span><span class="s2">, outcome **</span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">**."</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">check</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"This task has no check, so it stays open until you close it."</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
@@ -1103,7 +1122,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span>
             <span class="k">else</span> <span class="sa">f</span><span class="s2">"exit status </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Check (</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">_safe</span><span class="p">(</span><span class="n">check</span><span class="p">)</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Check (</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">_safe</span><span class="p">(</span><span class="n">check</span><span class="p">))</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="s2">"Closing: the check passes."</span>
             <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span>
@@ -1202,7 +1221,8 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"the check passes"</span> <span class="k">if</span> <span class="n">passed</span> <span class="k">else</span> <span class="s2">"the check does not pass yet"</span>
         <span class="p">)</span>
 
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">):</span>
+    <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">private</span><span class="p">:</span>
         <span class="c1"># A public issue is public: say which step ran and what the check returned,</span>
         <span class="c1"># never the text of either (it can carry hosts, paths and tokens).</span>
         <span class="n">ran</span> <span class="o">=</span> <span class="n">ran_label</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"an owner-approved command"</span> <span class="k">if</span> <span class="n">ran</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
@@ -1210,7 +1230,13 @@ window.runMermaid = runMermaid;</script>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">shown_check</span> <span class="o">=</span> <span class="n">command</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_comment</span><span class="p">(</span>
-        <span class="n">ran</span><span class="p">,</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="n">shown_check</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span> <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span>
+        <span class="n">ran</span><span class="p">,</span>
+        <span class="n">outcome</span><span class="p">,</span>
+        <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+        <span class="n">check</span><span class="o">=</span><span class="n">shown_check</span><span class="p">,</span>
+        <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
+        <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span><span class="p">,</span>
+        <span class="n">code</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"comment"</span><span class="p">]</span> <span class="o">=</span> <span class="n">body</span>

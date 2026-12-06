@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=8520101b"></script>
+    <script src="../../_static/documentation_options.js?v=6d3ab3d9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.87" />
+  <meta name="docsearch:version" content="0.1.88" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -925,6 +925,11 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># Running one step.</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A plan whose every command is ``true``: it exists to run its checks (no approval)."""</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"true"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="plans">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.plans">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">plans</span><span class="p">(</span>
@@ -953,7 +958,19 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">approval</span> <span class="o">=</span> <span class="n">approval_of</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
         <span class="n">state</span> <span class="o">=</span> <span class="s2">"waiting"</span>
-        <span class="k">if</span> <span class="n">approval</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
+            <span class="c1"># Nothing to approve: a checks-mode run that covered every step is the run.</span>
+            <span class="n">reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
+            <span class="n">covered</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"step"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">,</span> <span class="p">())}</span>
+                <span class="k">for</span> <span class="n">rep</span> <span class="ow">in</span> <span class="n">reports</span>
+                <span class="k">if</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"checks"</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">({</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="n">done</span> <span class="k">for</span> <span class="n">done</span> <span class="ow">in</span> <span class="n">covered</span><span class="p">):</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span>
+        <span class="k">elif</span> <span class="n">approval</span><span class="p">:</span>
             <span class="n">full_runs</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">r</span>
                 <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
