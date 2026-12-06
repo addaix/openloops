@@ -1180,6 +1180,7 @@ fixture) never writes provenance into the real data directory by accident.
 
 | [`base`](openloops.base.html.md#module-openloops.base)                         | Data structures shared across openloops: what a session is, and what a digest is.         |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`block_nudge`](openloops.block_nudge.html.md#module-openloops.block_nudge)           | One daily reminder while a manual task blocks other work (ADR-015 §5).                    |
 | [`blockers`](openloops.blockers.html.md#module-openloops.blockers)                 | The other kind of open loop: the one that points at a repository, not at a person.        |
 | [`board`](openloops.board.html.md#module-openloops.board)                       | The phone task board: task records in, a static page and its data files out.              |
 | [`board_refresh`](openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |

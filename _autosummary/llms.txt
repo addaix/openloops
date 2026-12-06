@@ -7,6 +7,7 @@
 
 - [openloops](openloops.html.md): What your Claude Code sessions were doing — kept after the transcripts are gone.
 - [openloops.base](openloops.base.html.md): Data structures shared across openloops: what a session is, and what a digest is.
+- [openloops.block_nudge](openloops.block_nudge.html.md): One daily reminder while a manual task blocks other work (ADR-015 §5).
 - [openloops.blockers](openloops.blockers.html.md): The other kind of open loop: the one that points at a repository, not at a person.
 - [openloops.board](openloops.board.html.md): The phone task board: task records in, a static page and its data files out.
 - [openloops.board_refresh](openloops.board_refresh.html.md): Keep the phone board within a day of GitHub, without a session remembering to.

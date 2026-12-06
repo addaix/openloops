@@ -1,0 +1,19 @@
+openloops.block\_nudge
+======================
+
+.. automodule:: openloops.block_nudge
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      NUDGE_SOURCE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      blocking
+      nudge
+   

@@ -70,6 +70,7 @@
    :recursive:
 
    base
+   block_nudge
    blockers
    board
    board_refresh
