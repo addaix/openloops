@@ -37,9 +37,9 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator, Mapping, MutableMapping
+from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -128,7 +128,7 @@ class RemindSettings:
         return min(timedelta(hours=self.horizon_hours), _loops.MAX_HORIZON)
 
     @property
-    def zone(self):
+    def zone(self) -> tzinfo | None:
         """A ``ZoneInfo``, or ``None`` for the machine's own zone (see :func:`attach`)."""
         if not self.tz:
             return None
@@ -148,7 +148,7 @@ class RemindSettings:
         return self.channel.partition(":")[0] + ":"
 
 
-def attach(naive: datetime, zone) -> datetime:
+def attach(naive: datetime, zone: tzinfo | None) -> datetime:
     """``naive`` read in ``zone``; ``None`` means this machine's zone, DST rules included.
 
     >>> attach(datetime(2026, 7, 1, 9, 0), timezone.utc).isoformat()
@@ -157,7 +157,7 @@ def attach(naive: datetime, zone) -> datetime:
     return naive.replace(tzinfo=zone) if zone is not None else naive.astimezone()
 
 
-def local(when: datetime, zone) -> datetime:
+def local(when: datetime, zone: tzinfo | None) -> datetime:
     """``when`` shown in ``zone``, or in this machine's zone (DST-aware) when ``None``."""
     return when.astimezone(zone) if zone is not None else when.astimezone()
 
@@ -192,7 +192,13 @@ class NtfyDelivery:
     ``DeliveryError`` saying nothing was sent, never a real push on the owner's phone.
     """
 
-    def __init__(self, ref: str = "ntfy:", *, send=None, get_channel=None):
+    def __init__(
+        self,
+        ref: str = "ntfy:",
+        *,
+        send: Callable[..., Any] | None = None,
+        get_channel: Callable[[str], Any] | None = None,
+    ) -> None:
         self.ref = ref
         self._send = send
         self._get_channel = get_channel
@@ -243,10 +249,10 @@ class NtfyDelivery:
             raise DeliveryError(str(exc)) from exc
 
 
-class LoopsStore(MutableMapping):
+class LoopsStore(MutableMapping[str, Loop]):
     """``Loop`` records as ``<id>.json`` files, each write atomic."""
 
-    def __init__(self, files: MutableMapping[str, str]):
+    def __init__(self, files: MutableMapping[str, str]) -> None:
         self.files = files
 
     def __getitem__(self, key: str) -> Loop:
@@ -293,7 +299,7 @@ def parse_in(text: str) -> timedelta:
     return sum((timedelta(**{_UNIT[u]: float(n)}) for n, u in parts), timedelta())
 
 
-def parse_at(text: str, *, now: datetime, zone) -> datetime:
+def parse_at(text: str, *, now: datetime, zone: tzinfo | None) -> datetime:
     """An ISO date-time (naive means ``zone``), an ISO date (09:00 that day) or ``HH:MM``
     (the next one). Natural language is the calling agent's job, not this function's.
 
@@ -328,7 +334,7 @@ def parse_at(text: str, *, now: datetime, zone) -> datetime:
     return when if when.tzinfo else attach(when, zone)
 
 
-def parse_when(text: str, *, now: datetime, zone) -> datetime:
+def parse_when(text: str, *, now: datetime, zone: tzinfo | None) -> datetime:
     """A duration from ``now`` (``3h``, ``1h30m``) or a time (:func:`parse_at`): the one form a CLI flag takes.
 
     >>> now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)

@@ -466,7 +466,7 @@ class ClaudeCodeTranscripts(Mapping):
         since_days: float | None = None,
         projects: Iterable[str] | str | None = None,
         skip_scratchpads: bool = True,
-    ):
+    ) -> None:
         self.root = claude_projects_dir(root)
         self.since_days = since_days
         self.projects = (
@@ -586,7 +586,7 @@ class ClaudeCodeTranscripts(Mapping):
             return True
 
 
-class Revisioned(Mapping):
+class Revisioned(Mapping[str, Session]):
     """Give any mapping of sessions a total ``revision`` / ``changed_since`` pair.
 
     ADR-010's rule is that no caller may branch on whether a backend happens to
@@ -609,7 +609,7 @@ class Revisioned(Mapping):
     False
     """
 
-    def __init__(self, source: Mapping[str, Session]):
+    def __init__(self, source: Mapping[str, Session]) -> None:
         self.source = source
         self._own = getattr(source, "revision", None)
 
