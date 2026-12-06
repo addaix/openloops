@@ -396,6 +396,8 @@ def test_outcome_and_by_are_for_a_task_not_a_loop(capsys):
     with pytest.raises(SystemExit) as exc:
         cli.main(["done", "loop-20261206-ab12cd", "--outcome", "blocked"])
     assert exc.value.code == 1 and "for a manual task" in capsys.readouterr().err
+
+
 # unblocks: what closing a task frees up (ADR-015 section 5)
 
 
@@ -514,7 +516,7 @@ def test_ol_done_prints_what_it_freed_after_a_close(monkeypatch, capsys):
     }
     plan = {"ref": "me/r#1", "blocked": [{"ref": "me/a#5", "source": "edge", "free": True, "other_blockers": []}],
             "free": ["me/a#5"], "loops": ["L1"], "errors": []}  # fmt: skip
-    monkeypatch.setattr(tools, "task_unblocks", lambda ref: plan)
+    monkeypatch.setattr(tools, "task_unblocks", lambda ref, **kw: plan)
     assert _cli(monkeypatch, ["done", "me/r#1"], row) == 0
     out = capsys.readouterr().out
     assert "unblocks me/a#5: now free" in out and "loops that pointed at it: L1" in out
@@ -545,3 +547,62 @@ def test_ol_unblocks_json(monkeypatch, capsys):
     )
     cli.main(["unblocks", "me/r#1", "--json-out"])
     assert '"blocked": []' in capsys.readouterr().out
+
+
+def test_one_unreadable_blocks_reference_does_not_hide_the_rest_and_a_pr_is_skipped():
+    from openloops.blockers import GhUnavailable
+
+    docs = {
+        "me/r#1": {
+            "state": "closed",
+            "body": "**Blocks:** acme/gone#9, acme/w#7, acme/w#8",
+        },
+        "acme/w#7": {"state": "open", "body": ""},
+        "acme/w#8": {"state": "open", "body": "", "pull_request": True},
+    }
+
+    def issue(ref):
+        if ref not in docs:
+            raise GhUnavailable("404")
+        return docs[ref]
+
+    plan = U.unblocks(
+        "me/r#1", blocking_source=lambda r, n: [], blocked_by_source=lambda r, n: [],
+        issue_source=issue, loops_source=lambda: [],
+    )  # fmt: skip
+    assert [r["ref"] for r in plan["blocked"]] == ["acme/w#7"]
+    assert plan["errors"] == ["acme/gone#9: 404"]
+
+
+def test_loops_closed_by_ol_done_are_still_named_in_the_plan():
+    plan = _plan(
+        {}, closed_loops=["L9"], loops=[{"id": "L2", "done_when": {"issue": "me/r#1"}}]
+    )
+    assert plan["loops"] == ["L2", "L9"]
+
+
+def test_ol_done_hands_the_closed_loops_to_the_plan(monkeypatch, capsys):
+    seen = {}
+    monkeypatch.setattr(
+        tools,
+        "task_unblocks",
+        lambda ref, **kw: (
+            seen.update(kw)
+            or {
+                "ref": ref,
+                "blocked": [],
+                "free": [],
+                "loops": kw["closed_loops"],
+                "errors": [],
+            }
+        ),
+    )
+    row = {
+        "kind": "task",
+        "ref": "me/r#1",
+        "action": "closed",
+        "reason": "r",
+        "loops_closed": ["L7"],
+    }
+    _cli(monkeypatch, ["done", "me/r#1"], row)
+    assert seen == {"closed_loops": ["L7"]} and "L7" in capsys.readouterr().out
