@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=6aa50845"></script>
+    <script src="../../_static/documentation_options.js?v=a12c9888"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.103" />
+  <meta name="docsearch:version" content="0.1.104" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -857,6 +857,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"set_aside_snoozed"</span><span class="p">,</span>
     <span class="s2">"DISCHARGED"</span><span class="p">,</span>
     <span class="s2">"OBLIGATION_FIELDS"</span><span class="p">,</span>
     <span class="s2">"OBLIGATION_STATES"</span><span class="p">,</span>
@@ -1986,6 +1987,45 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="set_aside_snoozed">
+<a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.set_aside_snoozed">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">set_aside_snoozed</span><span class="p">(</span>
+    <span class="n">report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">snoozed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Move the rows of snoozed tasks from ``rows`` to ``snoozed``, and out of the counts.</span>
+
+<span class="sd">    A discharged row (its check passes) stays: it is done, whatever its snooze.</span>
+
+<span class="sd">    &gt;&gt;&gt; r = {"listed": True, "rows": [{"repo": "O/r", "number": 1, "state": "open"}],</span>
+<span class="sd">    ...      "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1}}</span>
+<span class="sd">    &gt;&gt;&gt; out = set_aside_snoozed(r, {"o/r#1": "2026-12-07T09:00:00Z"})</span>
+<span class="sd">    &gt;&gt;&gt; out["rows"], out["snoozed"][0]["snoozed_until"], out["counts"]["open"], out["counts"]["snoozed"]</span>
+<span class="sd">    ([], '2026-12-07T09:00:00Z', 0, 1)</span>
+<span class="sd">    """</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">,</span> <span class="s2">"snoozed"</span><span class="p">:</span> <span class="p">[]}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"listed"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">snoozed</span><span class="p">:</span>
+        <span class="n">report</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"counts"</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="n">report</span><span class="p">[</span><span class="s2">"counts"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">[</span><span class="s2">"counts"</span><span class="p">],</span> <span class="s2">"snoozed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">report</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"counts"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
+        <span class="n">until</span> <span class="o">=</span> <span class="n">snoozed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">until</span> <span class="ow">and</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">DISCHARGED</span><span class="p">:</span>
+            <span class="n">report</span><span class="p">[</span><span class="s2">"snoozed"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"snoozed_until"</span><span class="p">:</span> <span class="n">until</span><span class="p">})</span>
+            <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">counts</span><span class="p">:</span>
+                <span class="n">counts</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]]</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="s2">"total"</span> <span class="ow">in</span> <span class="n">counts</span><span class="p">:</span>
+                <span class="n">counts</span><span class="p">[</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"predicate"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"with_predicate"</span> <span class="ow">in</span> <span class="n">counts</span><span class="p">:</span>
+                <span class="n">counts</span><span class="p">[</span><span class="s2">"with_predicate"</span><span class="p">]</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">shown</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="n">counts</span><span class="p">[</span><span class="s2">"snoozed"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"snoozed"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">shown</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">}</span></div>
+
 </pre></div>
 
                 </article>

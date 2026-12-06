@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=6aa50845"></script>
+    <script src="../../_static/documentation_options.js?v=a12c9888"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.103" />
+  <meta name="docsearch:version" content="0.1.104" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -752,6 +752,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">DFLT_LIST_TIMEOUT</span><span class="p">,</span>
     <span class="n">DFLT_PREDICATE_TIMEOUT</span><span class="p">,</span>
     <span class="n">owed</span> <span class="k">as</span> <span class="n">_owed</span><span class="p">,</span>
+    <span class="n">set_aside_snoozed</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">board</span> <span class="k">as</span> <span class="n">_board</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">board_refresh</span> <span class="k">as</span> <span class="n">_refresh</span>
@@ -1086,6 +1087,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">predicate_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PREDICATE_TIMEOUT</span><span class="p">,</span>
     <span class="n">issues_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run_predicate</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">snoozed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What you still owe your agents, with each obligation re-checked against the world.</span>
 
@@ -1099,11 +1101,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The result is an envelope rather than a list, because ``listed=False`` — the query</span>
 <span class="sd">    itself failed — must not be readable as "nothing owed".</span>
 
-<span class="sd">    &gt;&gt;&gt; report = owed(issues_source=[], run_predicate=lambda command: 0)</span>
-<span class="sd">    &gt;&gt;&gt; report['listed'], report['counts']['total']</span>
-<span class="sd">    (True, 0)</span>
+<span class="sd">    A task you snoozed (``ol snooze owner/repo#N WHEN``, the board's Snooze) is set</span>
+<span class="sd">    aside until its time: it moves from ``rows`` to ``snoozed`` (with ``snoozed_until``)</span>
+<span class="sd">    and out of the state counts, unless its check already passes (a done task is shown</span>
+<span class="sd">    whatever its snooze; :func:`openloops.obligations.set_aside_snoozed`). ``snoozed``</span>
+<span class="sd">    maps ``owner/repo#N`` (lower case) to that time; default: read from this machine's</span>
+<span class="sd">    reminder loops (:func:`openloops.remind.snoozed_tasks`), so a machine with no loops</span>
+<span class="sd">    sets nothing aside. ``runbook_issues(from_owed=True)`` leaves a snoozed task out too;</span>
+<span class="sd">    the core ``openloops.owed()`` and the block nudge do not read snoozes.</span>
+
+<span class="sd">    &gt;&gt;&gt; report = owed(issues_source=[], run_predicate=lambda command: 0, snoozed={})</span>
+<span class="sd">    &gt;&gt;&gt; report['listed'], report['counts']['total'], report['snoozed']</span>
+<span class="sd">    (True, 0, [])</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_owed</span><span class="p">(</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="n">_owed</span><span class="p">(</span>
         <span class="n">verify</span><span class="o">=</span><span class="n">verify</span><span class="p">,</span>
         <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>
         <span class="n">trusted_owners</span><span class="o">=</span><span class="n">trusted_owners</span><span class="p">,</span>
@@ -1113,7 +1124,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">predicate_timeout</span><span class="o">=</span><span class="n">predicate_timeout</span><span class="p">,</span>
         <span class="n">issues_source</span><span class="o">=</span><span class="n">issues_source</span><span class="p">,</span>
         <span class="n">run_predicate</span><span class="o">=</span><span class="n">run_predicate</span><span class="p">,</span>
-    <span class="p">)</span></div>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">snoozed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">snoozed</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">snoozed_tasks</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">set_aside_snoozed</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">snoozed</span><span class="p">)</span></div>
 
 
 
@@ -1726,6 +1740,19 @@ window.runMermaid = runMermaid;</script>
         <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">task_unsnooze</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Take manual task ``ref``'s snooze back: close the loops that bring it back.</span>
+
+<span class="sd">    Returns ``{task, loops_closed}``. Chosen by the task's reference, never a loop id.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"task"</span><span class="p">:</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>
+        <span class="s2">"loops_closed"</span><span class="p">:</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">unsnooze_task</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="remind_tick">

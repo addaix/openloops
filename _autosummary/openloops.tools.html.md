@@ -248,7 +248,7 @@ is logged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None)
+### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None, snoozed=None)
 
 What you still owe your agents, with each obligation re-checked against the world.
 
@@ -262,10 +262,19 @@ predicate crosses, and `verify=False` for the way to read without executing.
 The result is an envelope rather than a list, because `listed=False` — the query
 itself failed — must not be readable as “nothing owed”.
 
+A task you snoozed (`ol snooze owner/repo#N WHEN`, the board’s Snooze) is set
+aside until its time: it moves from `rows` to `snoozed` (with `snoozed_until`)
+and out of the state counts, unless its check already passes (a done task is shown
+whatever its snooze; [`openloops.obligations.set_aside_snoozed()`](openloops.obligations.html.md#openloops.obligations.set_aside_snoozed)). `snoozed`
+maps `owner/repo#N` (lower case) to that time; default: read from this machine’s
+reminder loops ([`openloops.remind.snoozed_tasks()`](openloops.remind.html.md#openloops.remind.snoozed_tasks)), so a machine with no loops
+sets nothing aside. `runbook_issues(from_owed=True)` leaves a snoozed task out too;
+the core `openloops.owed()` and the block nudge do not read snoozes.
+
 ```pycon
->>> report = owed(issues_source=[], run_predicate=lambda command: 0)
->>> report['listed'], report['counts']['total']
-(True, 0)
+>>> report = owed(issues_source=[], run_predicate=lambda command: 0, snoozed={})
+>>> report['listed'], report['counts']['total'], report['snoozed']
+(True, 0, [])
 ```
 
 * **Return type:**

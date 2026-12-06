@@ -28,6 +28,8 @@ openloops.remind
       snooze
       snooze_task
       task_closed
+      snoozed_tasks
+      unsnooze_task
       until_done
       issue_closed
       tick

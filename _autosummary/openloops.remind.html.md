@@ -62,6 +62,8 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
 | [`snooze_task`](#openloops.remind.snooze_task)(issue, \*[, until, for_, title, ...])  | Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.                                                          |
 | [`task_closed`](#openloops.remind.task_closed)(issue, \*[, by, store, deliver, ...])  | Close the loops that brought back manual task *issue*, now that it is closed.                                                                 |
+| [`snoozed_tasks`](#openloops.remind.snoozed_tasks)(\*[, store, now])                    | `{owner/repo#N (lower case): until}` for each manual task snoozed into the future.                                                            |
+| [`unsnooze_task`](#openloops.remind.unsnooze_task)(issue, \*[, by, store, ...])         | Take a manual task's snooze back: close the loops that bring it back.                                                                         |
 | [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                           |
 | [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                     |
 | [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                             |
@@ -293,6 +295,8 @@ An ISO date-time (naive means `zone`), an ISO date (09:00 that day) or `HH:MM`
 '2026-11-20T09:30:00+00:00'
 >>> parse_at("2026-11-21", now=now, zone=z).isoformat()
 '2026-11-21T09:00:00+00:00'
+>>> parse_at("2026-12-07T09:00:00.000Z", now=now, zone=z).isoformat()  # a browser's toISOString()
+'2026-12-07T09:00:00+00:00'
 ```
 
 * **Return type:**
@@ -381,6 +385,18 @@ shows it only for a revealed loop. `max_ahead` refuses a time further ahead.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.remind.snoozed_tasks(, store=None, now=None)
+
+`{owner/repo#N (lower case): until}` for each manual task snoozed into the future.
+
+Only a snooze counts (`extra.snoozed_until`, written by [`snooze_task()`](#openloops.remind.snooze_task)), never
+a reminder’s next push: a plain `ol remind --issue` does not hide its task, and a
+snoozed task comes back to `ol owed` at its time even while its loop keeps
+repeating. Read-only; an unreadable store, or a loop it cannot read, is skipped.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### openloops.remind.task_closed(issue, , by='owner', store=None, deliver=None, settings=None, now=None)
 
 Close the loops that brought back manual task *issue*, now that it is closed.
@@ -402,6 +418,16 @@ hourly). Returns counts per action and the loops whose channel call failed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.unsnooze_task(issue, , by='owner', store=None, deliver=None, settings=None, now=None)
+
+Take a manual task’s snooze back: close the loops that bring it back. Returns their ids.
+
+The task is chosen by its reference, never by a loop id a caller hands in (the board
+receiver’s undo reads its target from `tasks.json`).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.remind.until_done(ref, , issue=None, by='owner', only_source=None, is_closed=None, store=None, deliver=None, settings=None, now=None)
 

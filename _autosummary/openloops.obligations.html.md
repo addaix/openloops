@@ -140,13 +140,14 @@ An owner you did not name is never executed, and never silently believed:
 
 ### Functions
 
-| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once.                                 |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.       |
-| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.       |
-| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                 |
-| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                |
-| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time. |
+| [`set_aside_snoozed`](#openloops.obligations.set_aside_snoozed)(report, snoozed)                | Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once.                                      |
+| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.            |
+| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.            |
+| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                      |
+| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                     |
+| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.      |
 
 ### Classes
 
@@ -398,6 +399,23 @@ is the difference between a row that reads `?` and one that silently reads open:
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.obligations.set_aside_snoozed(report, snoozed)
+
+Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.
+
+A discharged row (its check passes) stays: it is done, whatever its snooze.
+
+```pycon
+>>> r = {"listed": True, "rows": [{"repo": "O/r", "number": 1, "state": "open"}],
+...      "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1}}
+>>> out = set_aside_snoozed(r, {"o/r#1": "2026-12-07T09:00:00Z"})
+>>> out["rows"], out["snoozed"][0]["snoozed_until"], out["counts"]["open"], out["counts"]["snoozed"]
+([], '2026-12-07T09:00:00Z', 0, 1)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.obligations.shell_predicate(command, , timeout=20.0, env=None)
 

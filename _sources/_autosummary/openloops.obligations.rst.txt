@@ -17,6 +17,7 @@ openloops.obligations
 
    .. autosummary::
    
+      set_aside_snoozed
       configured_owners
       gh_issues
       owed

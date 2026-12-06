@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=6aa50845"></script>
+    <script src="../../_static/documentation_options.js?v=a12c9888"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.103" />
+  <meta name="docsearch:version" content="0.1.104" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1178,8 +1178,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Returns ``{ref, action, reason, check, check_status, commented}`` where ``action`` is</span>
 <span class="sd">    one of ``closed``, ``attempted``, ``open`` (nothing ran and the check fails: nothing</span>
-<span class="sd">    written), ``no-check`` (reported in a comment when something ran; never closed) or</span>
-<span class="sd">    ``refused`` (a condition failed: nothing written). ``dry_run`` decides as usual and</span>
+<span class="sd">    written), ``no-check`` (reported in a comment when something ran; never closed),</span>
+<span class="sd">    ``refused`` (a condition failed: nothing written) or ``error`` (``gh`` could not read</span>
+<span class="sd">    or write: retry; the same attempt id posts no second comment). ``dry_run`` decides as usual and</span>
 <span class="sd">    writes nothing.</span>
 <span class="sd">    """</span>
     <span class="n">deliver</span> <span class="o">=</span> <span class="n">deliver</span> <span class="ow">or</span> <span class="n">GhDeliver</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
@@ -1194,8 +1195,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">issue</span> <span class="o">=</span> <span class="n">read_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># not an issue reference, or not a login</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># gh could not read it: retry</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">settings</span> <span class="o">=</span> <span class="n">close_settings</span><span class="p">()</span>
@@ -1266,13 +1270,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"commented"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ok</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">:</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"refused"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">result</span>
     <span class="n">labels</span> <span class="o">=</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"closed"</span><span class="p">:</span>
         <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">:</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"refused"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the close failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+                <span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
+                <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the close failed after the comment was posted: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="k">return</span> <span class="n">result</span>
         <span class="k">if</span> <span class="n">ATTEMPTED_LABEL</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">:</span>
             <span class="n">deliver</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">ATTEMPTED_LABEL</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
