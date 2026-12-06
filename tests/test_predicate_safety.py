@@ -313,7 +313,7 @@ def test_ol_do_does_not_run_a_package_write_unannounced(command):
 HEREDOC_READS = [
     "[ 3 \\> 2 ]",
     "cat <<'EOF'\nrm -rf x > y 'unbalanced\nEOF",
-    "python3 f.py <<EOF\nprint(1>0)\nEOF",
+    "cat <<EOF | grep x\nprint(1>0)\nEOF",
     "cat <<A <<B\n1\nA\n2\nB",
 ]
 HEREDOC_REFUSED = [
@@ -324,6 +324,14 @@ HEREDOC_REFUSED = [
     "bash <<EOF\necho hi\nEOF",  # a shell fed a body runs its input
     "cat <<EOF\nhi\nEOF\nrm x",
     "cat <<EOF > out\nx\nEOF",
+    "ssh h <<'EOF'\nrm -rf x\nEOF",
+    "ssh -T h <<'EOF'\nsystemctl restart web\nEOF",
+    "cat <<EOF | ssh h\nrm -rf x\nEOF",
+    "kubectl exec -i p -- sh <<EOF\nrm x\nEOF",
+    "echo $((1<<EOF))\ntouch M\nEOF",
+    "echo 'abc\ncat <<EOF'\nrm x\nEOF",
+    "cat <<E\"OF\"\nrm x\nEOF",
+    "cat <<EOF.\nrm x\nEOF",
     "cat <<EOF\nrm x",  # no closing line: nothing is hidden
     "# cat <<EOF\nrm x\nEOF",
     "cat <<-EOF\n\tx\n\tEOF\nrm y",

@@ -510,11 +510,50 @@ _HEREDOC = re.compile(
 )
 
 
+#: Programs that only read their input as data: a here-document body fed to one of them is
+#: text. Any other program (``ssh``, ``sh``, ``kubectl exec``, ``psql``...) may run it.
+HEREDOC_DATA_READERS = frozenset(
+    {
+        "cat",
+        "grep",
+        "egrep",
+        "fgrep",
+        "jq",
+        "wc",
+        "head",
+        "tail",
+        "sort",
+        "uniq",
+        "diff",
+    }
+    | {"cmp", "tr", "cut", "column", "nl", "tac", "rev", "fold", "base64", "shasum"}
+)
+
+
+def _data_reader_line(line: str) -> bool:
+    """Whether every command on *line* is a :data:`HEREDOC_DATA_READERS` one, and the line
+    has no arithmetic (where ``<<`` is a shift).
+
+    >>> _data_reader_line("cat <<EOF | grep x"), _data_reader_line("ssh h <<EOF")
+    (True, False)
+    >>> _data_reader_line("cat <<EOF && ssh h"), _data_reader_line("echo $((1<<2))")
+    (False, False)
+    """
+    if "((" in line or "`" in line or "$(" in line:
+        return False
+    segments = [seg.strip() for seg in re.split(r"[|;&]+", line) if seg.strip()]
+    return bool(segments) and all(
+        os.path.basename(seg.split()[0]) in HEREDOC_DATA_READERS for seg in segments
+    )
+
+
 def _strip_heredocs(command: str) -> tuple[str, list[str]]:
     r"""*command* without here-document bodies, and the bodies the shell would expand.
 
-    A body is data for the command it feeds (``cat <<EOF``): parsed as shell it gives
-    false refusals (a ``>`` in prose, an unbalanced quote). Where the delimiter is
+    A body is data for the command it feeds only when that is a known data reader
+    (:data:`HEREDOC_DATA_READERS`, ``cat <<EOF``): parsed as shell it gives false refusals
+    (a ``>`` in prose, an unbalanced quote). A body fed to any other program (``ssh``, a
+    shell, ``psql``) stays in place, checked as shell as before. Where the delimiter is
     quoted nothing in it is expanded; where it is not, ``$(...)`` and backticks in it run,
     so those bodies are returned to be checked. A ``<<`` inside quotes, a comment or
     ``<<<`` opens nothing, and a body with no closing line is left in place (checked as
@@ -534,6 +573,11 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
     while i < len(lines):
         line = lines[i]
         kept.append(line)
+        # A quote left open by the lines so far: this line may be inside it.
+        quote_open = (
+            "\n".join(kept[:-1]).count("'") % 2 == 1
+            or "\n".join(kept[:-1]).count('"') % 2 == 1
+        )
         i += 1
         opened: list[tuple[str, bool, bool]] = []  # (delimiter, quoted, dash)
         in_single = in_double = escaped = False
@@ -561,7 +605,15 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
                 and not line.startswith("<<<", pos)
                 and (m := _HEREDOC.match(line, pos))
             ):
-                opened.append((m.group("word"), bool(m.group("q")), bool(m.group(1))))
+                after = line[m.end() : m.end() + 1]
+                if (
+                    _data_reader_line(line)
+                    and (after == "" or after in " \t;&|)")
+                    and not quote_open
+                ):
+                    opened.append(
+                        (m.group("word"), bool(m.group("q")), bool(m.group(1)))
+                    )
                 pos = m.end()
                 continue
             pos += 1
