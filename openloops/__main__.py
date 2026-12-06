@@ -275,8 +275,12 @@ def owed(
     owners: str = None,
     no_prs: bool = False,
     stale_days: int = DFLT_STALE_DAYS,
+    lint: bool = False,
 ):
     """What you still owe your agents, re-checked before it is shown.
+
+    `--lint` lists instead the open manual tasks whose labels disagree with their body, or
+    that have no usable Verify (nothing is run, nothing written).
 
     Lists the open `manual-task` issues and runs the `**Verify:**` predicate each one
     carries. `done` means the predicate returned 0 — the ask is finished and the issue
@@ -291,6 +295,17 @@ def owed(
     the owners you configured. `--no-verify` lists without executing anything.
     """
     owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
+    if lint:
+        report = tools.owed_lint(owners=owner_list, limit=limit)
+        if not report["listed"]:
+            return f"lint ?  could not check - {report['error']}"
+        lines = [
+            f"{len(report['rows'])} of {report['checked']} open manual tasks need fixing"
+        ]
+        for row in report["rows"]:
+            lines.append(row["ref"])
+            lines.extend(f"  - {p}" for p in row["problems"])
+        return "\n".join(lines)
     text = _owed_report(
         tools.owed(verify=not no_verify, limit=limit, owners=owner_list)
     )

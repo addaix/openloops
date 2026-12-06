@@ -347,6 +347,19 @@ def status(
     }
 
 
+def owed_lint(
+    *,
+    owners: list[str] | None = None,
+    limit: int = DFLT_LIMIT,
+    issues_source: Any = None,
+) -> dict[str, Any]:
+    """The open manual tasks whose body and labels disagree, or that have no usable
+    ``**Verify:**`` (:func:`openloops.obligations.lint_issues`). Reads only."""
+    from openloops.obligations import lint_issues
+
+    return lint_issues(owners=owners, limit=limit, issues_source=issues_source)
+
+
 def owed(
     *,
     verify: bool = True,

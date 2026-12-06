@@ -1041,6 +1041,74 @@ def _label_names(issue: Mapping[str, Any]) -> set[str]:
     }
 
 
+def lint_task(body: str, labels: Iterable[str] = ()) -> list[str]:
+    """What is wrong with one manual-task issue, as one line each (empty: nothing). Pure.
+
+    A task with no ``**Verify:**`` field, or a Verify command the write guard refuses, can
+    never be closed by its check; its ``do/*``, ``needs/*`` and ``irreversible`` labels
+    should be exactly the ones its body gives it (:func:`openloops.task_body.labels_of`).
+
+    >>> lint_task("**Ask:** x", ["do/run"])
+    ['no **Verify:** field', 'labels the body gives that it lacks: none; labels it has that the body does not give: do/run']
+    >>> lint_task("**Verify:** `test -f x`", [])
+    []
+    """
+    from openloops.task_body import LABELS, labels_of, parse_task_body
+
+    problems = []
+    command, text = parse_verify(body or "")
+    if not text:
+        problems.append("no **Verify:** field")
+    elif command and (effect := write_effect(command)):
+        problems.append(f"the Verify command is refused as a check: {effect}")
+    expected = set(labels_of(parse_task_body(_lf(body))))
+    actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
+    if expected != actual:
+        problems.append(
+            "labels the body gives that it lacks: "
+            f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
+            f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}"
+        )
+    return problems
+
+
+def lint_issues(
+    *,
+    owners: Iterable[str] | None = None,
+    label: str = DFLT_LABEL,
+    limit: int = DFLT_LIMIT,
+    timeout: float = DFLT_LIST_TIMEOUT,
+    issues_source: Any = None,
+) -> dict[str, Any]:
+    """Open manual-task issues that :func:`lint_task` finds fault with: ``{listed, error,
+    checked, rows: [{ref, url, problems}]}``. Reads only; ``listed=False`` when the listing
+    failed (never "nothing wrong")."""
+    try:
+        resolved = (
+            tuple(owners)
+            if owners is not None
+            else (configured_owners(timeout=timeout) if issues_source is None else ())
+        )
+        raw = _issues(
+            issues_source, owners=resolved, label=label, limit=limit, timeout=timeout
+        )
+    except GhUnavailable as exc:
+        return {"listed": False, "error": str(exc), "checked": 0, "rows": []}
+    rows = []
+    for issue in raw:
+        problems = lint_task(issue.get("body") or "", _label_names(issue))
+        if problems:
+            repo = _repo_of(issue)
+            rows.append(
+                {
+                    "ref": f"{repo}#{int(issue.get('number') or 0)}",
+                    "url": str(issue.get("url") or ""),
+                    "problems": problems,
+                }
+            )
+    return {"listed": True, "error": "", "checked": len(raw), "rows": rows}
+
+
 def owed(
     *,
     verify: bool = True,
