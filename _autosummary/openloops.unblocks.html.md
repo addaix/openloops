@@ -1,0 +1,83 @@
+# openloops.unblocks
+
+What a manual task’s closing frees up, as data (ADR-015 §5).
+
+After a task closes (`ol done`, or a run plan), the owner’s agents are still waiting
+on it. [`unblocks()`](#openloops.unblocks.unblocks) answers “what should happen next” and tells nobody: the open
+issues the task blocked, whether each is now free of every other blocker, and the open
+loops that pointed at the task (`done_when.issue`). Whatever supervises the owner’s
+sessions reads the plan and acts (the pattern of ADR-014).
+
+GitHub’s own edges come first (`dependencies/blocking` on the task); only when they name
+nothing is the `**Blocks:**` line of the task’s body read, since an agent that could not
+set an edge still wrote the line. Reads only. Imported by nothing in the core; the reads
+go through three seams so a test needs no network.
+
+```pycon
+>>> task = "acme/w#1"
+>>> edges = {"acme/w#1": [{"number": 7, "state": "open", "repository": {"full_name": "acme/w"}}],
+...          "acme/w#7": [{"number": 1, "state": "closed", "repository": {"full_name": "acme/w"}},
+...                       {"number": 3, "state": "open", "repository": {"full_name": "acme/x"}}]}
+>>> plan = unblocks(task, blocking_source=lambda repo, n: edges.get(f"{repo}#{n}", []),
+...                 blocked_by_source=lambda repo, n: edges.get(f"{repo}#{n}", []),
+...                 issue_source=lambda ref: {"body": "", "state": "closed"},
+...                 loops_source=lambda: [{"id": "L1", "done_when": {"issue": "acme/w#1"}}])
+>>> plan["blocked"]
+[{'ref': 'acme/w#7', 'source': 'edge', 'free': False, 'other_blockers': ['acme/x#3']}]
+>>> plan["loops"], plan["free"]
+(['L1'], [])
+```
+
+### Functions
+
+| [`unblocks`](#openloops.unblocks.unblocks)(ref, \*[, blocking_source, ...])   | What closing manual task *ref* frees up. Returns::.                                        |
+|----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s). |
+| [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                |
+| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body}` of one issue (state lower-case).               |
+
+### openloops.unblocks.blocks_line_refs(body, , repo)
+
+The issues the body’s `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*’s).
+
+```pycon
+>>> blocks_line_refs("x\n**Blocks:** acme/x#3, #4 and https://github.com/acme/y/issues/5", repo="acme/w")
+['acme/x#3', 'acme/w#4', 'acme/y#5']
+>>> blocks_line_refs("**Blocks:** Nothing", repo="acme/w")
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.unblocks.gh_blocking(repo, number)
+
+The default `blocking_source`: the issues GitHub says *repo#number* blocks.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.unblocks.gh_issue(ref)
+
+The default `issue_source`: `{state, body}` of one issue (state lower-case).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.unblocks.unblocks(ref, \*, blocking_source=<function gh_blocking>, blocked_by_source=<function gh_blocked_by>, issue_source=<function gh_issue>, loops_source=<function \_default_loops>)
+
+What closing manual task *ref* frees up. Returns:
+
+```default
+{ref, blocked: [{ref, source: "edge"|"body", free, other_blockers}],
+ free: [refs of the blocked issues with no other open blocker],
+ loops: [ids of the open loops whose done_when.issue is the task],
+ errors: [what could not be read]}
+```
+
+`free` on a blocked row is `True` / `False`, or `None` when its other
+blockers could not be read (never guessed ready). Only open issues are listed. A read
+that fails lands in `errors` and the rest is still answered.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

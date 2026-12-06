@@ -1,0 +1,15 @@
+openloops.unblocks
+==================
+
+.. automodule:: openloops.unblocks
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      unblocks
+      blocks_line_refs
+      gh_blocking
+      gh_issue
+   
