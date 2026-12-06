@@ -76,6 +76,11 @@ __all__ = [
 
 MANUAL_TASK_LABEL = "manual-task"
 ATTEMPTED_LABEL = "attempted"
+#: Outcomes that say "I could not finish this" on the record and close nothing (ADR-015 §1).
+REPORT_ONLY = ("blocked", "needs-owner")
+#: The most a ``by`` or a ``note`` may say in the comment.
+MAX_WHO = 80
+MAX_NOTE = 500
 CLOSE_OWNERS_ENV = "OPENLOOPS_CLOSE_OWNERS"
 MARKER_PREFIX = "ol-close:"
 DFLT_GH_TIMEOUT = 60.0
@@ -358,6 +363,22 @@ def _safe(text: str) -> str:
         return "(withheld: a path could not be rewritten)"
 
 
+def _said(text: str, limit: int) -> str:
+    """One short line a person or an agent wrote, as inline code: scrubbed, on one line,
+    cut to *limit*, with nothing in it that Markdown or GitHub would act on (a mention, a
+    comment marker, a backtick).
+
+    >>> _said("waiting on @bob\n<!-- ol-close:x -->  `hi`", 80)
+    "`waiting on @bob <!-- ol-close:x --> 'hi'`"
+    >>> len(_said("x" * 900, 20))
+    22
+    """
+    line = " ".join(_safe(text).split()).replace("`", "'")
+    if len(line) > limit:
+        line = line[: limit - 1] + "…"
+    return f"`{line}`"
+
+
 def _code(text: str) -> str:
     """*text* as Markdown code: inline when it fits, a fenced block when it spans lines.
 
@@ -380,11 +401,25 @@ def _comment(
     status: int | None,
     attempt: str,
     code: bool = False,
+    by: str = "",
+    note: str = "",
 ) -> str:
     """The one comment. ``code`` (the text is the real command, shown on a private
-    repository) formats the command and the check as Markdown code."""
+    repository) formats the command and the check as Markdown code. ``by`` names who
+    reported; ``note`` is the reason a report-only outcome gives."""
     show = _code if code else (lambda text: text)
     lines = []
+    if outcome in REPORT_ONLY:
+        who_ = f" by {_said(by, MAX_WHO)}" if by else ""
+        lines.append(
+            f"Reported **{outcome}**{who_}: this task could not be finished. "
+            "Nothing was closed."
+        )
+        if note:
+            lines.append(f"Why: {_said(note, MAX_NOTE)}")
+        return "\n\n".join(lines) + "\n\n" + _marker(attempt) + "\n"
+    if by:
+        lines.append(f"Reported by {_said(by, MAX_WHO)}.")
     if ran:
         lines.append(
             f"Ran (owner-approved): {show(_safe(ran))}, outcome **{outcome}**."
@@ -407,6 +442,34 @@ def _comment(
     return "\n\n".join(lines) + "\n\n" + _marker(attempt) + "\n"
 
 
+def _report_only(
+    result: dict[str, Any],
+    issue: Mapping[str, Any],
+    outcome: str,
+    *,
+    by: str,
+    note: str,
+    attempt: str | Callable[[str], str],
+    deliver: Deliver,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written."""
+    result.update(action="reported", reason=f"reported {outcome}; nothing closed")
+    attempt = attempt("reported") if callable(attempt) else attempt
+    body = _comment(
+        "", outcome, source="", check="", status=None, attempt=attempt, by=by, note=note
+    )
+    if dry_run:
+        result["comment"] = body
+        return result
+    if not _already_posted(issue, attempt):
+        ok, detail = deliver.comment(issue["ref"], body)
+        result["commented"] = ok
+        if not ok:
+            result.update(action="error", reason=f"the comment failed: {detail}")
+    return result
+
+
 def report(
     ref: str,
     *,
@@ -414,6 +477,8 @@ def report(
     ran: str = "",
     ran_label: str = "",
     outcome: str = "done",
+    by: str = "",
+    note: str = "",
     check: str | None = None,
     check_source: str = "",
     gh: Gh = _gh_cli,
@@ -427,7 +492,10 @@ def report(
     """Report an outcome for one manual task; close it only if its check passes.
 
     ``outcome`` is ``done``, ``failed`` or ``check-only`` (nothing ran; the check is run to
-    see whether it is already done). ``ran`` is a one-line description of what ran (it is
+    see whether it is already done), or ``blocked`` / ``needs-owner`` (one comment that
+    says the task could not be finished, with ``note`` as the reason; no check runs,
+    nothing closes and no label is written: action ``reported``). ``by`` names who
+    reported (a person, a browser agent, a script). ``ran`` is a one-line description of what ran (it is
     scrubbed before it is posted); ``ran_label`` names it without its text (``"step s3 of
     run plan p (ab12cd34)"``), and is what a comment on a repository that is not private
     says instead of the command and the check. ``check`` overrides the issue's own ``**Verify:**``
@@ -437,8 +505,8 @@ def report(
     action (``closed``, ``attempted``, ``no-check``) to that id.
 
     Returns ``{ref, action, reason, check, check_status, commented}`` where ``action`` is
-    one of ``closed``, ``attempted``, ``open`` (nothing ran and the check fails: nothing
-    written), ``no-check`` (reported in a comment when something ran; never closed),
+    one of ``closed``, ``attempted``, ``reported`` (a blocked or needs-owner report was
+    posted), ``open`` (nothing ran and the check fails: nothing written), ``no-check`` (reported in a comment when something ran; never closed),
     ``refused`` (a condition failed: nothing written) or ``error`` (``gh`` could not read
     or write: retry; the same attempt id posts no second comment). ``dry_run`` decides as usual and
     writes nothing.
@@ -471,6 +539,11 @@ def report(
         result["reason"] = why
         return result
 
+    if outcome in REPORT_ONLY:
+        return _report_only(
+            result, issue, outcome, by=by, note=note, attempt=attempt,
+            deliver=deliver, dry_run=dry_run,
+        )  # fmt: skip
     own_check, _ = parse_verify(issue.get("body") or "")
     command = (check or own_check or "").strip()
     source = check_source if check else "the issue's Verify line"
@@ -555,6 +628,9 @@ def report(
 def task_done(
     ref: str,
     *,
+    outcome: str = "done",
+    by: str = "",
+    note: str = "",
     gh: Gh = _gh_cli,
     deliver: Deliver | None = None,
     run_check: Callable[[str], PredicateOutcome] = default_run_check,
@@ -576,8 +652,16 @@ def task_done(
     same day posts nothing new, while a pass after a fail still says so. Only markers on
     the person's own comments count (:func:`read_issue`), so nobody else can silence one.
 
+    ``outcome="blocked"`` or ``"needs-owner"`` (with ``note`` saying why and ``by`` who
+    reports) is the other report: "I could not finish this", on the record. It posts one
+    comment, runs no check and closes nothing, so a report made on someone's behalf can
+    never end a task. The attempt id carries the outcome, so the same report on the same
+    day posts once.
+
     Returns :func:`report`'s record, with ``kind: "task"``.
     """
+    if outcome not in ("done", *REPORT_ONLY):
+        raise ValueError(f"outcome {outcome!r}: one of done, {', '.join(REPORT_ONLY)}")
     if owners is None or login is None or shared_repos is None:
         o, lg, sh = who(gh=gh)
         owners = o if owners is None else owners
@@ -586,8 +670,14 @@ def task_done(
     day = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     row = report(
         ref,
-        attempt=lambda action: f"done-{day:%Y%m%d}-{action}",
-        outcome="done",
+        attempt=lambda action: (
+            f"done-{day:%Y%m%d}-{action}"
+            if outcome == "done"
+            else f"done-{day:%Y%m%d}-{outcome}"
+        ),
+        outcome=outcome,
+        by=by,
+        note=note,
         gh=gh,
         deliver=deliver,
         run_check=run_check,

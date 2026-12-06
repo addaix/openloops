@@ -934,8 +934,18 @@ def is_task_ref(ref: str) -> bool:
     return True
 
 
-def task_done(ref: str, *, dry_run: bool = False) -> dict[str, Any]:
+def task_done(
+    ref: str,
+    *,
+    outcome: str = "done",
+    by: str = "",
+    note: str = "",
+    dry_run: bool = False,
+) -> dict[str, Any]:
     """Report manual task ``ref`` (``owner/repo#N``, ``owner/repo/N`` or its URL) done.
+
+    ``outcome="blocked"`` or ``"needs-owner"`` (``note``: why; ``by``: who reports)
+    reports that it could not be finished instead: one comment, no check, nothing closed.
 
     Its ``**Verify:**`` check runs: on a pass, one comment and the issue is closed, and
     any reminder loop for it is closed too; on a fail, one comment and the ``attempted``
@@ -946,7 +956,7 @@ def task_done(ref: str, *, dry_run: bool = False) -> dict[str, Any]:
     """
     from openloops.closer import task_done as _task_done
 
-    row = _task_done(ref, dry_run=dry_run)
+    row = _task_done(ref, outcome=outcome, by=by, note=note, dry_run=dry_run)
     row["loops_closed"] = (
         _remind_module().task_closed(row["ref"])
         if row["action"] == "closed" and not dry_run

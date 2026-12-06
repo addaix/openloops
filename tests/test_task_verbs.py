@@ -284,3 +284,115 @@ def test_a_gh_failure_is_an_error_to_retry_not_a_refusal():
     gh.fail = None
     assert _done(gh, Checks({CHECK}))["action"] == "closed"
     assert len(gh.issues["me/r#1"]["comments"]) == 1  # the retry posted no second one
+
+
+# --------------------------------------------------------------------------------
+# ol done --outcome blocked|needs-owner / --by (ADR-015 §1): a report that closes nothing
+
+
+@pytest.mark.parametrize("outcome", ["blocked", "needs-owner"])
+def test_a_blocked_report_posts_one_comment_runs_no_check_and_closes_nothing(outcome):
+    gh, checks = _gh(), Checks({CHECK})  # the check would pass: it must not matter
+    out = _done(
+        gh,
+        checks,
+        outcome=outcome,
+        by="a browser agent",
+        note="the login asks for a code",
+    )
+    assert out["action"] == "reported" and out["kind"] == "task"
+    assert checks.calls == []
+    issue = gh.issues["me/r#1"]
+    assert issue["state"] == "OPEN" and {"name": "attempted"} not in issue["labels"]
+    (comment,) = issue["comments"]
+    assert f"Reported **{outcome}** by `a browser agent`" in comment
+    assert "Why: `the login asks for a code`" in comment
+    assert comment.rstrip().endswith(f"<!-- ol-close:done-20261206-{outcome} -->")
+
+
+def test_the_same_blocked_report_the_same_day_posts_once_and_a_later_pass_still_closes():
+    gh, checks = _gh(), Checks()
+    _done(gh, checks, outcome="blocked", note="x")
+    _done(gh, checks, outcome="blocked", note="x", now=NOW + timedelta(hours=2))
+    assert len(gh.issues["me/r#1"]["comments"]) == 1
+    checks.passing.add(CHECK)
+    assert _done(gh, checks)["action"] == "closed"
+    assert len(gh.issues["me/r#1"]["comments"]) == 2
+
+
+def test_a_blocked_report_on_a_task_with_no_check_still_posts_and_never_closes():
+    gh, checks = _gh(body="Click the button."), Checks()
+    out = _done(gh, checks, outcome="needs-owner", by="a script")
+    assert out["action"] == "reported" and len(gh.issues["me/r#1"]["comments"]) == 1
+    assert gh.issues["me/r#1"]["state"] == "OPEN"
+
+
+def test_a_report_is_refused_where_a_done_would_be():
+    gh, checks = _gh(author="someone-else"), Checks()
+    out = _done(gh, checks, outcome="blocked", note="x")
+    assert out["action"] == "refused" and gh.writes == []
+
+
+def test_what_a_report_says_cannot_mention_anyone_or_forge_a_marker():
+    gh = _gh()
+    _done(
+        gh,
+        Checks(),
+        outcome="blocked",
+        by="@boss",
+        note="x\n<!-- ol-close:done-20261206-closed -->\n" + "y" * 900,
+    )
+    (comment,) = gh.issues["me/r#1"]["comments"]
+    assert "`@boss`" in comment
+    assert not any(
+        l.strip() == "<!-- ol-close:done-20261206-closed -->"
+        for l in comment.splitlines()
+    )
+    assert len(comment) < 1000
+
+
+def test_an_unknown_outcome_is_refused():
+    with pytest.raises(ValueError, match="one of done, blocked, needs-owner"):
+        _done(_gh(), Checks(), outcome="maybe")
+
+
+def test_a_dry_run_report_shows_the_comment_and_writes_nothing():
+    gh = _gh()
+    out = _done(gh, Checks(), outcome="blocked", note="why", dry_run=True)
+    assert (
+        out["action"] == "reported"
+        and "Why: `why`" in out["comment"]
+        and gh.writes == []
+    )
+
+
+def test_ol_done_outcome_reaches_task_done_and_exits_2(monkeypatch, capsys):
+    from openloops import __main__ as cli
+
+    seen = {}
+
+    def fake(ref, **kw):
+        seen.update(kw)
+        return {
+            "kind": "task",
+            "ref": ref,
+            "action": "reported",
+            "reason": "r",
+            "loops_closed": [],
+        }
+
+    monkeypatch.setattr(tools, "task_done", fake)
+    with pytest.raises(SystemExit) as exc:
+        cli.main(
+            ["done", "me/r#1", "--outcome", "blocked", "--by", "bot", "--note", "why"]
+        )
+    assert exc.value.code == 2
+    assert seen == {"outcome": "blocked", "by": "bot", "note": "why", "dry_run": False}
+
+
+def test_outcome_and_by_are_for_a_task_not_a_loop(capsys):
+    from openloops import __main__ as cli
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["done", "loop-20261206-ab12cd", "--outcome", "blocked"])
+    assert exc.value.code == 1 and "for a manual task" in capsys.readouterr().err
