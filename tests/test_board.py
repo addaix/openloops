@@ -724,13 +724,15 @@ def test_a_remote_publish_stages_then_moves_tasks_json_last_in_one_ssh_call(
     monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
     refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
     assert [a[0] for a in ran] == ["ssh", "scp", "ssh"]
-    assert ran[1][-1] == "me@host:/srv/board/.board-incoming/"  # not into the target
+    assert ran[1][-1].startswith("me@host:/srv/board/.board-incoming-")  # not the target
+    assert ran[1][-1].endswith("/")
     assert all("BatchMode=yes" in a for a in ran)
+    assert ran[0][:5] == ["ssh", "-o", "BatchMode=yes", "--", "me@host"]
     moves = ran[2][-1]
-    assert moves.index("mv -f /srv/board/.board-incoming/runs.json") < moves.index(
-        "mv -f /srv/board/.board-incoming/tasks.json"
+    assert moves.index("/runs.json /srv/board/runs.json") < moves.index(
+        "/tasks.json /srv/board/tasks.json"
     )
-    assert moves.endswith("rmdir /srv/board/.board-incoming")
+    assert moves.endswith(ran[1][-1].partition(":")[2].rstrip("/"))  # rm -rf staging
 
 
 def test_a_failed_send_never_reaches_the_move(monkeypatch, tmp_path):
@@ -1336,3 +1338,19 @@ def test_status_is_not_published_when_the_destination_moved(tmp_path):
     (work / "refresh.json").write_text(json.dumps(state))
     row = refresh.refresh_status(work, job_status=lambda **kw: {"installed": False})
     assert row["published"] is True
+
+
+def test_a_remote_home_relative_destination_is_not_quoted_into_a_literal_tilde(
+    monkeypatch, tmp_path
+):
+    ran = []
+    monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
+    refresh.dir_publisher("tw:~/board")(tmp_path)
+    assert "'~" not in " ".join(map(str, ran))
+    assert ran[1][-1].startswith("tw:board/.board-incoming-")
+    refresh.dir_publisher("tw:~")(tmp_path)
+    assert ran[-2][-1].startswith("tw:./.board-incoming-")
+    refresh.dir_publisher("tw:/")(tmp_path)
+    assert ran[-2][-1].startswith("tw:/.board-incoming-")
+    uniq = {a[-1] for a in ran if a[0] == "scp"}
+    assert len(uniq) == 3  # each run stages in its own folder

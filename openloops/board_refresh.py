@@ -54,6 +54,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -485,23 +486,34 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
     replaces each file atomically. A remote copy is sent into a staging folder next to the
     target and moved into place with one ``ssh`` call (``tasks.json`` last), so a reader
     never sees a partly written file and an interrupted send leaves the previous complete
-    board. A failure raises, so a timer's log says the board did not move.
+    board (if the moves themselves are cut off, the new files so far sit beside the old
+    ``tasks.json``, which goes last, until the next run). A failure raises, so a timer's log says the board did not move.
     """
 
     def publish(board_dir: Path) -> None:
         files = [board_dir / name for name in _board.BOARD_FILES]
         if is_remote_destination(destination):
             host, _, folder = destination.partition(":")
-            folder = folder.rstrip("/") or "."
-            staging = f"{folder}/{REMOTE_STAGING}"
-            ssh = ["ssh", "-o", "BatchMode=yes", host]
+            # `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;
+            # a quoted `~` would not be expanded by the remote shell.
+            folder = folder.removeprefix("~/") if folder != "~" else "."
+            folder = (folder.rstrip("/") or "/") if folder != "." else "."
+            staging = f"{folder.rstrip('/')}/{REMOTE_STAGING}-{uuid.uuid4().hex[:12]}"
+            ssh = ["ssh", "-o", "BatchMode=yes", "--", host]
             names = [f.name for f in files]
             names = [n for n in names if n != "tasks.json"] + (
                 ["tasks.json"] if "tasks.json" in names else []
             )
             quoted = shlex.quote
+            # Staging dirs a crashed run left behind are removed once an hour old.
+            stale = (
+                f"find {quoted(folder)} -maxdepth 1 -name '{REMOTE_STAGING}-*' "
+                "-mmin +60 -exec rm -rf {} + 2>/dev/null; "
+            )
             subprocess.run(
-                [*ssh, f"mkdir -p {quoted(staging)}"], check=True, timeout=timeout
+                [*ssh, f"{stale}mkdir -p {quoted(staging)}"],
+                check=True,
+                timeout=timeout,
             )
             subprocess.run(
                 [
@@ -516,11 +528,11 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
                 timeout=timeout,
             )
             moves = " && ".join(
-                f"mv -f {quoted(staging + '/' + n)} {quoted(folder + '/' + n)}"
+                f"mv -f {quoted(staging + '/' + n)} {quoted(folder.rstrip('/') + '/' + n)}"
                 for n in names
             )
             subprocess.run(
-                [*ssh, f"{moves} && rmdir {quoted(staging)}"],
+                [*ssh, f"{moves} && rm -rf {quoted(staging)}"],
                 check=True,
                 timeout=timeout,
             )
