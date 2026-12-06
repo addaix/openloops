@@ -65,6 +65,7 @@ from openloops.obligations import (
     _gh,
     configured_owners,
 )
+from openloops.task_body import CONFIDENCES, IMPACTS, LABELS, labels_of, parse_task_body
 
 __all__ = [
     "DFLT_SEARCHES",
@@ -162,6 +163,13 @@ class Task:
     :data:`TASK_STATE` and never taken from a source: the task carries the desk's fields.
     The command's risk is the ``risk`` facet (:mod:`openloops.facets`).
 
+    ``manual_task`` says the issue carries the ``manual-task`` label (its Done goes through
+    ``ol done``: the check decides). ``confidence`` (:data:`~openloops.task_body.CONFIDENCES`)
+    and ``impact`` (:data:`~openloops.task_body.IMPACTS`) are the recommendation's two words
+    read from the body (``""`` when it gives none), and ``task_labels`` the ``do/*`` and
+    ``needs/*`` labels its fields give it (:func:`openloops.task_body.labels_of`, ADR-015 §7);
+    they come from the body the gatherer read, never from a brief.
+
     >>> Task.from_mapping({'id': 'a/b#1', 'tier': 'nope', 'pattern': 'x'}).tier
     'session'
     >>> t = Task.from_mapping({'id': 'a/b#1', 'status': 'likely-done', 'due': '2026-12-09'})
@@ -197,6 +205,10 @@ class Task:
     due: str | None = None
     remind_at: str | None = None
     state: str = "input-required"
+    manual_task: bool = False
+    confidence: str = ""
+    impact: str = ""
+    task_labels: list[str] = field(default_factory=list)
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -218,6 +230,12 @@ class Task:
             values[name] = str(values.get(name) or "")
         task = cls(**values)
         task.minutes = _int_or_none(task.minutes)
+        task.manual_task = bool(task.manual_task)
+        task.confidence = task.confidence if task.confidence in CONFIDENCES else ""
+        task.impact = task.impact if task.impact in IMPACTS else ""
+        task.task_labels = [
+            str(label) for label in task.task_labels or () if str(label) in LABELS
+        ]
         if task.tier not in TIERS:
             task.tier = "session"
         if task.pattern not in PATTERNS:
@@ -985,6 +1003,7 @@ def heuristic_classify(
         }
 
     session = rule.tier == "session"
+    record = parse_task_body(body) if kind == "issue" else None
     return Task.from_mapping(
         {
             "id": candidate.get("id") or _id_of(url),
@@ -1015,6 +1034,11 @@ def heuristic_classify(
             "source": candidate.get("src"),
             "created": candidate.get("created"),
             "command": _first_command(body) if kind == "issue" else None,
+            "manual_task": "manual-task"
+            in (str(lab).lower() for lab in candidate.get("labels") or ()),
+            "confidence": record.confidence if record else "",
+            "impact": record.impact if record else "",
+            "task_labels": list(labels_of(record)) if record else [],
         }
     ).as_dict()
 
@@ -1089,6 +1113,10 @@ def merge_records(*sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]
             if earlier and "blocked_by" not in record:
                 task["blocked_by"] = earlier["blocked_by"]
             for name in ("due", "remind_at"):
+                if earlier and name not in record:
+                    task[name] = earlier.get(name)
+            # What the body says about the task is read from the body: same rule.
+            for name in ("manual_task", "confidence", "impact", "task_labels"):
                 if earlier and name not in record:
                     task[name] = earlier.get(name)
             # A review survives a reclassification only if the later record is silent

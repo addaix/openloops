@@ -660,3 +660,80 @@ def test_a_brief_that_never_mentions_due_keeps_the_gatherers_value():
 def test_the_new_fields_survive_a_round_trip_through_as_dict():
     t = tasks.Task.from_mapping({"id": "a/b#1", "due": "2026-12-09", "command": "ls"})
     assert tasks.Task.from_mapping(t.as_dict()) == t
+
+
+# --------------------------------------------------------------------------------
+# What the body says about the task (#171): manual_task, confidence, impact, task_labels
+
+_BODY = """**Ask:** Pick the registry.
+**Options:** npm, github
+**Recommendation:** npm
+**Confidence:** high
+**Impact:** reversible
+**Command:**
+```bash
+npm view pkg version
+```
+"""
+
+
+def _task_cand(body, labels=("manual-task",)):
+    return {
+        "url": "https://github.com/a/b/issues/1",
+        "repo": "a/b",
+        "title": "t",
+        "body": body,
+        "labels": list(labels),
+    }
+
+
+def test_a_task_carries_the_two_words_and_the_labels_its_body_gives():
+    rec = tasks.heuristic_classify(_task_cand(_BODY))
+    assert rec["manual_task"] is True
+    assert (rec["confidence"], rec["impact"]) == ("high", "reversible")
+    assert rec["task_labels"] == ["do/decide", "do/run"]
+
+
+def test_a_body_without_them_gives_empty_fields_and_a_pr_gives_none():
+    rec = tasks.heuristic_classify(_task_cand("Please look.", labels=()))
+    assert (
+        rec["manual_task"],
+        rec["confidence"],
+        rec["impact"],
+        rec["task_labels"],
+    ) == (False, "", "", [])
+    pr = {
+        "url": "https://github.com/a/b/pull/3",
+        "repo": "a/b",
+        "title": "t",
+        "body": _BODY,
+        "labels": [],
+    }
+    assert tasks.heuristic_classify(pr)["task_labels"] == []
+
+
+def test_a_word_outside_its_vocabulary_is_dropped():
+    rec = tasks.Task.from_mapping(
+        {
+            "id": "a/b#1",
+            "confidence": "certain",
+            "impact": "huge",
+            "task_labels": ["do/run", "x"],
+        }
+    ).as_dict()
+    assert (rec["confidence"], rec["impact"], rec["task_labels"]) == (
+        "",
+        "",
+        ["do/run"],
+    )
+
+
+def test_a_brief_that_says_nothing_about_them_keeps_what_the_body_gave():
+    first = tasks.heuristic_classify(_task_cand(_BODY))
+    enriched = {"id": first["id"], "url": first["url"], "tier": "tap", "ask": "Pick"}
+    (merged,) = tasks.merge_records([first], [enriched])
+    assert (
+        merged["confidence"] == "high"
+        and merged["task_labels"] == ["do/decide", "do/run"]
+        and merged["manual_task"]
+    )

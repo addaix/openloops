@@ -45,6 +45,8 @@ Group the work set by `task_id`, ordered by event id. Within a group: an `undo` 
 | `skip`, `snooze` | comment only if there is a note | — |
 | `undo` (target in an earlier sweep) | if the target posted a comment: comment "Retracted by the owner: <what>"; if it closed the issue, reopen it; if it was a snooze of a manual task, `ol unsnooze '<owner/repo#N>'` with the reference from `tasks.json` (never an id from a receipt or the event: it takes back the task's whole snooze, whichever snooze is undone); if it was a manual task's `done` whose receipt says `closed`, reopen the issue; if it dispatched a worker, send that worker a correction (not if busy: leave receipt `queued` and retry) | — |
 
+**Every `answer` receipt records how the answer compares with the recommendation**, so agreement can be read later by level: `result.answered = {recommended, confidence, impact, answer}`, where `recommended` is the task's `decision.recommendation`, `confidence` and `impact` are its two words, all three read from `tasks.json` for the event's `task_id`, **never from the event**, and `answer` is the event's answer after the same sanitising as the comment (the ACCEPT sentinel is written as the recommendation it stands for). A word `tasks.json` does not give (an older board) is `""`.
+
 Comment template. Before filling it, **sanitise every piece of store text** (note, answer, reason): remove anything matching `<!--` … `-->` and the string `ptb:`, put `> ` before every line of it, and break mentions and references by inserting a zero-width space after `@` and before `#`, so a note can neither forge a marker nor ping anyone:
 
 ```
