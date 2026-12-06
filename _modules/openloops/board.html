@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=726fce2c"></script>
+    <script src="../../_static/documentation_options.js?v=45974446"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.95" />
+  <meta name="docsearch:version" content="0.1.96" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -779,9 +779,23 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The element of the page's header that a ``links`` row is placed before.</span>
 <span class="n">_LINKS_ANCHOR</span> <span class="o">=</span> <span class="s1">'&lt;div id="banner" class="banner" hidden&gt;&lt;/div&gt;'</span>
 <span class="n">_LINKS_CSS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"&lt;style&gt;nav.links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;"</span>
-    <span class="s2">"font:400 .85rem var(--f-body)}nav.links a{color:var(--muted);"</span>
-    <span class="s2">"text-underline-offset:2px}&lt;/style&gt;"</span>
+    <span class="s2">"&lt;style&gt;nav.links{margin-top:6px;font:400 .85rem var(--f-body)}"</span>
+    <span class="s2">"nav.links .row{display:flex;flex-wrap:wrap;gap:0 14px}"</span>
+    <span class="s2">"nav.links a,nav.links summary{display:inline-flex;align-items:center;"</span>
+    <span class="s2">"min-height:44px;color:var(--muted);text-underline-offset:2px}"</span>
+    <span class="s2">"nav.links a[aria-current]{color:inherit;font-weight:600;text-decoration:none}"</span>
+    <span class="s2">"nav.links summary{cursor:pointer}"</span>
+    <span class="s2">"@media (min-width:601px){nav.links summary{display:none}}&lt;/style&gt;"</span>
+<span class="p">)</span>
+<span class="c1">#: Wide screens show the row; a phone keeps it behind the one "Pages" button (a closed</span>
+<span class="c1">#: ``&lt;details&gt;``). Either way the link to the page itself is marked.</span>
+<span class="n">_LINKS_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"&lt;script&gt;(function(){var n=document.querySelector('nav.links');if(!n)return;"</span>
+    <span class="s2">"var d=n.querySelector('details');"</span>
+    <span class="s2">"if(d&amp;&amp;matchMedia('(min-width:601px)').matches)d.open=true;"</span>
+    <span class="s2">"n.querySelectorAll('a').forEach(function(a){"</span>
+    <span class="s2">"if(a.origin===location.origin&amp;&amp;a.pathname===location.pathname)"</span>
+    <span class="s2">"a.setAttribute('aria-current','page')})})()&lt;/script&gt;"</span>
 <span class="p">)</span>
 
 
@@ -842,7 +856,11 @@ window.runMermaid = runMermaid;</script>
         <span class="sa">f</span><span class="s1">'&lt;a href="</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">link</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span><span class="w"> </span><span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">link</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span><span class="si">}</span><span class="s1">&lt;/a&gt;'</span>
         <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">links</span>
     <span class="p">)</span>
-    <span class="n">nav</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">_LINKS_CSS</span><span class="si">}</span><span class="s1">&lt;nav class="links" aria-label="Other pages"&gt;</span><span class="si">{</span><span class="n">row</span><span class="si">}</span><span class="s1">&lt;/nav&gt;'</span>
+    <span class="n">nav</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">_LINKS_CSS</span><span class="si">}</span><span class="s1">&lt;nav class="links" aria-label="Other pages"&gt;&lt;details&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;summary&gt;Pages&lt;/summary&gt;&lt;div class="row"&gt;</span><span class="si">{</span><span class="n">row</span><span class="si">}</span><span class="s1">&lt;/div&gt;&lt;/details&gt;&lt;/nav&gt;'</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_LINKS_SCRIPT</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">page</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_LINKS_ANCHOR</span><span class="p">,</span> <span class="n">nav</span> <span class="o">+</span> <span class="n">_LINKS_ANCHOR</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 
 
