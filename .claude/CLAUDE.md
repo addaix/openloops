@@ -50,6 +50,7 @@ the records.
   decision, as data: the caller writes, ADR-014), `signed`, `nudge` (one pending reminder
   loop while items are stale; never touches an item).
 - `task_body.py` — a `manual-task` body as a record (`parse_task_body`: Ask, Verify, Options, Recommendation, Confidence, Impact, Command, Risk, Browser prompt ...) and `labels_of` (ADR-015 §7: `do/decide`, `do/run`, `do/hands`, `do/browse`, `needs/secret`, `needs/money`, `irreversible`). Pure; the caller applies labels.
+- `block_nudge.py` — `nudge()`: one count-only daily reminder loop while an open manual task blocks an open issue (ADR-015 §5; `ol blocking-nudge`), the pile nudge's pattern over `blockers.blocked_edges` and `owed()`. Imported by nothing in the core.
 - `command_risk.py` — `risk_floor` (deterministic levels run/show/discuss/refuse, read from a command's text) and `HANDS` (what needs the owner at a terminal): ADR-015 §3's `check=` default. Pure.
 - `command_syntax.py` — `unknown_flags`: each long flag a command passes that its program's `--help` does not list (asked in the step's folder; never runs a script that would ignore `--help`). `ol runbook-save` refuses a plan with one; `ol runbook-check` reports them as `syntax`.
 - `runbook.py` — run plans (ADR-018), the pure part: the `Plan`/`Step` record, `parse_ref` (the one issue-id grammar), `plan_hash` (what an approval binds to), `validate`, `counts`, `split` (an unattended half and a terminal half, ADR-019). No I/O. (`command_blocks`, an issue's shell blocks, lives in `obligations.py` beside `parse_verify`.)

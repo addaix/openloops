@@ -900,6 +900,24 @@ def refresh_status(work_dir: str, *, json_out: bool = False):
     )
 
 
+def blocking_nudge(*, at: str = "09:00"):
+    """One daily count-only reminder while a manual task blocks other work (for a timer).
+
+    Says how many tasks block how many issues and how old the oldest is, never which.
+    Makes none for a task that blocks nothing, and withdraws it when the last blocking
+    task closes. Idempotent.
+    """
+    row = tools.blocking_nudge(at=at)
+    if row.get("unread"):
+        return "blocking edges could not be read: nothing changed"
+    if not row["tasks"]:
+        return f"no manual task blocks anything; withdrew {len(row['closed'])}"
+    what = f"{row['tasks']} task(s) block {row['blocked']} issue(s), oldest {row['oldest_days']:.0f}d"
+    return what + (
+        f"; reminder {row['made']} made" if row["made"] else "; one is pending"
+    )
+
+
 def board_classify(*candidates: str, out: str = None, enriched: str = None):
     """Classify gathered items into task records (deterministic heuristic, no model).
 
@@ -1821,6 +1839,7 @@ _commands = [
     pile_plan,
     pile_sign,
     pile_nudge,
+    blocking_nudge,
     close_issue,
     voice_log,
     sync,
