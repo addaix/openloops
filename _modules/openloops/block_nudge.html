@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dab63539"></script>
+    <script src="../../_static/documentation_options.js?v=3992526b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.109" />
+  <meta name="docsearch:version" content="0.1.110" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -796,7 +796,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``edges`` (default :func:`openloops.blockers.blocked_edges`) and ``owed_rows`` (default</span>
 <span class="sd">    :func:`openloops.obligations.owed` without running the checks) are the two reads;</span>
 <span class="sd">    ``loops_api`` (default :mod:`openloops.tools`) makes and closes the loops. Unreadable</span>
-<span class="sd">    edges change nothing (a failed read is not "nothing is blocked"). Returns</span>
+<span class="sd">    edges or tasks change nothing (a failed read is not "nothing is blocked"). Returns</span>
 <span class="sd">    ``{tasks, blocked, oldest_days, made, closed}``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">blockers</span> <span class="k">as</span> <span class="n">_blockers</span>
@@ -818,11 +818,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">report</span>
     <span class="n">read</span> <span class="o">=</span> <span class="n">owed_rows</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n">_obligations</span><span class="o">.</span><span class="n">owed</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">))</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"listed"</span><span class="p">,</span> <span class="kc">True</span><span class="p">):</span>
+        <span class="n">report</span><span class="p">[</span><span class="s2">"unread"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># the tasks could not be listed: change nothing</span>
+        <span class="k">return</span> <span class="n">report</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="n">rows</span>
+    <span class="c1"># Without running the checks a task with a Verify line reads `unknown`: still owed.</span>
     <span class="n">open_tasks</span> <span class="o">=</span> <span class="p">{</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"age_days"</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
-        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">"open"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"open"</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">"open"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"open"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">)</span>
     <span class="p">}</span>
     <span class="n">tasks</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="n">blocking</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">open_tasks</span><span class="p">)</span>
     <span class="n">report</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>

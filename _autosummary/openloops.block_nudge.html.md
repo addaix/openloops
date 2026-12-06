@@ -68,7 +68,7 @@ Keep one count-only reminder coming while an open manual task blocks an open iss
 `edges` (default `openloops.blockers.blocked_edges()`) and `owed_rows` (default
 [`openloops.obligations.owed()`](openloops.obligations.html.md#openloops.obligations.owed) without running the checks) are the two reads;
 `loops_api` (default [`openloops.tools`](openloops.tools.html.md#module-openloops.tools)) makes and closes the loops. Unreadable
-edges change nothing (a failed read is not “nothing is blocked”). Returns
+edges or tasks change nothing (a failed read is not “nothing is blocked”). Returns
 `{tasks, blocked, oldest_days, made, closed}`.
 
 * **Return type:**
