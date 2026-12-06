@@ -795,3 +795,55 @@ def test_a_plan_with_a_value_still_to_fill_in_is_not_saved(tmp_path):
         "cat <<EOF > f\nx\nEOF\ndiff <(ls a) <(ls b); echo '<p>'"
     )
     assert placeholders(Plan.from_mapping(plan)) == []
+
+
+# --- a step's check runs in the step's folder (issue #113) ----------------------------
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the check is a POSIX `test -f`")
+def test_a_relative_check_runs_in_the_steps_folder_not_the_callers(tmp_path):
+    from openloops.obligations import default_run_check
+    from openloops.runbook_run import check_command, run_task
+
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "package.json").write_text("{}")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    relative = "test -f package.json"
+    there = Step("s1", "o/r#1", "echo go", cwd=str(pkg), check=relative)
+    nowhere = Step("s1", "o/r#1", "echo go", cwd=str(elsewhere), check=relative)
+
+    assert run_task(there, runner=FakeRunner())["result"] == "already-done"
+    runner = FakeRunner()
+    assert run_task(nowhere, runner=runner)["result"] == "ok"
+    assert runner.ran == ["echo go"]  # the check failed there, so the command ran
+    assert check_command(Step("s1", "o/r#1", "x", check=relative)) == relative
+    assert default_run_check(check_command(there)).status == 0
+
+
+def test_a_check_in_a_missing_folder_fails_it_does_not_pass(tmp_path):
+    from openloops.runbook_run import run_task
+
+    step = Step("s1", "o/r#1", "echo go", cwd=str(tmp_path / "gone"), check="true")
+    runner = FakeRunner()
+    # `true` passes anywhere; in a folder that does not exist the check must not.
+    assert run_task(step, runner=runner)["result"] != "already-done"
+
+
+def test_the_closer_is_given_the_check_in_the_steps_folder(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan(
+        "p1", "d", steps=[Step("s1", "o/r#1", "echo hi", cwd="/tmp", check="c1")]
+    )
+    approve(plan, via="terminal", store=store, now=NOW)
+    calls, close = _closes()
+    run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner(),
+        run_check=_checks(set()),
+        close=close,
+        now=NOW,
+    )
+    assert calls == [("o/r#1", "done", "cd /tmp && ( c1 )")]

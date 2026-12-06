@@ -1500,7 +1500,11 @@ def runbook_issue(
         raise ValueError("this issue cannot be run as a plan: " + "; ".join(problems))
     digest = rr.save_plan(plan, store=rr.runbooks_store(store))
     verify = parse_verify(issue.get("body") or "")[0]
-    already = bool(verify) and (run_check or default_run_check)(verify).status == 0
+    already = (
+        bool(verify)
+        and (run_check or default_run_check)(rr.check_command(plan.steps[-1])).status
+        == 0
+    )
     last = plan.steps[-1]
     line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
     return {
