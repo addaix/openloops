@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1d9edaf8"></script>
+    <script src="../../_static/documentation_options.js?v=d6174a35"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.93" />
+  <meta name="docsearch:version" content="0.1.94" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1264,6 +1264,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">seen</span><span class="p">[</span><span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">candidate</span>
+    <span class="n">_tag_visibility</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">run</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_envelope</span><span class="p">(</span>
         <span class="nb">list</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
         <span class="n">owners</span><span class="o">=</span><span class="n">resolved</span><span class="p">,</span>
@@ -1272,6 +1273,66 @@ window.runMermaid = runMermaid;</script>
         <span class="n">queries</span><span class="o">=</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">o</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">queries</span><span class="p">],</span>
     <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tag_visibility</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Set each candidate's ``visibility`` to ``public``, ``private``, ``internal`` or None.</span>
+
+<span class="sd">    One ``gh repo list OWNER`` per owner (not per repo, and not a search: the search rate</span>
+<span class="sd">    limit is the scarce one). A repository the list does not show, or an owner whose list</span>
+<span class="sd">    could not be read, stays None: *unknown*, never public, so a consumer's default-deny</span>
+<span class="sd">    holds.</span>
+
+<span class="sd">    &gt;&gt;&gt; rows = [{'repo': 'acme/w', 'visibility': None}, {'repo': 'acme/x', 'visibility': None}]</span>
+<span class="sd">    &gt;&gt;&gt; ask = lambda args, timeout: '[{"nameWithOwner": "acme/w", "visibility": "PUBLIC"}]'</span>
+<span class="sd">    &gt;&gt;&gt; _tag_visibility(rows, ask, timeout=1); [r['visibility'] for r in rows]</span>
+<span class="sd">    ['public', None]</span>
+<span class="sd">    """</span>
+    <span class="n">by_owner</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="n">by_owner</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">candidate</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">candidate</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">owner</span><span class="p">,</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">by_owner</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">listing</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+                <span class="n">run</span><span class="p">(</span>
+                    <span class="p">[</span>
+                        <span class="s2">"repo"</span><span class="p">,</span>
+                        <span class="s2">"list"</span><span class="p">,</span>
+                        <span class="n">owner</span><span class="p">,</span>
+                        <span class="s2">"--limit"</span><span class="p">,</span>
+                        <span class="nb">str</span><span class="p">(</span><span class="n">DFLT_REPO_LIST_LIMIT</span><span class="p">),</span>
+                        <span class="s2">"--json"</span><span class="p">,</span>
+                        <span class="s2">"nameWithOwner,visibility"</span><span class="p">,</span>
+                    <span class="p">],</span>
+                    <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="ow">or</span> <span class="s2">"[]"</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">GhUnavailable</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">listing</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"nameWithOwner"</span><span class="p">])</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"visibility"</span><span class="p">])</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">listing</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nameWithOwner"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"visibility"</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">group</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">candidate</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="n">candidate</span><span class="p">[</span><span class="s2">"visibility"</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span> <span class="k">if</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_VISIBILITIES</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="c1">#: The values a candidate's ``visibility`` may take besides None (unknown).</span>
+<span class="n">_VISIBILITIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"public"</span><span class="p">,</span> <span class="s2">"private"</span><span class="p">,</span> <span class="s2">"internal"</span><span class="p">)</span>
+<span class="c1">#: How many repositories ``gh repo list OWNER`` is asked for: more than any owner here has.</span>
+<span class="n">DFLT_REPO_LIST_LIMIT</span> <span class="o">=</span> <span class="mi">1000</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">src</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -1299,6 +1360,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"src"</span><span class="p">:</span> <span class="n">src</span><span class="p">,</span>
         <span class="s2">"created"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"updated"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"visibility"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">}</span>
 
 
