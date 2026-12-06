@@ -10,6 +10,8 @@ metadata:
 
 `ol remind` writes a **loop** (openloops' record of one commitment) and hands it to ntfy as a message scheduled for the owner's time, so the phone buzzes even if this Mac is asleep or this session is gone. `ol done` cancels it, and `ol snooze` moves it. The design is in `docs/adr/013-loops-and-reminders.md`.
 
+**A reminder the fleet must honour goes through `ol remind`, never only into a chat assistant's own task list** (claude.ai, its voice mode, Claude Duet): those lists have no export, so `ol`, `ol owed` and the brief never see what is in them. From a chat surface, the connector's reminder tool (hatchway's chat profile: add, list, close, snooze) is the same loop; use it, and say the time you set.
+
 ## 1. Set one
 
 Turn the owner's words into one `--when`, which is a duration or a time. The command does not parse natural language: you do.
