@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T18:59:53Z",
+  "built_at": "2026-12-06T18:59:59Z",
   "package": {
     "name": "openloops",
     "version": "0.1.125",
@@ -21,12 +21,12 @@
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "3b58415ed97b9a999be59e0c31e6154a9f70f3be",
+    "sha": "ba803658364d7a8fe062167d7c9d46b22c50cf10",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47688405829",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/47688405829",
+    "run_id": "47688412354",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/47688412354",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.125",
-    "relation": "same",
+    "latest": "0.1.126",
+    "relation": "behind",
     "error": null
   },
   "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 4492b2657107556757993de60c992318ab1b4e97\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.125) is behind the latest release on PyPI (0.1.126): `pip install openloops` gives newer code than these docs describe."
+    ]
   }
 }
