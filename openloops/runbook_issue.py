@@ -81,21 +81,43 @@ def plan_id(ref: str) -> str:
     return re.sub(r"[^\w.-]", "-", f"issue-{owner}-{repo}-{number}")
 
 
-def batch_id(refs: Sequence[str]) -> str:
+def batch_id(refs: Sequence[str], also: Sequence[str] = ()) -> str:
     """The plan id of a batch: the same set of issues is the same batch, in any order.
 
     >>> batch_id(['o/r#2', 'o/r#1']) == batch_id(['o/r#1', 'o/r#2'])
     True
     >>> batch_id(['o/r#1']).startswith('batch-')
     True
+    >>> batch_id(['o/r#1'], ['rm x']) != batch_id(['o/r#1'])
+    True
     """
-    key = "\n".join(sorted(normal_ref(r) for r in refs))
+    key = "\n".join(sorted(normal_ref(r) for r in refs) + ["", *sorted(also)])
     return "batch-" + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
+
+
+def untracked_step(step_id: str, command: str) -> Step:
+    """A step for a command that belongs to no issue: nothing to check, nothing to close.
+
+    >>> s = untracked_step('u1', 'agent-trash empty'); (s.issue, s.close, s.check)
+    ('', False, None)
+    """
+    floor, reasons = risk_floor(command)
+    return Step(
+        id=step_id,
+        issue="",
+        command=command,
+        cwd=DFLT_CWD,
+        close=False,
+        interactive=bool(interactive_reasons(command)),
+        level=floor,
+        reasons=list(reasons),
+    )
 
 
 def merge_plans(
     plans: Sequence[Plan],
     *,
+    also: Sequence[str] = (),
     plan_id_: str | None = None,
     made_by: str = "ol runbook-issue (batch)",
     now: datetime | None = None,
@@ -107,7 +129,9 @@ def merge_plans(
     reference, so the same set of issues is the same plan (and hash) in any order. Each
     issue's steps keep their own order and ``after`` links (renamed ``i1.s1``, ``i1.s2``,
     ``i2.s1`` ...) and never wait on another issue's, so one failed issue holds only
-    itself. Each issue keeps its own ``close`` step: the batch closes what passes.
+    itself. Each issue keeps its own ``close`` step: the batch closes what passes. ``also``
+    are commands that belong to no issue: each is an untracked step (``u1``, ``u2`` ...,
+    ``issue=""``, never closing anything) after the issues' steps, with its own risk floor.
 
     >>> a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})
     >>> b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})
@@ -116,6 +140,8 @@ def merge_plans(
     [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]
     >>> merge_plans([b, a]).steps == m.steps
     True
+    >>> [(s.id, s.issue, s.close) for s in merge_plans([b], also=['ls']).steps[-1:]]
+    [('u1', '', False)]
     """
     if not plans:
         raise ValueError("a batch needs at least one plan")
@@ -127,22 +153,29 @@ def merge_plans(
             normal_ref(p.steps[0].issue),
         ),
     )
+    loose = [untracked_step(f"u{n}", command) for n, command in enumerate(also, 1)]
     steps: list[Step] = []
     for k, plan in enumerate(ordered, 1):
+        # The commands that need nobody go before the first issue that needs his hands.
+        if any(s.interactive for s in plan.steps) and loose:
+            steps += [s for s in loose if not s.interactive]
+            loose = [s for s in loose if s.interactive]
         rename = {s.id: f"i{k}.{s.id}" for s in plan.steps}
         steps += [
             replace(s, id=rename[s.id], after=[rename[a] for a in s.after])
             for s in plan.steps
         ]
+    steps += loose
     refs = [p.steps[0].issue for p in plans]
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
     return Plan(
-        id=plan_id_ or batch_id(refs),
+        id=plan_id_ or batch_id(refs, also),
         created=stamp,
         steps=steps,
         made_by=made_by,
         title=f"batch of {len(plans)} manual tasks: "
-        + ", ".join(p.steps[0].issue for p in ordered),
+        + ", ".join(p.steps[0].issue for p in ordered)
+        + (f" and {len(also)} more command(s)" if also else ""),
     )
 
 

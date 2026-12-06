@@ -422,3 +422,79 @@ def test_merge_plans_sorts_hands_last_and_by_issue():
     assert [s.issue for s in merged.steps] == ["o/r#1", "o/r#2", "o/r#3"]
     with pytest.raises(ValueError):
         ri.merge_plans([])
+
+
+def test_an_untracked_command_joins_the_batch_runs_and_closes_nothing(tmp_path):
+    from openloops import runbook_run as rr
+    from test_runbook import FakeRunner, _closes
+
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"], also=["touch /nonexistent/loose"])
+    assert [s["id"] for s in row["steps"]] == ["i1.s1", "i2.s1", "u1"]
+    assert row["steps"][-1]["issue"] == "" and len(row["issues"]) == 2
+    other = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    assert other["hash"] != row["hash"]  # the command is part of what was approved
+    store = rr.runbooks_store(str(tmp_path))
+    plan = rr.load_plan(row["plan"], store=store)
+    rr.approve(plan, via="terminal", store=store)
+    calls, close = _closes()
+    report = rr.run_plan(
+        plan, store=store, runner=FakeRunner({}), run_check=_never_done, close=close
+    )
+    assert [r["result"] for r in report["steps"]] == ["ok", "ok", "ok"]  # three outcomes
+    assert [ref for ref, _, _ in calls] == ["me/r#1", "me/r#2"]  # none for the loose one
+
+
+def test_an_untracked_command_the_review_refuses_is_left_out_not_the_batch(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET)})
+
+    def reviewer(plan, facts):
+        return [
+            {"id": s.id, "level": "refuse" if not s.issue else "show", "undo": "x"}
+            for s in plan.steps
+        ]
+
+    row = _batch(gh, tmp_path, ["me/r#1"], reviewer=reviewer, also=["touch /x/loose"])
+    assert [s["id"] for s in row["steps"]] == ["i1.s1"]
+    assert row["skipped"][0]["issue"] == "(no issue)"
+    assert "touch /x/loose" in row["skipped"][0]["why"]
+
+
+def test_a_step_with_no_issue_validates_but_cannot_close_one():
+    from openloops.runbook import Plan, Step, validate
+
+    ok = Plan("p", "2026-12-06", steps=[Step("u1", "", "ls", close=False, level="show")])
+    assert validate(ok) == []
+    bad = Plan("p", "2026-12-06", steps=[Step("u1", "", "ls", close=True, level="show")])
+    assert any("nothing to close" in p for p in validate(bad))
+
+
+def test_a_ref_after_also_is_refused_not_run_as_a_command(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET), "me/r#2": _issue(QUIET)})
+    with pytest.raises(ValueError, match="put the REFs before --also"):
+        _batch(gh, tmp_path, ["me/r#1"], also=["touch /x", "me/r#2"])
+
+
+def test_an_untracked_command_with_a_placeholder_or_unknown_flag_is_left_out(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET)})
+    row = _batch(
+        gh,
+        tmp_path,
+        ["me/r#1"],
+        also=["echo <TOKEN> > /x", "touch /nonexistent/ok"],
+    )
+    assert [s["id"] for s in row["steps"]] == ["i1.s1", "u1"]
+    assert row["steps"][-1]["command"] == "touch /nonexistent/ok"
+    assert any("<TOKEN>" in s["why"] for s in row["skipped"])
+
+
+def test_commands_that_need_nobody_run_before_an_issue_that_needs_his_hands():
+    hands = ri.plan_from_issue(
+        {"ref": "o/r#1", "title": "A", "body": "**Verify:** `true`\n```bash\nnpm publish\n```"}
+    )
+    plain = ri.plan_from_issue(
+        {"ref": "o/r#2", "title": "B", "body": "**Verify:** `true`\n```bash\ntouch x\n```"}
+    )
+    steps = ri.merge_plans([hands, plain], also=["ls /tmp"]).steps
+    assert [s.id for s in steps] == ["i1.s1", "u1", "i2.s1"]  # hands issue last
+    assert ri.batch_id(["o/r#1"], ["a", "b"]) == ri.batch_id(["o/r#1"], ["b", "a"])

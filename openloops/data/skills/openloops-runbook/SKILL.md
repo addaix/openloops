@@ -18,7 +18,7 @@ You never run a plan's command yourself (no Bash on it, no "just this one"). If 
 
 ## One issue, no agent: `ol runbook-issue`
 
-When the owner (or a hand-over) has **one** issue whose body already carries its command in a `bash` block and a `**Verify:**` line, hand him `cd ~ && ol runbook-issue owner/repo#N` instead of planning it yourself. It refuses what is closed, not his, or waiting on an open issue; makes one step per block with the Verify line as the check; runs the independent reviewer (`claude -p`, the same instructions as the subagent); shows the plan and asks his yes at the terminal; runs it there; and closes the issue on the check. Several issues with commands of that kind go in one batch: `ol runbook-issue A#1 B#2 C#3` (or `--from-owed [--org OWNER]`) makes one plan with one review and one yes, puts the steps that need his hands last, lists a refused issue and leaves it out, and closes each issue on its own check; the report is one run of one plan id. A raw command with no issue is not a batch step yet. Plan it with this skill instead when a command needs rewriting (a shared checkout without a guard, an `rm`), or one login should serve many steps.
+When the owner (or a hand-over) has **one** issue whose body already carries its command in a `bash` block and a `**Verify:**` line, hand him `cd ~ && ol runbook-issue owner/repo#N` instead of planning it yourself. It refuses what is closed, not his, or waiting on an open issue; makes one step per block with the Verify line as the check; runs the independent reviewer (`claude -p`, the same instructions as the subagent); shows the plan and asks his yes at the terminal; runs it there; and closes the issue on the check. Several issues with commands of that kind go in one batch: `ol runbook-issue A#1 B#2 C#3` (or `--from-owed [--org OWNER]`) makes one plan with one review and one yes, puts the steps that need his hands last, lists a refused issue and leaves it out, and closes each issue on its own check; the report is one run of one plan id. A raw command with no issue joins as an untracked step: `ol runbook-issue A#1 B#2 --also 'agent-trash empty'` judges and runs it with the rest, reports it as a step, and closes nothing. Plan it with this skill instead when a command needs rewriting (a shared checkout without a guard, an `rm`), or one login should serve many steps.
 
 ## 0. What to plan over
 
@@ -105,7 +105,7 @@ A JSON file (schema: `openloops/runbook.py`, `Plan` and `Step`):
  "skipped": [{"issue": "o/r#4", "why": "its check already passes"}]}
 ```
 
-`close: true` only on an issue's last step. Then:
+`close: true` only on an issue's last step. **One step per unit of work** (one app deployed, one repo pushed), each with its own `timeout`: a loop inside one step shares one limit, and since `timeout` is hashed, running out of it costs a new plan and a new approval. A step starts without the caller's virtualenv (`VIRTUAL_ENV` and its `bin` are dropped from `PATH`), so name what it needs by full path or `uv run`. Then:
 
 ```bash
 ol runbook-save plan.json        # stores it under its id; prints the hash

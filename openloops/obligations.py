@@ -724,7 +724,10 @@ def parse_verify(body: str) -> tuple[str, str]:
 
 
 def shell_predicate(
-    command: str, *, timeout: float = DFLT_PREDICATE_TIMEOUT
+    command: str,
+    *,
+    timeout: float = DFLT_PREDICATE_TIMEOUT,
+    env: Mapping[str, str] | None = None,
 ) -> PredicateOutcome:
     """The default ``run_predicate``: run the command in a subshell, bounded in time.
 
@@ -770,6 +773,7 @@ def shell_predicate(
                     stdout=out_file,
                     stderr=err_file,
                     stdin=subprocess.DEVNULL,
+                    env=None if env is None else dict(env),
                     **popen_kwargs,
                 )
         except OSError as exc:

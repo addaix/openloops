@@ -51,7 +51,11 @@ except ImportError:  # pragma: no cover - Windows
     termios = None  # type: ignore[assignment]
 
 from openloops import closer as _closer
-from openloops.obligations import PredicateOutcome, default_run_check
+from openloops.obligations import (
+    DFLT_CHECK_TIMEOUT,
+    PredicateOutcome,
+    shell_predicate,
+)
 from openloops.runbook import Plan, Step, plan_hash, steps_by_issue, validate
 from openloops.predicate_safety import write_effect
 from openloops.store import AtomicTextFiles, data_dir
@@ -354,6 +358,35 @@ def _set_terminal(attrs: list | None) -> None:
 _SIGINT_STATUSES = (128 + signal.SIGINT, -signal.SIGINT)
 
 
+def plan_check(command: str) -> PredicateOutcome:
+    """Run a step's check as its command runs: in :func:`step_env`, not the caller's venv."""
+    return shell_predicate(command, timeout=DFLT_CHECK_TIMEOUT, env=step_env())
+
+
+def step_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment a step starts with: the caller's, without its active virtualenv.
+
+    A bare ``python`` in an approved command means the system interpreter, not whichever
+    venv the owner happened to launch ``ol`` from, so ``VIRTUAL_ENV`` goes and so does that
+    venv's ``bin`` on ``PATH``. A plan names the tools it needs (a full path, ``uv run``).
+
+    >>> env = step_env({"VIRTUAL_ENV": "/v", "HOME": "/h"})
+    >>> "VIRTUAL_ENV" in env, env["HOME"]
+    (False, '/h')
+    """
+    env = dict(os.environ if environ is None else environ)
+    venv = env.pop("VIRTUAL_ENV", None)
+    env.pop("PYTHONHOME", None)
+    if venv and "PATH" in env:
+        drop = {os.path.normpath(os.path.join(venv, s)) for s in ("bin", "Scripts")}
+        env["PATH"] = os.pathsep.join(
+            part
+            for part in env["PATH"].split(os.pathsep)
+            if os.path.normpath(part) not in drop
+        )
+    return env
+
+
 def _terminal_run(
     command: str, *, cwd: str | None, timeout: float | None, log_path: Path | None
 ) -> tuple[int | None, str]:
@@ -371,7 +404,9 @@ def _terminal_run(
     sane = _sane_terminal()
     try:
         try:
-            process = subprocess.Popen(["/bin/bash", "-c", command], cwd=cwd)  # noqa: S603
+            process = subprocess.Popen(
+                ["/bin/bash", "-c", command], cwd=cwd, env=step_env()
+            )  # noqa: S603
         except OSError as exc:
             return None, f"could not start: {exc}"
         try:
@@ -399,6 +434,7 @@ def _piped_run(
         process = subprocess.Popen(  # noqa: S603 - running the approved command IS the job
             ["/bin/bash", "-c", command],
             cwd=cwd,
+            env=step_env(),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -524,7 +560,7 @@ def run_task(
     step: Step,
     *,
     runner: Runner = shell_runner,
-    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    run_check: Callable[[str], PredicateOutcome] = plan_check,
     tty: bool = False,
     log_path: Path | None = None,
     checks_only: bool = False,
@@ -574,7 +610,7 @@ def run_plan(
     *,
     store: MutableMapping[str, str],
     runner: Runner = shell_runner,
-    run_check: Callable[[str], PredicateOutcome] = default_run_check,
+    run_check: Callable[[str], PredicateOutcome] = plan_check,
     close: Callable[..., dict[str, Any]] | None = None,
     log_dir: Path | None = None,
     tty: bool = False,
@@ -769,11 +805,12 @@ def _step_header(step: Step, *, position: int, total: int, tty: bool) -> str:
     hands = tty and step.interactive
     lines = [
         "",
-        f"━━ {step.id} ({position} of {total}) · {step.issue}"
+        f"━━ {step.id} ({position} of {total}) · {step.issue or 'no issue'}"
         + (" · needs you at this keyboard" if hands else ""),
     ]
     if hands:
-        lines.append(f"   {_issue_url(step.issue)}")
+        if step.issue:
+            lines.append(f"   {_issue_url(step.issue)}")
         if step.note:
             lines += [f"   {part}" for part in step.note.splitlines()]
         lines.append(
