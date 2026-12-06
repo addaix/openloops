@@ -97,7 +97,7 @@ approval). `ran` plans are left out unless `include_ran`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function default_run_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None)
+### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function plan_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None)
 
 Run *plan*’s approved steps, in order; return the run report (also stored).
 
@@ -127,7 +127,7 @@ report only. A step that needs the owner’s hands, run at his terminal, gets
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_run.run_task(step, \*, runner=<function shell_runner>, run_check=<function default_run_check>, tty=False, log_path=None, checks_only=False, attended_timeout=None)
+### openloops.runbook_run.run_task(step, \*, runner=<function shell_runner>, run_check=<function plan_check>, tty=False, log_path=None, checks_only=False, attended_timeout=None)
 
 One task step end to end, short of reporting: check first, then run.
 

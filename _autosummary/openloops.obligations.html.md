@@ -146,7 +146,7 @@ An owner you did not name is never executed, and never silently believed:
 | [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.       |
 | [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                 |
 | [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                |
-| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout])           | The default `run_predicate`: run the command in a subshell, bounded in time. |
+| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time. |
 
 ### Classes
 
@@ -399,7 +399,7 @@ is the difference between a row that reads `?` and one that silently reads open:
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.obligations.shell_predicate(command, , timeout=20.0)
+### openloops.obligations.shell_predicate(command, , timeout=20.0, env=None)
 
 The default `run_predicate`: run the command in a subshell, bounded in time.
 

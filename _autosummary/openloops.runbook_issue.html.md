@@ -31,18 +31,18 @@ the one place openloops asks a model, and only when the owner runs this command.
 
 ### Functions
 
-| [`plan_id`](#openloops.runbook_issue.plan_id)(ref)                                     | The plan id for an issue: one plan per issue, replaced when planned again.                                                                                           |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`plan_from_issue`](#openloops.runbook_issue.plan_from_issue)(issue, \*[, keep_open, ...])     | A plan of one step per shell block of *issue*'s body, in order, each checked first by the issue's own `**Verify:**` line.                                            |
-| [`batch_id`](#openloops.runbook_issue.batch_id)(refs)                                   | The plan id of a batch: the same set of issues is the same batch, in any order.                                                                                      |
-| [`merge_plans`](#openloops.runbook_issue.merge_plans)(plans, \*[, plan_id_, made_by, now]) | One plan from several one-issue plans, run one after another.                                                                                                        |
-| [`gather_facts`](#openloops.runbook_issue.gather_facts)(plan, \*[, run])                    | Facts a tool gathered for each step, for the reviewer: the hosts it reaches by `ssh` and, for each folder it works in that is a git checkout, its status and remote. |
-| [`review_prompt`](#openloops.runbook_issue.review_prompt)(plan, facts)                       | What the reviewer is given: each step's command, folder and check, and the facts.                                                                                    |
-| [`parse_review`](#openloops.runbook_issue.parse_review)(text, \*, ids)                      | The reviewer's JSON list, one object per step id in *ids*; an error otherwise.                                                                                       |
-| [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                      | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                      |
-| [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout])    | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                     |
-| [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                   | Each shell block a comment gives that the body does not, oldest first.                                                                                               |
-| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                    | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                     |
+| [`plan_id`](#openloops.runbook_issue.plan_id)(ref)                                  | The plan id for an issue: one plan per issue, replaced when planned again.                                                                                           |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`plan_from_issue`](#openloops.runbook_issue.plan_from_issue)(issue, \*[, keep_open, ...])  | A plan of one step per shell block of *issue*'s body, in order, each checked first by the issue's own `**Verify:**` line.                                            |
+| [`batch_id`](#openloops.runbook_issue.batch_id)(refs[, also])                        | The plan id of a batch: the same set of issues is the same batch, in any order.                                                                                      |
+| [`merge_plans`](#openloops.runbook_issue.merge_plans)(plans, \*[, also, plan_id_, ...]) | One plan from several one-issue plans, run one after another.                                                                                                        |
+| [`gather_facts`](#openloops.runbook_issue.gather_facts)(plan, \*[, run])                 | Facts a tool gathered for each step, for the reviewer: the hosts it reaches by `ssh` and, for each folder it works in that is a git checkout, its status and remote. |
+| [`review_prompt`](#openloops.runbook_issue.review_prompt)(plan, facts)                    | What the reviewer is given: each step's command, folder and check, and the facts.                                                                                    |
+| [`parse_review`](#openloops.runbook_issue.parse_review)(text, \*, ids)                   | The reviewer's JSON list, one object per step id in *ids*; an error otherwise.                                                                                       |
+| [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                   | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                      |
+| [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout]) | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                     |
+| [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                | Each shell block a comment gives that the body does not, oldest first.                                                                                               |
+| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                 | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                     |
 
 ### openloops.runbook_issue.DFLT_REVIEW_MODEL *= 'opus'*
 
@@ -70,7 +70,7 @@ issue’s last step means the issue is not closed by this run (`close: false`).
 * **Return type:**
   [`Plan`](openloops.runbook.html.md#openloops.runbook.Plan)
 
-### openloops.runbook_issue.batch_id(refs)
+### openloops.runbook_issue.batch_id(refs, also=())
 
 The plan id of a batch: the same set of issues is the same batch, in any order.
 
@@ -78,6 +78,8 @@ The plan id of a batch: the same set of issues is the same batch, in any order.
 >>> batch_id(['o/r#2', 'o/r#1']) == batch_id(['o/r#1', 'o/r#2'])
 True
 >>> batch_id(['o/r#1']).startswith('batch-')
+True
+>>> batch_id(['o/r#1'], ['rm x']) != batch_id(['o/r#1'])
 True
 ```
 
@@ -113,7 +115,7 @@ Reads only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.runbook_issue.merge_plans(plans, , plan_id_=None, made_by='ol runbook-issue (batch)', now=None)
+### openloops.runbook_issue.merge_plans(plans, , also=(), plan_id_=None, made_by='ol runbook-issue (batch)', now=None)
 
 One plan from several one-issue plans, run one after another. Pure.
 
@@ -122,7 +124,9 @@ unattended ones are done before he is asked; within each group they are sorted b
 reference, so the same set of issues is the same plan (and hash) in any order. Each
 issue’s steps keep their own order and `after` links (renamed `i1.s1`, `i1.s2`,
 `i2.s1` …) and never wait on another issue’s, so one failed issue holds only
-itself. Each issue keeps its own `close` step: the batch closes what passes.
+itself. Each issue keeps its own `close` step: the batch closes what passes. `also`
+are commands that belong to no issue: each is an untracked step (`u1`, `u2` …,
+`issue=""`, never closing anything) after the issues’ steps, with its own risk floor.
 
 ```pycon
 >>> a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\n```bash\nnpm publish\n```'})
@@ -132,6 +136,8 @@ itself. Each issue keeps its own `close` step: the batch closes what passes.
 [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]
 >>> merge_plans([b, a]).steps == m.steps
 True
+>>> [(s.id, s.issue, s.close) for s in merge_plans([b], also=['ls']).steps[-1:]]
+[('u1', '', False)]
 ```
 
 * **Return type:**

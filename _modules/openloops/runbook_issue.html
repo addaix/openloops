@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=d6174a35"></script>
+    <script src="../../_static/documentation_options.js?v=726fce2c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.94" />
+  <meta name="docsearch:version" content="0.1.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -800,17 +800,38 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="batch_id">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.batch_id">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">also</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The plan id of a batch: the same set of issues is the same batch, in any order.</span>
 
 <span class="sd">    &gt;&gt;&gt; batch_id(['o/r#2', 'o/r#1']) == batch_id(['o/r#1', 'o/r#2'])</span>
 <span class="sd">    True</span>
 <span class="sd">    &gt;&gt;&gt; batch_id(['o/r#1']).startswith('batch-')</span>
 <span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; batch_id(['o/r#1'], ['rm x']) != batch_id(['o/r#1'])</span>
+<span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">))</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="nb">sorted</span><span class="p">(</span><span class="n">also</span><span class="p">)])</span>
     <span class="k">return</span> <span class="s2">"batch-"</span> <span class="o">+</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">10</span><span class="p">]</span>  <span class="c1"># noqa: S324 - a name</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">untracked_step</span><span class="p">(</span><span class="n">step_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Step</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A step for a command that belongs to no issue: nothing to check, nothing to close.</span>
+
+<span class="sd">    &gt;&gt;&gt; s = untracked_step('u1', 'agent-trash empty'); (s.issue, s.close, s.check)</span>
+<span class="sd">    ('', False, None)</span>
+<span class="sd">    """</span>
+    <span class="n">floor</span><span class="p">,</span> <span class="n">reasons</span> <span class="o">=</span> <span class="n">risk_floor</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Step</span><span class="p">(</span>
+        <span class="nb">id</span><span class="o">=</span><span class="n">step_id</span><span class="p">,</span>
+        <span class="n">issue</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+        <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
+        <span class="n">cwd</span><span class="o">=</span><span class="n">DFLT_CWD</span><span class="p">,</span>
+        <span class="n">close</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">interactive</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">interactive_reasons</span><span class="p">(</span><span class="n">command</span><span class="p">)),</span>
+        <span class="n">level</span><span class="o">=</span><span class="n">floor</span><span class="p">,</span>
+        <span class="n">reasons</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">reasons</span><span class="p">),</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="merge_plans">
@@ -818,6 +839,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">merge_plans</span><span class="p">(</span>
     <span class="n">plans</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Plan</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
+    <span class="n">also</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">plan_id_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">made_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol runbook-issue (batch)"</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -829,7 +851,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    reference, so the same set of issues is the same plan (and hash) in any order. Each</span>
 <span class="sd">    issue's steps keep their own order and ``after`` links (renamed ``i1.s1``, ``i1.s2``,</span>
 <span class="sd">    ``i2.s1`` ...) and never wait on another issue's, so one failed issue holds only</span>
-<span class="sd">    itself. Each issue keeps its own ``close`` step: the batch closes what passes.</span>
+<span class="sd">    itself. Each issue keeps its own ``close`` step: the batch closes what passes. ``also``</span>
+<span class="sd">    are commands that belong to no issue: each is an untracked step (``u1``, ``u2`` ...,</span>
+<span class="sd">    ``issue=""``, never closing anything) after the issues' steps, with its own risk floor.</span>
 
 <span class="sd">    &gt;&gt;&gt; a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})</span>
 <span class="sd">    &gt;&gt;&gt; b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})</span>
@@ -838,6 +862,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]</span>
 <span class="sd">    &gt;&gt;&gt; merge_plans([b, a]).steps == m.steps</span>
 <span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; [(s.id, s.issue, s.close) for s in merge_plans([b], also=['ls']).steps[-1:]]</span>
+<span class="sd">    [('u1', '', False)]</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">plans</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a batch needs at least one plan"</span><span class="p">)</span>
@@ -849,22 +875,29 @@ window.runMermaid = runMermaid;</script>
             <span class="n">normal_ref</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span><span class="p">),</span>
         <span class="p">),</span>
     <span class="p">)</span>
+    <span class="n">loose</span> <span class="o">=</span> <span class="p">[</span><span class="n">untracked_step</span><span class="p">(</span><span class="sa">f</span><span class="s2">"u</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">command</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">command</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">also</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
     <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">plan</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ordered</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="c1"># The commands that need nobody go before the first issue that needs his hands.</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">interactive</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span> <span class="ow">and</span> <span class="n">loose</span><span class="p">:</span>
+            <span class="n">steps</span> <span class="o">+=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">loose</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">s</span><span class="o">.</span><span class="n">interactive</span><span class="p">]</span>
+            <span class="n">loose</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">loose</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">interactive</span><span class="p">]</span>
         <span class="n">rename</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"i</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span>
         <span class="n">steps</span> <span class="o">+=</span> <span class="p">[</span>
             <span class="n">replace</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">rename</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">],</span> <span class="n">after</span><span class="o">=</span><span class="p">[</span><span class="n">rename</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">after</span><span class="p">])</span>
             <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span>
         <span class="p">]</span>
+    <span class="n">steps</span> <span class="o">+=</span> <span class="n">loose</span>
     <span class="n">refs</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">]</span>
     <span class="n">stamp</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span>
-        <span class="nb">id</span><span class="o">=</span><span class="n">plan_id_</span> <span class="ow">or</span> <span class="n">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">),</span>
+        <span class="nb">id</span><span class="o">=</span><span class="n">plan_id_</span> <span class="ow">or</span> <span class="n">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">,</span> <span class="n">also</span><span class="p">),</span>
         <span class="n">created</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span>
         <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">,</span>
         <span class="n">made_by</span><span class="o">=</span><span class="n">made_by</span><span class="p">,</span>
         <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"batch of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">plans</span><span class="p">)</span><span class="si">}</span><span class="s2"> manual tasks: "</span>
-        <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">),</span>
+        <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" and </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">also</span><span class="p">)</span><span class="si">}</span><span class="s2"> more command(s)"</span> <span class="k">if</span> <span class="n">also</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
     <span class="p">)</span></div>
 
 

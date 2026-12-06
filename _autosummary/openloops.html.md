@@ -130,7 +130,7 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 | [`render_dashboard`](#openloops.render_dashboard)(owed, blocked, sessions, \*)      | The three envelopes as one self-contained HTML page.                                                                  |
 | [`retained`](#openloops.retained)(store, sessions, \*[, source])            | Digest keys whose session no longer has a transcript — the retention surplus.                                         |
 | [`scrub`](#openloops.scrub)(text, \*[, aliases, where])                  | Rewrite paths and raise on credentials.                                                                               |
-| [`shell_predicate`](#openloops.shell_predicate)(command, \*[, timeout])            | The default `run_predicate`: run the command in a subshell, bounded in time.                                          |
+| [`shell_predicate`](#openloops.shell_predicate)(command, \*[, timeout, env])       | The default `run_predicate`: run the command in a subshell, bounded in time.                                          |
 | `show`(session, \*[, source, digests_store])                                                        | One digest in full, found by session id or by a unique prefix of one.                                                 |
 | [`skills_dir`](#openloops.skills_dir)()                                       | The bundled skills directory, inside the installed package.                                                           |
 | [`state_dir`](#openloops.state_dir)()                                        | Where per-machine caches and job logs go.                                                                             |
@@ -1107,7 +1107,7 @@ one, and a postcondition that is only true of benign inputs is not a postconditi
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.shell_predicate(command, , timeout=20.0)
+### openloops.shell_predicate(command, , timeout=20.0, env=None)
 
 The default `run_predicate`: run the command in a subshell, bounded in time.
 

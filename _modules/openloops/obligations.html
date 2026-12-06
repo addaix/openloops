@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=d6174a35"></script>
+    <script src="../../_static/documentation_options.js?v=726fce2c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.94" />
+  <meta name="docsearch:version" content="0.1.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1467,7 +1467,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="shell_predicate">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.shell_predicate">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">shell_predicate</span><span class="p">(</span>
-    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PREDICATE_TIMEOUT</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PREDICATE_TIMEOUT</span><span class="p">,</span>
+    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PredicateOutcome</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The default ``run_predicate``: run the command in a subshell, bounded in time.</span>
 
@@ -1513,6 +1516,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">stdout</span><span class="o">=</span><span class="n">out_file</span><span class="p">,</span>
                     <span class="n">stderr</span><span class="o">=</span><span class="n">err_file</span><span class="p">,</span>
                     <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+                    <span class="n">env</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">),</span>
                     <span class="o">**</span><span class="n">popen_kwargs</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
