@@ -862,60 +862,14 @@ def loops(*, state: str = "open") -> dict[str, Any]:
     return {"loops": _remind_module().list_loops(state=state)}
 
 
-def _task_ref(ref: str) -> bool:
-    """Whether *ref* names an issue (a manual task) rather than a loop.
-
-    >>> _task_ref("acme/widget#12"), _task_ref("https://github.com/acme/widget/issues/3")
-    (True, True)
-    >>> _task_ref("loop-20261206-ab12cd"), _task_ref("ab12cd")
-    (False, False)
-    """
-    from openloops.runbook import parse_ref
-
-    try:
-        parse_ref(ref)
-    except ValueError:
-        return False
-    return True
-
-
-def _refuse_task_from_surface(ref: str, only_source: str | None) -> None:
-    if only_source is not None:
-        raise ValueError(
-            f"{ref} is a manual task, and this surface may touch only its own reminders "
-            f"(--only-source {only_source}); report a task at the Mac"
-        )
-
-
 def done(
-    ref: str,
-    *,
-    note: str | None = None,
-    only_source: str | None = None,
-    dry_run: bool = False,
+    ref: str, *, note: str | None = None, only_source: str | None = None
 ) -> dict[str, Any]:
     """Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.
 
-    ``ref`` may also name a manual task (``owner/repo#N``, ``owner/repo/N`` or its URL):
-    then its ``**Verify:**`` check is run and the issue is closed only if it passes, or
-    marked ``attempted`` if it fails (ADR-015 §1, :func:`openloops.closer.task_done`); a
-    task with no check is left open. ``dry_run`` says what would happen to a task and
-    writes nothing. The result then has ``kind: "task"`` and ``action``.
-
-    ``only_source``: touch only a loop whose ``source.ref`` is that (a surface's own);
-    such a surface may not report a task.
+    ``only_source``: touch only a loop whose ``source.ref`` is that (a surface's own).
+    A manual task is reported with :func:`task_done`, which no surface reaches but ``ol``.
     """
-    if _task_ref(ref):
-        _refuse_task_from_surface(ref, only_source)
-        if note:
-            raise ValueError(
-                "--note is for a loop; a task's comment says what its check returned"
-            )
-        from openloops.closer import task_done
-
-        return task_done(ref, dry_run=dry_run)
-    if dry_run:
-        raise ValueError("--dry-run is for a manual task (owner/repo#N)")
     return _remind_module().done(ref, note=note, only_source=only_source)
 
 
@@ -928,25 +882,78 @@ def snooze(
 ) -> dict[str, Any]:
     """Bring a loop back at ``when`` (a duration or a time, as for :func:`remind`); re-arms its push.
 
-    ``ref`` may also name a manual task (``owner/repo#N``): it is brought back as a loop
-    whose source is the issue, repeating until the issue is closed (ADR-015 §2,
-    :func:`openloops.remind.snooze_task`); a second snooze moves that same loop.
-
     ``only_source`` as for :func:`done`; ``max_days`` refuses a time further ahead than that.
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
     now = datetime.now(timezone.utc)
-    if _task_ref(ref):
-        _refuse_task_from_surface(ref, only_source)
-        until = r.parse_when(when, now=now, zone=settings.zone)
-        if max_days and until - now > timedelta(days=max_days):
-            raise ValueError(f"a snooze from here moves at most {max_days} days ahead")
-        return r.snooze_task(ref, until=until, settings=settings, now=now)
     return r.snooze(
         ref,
         until=r.parse_when(when, now=now, zone=settings.zone),
         only_source=only_source,
+        max_ahead=timedelta(days=max_days) if max_days else None,
+        settings=settings,
+        now=now,
+    )
+
+
+# The manual-task verbs (ADR-015 §2). Deliberately NOT in `_dispatch_funcs`: `task_done`
+# writes to GitHub (through `openloops.closer`), so only the `ol` CLI, at the person's
+# own terminal, reaches it (`ol done owner/repo#N`); a surface built from the dispatch
+# list (MCP, HTTP, a voice connector) does not, unless someone adds it on purpose.
+
+
+def is_task_ref(ref: str) -> bool:
+    """Whether *ref* names an issue (a manual task) rather than a loop.
+
+    >>> is_task_ref("acme/widget#12"), is_task_ref("https://github.com/acme/widget/issues/3")
+    (True, True)
+    >>> is_task_ref("loop-20261206-ab12cd"), is_task_ref("ab12cd")
+    (False, False)
+    """
+    from openloops.runbook import parse_ref
+
+    try:
+        parse_ref(ref)
+    except ValueError:
+        return False
+    return True
+
+
+def task_done(ref: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Report manual task ``ref`` (``owner/repo#N``, ``owner/repo/N`` or its URL) done.
+
+    Its ``**Verify:**`` check runs: on a pass, one comment and the issue is closed, and
+    any reminder loop for it is closed too; on a fail, one comment and the ``attempted``
+    label; with no check, nothing is written (ADR-015 §1,
+    :func:`openloops.closer.task_done`). ``dry_run`` decides and writes nothing.
+    Returns ``{kind: "task", ref, action, reason, check, check_status, commented,
+    loops_closed}``.
+    """
+    from openloops.closer import task_done as _task_done
+
+    row = _task_done(ref, dry_run=dry_run)
+    row["loops_closed"] = (
+        _remind_module().task_closed(row["ref"])
+        if row["action"] == "closed" and not dry_run
+        else []
+    )
+    return row
+
+
+def task_snooze(ref: str, *, when: str, max_days: int | None = None) -> dict[str, Any]:
+    """Bring manual task ``ref`` back at ``when``, as a loop whose source is the issue.
+
+    One loop per task: a second snooze moves it. It repeats after its first push until
+    the issue is closed or ``ol done <loop id>`` drops it (ADR-015 §2,
+    :func:`openloops.remind.snooze_task`). ``max_days`` refuses a time further ahead.
+    """
+    r = _remind_module()
+    settings = r.RemindSettings.from_env()
+    now = datetime.now(timezone.utc)
+    return r.snooze_task(
+        ref,
+        until=r.parse_when(when, now=now, zone=settings.zone),
         max_ahead=timedelta(days=max_days) if max_days else None,
         settings=settings,
         now=now,

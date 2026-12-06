@@ -145,29 +145,118 @@ def test_a_closed_task_cannot_be_snoozed():
 
 
 # --------------------------------------------------------------------------------
-# tools: routing, and the surfaces limited to their own reminders
+# Markers: only the person's own comments count
 
 
-def test_tools_done_routes_a_task_to_the_closer(monkeypatch):
-    seen = []
+class StrangerGh(FakeGh):
+    """FakeGh whose comments have authors, and whose comment read honours the jq select."""
+
+    def __call__(self, args, *, input=None):
+        args = list(args)
+        if args[0] == "api" and args[1].endswith("/comments"):
+            _, owner, repo, _, number, _ = args[1].split("/")
+            jq = args[args.index("--jq") + 1]
+            return 0, "".join(
+                body.rstrip("\n").split("\n")[-1] + "\n"
+                for author, body in self.authored.get(f"{owner}/{repo}#{number}", [])
+                if f'select(.user.login == "{author}")' in jq or "select(" not in jq
+            )
+        if args[:2] == ["issue", "comment"]:
+            ref = f"{args[args.index('-R') + 1]}#{args[2]}"
+            self.authored.setdefault(ref, []).append((self.login, input))
+        return super().__call__(args, input=input)
+
+
+def test_a_strangers_marker_does_not_silence_the_report():
+    gh = StrangerGh({"me/r#1": _issue(f"**Verify:** `{CHECK}`")})
+    gh.authored = {"me/r#1": [("stranger", "<!-- ol-close:done-20261206-closed -->")]}
+    out = _done(gh, Checks({CHECK}))
+    assert out["action"] == "closed" and out["commented"]
+    assert ("comment", "me/r#1") in gh.writes
+
+
+def test_a_public_repo_names_the_issues_own_check_not_an_approved_one():
+    gh = FakeGh({"me/r#1": _issue(f"**Verify:** `{CHECK}`")}, public={"me/r"})
+    _done(gh, Checks({CHECK}))
+    (comment,) = gh.issues["me/r#1"]["comments"]
+    assert "(the issue's Verify check)" in comment and CHECK not in comment
+
+
+# --------------------------------------------------------------------------------
+# tools and the CLI: loop ids as before, tasks only through `ol`
+
+
+def test_task_verbs_are_not_on_the_dispatch_list():
+    names = {f.__name__ for f in tools._dispatch_funcs}
+    assert not {"task_done", "task_snooze"} & names
+
+
+def test_a_closed_task_closes_its_reminder_loops(monkeypatch):
     monkeypatch.setattr(
         closer,
         "task_done",
-        lambda ref, **kw: seen.append((ref, kw)) or {"kind": "task", "action": "open"},
+        lambda ref, **kw: {"kind": "task", "ref": "me/r#1", "action": "closed"},
     )
-    assert tools.done("me/r#1", dry_run=True)["kind"] == "task"
-    assert seen == [("me/r#1", {"dry_run": True})]
+    closed = []
+    monkeypatch.setattr(R, "task_closed", lambda ref: closed.append(ref) or ["loop-x"])
+    assert tools.task_done("me/r#1")["loops_closed"] == ["loop-x"]
+    assert closed == ["me/r#1"]
 
 
-@pytest.mark.parametrize("verb", ["done", "snooze"])
-def test_a_surface_limited_to_its_own_reminders_cannot_touch_a_task(verb):
-    kw = {"when": "1d"} if verb == "snooze" else {}
-    with pytest.raises(ValueError, match="manual task"):
-        getattr(tools, verb)("me/r#1", only_source="claude-ai", **kw)
+def test_task_closed_completes_only_that_tasks_open_loops():
+    kit, issues = _kit(), Issues()
+    mine = R.snooze_task("me/r#1", for_="1d", is_closed=issues, now=NOW, **kit)
+    other = R.snooze_task("me/r#2", for_="1d", is_closed=issues, now=NOW, **kit)
+    assert R.task_closed("Me/R#1", **kit) == [mine["id"]]
+    assert not kit["store"][mine["id"]].open and kit["store"][other["id"]].open
 
 
-def test_a_note_or_dry_run_on_the_wrong_kind_is_refused():
-    with pytest.raises(ValueError, match="--note is for a loop"):
-        tools.done("me/r#1", note="x")
-    with pytest.raises(ValueError, match="--dry-run is for a manual task"):
-        tools.done("loop-20261206-ab12cd", dry_run=True)
+def test_snoozing_a_task_twice_in_another_case_moves_the_same_loop():
+    kit, issues = _kit(), Issues()
+    made = R.snooze_task("me/r#1", for_="1d", is_closed=issues, now=NOW, **kit)
+    again = R.snooze_task("Me/R#1", for_="2d", is_closed=issues, now=NOW, **kit)
+    assert again["id"] == made["id"] and len(kit["store"]) == 1
+
+
+def test_a_closed_task_with_a_loop_is_still_refused_a_snooze():
+    kit = _kit()
+    R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    with pytest.raises(ValueError, match="already closed"):
+        R.snooze_task("me/r#1", for_="1d", is_closed=Issues(True), now=NOW, **kit)
+
+
+def test_a_snooze_too_far_ahead_is_refused():
+    with pytest.raises(ValueError, match="at most 14 days"):
+        R.snooze_task(
+            "me/r#1", for_="20d", max_ahead=timedelta(days=14),
+            is_closed=Issues(), now=NOW, **_kit(),
+        )  # fmt: skip
+
+
+def _cli(monkeypatch, argv, row):
+    """The exit code of `ol ARGV` (0 when main returns normally)."""
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(tools, "task_done", lambda ref, **kw: row)
+    try:
+        cli.main(argv)
+    except SystemExit as exc:
+        return exc.code or 0
+    return 0
+
+
+@pytest.mark.parametrize(
+    "action, code", [("closed", 0), ("refused", 1), ("attempted", 2), ("no-check", 2)]
+)
+def test_ol_done_on_a_task_exits_by_what_happened(monkeypatch, capsys, action, code):
+    row = {"kind": "task", "ref": "me/r#1", "action": action, "reason": "r",
+           "loops_closed": []}  # fmt: skip
+    assert _cli(monkeypatch, ["done", "me/r#1"], row) == code
+    assert capsys.readouterr().out.startswith(f"me/r#1: {action}: r")
+
+
+@pytest.mark.parametrize("verb", [["done"], ["snooze"]])
+def test_only_source_cannot_reach_a_task(monkeypatch, capsys, verb):
+    argv = verb + ["me/r#1"] + (["1d"] if verb == ["snooze"] else [])
+    assert _cli(monkeypatch, argv + ["--only-source", "claude-ai"], {}) == 1
+    assert "is a manual task" in capsys.readouterr().err

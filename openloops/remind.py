@@ -64,6 +64,7 @@ __all__ = [
     "done",
     "snooze",
     "snooze_task",
+    "task_closed",
     "until_done",
     "issue_closed",
     "DFLT_REPEAT",
@@ -1011,12 +1012,14 @@ def snooze(
     }
 
 
-def _task_loop(store: Mapping[str, Loop], issue: str) -> Loop | None:
-    """The open loop that already brings back manual task *issue*, if any."""
-    return next(
-        (loop for loop in _load(store)[0] if loop.open and _issue_of(loop) == issue),
-        None,
-    )
+def _task_loops(store: Mapping[str, Loop], issue: str) -> list[Loop]:
+    """The open loops that bring back manual task *issue* (case aside, as GitHub reads it)."""
+    issue = issue.lower()
+    return [
+        loop
+        for loop in _load(store)[0]
+        if loop.open and (_issue_of(loop) or "").lower() == issue
+    ]
 
 
 def snooze_task(
@@ -1026,6 +1029,7 @@ def snooze_task(
     for_: str | timedelta | None = None,
     title: str | None = None,
     by: str = "owner",
+    max_ahead: timedelta | None = None,
     is_closed: Any = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
@@ -1036,42 +1040,70 @@ def snooze_task(
 
     ADR-015 §2: a snooze on a task is a loop whose source is the issue, so every surface
     sees it and the reminder runner brings it back. The loop repeats after its first push
-    until the issue is closed or ``ol done`` drops it (:func:`remind` with ``issue``). A task
-    that already has an open loop is snoozed there: one loop per task, never a second.
-    Nothing is written to the issue. ``title`` is the loop's title (default: the
-    reference); a push shows it only for a revealed loop.
+    until the issue is closed (``ol done <task>`` closes it once its check passes) or
+    ``ol done <loop id>`` drops it (:func:`remind` with ``issue``). A task that already
+    has an open loop is snoozed there: one loop per task, never a second. Nothing is
+    written to the issue. ``title`` is the loop's title (default: the reference); a push
+    shows it only for a revealed loop. ``max_ahead`` refuses a time further ahead.
     """
     from openloops.runbook import normal_ref
 
     store, deliver, settings = _resolve(store, deliver, settings)
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     issue = normal_ref(issue)
-    if (existing := _task_loop(store, issue)) is not None:
-        return {
-            **snooze(
-                existing.id, until=until, for_=for_, by=by, store=store,
-                deliver=deliver, settings=settings, now=now,
-            ),
-            "task": issue,
-        }  # fmt: skip
+    if (is_closed or issue_closed)(issue):
+        raise ValueError(f"{issue} is already closed: nothing to snooze")
     if (until is None) == (for_ is None):
         raise ValueError("give either until (a time) or for (a duration)")
-    return {
-        **remind(
-            title or f"Manual task {issue}",
-            at=until,
-            in_=for_,
-            source={"ref": issue, "kind": "issue"},
-            by=by,
-            issue=issue,
-            is_closed=is_closed,
-            store=store,
-            deliver=deliver,
-            settings=settings,
-            now=now,
-        ),
-        "task": issue,
-    }
+    when = (
+        now + (parse_in(for_) if isinstance(for_, str) else for_)
+        if for_ is not None
+        else _as_time(until, now=now, zone=settings.zone)
+    )
+    if max_ahead is not None and _loops.to_utc(when) - now > max_ahead:
+        raise ValueError(
+            f"a snooze from here moves a task at most {max_ahead.days} days ahead"
+        )
+    kit = dict(store=store, deliver=deliver, settings=settings, now=now)
+    if existing := _task_loops(store, issue):
+        return {**snooze(existing[0].id, until=when, by=by, **kit), "task": issue}
+    made = remind(
+        title or f"Manual task {issue}",
+        at=when,
+        source={"ref": issue, "kind": "issue"},
+        by=by,
+        issue=issue,
+        is_closed=lambda _ref: False,  # just asked
+        **kit,
+    )
+    return {**made, "task": issue}
+
+
+def task_closed(
+    issue: str,
+    *,
+    by: str = "owner",
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Close the loops that brought back manual task *issue*, now that it is closed.
+
+    The tick would close them within the hour (``done_when``); this does it at once, so
+    no push for a finished task is still to come. Returns the closed loops' ids.
+    """
+    from openloops.runbook import normal_ref
+
+    store, deliver, settings = _resolve(store, deliver, settings)
+    issue = normal_ref(issue)
+    return [
+        done(
+            loop.id, note=f"{issue} is closed", by=by,
+            store=store, deliver=deliver, settings=settings, now=now,
+        )["id"]
+        for loop in _task_loops(store, issue)
+    ]  # fmt: skip
 
 
 def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
