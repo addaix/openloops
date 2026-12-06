@@ -785,8 +785,13 @@ def remind(
     waiting_on: str | None = None,
     until_done: bool = False,
     issue: str | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
+
+    ``idempotency_key``: a retried call with the same key returns the loop the first
+    call made (``replayed: true``) instead of making a second reminder and a second push;
+    the same key with a different title, time or place is refused.
 
     ``until_done`` (or ``issue``, ``owner/repo#N``) makes it come back after each push,
     daily at that time of day, every 3 days after a week, until ``ol done`` drops it or
@@ -816,6 +821,7 @@ def remind(
         waiting={"on": waiting_on} if waiting_on else None,
         until_done=until_done,
         issue=issue,
+        idempotency_key=idempotency_key,
         settings=settings,
         now=now,
     )

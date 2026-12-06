@@ -409,3 +409,48 @@ def test_an_injected_fake_is_never_held(monkeypatch):
     )
     delivery.now(_loop(), title="t", text="x")
     assert len(sent) == 1
+
+
+# --- a retried request makes no second reminder (issue #69) ----------------------------
+
+
+def test_the_same_key_returns_the_first_loop_and_pushes_once():
+    kit = _kit()
+    first = R.remind("Call back", in_="3h", idempotency_key="k1", now=NOW, **kit)
+    # The retry comes later; the relative time is the same request.
+    again = R.remind(
+        "Call back", in_="3h", idempotency_key="k1", now=NOW + timedelta(minutes=2), **kit
+    )
+    assert again["id"] == first["id"] and again["replayed"] and "replayed" not in first
+    assert len(kit["store"]) == 1 and len(kit["deliver"].calls) == 1
+
+
+def test_the_same_key_with_another_request_is_refused_not_mapped():
+    kit = _kit()
+    R.remind("Call back", in_="3h", idempotency_key="k1", now=NOW, **kit)
+    for other in (
+        dict(title="Call someone else", in_="3h"),
+        dict(title="Call back", in_="4h"),
+        dict(title="Call back", in_="3h", place="someday"),
+    ):
+        with pytest.raises(ValueError, match="already used for a different reminder"):
+            R.remind(idempotency_key="k1", now=NOW, **{**kit, **other})
+    assert len(kit["store"]) == 1
+
+
+def test_different_keys_and_no_key_make_separate_loops():
+    kit = _kit()
+    R.remind("A", in_="1h", idempotency_key="a", now=NOW, **kit)
+    R.remind("A", in_="1h", idempotency_key="b", now=NOW, **kit)
+    R.remind("A", in_="1h", now=NOW, **kit)
+    R.remind("A", in_="1h", now=NOW, **kit)
+    assert len(kit["store"]) == 4
+
+
+def test_the_key_survives_the_stored_form():
+    from openloops.loops import Loop
+
+    kit = _kit()
+    made = R.remind("A", in_="1h", idempotency_key="k", now=NOW, **kit)
+    stored = Loop.from_dict(kit["store"][made["id"]].to_dict())
+    assert stored.extra["idempotency_key"] == "k"

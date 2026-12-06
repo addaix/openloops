@@ -709,12 +709,18 @@ def remind(
     until_done: bool = False,
     issue: str | None = None,
     is_closed: Any = None,
+    idempotency_key: str | None = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
     settings: RemindSettings | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``at`` (or after ``in_``), arm it, and say when.
+
+    ``idempotency_key`` makes a retry safe (a caller whose call timed out, an agent
+    re-running a step): the same key returns the loop the first call made (``replayed:
+    true``, no second loop, no second push); the same key with a different request (title,
+    time, place...) is refused, never silently mapped to the first.
 
     ``until_done`` makes it come back after each push (:data:`DFLT_REPEAT`: daily at the
     first push's time of day, every 3 days after a week) until it is closed: ``ol done``,
@@ -735,6 +741,23 @@ def remind(
     """
     store, deliver, settings = _resolve(store, deliver, settings)
     now = _loops.to_utc(now or datetime.now(timezone.utc))
+    request = None
+    if idempotency_key is not None:
+        request = _request_of(
+            title, at=at, in_=in_, due=due, reveal=reveal, place=place, waiting=waiting,
+            until_done=until_done, issue=issue, source=source,
+        )  # fmt: skip
+        if (first := _by_key(store, idempotency_key)) is not None:
+            if first.extra.get("idempotency_request") != request:
+                raise ValueError(
+                    f"idempotency key {idempotency_key!r} was already used for a "
+                    f"different reminder ({first.title!r}, {first.id}): use a new key"
+                )
+            return {
+                **_summary(first),
+                "echo": _echo(first, settings, now),
+                "replayed": True,
+            }
     if daily_cap is not None:
         ref = str((source or {}).get("ref") or "")
         since = now - timedelta(days=1)
@@ -801,8 +824,36 @@ def remind(
         )
     if repeat is not None:
         loop = replace(loop, repeat=repeat, done_when=done_when)
+    if idempotency_key is not None:
+        loop = replace(
+            loop,
+            extra={
+                **loop.extra,
+                "idempotency_key": idempotency_key,
+                "idempotency_request": request,
+            },
+        )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}
+
+
+def _by_key(store: MutableMapping[str, Loop], key: str) -> Loop | None:
+    """The loop a request with idempotency *key* already made, if any."""
+    return next(
+        (loop for loop in _load(store)[0] if loop.extra.get("idempotency_key") == key),
+        None,
+    )
+
+
+def _request_of(title: str, **given: Any) -> dict[str, Any]:
+    """What a retry must repeat to be the same request: the arguments as given, as JSON.
+
+    >>> _request_of("t", at=None, place="someday") == _request_of("t", place="someday", at=None)
+    True
+    """
+    return json.loads(
+        json.dumps({"title": title, **given}, default=str, sort_keys=True)
+    )
 
 
 def _next_morning(now: datetime, settings: RemindSettings) -> datetime:

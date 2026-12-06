@@ -35,6 +35,8 @@ ol remind "Review and launch the jev integration" --when 2026-11-20T09:00 --reve
 
 ### Until it is done
 
+A caller that may retry (a voice connector whose call timed out, an agent re-running a step) passes `--idempotency-key K` (any stable string for that one request): the same key prints the reminder the first call made and pushes nothing new; the same key with another title, time or place is refused.
+
 When the owner says "remind me until I do it", "keep reminding me", "until I get it done or say drop": `ol remind "TITLE" --until-done` (first push at WHEN, or at the morning time, `OPENLOOPS_REMIND_MORNING`, default 09:00), with `--issue owner/repo#N` when there is an issue, so the reminder ends by itself when it closes. Each push re-arms it: daily at the same time of day for a week, then every 3 days; the push says how many times it has asked. To make an existing reminder persistent: `ol until-done <id> [--issue owner/repo#N]` (keeps its next time). `ol done <id>` drops it ("drop it", "stop reminding me"). Never use it for a one-off ask.
 
 ## 2. See, snooze, close
