@@ -1209,7 +1209,7 @@ def do(
     time limit. Exit 0, then a passing check closes the task (one comment); any other
     exit is recorded here and the task stays open. A receipt (start time, command hash)
     is written first, so a killed run reads as stalled. Quote a command line with pipes or
-    && as one argument. Exit 0 closed, 1 not run, 2 ran and left open, 3 gh failed.
+    && as one argument; options (--dry-run, --json-out) go before REF. Needs a terminal. Exit 0 closed, 1 not run, 2 ran and left open, 3 gh failed.
     """
     if not command:
         raise SystemExit("ol do REF -- COMMAND: the command to run is missing")
@@ -1219,6 +1219,7 @@ def do(
         ref,
         text,
         dry_run=dry_run,
+        attended=attended,
         ask=_ask if attended else None,
         say=_say,
     )

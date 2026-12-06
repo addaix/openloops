@@ -980,6 +980,7 @@ def task_do(
     command: str,
     *,
     dry_run: bool = False,
+    attended: bool = True,
     ask: Any = None,
     say: Any = None,
 ) -> dict[str, Any]:
@@ -990,7 +991,7 @@ def task_do(
     (:func:`openloops.task_do.do_task`). Like :func:`task_done`, only ``ol`` reaches it."""
     from openloops.task_do import do_task
 
-    row = do_task(ref, command, dry_run=dry_run, ask=ask, say=say)
+    row = do_task(ref, command, dry_run=dry_run, attended=attended, ask=ask, say=say)
     row["loops_closed"] = (
         _remind_module().task_closed(row["ref"])
         if row["action"] == "closed" and not dry_run

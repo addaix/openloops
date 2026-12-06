@@ -122,12 +122,81 @@ def test_the_receipt_is_written_before_the_command_and_a_killed_run_reads_as_sta
     assert gh.writes == []
 
 
-def test_the_receipt_keeps_the_commands_hash_never_its_text(tmp_path):
-    _do(tmp_path, _gh(), Checks(), Runner(), command="echo hunter2-not-a-secret")
+def test_neither_the_receipt_nor_the_comment_carries_the_commands_text(tmp_path):
+    checks = Checks()
+    gh = _gh()
+    command = "deploy --password hunter2 -pS3cretPass"
+    _do(
+        tmp_path,
+        gh,
+        checks,
+        Runner(then=lambda: checks.passing.add(CHECK)),
+        command=command,
+    )
     (path,) = tmp_path.glob("*.json")
-    text = path.read_text()
-    assert "hunter2" not in text and "command_sha256" in text
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    assert (
+        "hunter2" not in path.read_text()
+        and oct(path.stat().st_mode & 0o777) == "0o600"
+    )
+    (comment,) = gh.issues["me/r#1"]["comments"]
+    assert "hunter2" not in comment and "S3cretPass" not in comment
+    assert "a command run with `ol do`" in comment
+
+
+def test_ctrl_c_reads_as_interrupted_not_could_not_run(tmp_path):
+    from openloops import runbook_run
+
+    class CtrlC(Runner):
+        def __call__(self, command, **kw):
+            return None, runbook_run._INTERRUPTED
+
+    out = _do(tmp_path, _gh(), Checks(), CtrlC())
+    assert out["action"] == "open" and "interrupted" in out["reason"]
+    assert T.receipts(dir=tmp_path)[0]["state"] == "interrupted"
+
+
+def test_a_report_that_fails_after_the_run_says_the_command_ran(tmp_path):
+    gh = _gh()
+    runner = Runner(
+        then=lambda: gh.issues["me/r#1"].update(state="CLOSED")
+    )  # closed under it
+    out = _do(tmp_path, gh, Checks(), runner)
+    assert (
+        out["ran"]
+        and out["action"] == "ran-unreported"
+        and "ol done me/r#1" in out["reason"]
+    )
+    assert T.EXIT["ran-unreported"] == 2
+    (rec,) = T.receipts(dir=tmp_path)
+    assert rec["state"] == "ok" and rec["reported"] == "refused"
+
+
+def test_nothing_runs_without_a_terminal(tmp_path):
+    runner = Runner()
+    out = _do(tmp_path, _gh(), Checks(), runner, attended=False)
+    assert (
+        out["action"] == "refused"
+        and "only at a terminal" in out["reason"]
+        and runner.calls == []
+    )
+
+
+def test_a_task_this_cannot_touch_is_refused_before_any_question(tmp_path):
+    asked = []
+    out = _do(
+        tmp_path, _gh(state="CLOSED"), Checks(), Runner(),
+        check=lambda c: ("discuss", ["it deletes"]), ask=lambda p: asked.append(p) or "1",
+    )  # fmt: skip
+    assert out["action"] == "refused" and asked == []
+
+
+def test_a_dry_run_with_a_passing_check_says_it_would_close_and_closes_nothing(
+    tmp_path,
+):
+    gh = _gh()
+    out = _do(tmp_path, gh, Checks({CHECK}), Runner(), dry_run=True)
+    assert out["action"] == "open" and "dry run: would close" in out["reason"]
+    assert gh.writes == [] and gh.issues["me/r#1"]["state"] == "OPEN"
 
 
 def test_a_command_the_safety_check_refuses_does_not_run(tmp_path):

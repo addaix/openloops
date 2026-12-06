@@ -17,14 +17,14 @@ machinery guards against (a command nobody read) cannot happen here. What it reu
 A **receipt** is written before the command starts (its start time and the command's
 hash, never its text) and finished after it. One that never finishes, because the wrapper
 was killed, reads as ``stalled`` and nothing is written to GitHub for it. A non-zero exit
-is recorded locally (126 and 127: could not run; above 128: interrupted) and leaves the
-task open and untouched. Imported by nothing in the core; ``tools.task_do`` loads it
+is recorded locally (126 and 127: could not run; above 128, or Ctrl-C: interrupted) and
+leaves the task open and untouched. The command is typed by a person at a terminal: with no
+terminal nothing runs, and what is posted never carries the command's text. Imported by nothing in the core; ``tools.task_do`` loads it
 lazily and only ``ol`` reaches it.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -40,7 +40,7 @@ __all__ = ["do_task", "exit_kind", "receipts", "receipts_dir"]
 
 #: ``ol do`` answers by what happened to the task: 0 closed (or already done), 1 not run
 #: (refused, not confirmed, could not read), 2 ran and left it open, 3 ``gh`` failed.
-EXIT = {"closed": 0, "refused": 1, "open": 2, "error": 3}
+EXIT = {"closed": 0, "refused": 1, "open": 2, "ran-unreported": 2, "error": 3}
 
 
 def receipts_dir() -> Path:
@@ -50,14 +50,18 @@ def receipts_dir() -> Path:
     return data_dir() / "do"
 
 
-def exit_kind(status: int | None) -> str:
+def exit_kind(status: int | None, *, interrupted: bool = False) -> str:
     """How a command's exit status reads.
 
     >>> [exit_kind(s) for s in (0, 1, 126, 127, 130, 137, None)]
     ['ok', 'failed', 'could-not-run', 'could-not-run', 'interrupted', 'interrupted', 'could-not-run']
+    >>> exit_kind(None, interrupted=True)
+    'interrupted'
     """
     if status == 0:
         return "ok"
+    if interrupted:
+        return "interrupted"
     if status is None or status in (126, 127):
         return "could-not-run"
     return "interrupted" if status > 128 else "failed"
@@ -92,7 +96,7 @@ def _iso(when: datetime) -> str:
 
 def _id(ref: str, now: datetime) -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "-", ref).strip("-")
-    return f"{now:%Y%m%dT%H%M%S}-{slug}-{secrets.token_hex(3)}"
+    return f"{now:%Y%m%dT%H%M%S%f}-{slug}-{secrets.token_hex(3)}"
 
 
 def do_task(
@@ -100,6 +104,7 @@ def do_task(
     command: str,
     *,
     check: Callable[[str], tuple[str, list[str]]] = risk_floor,
+    attended: bool = True,
     ask: Callable[[str], str] | None = None,
     say: Callable[[str], None] | None = None,
     runner: Callable[..., Any] | None = None,
@@ -112,15 +117,20 @@ def do_task(
 
         {ref, action, reason, ran, status, level, reasons, receipt, commented}
 
-    ``action``: ``closed`` (a check passes and it was closed, before or after the
-    command: ``ran`` says which), ``open`` (the command ran or could not, and the task
-    stays open), ``refused`` (the safety seam said no, the task is not one this may
-    touch, or there was no one to confirm), or ``error`` (``gh`` failed: nothing ran).
-    ``ask``/``say`` are the person's terminal; without ``ask`` a command that needs
-    confirmation is refused. ``report_kw`` goes to :func:`openloops.closer.report`
-    (``gh=``, ``owners=``, ``login=``, ``run_check=``, ``deliver=``, ``dry_run=``) and
-    ``runner`` to :func:`openloops.runbook_run.run_task`: the test seams. ``dry_run`` decides
-    as usual and neither runs nor writes anything (a pass is reported, not closed).
+    ``action``: ``closed`` (its check passes: before the command, so nothing ran, or after
+    it; ``ran`` says which), ``open`` (the command ran, or could not, and the task stays
+    open), ``ran-unreported`` (it ran and exited 0 but GitHub was not told: the task
+    changed under it, or ``gh`` failed; ``ol done REF`` reports it), ``refused`` (the
+    task is not one this may touch, the safety check said no, nobody confirmed, or there
+    is no terminal), or ``error`` (``gh`` failed before anything ran).
+
+    ``attended`` is whether a person is at the terminal (the CLI passes ``stdin.isatty()``):
+    the person typing the command is the approval, so without one nothing runs. ``ask`` and
+    ``say`` are that terminal: without ``ask`` a command that needs confirmation is
+    refused. ``report_kw`` goes to :func:`openloops.closer.report` (``gh=``, ``owners=``,
+    ``login=``, ``run_check=``, ``deliver=``) and ``runner`` to
+    :func:`openloops.runbook_run.run_task`: the test seams. ``dry_run`` decides as usual and
+    neither runs nor writes anything.
     """
     from openloops import closer, runbook_run
     from openloops.runbook import Step, parse_ref
@@ -129,14 +139,39 @@ def do_task(
     owner, repo, number = parse_ref(ref)
     ref = f"{owner}/{repo}#{number}"
     say = say or (lambda text: None)
-    now = now or datetime.now(timezone.utc)
-    day = now.astimezone(timezone.utc)
+    day = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     out: dict[str, Any] = {
         "ref": ref, "action": "refused", "reason": "", "ran": False, "status": None,
         "level": None, "reasons": [], "receipt": None, "commented": False,
     }  # fmt: skip
     if not command:
         out["reason"] = "no command: ol do REF -- COMMAND"
+        return out
+    if not attended and not dry_run:
+        out["reason"] = (
+            "ol do runs a command only at a terminal: the person typing it is the approval"
+        )
+        return out
+
+    def attempt(action: str) -> str:
+        return f"do-{day:%Y%m%d}-{action}"
+
+    # Closed, not ours, or its check already passes? Then nothing runs, and a pass closes
+    # (so pasting the line twice is harmless). Before any prompt: no question for a task
+    # this cannot touch.
+    before = closer.report(
+        ref, attempt=attempt, outcome="check-only", dry_run=dry_run, **report_kw
+    )
+    out["commented"] = bool(before.get("commented"))
+    if before["action"] == "closed":
+        reason = "its check already passes; the command did not run"
+        out.update(
+            action="open" if dry_run else "closed",
+            reason=("dry run: would close, " + reason) if dry_run else reason,
+        )
+        return out
+    if before["action"] in ("refused", "error"):
+        out.update(action=before["action"], reason=before["reason"])
         return out
 
     level, reasons = check(command)
@@ -156,37 +191,16 @@ def do_task(
             return out
     elif level == "show" and reasons:
         say("Running: " + "; ".join(reasons))
-
-    # Already done, closed, or not ours? Nothing runs, and a pass closes (a harmless repeat).
-    before = closer.report(
-        ref,
-        attempt=lambda action: f"do-{day:%Y%m%d}-{action}",
-        outcome="check-only",
-        dry_run=dry_run,
-        **report_kw,
-    )
-    out["commented"] = bool(before.get("commented"))
-    if before["action"] == "closed":
-        out.update(
-            action="closed", reason="its check already passes; the command did not run"
-        )
-        return out
-    if dry_run and before["action"] not in ("refused", "error"):
+    if dry_run:
         out.update(
             action="open",
             reason="dry run: the command would run, then the check decides",
         )
         return out
-    if before["action"] in ("refused", "error"):
-        out.update(action=before["action"], reason=before["reason"])
-        return out
 
     rid = _id(ref, day)
     path = (receipts_path or receipts_dir()) / f"{rid}.json"
-    receipt = {
-        "id": rid, "ref": ref, "started": _iso(day), "level": level,
-        "command_sha256": hashlib.sha256(command.encode()).hexdigest(),
-    }  # fmt: skip
+    receipt = {"id": rid, "ref": ref, "started": _iso(day), "level": level}
     _write(path, receipt)  # first: a wrapper killed from here on reads as stalled
     out["receipt"] = str(path)
 
@@ -194,29 +208,36 @@ def do_task(
     run_kw = {"runner": runner} if runner else {}
     ran = runbook_run.run_task(step, tty=True, attended_timeout=None, **run_kw)
     status = ran.get("status")
+    kind = exit_kind(status, interrupted=bool(ran.get("interrupted")))
     out.update(ran=True, status=status)
-    kind = exit_kind(status)
-    _write(path, {**receipt, "finished": _iso(datetime.now(timezone.utc)),
-                  "status": status, "kind": kind})  # fmt: skip
+    done = {
+        **receipt,
+        "finished": _iso(datetime.now(timezone.utc)),
+        "status": status,
+        "kind": kind,
+    }
+    _write(path, done)
     if kind != "ok":
         out.update(action="open", reason=_why(kind, status))
         return out
 
+    # The command text is never posted: it was typed, not reviewed, and may carry a secret.
     after = closer.report(
         ref,
-        attempt=lambda action: f"do-{day:%Y%m%d}-{action}",
-        ran=command,
+        attempt=attempt,
+        ran="a command run with `ol do`",
         ran_label="a command run with `ol do`",
         outcome="done",
         **report_kw,
     )
-    out.update(
-        action="closed" if after["action"] == "closed" else (
-            "open" if after["action"] != "error" and after["action"] != "refused" else after["action"]
-        ),
-        reason=after["reason"],
-        commented=bool(after.get("commented")),
-    )  # fmt: skip
+    action = {"closed": "closed", "attempted": "open", "no-check": "open"}.get(
+        after["action"], "ran-unreported"
+    )
+    reason = after["reason"]
+    if action == "ran-unreported":
+        reason = f"the command ran (exit 0) but GitHub was not told: {reason}; run `ol done {ref}`"
+    out.update(action=action, reason=reason, commented=bool(after.get("commented")))
+    _write(path, {**done, "reported": after["action"]})
     return out
 
 
