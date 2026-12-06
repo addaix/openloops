@@ -343,3 +343,69 @@ def test_a_daily_cap_per_source_stops_a_flood():
         now=NOW + timedelta(days=1, minutes=1),
         **kit,
     )
+
+
+# --- a test can never send a real push (issue #128) -----------------------------------
+
+
+def _loop():
+    from openloops.loops import Loop
+
+    return Loop(id="l1", title="t", created="2026-12-06T00:00:00+00:00")
+
+
+def test_the_default_sender_is_held_under_pytest(monkeypatch):
+    import sys
+    import types
+
+    from openloops.remind import DeliveryError, NtfyDelivery
+
+    sent = []
+    fake = types.SimpleNamespace(
+        send=lambda *a, **k: sent.append((a, k)), get_channel=lambda name: None
+    )
+    monkeypatch.setitem(sys.modules, "correspond", fake)  # what a forgetful test reaches
+    monkeypatch.delenv("OPENLOOPS_ALLOW_SEND_UNDER_TEST", raising=False)
+    delivery = NtfyDelivery()
+    for call in (
+        lambda: delivery.now(_loop(), title="t", text="x"),
+        lambda: delivery.cancel(_loop()),
+    ):
+        with pytest.raises(DeliveryError, match="not sent"):
+            call()
+    assert sent == []  # the transport recorder is empty
+
+
+def test_opting_in_sends_through_the_faked_transport(monkeypatch):
+    import sys
+    import types
+
+    from openloops.remind import NtfyDelivery
+
+    sent = []
+
+    class Result:
+        ok = True
+
+    fake = types.SimpleNamespace(
+        send=lambda *a, **k: (sent.append(a), Result())[1],
+        get_channel=lambda name: None,
+    )
+    monkeypatch.setitem(sys.modules, "correspond", fake)
+    monkeypatch.setenv("OPENLOOPS_ALLOW_SEND_UNDER_TEST", "1")
+    NtfyDelivery().now(_loop(), title="t", text="x")
+    assert len(sent) == 1
+
+
+def test_an_injected_fake_is_never_held(monkeypatch):
+    from openloops.remind import NtfyDelivery
+
+    class Result:
+        ok = True
+
+    sent = []
+    delivery = NtfyDelivery(
+        send=lambda *a, **k: (sent.append(a), Result())[1], get_channel=lambda n: None
+    )
+    delivery.now(_loop(), title="t", text="x")
+    assert len(sent) == 1

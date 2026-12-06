@@ -158,11 +158,34 @@ def local(when: datetime, zone) -> datetime:
     return when.astimezone(zone) if zone is not None else when.astimezone()
 
 
+#: Set to ``1`` to let the real sender run inside a test (an end-to-end check that
+#: really means to send). Anything else, under pytest, holds it.
+ALLOW_SEND_UNDER_TEST = "OPENLOOPS_ALLOW_SEND_UNDER_TEST"
+
+
+def under_test(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether a test is running and has not asked for real sends.
+
+    >>> under_test({"PYTEST_CURRENT_TEST": "t.py::x (call)"})
+    True
+    >>> under_test({"PYTEST_CURRENT_TEST": "t", "OPENLOOPS_ALLOW_SEND_UNDER_TEST": "1"})
+    False
+    >>> under_test({})
+    False
+    """
+    env = os.environ if environ is None else environ
+    return (
+        bool(env.get("PYTEST_CURRENT_TEST")) and env.get(ALLOW_SEND_UNDER_TEST) != "1"
+    )
+
+
 class NtfyDelivery:
     """The default ``deliver``: correspond's ntfy channel, one sequence id per loop.
 
     ``send`` and ``get_channel`` default to correspond's, imported when first used, so
-    ``import openloops.remind`` costs nothing and tests inject fakes.
+    ``import openloops.remind`` costs nothing and tests inject fakes. **Under pytest the
+    real ones are held** (:func:`under_test`): a test that forgot its fake gets a
+    ``DeliveryError`` saying nothing was sent, never a real push on the owner's phone.
     """
 
     def __init__(self, ref: str = "ntfy:", *, send=None, get_channel=None):
@@ -172,6 +195,11 @@ class NtfyDelivery:
 
     def _correspond(self):
         if self._send is None or self._get_channel is None:
+            if under_test():
+                raise DeliveryError(
+                    "not sent: running under a test with no fake sender injected "
+                    f"(set {ALLOW_SEND_UNDER_TEST}=1 to send for real)"
+                )
             try:
                 import correspond
             except ImportError as exc:  # pragma: no cover - depends on the extra
