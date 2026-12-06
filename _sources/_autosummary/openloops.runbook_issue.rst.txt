@@ -17,6 +17,8 @@ openloops.runbook\_issue
    
       plan_id
       plan_from_issue
+      batch_id
+      merge_plans
       gather_facts
       review_prompt
       parse_review

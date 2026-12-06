@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=16a01e68"></script>
+    <script src="../../_static/documentation_options.js?v=21589402"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.85" />
+  <meta name="docsearch:version" content="0.1.86" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -728,7 +728,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -2203,39 +2203,28 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">runbook_issue</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_issue_plan</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">review</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">gh</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">blockers_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">run_check</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Plan one manual-task issue from its number, with no agent in between (ADR-018).</span>
+    <span class="n">who</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One manual-task issue and its unreviewed plan, or a ``ValueError`` saying why not.</span>
 
-<span class="sd">    Refuses an issue that is closed, not a ``manual-task``, not filed by the owner's own</span>
-<span class="sd">    login, waiting on an open issue, or carrying no shell block. Builds one step per</span>
-<span class="sd">    block, each checked first by the issue's ``**Verify:**`` line; has the independent</span>
-<span class="sd">    reviewer judge it (``review=False``: the deterministic floor alone); saves it in the</span>
-<span class="sd">    runbooks store. Runs nothing, writes nothing on GitHub.</span>
-
-<span class="sd">    Returns ``{plan, hash, issue, title, url, reviewed, already_done, closes, keep_open,</span>
-<span class="sd">    discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so</span>
-<span class="sd">    ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.</span>
+<span class="sd">    The part of :func:`runbook_issue` that needs no model and writes nothing: the</span>
+<span class="sd">    refusals (closed, not a manual-task, not the owner's, waiting, a command only in a</span>
+<span class="sd">    comment) and the plan of its blocks with its Verify line as the check.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.blockers</span><span class="w"> </span><span class="kn">import</span> <span class="n">_repo_of_blocker</span><span class="p">,</span> <span class="n">gh_blocked_by</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_run_check</span><span class="p">,</span> <span class="n">parse_verify</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholders</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">validate</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholders</span>
 
-    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
     <span class="n">gh_kw</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gh"</span><span class="p">:</span> <span class="n">gh</span><span class="p">}</span> <span class="k">if</span> <span class="n">gh</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
     <span class="n">issue</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">read_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="o">**</span><span class="n">gh_kw</span><span class="p">)</span>
-    <span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="p">,</span> <span class="n">shared</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">(</span><span class="o">**</span><span class="n">gh_kw</span><span class="p">)</span>
+    <span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="p">,</span> <span class="n">shared</span> <span class="o">=</span> <span class="n">who</span> <span class="ow">or</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">(</span><span class="o">**</span><span class="n">gh_kw</span><span class="p">)</span>
     <span class="n">where</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span>
     <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span>
         <span class="p">(</span><span class="n">lab</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">))</span>
@@ -2283,14 +2272,227 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"not planned: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">syntax</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" (the issue's command needs fixing)"</span>
         <span class="p">)</span>
+    <span class="k">return</span> <span class="n">issue</span><span class="p">,</span> <span class="n">plan</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_review_and_save</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">review</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Review *plan* (``review=False``: the floor alone), validate it and save it.</span>
+
+<span class="sd">    Returns ``(plan, hash, discuss, problems)``; nothing is saved while ``problems`` is</span>
+<span class="sd">    not empty.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate</span>
+
     <span class="k">if</span> <span class="n">review</span><span class="p">:</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="n">ri</span><span class="o">.</span><span class="n">apply_review</span><span class="p">(</span>
             <span class="n">plan</span><span class="p">,</span> <span class="p">(</span><span class="n">reviewer</span> <span class="ow">or</span> <span class="n">ri</span><span class="o">.</span><span class="n">claude_reviewer</span><span class="p">())(</span><span class="n">plan</span><span class="p">,</span> <span class="n">ri</span><span class="o">.</span><span class="n">gather_facts</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
         <span class="p">)</span>
     <span class="n">discuss</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"discuss"</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">problems</span> <span class="o">:=</span> <span class="n">validate</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">discussed</span><span class="o">=</span><span class="n">discuss</span><span class="p">):</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">discussed</span><span class="o">=</span><span class="n">discuss</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">plan</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">discuss</span><span class="p">,</span> <span class="n">problems</span>
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">plan</span><span class="p">,</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">)),</span> <span class="n">discuss</span><span class="p">,</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_issues</span><span class="p">(</span>
+    <span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">from_owed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">org</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">review</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">blockers_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">run_check</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">owed_rows</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Plan several manual-task issues as ONE run plan: a batch with one id and one approval.</span>
+
+<span class="sd">    Each issue is planned as :func:`runbook_issue` does (same refusals, same Verify</span>
+<span class="sd">    check). An issue that is refused (closed, waiting, not yours, GitHub unreadable), or</span>
+<span class="sd">    whose steps the review or the floor refuses, is listed under ``skipped`` with its</span>
+<span class="sd">    reason and does not stop the others. The steps of the rest are merged in one plan,</span>
+<span class="sd">    the ones needing the owner's hands last, and the reviewer judges all of them in one</span>
+<span class="sd">    call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:</span>
+<span class="sd">    only that owner's). Runs nothing, writes nothing on GitHub.</span>
+
+<span class="sd">    Returns ``{plan, hash, batch, title, issues, skipped, truncated, reviewed, discuss,</span>
+<span class="sd">    steps, run_line}``; ``issues`` has one row per planned issue (``issue``, ``title``,</span>
+<span class="sd">    ``steps``, ``check``, ``closes``, ``keep_open``, ``already_done``). ``ol runbook-run</span>
+<span class="sd">    PLAN`` reports each issue's outcome under the one plan id.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_run_check</span><span class="p">,</span> <span class="n">parse_verify</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
+
+    <span class="k">if</span> <span class="n">org</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">from_owed</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"--org narrows --from-owed; it picks nothing by itself"</span><span class="p">)</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span>
+    <span class="n">truncated</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">from_owed</span><span class="p">:</span>
+        <span class="n">report</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">owed_rows</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">owed_rows</span>
+            <span class="k">else</span> <span class="n">owed</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="p">[</span><span class="n">org</span><span class="p">]</span> <span class="k">if</span> <span class="n">org</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">report</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="n">report</span>
+        <span class="n">truncated</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">bool</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"truncated"</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">org</span><span class="si">}</span><span class="s2">/"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">org</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">wanted</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run"</span><span class="p">)</span> <span class="ow">and</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">/"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span>
+        <span class="p">]</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no issues to plan: give owner/repo#N, or --from-owed"</span><span class="p">)</span>
+    <span class="n">gh_kw</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gh"</span><span class="p">:</span> <span class="n">gh</span><span class="p">}</span> <span class="k">if</span> <span class="n">gh</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">who</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">(</span><span class="o">**</span><span class="n">gh_kw</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot tell whose issues these are: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">planned</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">skipped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">planned</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">_issue_plan</span><span class="p">(</span>
+                    <span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">blockers_of</span><span class="o">=</span><span class="n">blockers_of</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span><span class="p">,</span> <span class="n">who</span><span class="o">=</span><span class="n">who</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">LookupError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"issue"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)})</span>
+    <span class="k">while</span> <span class="n">planned</span><span class="p">:</span>
+        <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">discuss</span><span class="p">,</span> <span class="n">problems</span> <span class="o">=</span> <span class="n">_review_and_save</span><span class="p">(</span>
+            <span class="n">ri</span><span class="o">.</span><span class="n">merge_plans</span><span class="p">([</span><span class="n">p</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">planned</span><span class="p">]),</span>
+            <span class="n">review</span><span class="o">=</span><span class="n">review</span><span class="p">,</span>
+            <span class="n">reviewer</span><span class="o">=</span><span class="n">reviewer</span><span class="p">,</span>
+            <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="c1"># The floor or the review refuses a step: that issue is left out, not the batch.</span>
+        <span class="n">owner_of</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span>
+        <span class="n">bad</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">owner_of</span><span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]]</span>
+            <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">problems</span>
+            <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">owner_of</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">bad</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"this batch cannot be run as a plan: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">skipped</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"issue"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span>
+                <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                    <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">problems</span> <span class="k">if</span> <span class="n">owner_of</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="n">ref</span>
+                <span class="p">),</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="n">planned</span> <span class="o">=</span> <span class="p">[(</span><span class="n">i</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">planned</span> <span class="k">if</span> <span class="n">i</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">bad</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">planned</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"nothing to run: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'issue'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'why'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">skipped</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">check</span> <span class="o">=</span> <span class="n">run_check</span> <span class="ow">or</span> <span class="n">default_run_check</span>
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="n">by_issue</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+        <span class="n">by_issue</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+    <span class="n">rows_out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">issue</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">planned</span><span class="p">:</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="n">by_issue</span><span class="p">[</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]]</span>
+        <span class="n">verify</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">rows_out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"issue"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
+                <span class="s2">"title"</span><span class="p">:</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="s2">"url"</span><span class="p">:</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">],</span>
+                <span class="s2">"check"</span><span class="p">:</span> <span class="n">verify</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="s2">"closes"</span><span class="p">:</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">,</span>
+                <span class="s2">"keep_open"</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">close</span> <span class="k">else</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">note</span><span class="p">,</span>
+                <span class="s2">"already_done"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">verify</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">check</span><span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">check_command</span><span class="p">(</span><span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+    <span class="n">rows_out</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">by_issue</span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"issue"</span><span class="p">]][</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-run </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> --tty --approve </span><span class="si">{</span><span class="n">digest</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="s2">"hash"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
+        <span class="s2">"batch"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"title"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
+        <span class="s2">"reviewed"</span><span class="p">:</span> <span class="n">review</span><span class="p">,</span>
+        <span class="s2">"issues"</span><span class="p">:</span> <span class="n">rows_out</span><span class="p">,</span>
+        <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span>
+        <span class="s2">"truncated"</span><span class="p">:</span> <span class="n">truncated</span><span class="p">,</span>
+        <span class="s2">"discuss"</span><span class="p">:</span> <span class="n">discuss</span><span class="p">,</span>
+        <span class="s2">"steps"</span><span class="p">:</span> <span class="n">_step_rows</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
+        <span class="s2">"run_line"</span><span class="p">:</span> <span class="n">line</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" --discussed </span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">discuss</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">discuss</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_step_rows</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+            <span class="s2">"issue"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">level</span><span class="p">,</span>
+            <span class="s2">"interactive"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">interactive</span><span class="p">,</span>
+            <span class="s2">"command"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
+            <span class="s2">"check"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">check</span><span class="p">,</span>
+            <span class="s2">"floor_reasons"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">reasons</span><span class="p">,</span>
+            <span class="s2">"review"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">review</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_issue</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">review</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">blockers_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">run_check</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Plan one manual-task issue from its number, with no agent in between (ADR-018).</span>
+
+<span class="sd">    Refuses an issue that is closed, not a ``manual-task``, not filed by the owner's own</span>
+<span class="sd">    login, waiting on an open issue, or carrying no shell block. Builds one step per</span>
+<span class="sd">    block, each checked first by the issue's ``**Verify:**`` line; has the independent</span>
+<span class="sd">    reviewer judge it (``review=False``: the deterministic floor alone); saves it in the</span>
+<span class="sd">    runbooks store. Runs nothing, writes nothing on GitHub.</span>
+
+<span class="sd">    Returns ``{plan, hash, issue, title, url, reviewed, already_done, closes, keep_open,</span>
+<span class="sd">    discuss, steps, run_line}``. ``already_done``: the Verify line passes now, so</span>
+<span class="sd">    ``ol runbook-run PLAN --only-checks`` closes the issue with no approval.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_run_check</span><span class="p">,</span> <span class="n">parse_verify</span>
+
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="n">issue</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">_issue_plan</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">blockers_of</span><span class="o">=</span><span class="n">blockers_of</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span><span class="p">)</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span>
+    <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">discuss</span><span class="p">,</span> <span class="n">problems</span> <span class="o">=</span> <span class="n">_review_and_save</span><span class="p">(</span>
+        <span class="n">plan</span><span class="p">,</span> <span class="n">review</span><span class="o">=</span><span class="n">review</span><span class="p">,</span> <span class="n">reviewer</span><span class="o">=</span><span class="n">reviewer</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"this issue cannot be run as a plan: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">))</span>
-    <span class="n">digest</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">))</span>
     <span class="n">verify</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">already</span> <span class="o">=</span> <span class="p">(</span>
         <span class="nb">bool</span><span class="p">(</span><span class="n">verify</span><span class="p">)</span>
@@ -2310,18 +2512,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"closes"</span><span class="p">:</span> <span class="n">last</span><span class="o">.</span><span class="n">close</span><span class="p">,</span>
         <span class="s2">"keep_open"</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">last</span><span class="o">.</span><span class="n">close</span> <span class="k">else</span> <span class="n">last</span><span class="o">.</span><span class="n">note</span><span class="p">,</span>
         <span class="s2">"discuss"</span><span class="p">:</span> <span class="n">discuss</span><span class="p">,</span>
-        <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span>
-            <span class="p">{</span>
-                <span class="s2">"id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
-                <span class="s2">"level"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">level</span><span class="p">,</span>
-                <span class="s2">"interactive"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">interactive</span><span class="p">,</span>
-                <span class="s2">"command"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
-                <span class="s2">"check"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">check</span><span class="p">,</span>
-                <span class="s2">"floor_reasons"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">reasons</span><span class="p">,</span>
-                <span class="s2">"review"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">review</span><span class="p">,</span>
-            <span class="p">}</span>
-            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span>
-        <span class="p">],</span>
+        <span class="s2">"steps"</span><span class="p">:</span> <span class="n">_step_rows</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
         <span class="s2">"run_line"</span><span class="p">:</span> <span class="n">line</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" --discussed </span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">discuss</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">discuss</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
     <span class="p">}</span>
 
@@ -2338,6 +2529,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">runbook_approve</span><span class="p">,</span>
     <span class="n">runbook_run</span><span class="p">,</span>
     <span class="n">runbook_issue</span><span class="p">,</span>
+    <span class="n">runbook_issues</span><span class="p">,</span>
     <span class="n">sync</span><span class="p">,</span>
     <span class="n">ls</span><span class="p">,</span>
     <span class="n">show</span><span class="p">,</span>

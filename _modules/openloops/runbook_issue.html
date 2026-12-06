@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=16a01e68"></script>
+    <script src="../../_static/documentation_options.js?v=21589402"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.85" />
+  <meta name="docsearch:version" content="0.1.86" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -738,6 +738,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
@@ -753,11 +754,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span><span class="p">,</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span><span class="p">,</span> <span class="n">parse_verify</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">parse_ref</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">normal_ref</span><span class="p">,</span> <span class="n">parse_ref</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"plan_id"</span><span class="p">,</span>
     <span class="s2">"plan_from_issue"</span><span class="p">,</span>
+    <span class="s2">"batch_id"</span><span class="p">,</span>
+    <span class="s2">"merge_plans"</span><span class="p">,</span>
     <span class="s2">"gather_facts"</span><span class="p">,</span>
     <span class="s2">"review_prompt"</span><span class="p">,</span>
     <span class="s2">"parse_review"</span><span class="p">,</span>
@@ -773,6 +776,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DFLT_REVIEW_MODEL</span> <span class="o">=</span> <span class="s2">"opus"</span>
 <span class="c1">#: Seconds the reviewer may take before the plan is refused for want of a review.</span>
 <span class="n">DFLT_REVIEW_TIMEOUT</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="c1">#: The review timeout is allowed again for each this many steps of one plan.</span>
+<span class="n">DFLT_REVIEW_STEPS_PER_TIMEOUT</span> <span class="o">=</span> <span class="mi">12</span>
 <span class="c1">#: A step's working directory when the issue's block sets its own with ``cd``.</span>
 <span class="n">DFLT_CWD</span> <span class="o">=</span> <span class="s2">"~"</span>
 
@@ -790,6 +795,77 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\w.-]"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"issue-</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="batch_id">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.batch_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The plan id of a batch: the same set of issues is the same batch, in any order.</span>
+
+<span class="sd">    &gt;&gt;&gt; batch_id(['o/r#2', 'o/r#1']) == batch_id(['o/r#1', 'o/r#2'])</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; batch_id(['o/r#1']).startswith('batch-')</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">))</span>
+    <span class="k">return</span> <span class="s2">"batch-"</span> <span class="o">+</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">10</span><span class="p">]</span>  <span class="c1"># noqa: S324 - a name</span></div>
+
+
+
+<div class="viewcode-block" id="merge_plans">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.merge_plans">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">merge_plans</span><span class="p">(</span>
+    <span class="n">plans</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Plan</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">plan_id_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">made_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol runbook-issue (batch)"</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One plan from several one-issue plans, run one after another. Pure.</span>
+
+<span class="sd">    Issues whose steps need the owner's hands (a login, a one-time code) come last, so the</span>
+<span class="sd">    unattended ones are done before he is asked; within each group they are sorted by</span>
+<span class="sd">    reference, so the same set of issues is the same plan (and hash) in any order. Each</span>
+<span class="sd">    issue's steps keep their own order and ``after`` links (renamed ``i1.s1``, ``i1.s2``,</span>
+<span class="sd">    ``i2.s1`` ...) and never wait on another issue's, so one failed issue holds only</span>
+<span class="sd">    itself. Each issue keeps its own ``close`` step: the batch closes what passes.</span>
+
+<span class="sd">    &gt;&gt;&gt; a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})</span>
+<span class="sd">    &gt;&gt;&gt; b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})</span>
+<span class="sd">    &gt;&gt;&gt; m = merge_plans([a, b])</span>
+<span class="sd">    &gt;&gt;&gt; [(s.id, s.issue) for s in m.steps]</span>
+<span class="sd">    [('i1.s1', 'o/r#2'), ('i2.s1', 'o/r#1')]</span>
+<span class="sd">    &gt;&gt;&gt; merge_plans([b, a]).steps == m.steps</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">plans</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a batch needs at least one plan"</span><span class="p">)</span>
+    <span class="c1"># By hands, then by issue: the same set of issues is the same plan, in any order given.</span>
+    <span class="n">ordered</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="n">plans</span><span class="p">,</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="p">(</span>
+            <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">interactive</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">),</span>
+            <span class="n">normal_ref</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span><span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">plan</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ordered</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">rename</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"i</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span>
+        <span class="n">steps</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="n">replace</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">rename</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">],</span> <span class="n">after</span><span class="o">=</span><span class="p">[</span><span class="n">rename</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">after</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span>
+        <span class="p">]</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">]</span>
+    <span class="n">stamp</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span>
+        <span class="nb">id</span><span class="o">=</span><span class="n">plan_id_</span> <span class="ow">or</span> <span class="n">batch_id</span><span class="p">(</span><span class="n">refs</span><span class="p">),</span>
+        <span class="n">created</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span>
+        <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">,</span>
+        <span class="n">made_by</span><span class="o">=</span><span class="n">made_by</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"batch of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">plans</span><span class="p">)</span><span class="si">}</span><span class="s2"> manual tasks: "</span>
+        <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">),</span>
+    <span class="p">)</span></div>
 
 
 
@@ -1163,18 +1239,22 @@ window.runMermaid = runMermaid;</script>
         <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">review_prompt</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">facts</span><span class="p">))</span>
         <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_"</span><span class="p">)}</span>
         <span class="n">env</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"CLAUDECODE"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="c1"># A batch is judged in one call: the time allowed grows with its steps.</span>
+        <span class="n">allowed</span> <span class="o">=</span> <span class="n">timeout</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span> <span class="o">//</span> <span class="n">DFLT_REVIEW_STEPS_PER_TIMEOUT</span><span class="p">))</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>  <span class="c1"># noqa: S603 - fixed argv; the prompt is data</span>
                 <span class="n">argv</span><span class="p">,</span>
                 <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">allowed</span><span class="p">,</span>
                 <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
                 <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the reviewer gave no answer in </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the reviewer gave no answer in </span><span class="si">{</span><span class="n">allowed</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># e.g. the prompt is too long for one argument</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the reviewer could not be started: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">tail</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="o">-</span><span class="mi">300</span><span class="p">:]</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the reviewer failed (</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">claude</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

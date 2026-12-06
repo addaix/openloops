@@ -42,27 +42,28 @@ openloops.egress.CredentialFound: credential-shaped text (github_token) at offse
 
 ### Module Attributes
 
-| [`CREDENTIAL_PATTERNS`](#openloops.egress.CREDENTIAL_PATTERNS)   | Named credential patterns, checked in order.   |
-|------------------------------------------------------------------------|------------------------------------------------|
+| [`CREDENTIAL_PATTERNS`](#openloops.egress.CREDENTIAL_PATTERNS)   | Named credential patterns, checked in order.                                                                            |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`EXAMPLE_KEYS`](#openloops.egress.EXAMPLE_KEYS)          | Keys the vendors print in their own documentation, so they appear in transcripts wherever someone pastes a doc snippet. |
 
 ### Functions
 
-| [`apply_aliases`](#openloops.egress.apply_aliases)(text[, aliases])       | Replace each alias at a path boundary, longest key first.                                                             |
-|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| [`default_aliases`](#openloops.egress.default_aliases)()                    | The rewrites applied when a caller supplies none: this machine's home → `~`.                                          |
-| [`find_credentials`](#openloops.egress.find_credentials)(text)               | Every credential-pattern hit, as `(pattern_name, offset)` pairs.                                                      |
-| [`find_absolute_paths`](#openloops.egress.find_absolute_paths)(text[, aliases]) | Home paths — literal or encoded — still present after rewriting, with offsets.                                        |
-| [`rewrite_paths`](#openloops.egress.rewrite_paths)(text[, aliases])       | Apply the aliases, then rewrite every home path they did not cover.                                                   |
-| [`scan`](#openloops.egress.scan)(text, \*[, aliases, where])     | Report egress violations instead of raising — for auditing many files at once.                                        |
-| [`scan_files`](#openloops.egress.scan_files)(paths, \*[, aliases])     | Run [`scan()`](#openloops.egress.scan) over each readable text file, accumulating every problem. |
-| [`scrub`](#openloops.egress.scrub)(text, \*[, aliases, where])    | Rewrite paths and raise on credentials.                                                                               |
+| [`apply_aliases`](#openloops.egress.apply_aliases)(text[, aliases])         | Replace each alias at a path boundary, longest key first.                                                             |
+|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`default_aliases`](#openloops.egress.default_aliases)()                      | The rewrites applied when a caller supplies none: this machine's home → `~`.                                          |
+| [`find_credentials`](#openloops.egress.find_credentials)(text, \*[, examples]) | Every credential-pattern hit, as `(pattern_name, offset)` pairs.                                                      |
+| [`find_absolute_paths`](#openloops.egress.find_absolute_paths)(text[, aliases])   | Home paths — literal or encoded — still present after rewriting, with offsets.                                        |
+| [`rewrite_paths`](#openloops.egress.rewrite_paths)(text[, aliases])         | Apply the aliases, then rewrite every home path they did not cover.                                                   |
+| [`scan`](#openloops.egress.scan)(text, \*[, aliases, where])       | Report egress violations instead of raising — for auditing many files at once.                                        |
+| [`scan_files`](#openloops.egress.scan_files)(paths, \*[, aliases])       | Run [`scan()`](#openloops.egress.scan) over each readable text file, accumulating every problem. |
+| [`scrub`](#openloops.egress.scrub)(text, \*[, aliases, where])      | Rewrite paths and raise on credentials.                                                                               |
 
 ### Exceptions
 
 | [`CredentialFound`](#openloops.egress.CredentialFound)(pattern_name, offset, \*[, where])   | Raised when text about to be written matches a credential pattern.   |
 |-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
 
-### openloops.egress.CREDENTIAL_PATTERNS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)], ...]* *= (('aws_access_key_id', re.compile('(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])')), ('aws_secret_access_key', re.compile('(?i)aws_secret_access_key\\\\s\*[:=]\\\\s\*\\\\S{20,}', re.IGNORECASE)), ('github_token', re.compile('\\\\bgh[pousr]_[A-Za-z0-9]{36,}\\\\b')), ('github_pat', re.compile('\\\\bgithub_pat_[A-Za-z0-9_]{22,}\\\\b')), ('gitlab_token', re.compile('\\\\bglpat-[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('anthropic_api_key', re.compile('\\\\bsk-ant-[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('openai_api_key', re.compile('\\\\bsk-(?!ant-)[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('stripe_key', re.compile('\\\\b[srp]k_(?:live|test)_[A-Za-z0-9]{16,}\\\\b')), ('npm_token', re.compile('\\\\bnpm_[A-Za-z0-9]{30,}\\\\b')), ('pypi_token', re.compile('\\\\bpypi-[A-Za-z0-9_\\\\-]{32,}')), ('huggingface_token', re.compile('\\\\bhf_[A-Za-z0-9]{30,}\\\\b')), ('sendgrid_key', re.compile('\\\\bSG\\\\.[A-Za-z0-9_\\\\-]{20,}\\\\.[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('slack_token', re.compile('\\\\bxox[baprs]-[A-Za-z0-9\\\\-]{10,}\\\\b')), ('google_api_key', re.compile('\\\\bAIza[0-9A-Za-z_\\\\-]{35}\\\\b')), ('google_oauth_refresh_token', re.compile('\\\\b1//0[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('json_web_token', re.compile('\\\\beyJ[A-Za-z0-9_\\\\-]{10,}\\\\.eyJ[A-Za-z0-9_\\\\-]{10,}\\\\.')), ('private_key_block', re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----')), ('url_inline_password', re.compile('\\\\b[a-z][a-z0-9+.\\\\-]\*://[^/\\\\s:@]+:[^/\\\\s@]{6,}@')), ('secret_assignment', re.compile('(?i)(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_-])\*(?:api[_-]?key|secret[_-]?\\\\w\*|passwd|password|access[_-]?token|auth[_-]?token|token|credential\\\\w\*)\\\\b\\\\s\*[:=]\\\\s\*[\\'\\\\"]?((?=[^\\'\\\\"\\\\s]\*[A-Za-z])(?=[^\\'\\\\", re.IGNORECASE)))*
+### openloops.egress.CREDENTIAL_PATTERNS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)], ...]* *= (('aws_access_key_id', re.compile('(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])')), ('aws_secret_access_key', re.compile('(?i)aws_secret_access_key\\\\s\*[:=]\\\\s\*\\\\S{20,}', re.IGNORECASE)), ('github_token', re.compile('\\\\bgh[pousr]_[A-Za-z0-9]{36,}\\\\b')), ('github_pat', re.compile('\\\\bgithub_pat_[A-Za-z0-9_]{22,}\\\\b')), ('gitlab_token', re.compile('\\\\bglpat-[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('anthropic_api_key', re.compile('\\\\bsk-ant-[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('openai_api_key', re.compile('\\\\bsk-(?!ant-)[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('stripe_key', re.compile('\\\\b[srp]k_(?:live|test)_[A-Za-z0-9]{16,}\\\\b')), ('npm_token', re.compile('\\\\bnpm_[A-Za-z0-9]{30,}\\\\b')), ('pypi_token', re.compile('\\\\bpypi-[A-Za-z0-9_\\\\-]{32,}')), ('huggingface_token', re.compile('\\\\bhf_[A-Za-z0-9]{30,}\\\\b')), ('sendgrid_key', re.compile('\\\\bSG\\\\.[A-Za-z0-9_\\\\-]{20,}\\\\.[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('slack_token', re.compile('\\\\bxox[baprs]-[A-Za-z0-9\\\\-]{10,}\\\\b')), ('slack_webhook_url', re.compile('\\\\bhooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_\\\\-]{20,}')), ('google_api_key', re.compile('\\\\bAIza[0-9A-Za-z_\\\\-]{35}\\\\b')), ('google_oauth_refresh_token', re.compile('\\\\b1//0[A-Za-z0-9_\\\\-]{20,}\\\\b')), ('json_web_token', re.compile('\\\\beyJ[A-Za-z0-9_\\\\-]{10,}\\\\.eyJ[A-Za-z0-9_\\\\-]{10,}\\\\.')), ('private_key_block', re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----')), ('url_inline_password', re.compile('\\\\b[a-z][a-z0-9+.\\\\-]\*://[^/\\\\s:@]+:[^/\\\\s@]{6,}@')), ('secret_assignment', re.compile('(?i)(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_-])\*(?:api[_-]?key|secret[_-]?\\\\w\*|passwd|password|access[_-]?token|auth[_-]?token|token|credential\\\\w\*)\\\\b\\\\s\*[:=]\\\\s\*[\\'\\\\"]?((?=[^\\'\\\\"\\\\s]\*[A-Za-z])(?=[^\\'\\\\", re.IGNORECASE)))*
 
 Named credential patterns, checked in order. Most are well-known vendor prefixes,
 which give near-zero false positives; the assignment rule at the end is the only
@@ -76,6 +77,14 @@ Raised when text about to be written matches a credential pattern.
 
 The message names the pattern class and the offset. It never contains the matched
 text: an exception that quotes a secret has moved the secret into a log file.
+
+### openloops.egress.EXAMPLE_KEYS *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'})*
+
+Keys the vendors print in their own documentation, so they appear in transcripts
+wherever someone pastes a doc snippet. A credential check that stops a session for one
+teaches nobody anything. Spelled in split literals: this module is scanned by the rule
+it implements. An entry matches only as the whole token (or the whole value of an
+assignment), never as a prefix, so a real key that merely starts like one is still found.
 
 ### openloops.egress.apply_aliases(text, aliases=None)
 
@@ -135,16 +144,22 @@ True
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
-### openloops.egress.find_credentials(text)
+### openloops.egress.find_credentials(text, , examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
 
 Every credential-pattern hit, as `(pattern_name, offset)` pairs.
 
-The matched text is never returned — only where it is and what it looked like.
+The matched text is never returned — only where it is and what it looked like. A hit
+that is one of the *examples* (vendor documentation keys) is not a credential; pass
+`examples=()` to count them.
 
 ```pycon
 >>> find_credentials("nothing to see here")
 []
 >>> find_credentials("AKIA" + "B" * 16)
+[('aws_access_key_id', 0)]
+>>> find_credentials("AKIA" + "IOSFODNN7EXAMPLE")
+[]
+>>> find_credentials("AKIA" + "IOSFODNN7EXAMPLE", examples=())
 [('aws_access_key_id', 0)]
 ```
 

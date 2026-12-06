@@ -9,6 +9,7 @@ openloops.egress
    .. autosummary::
    
       CREDENTIAL_PATTERNS
+      EXAMPLE_KEYS
    
    .. rubric:: Functions
 
