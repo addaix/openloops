@@ -1167,7 +1167,10 @@ console.log(JSON.stringify({
 
 def test_the_card_offers_close_anyway_only_after_a_done_the_check_refused():
     page = _page_text()
-    assert "t.manual_task ? !!d.verdict : !isOn" in page
+    assert (
+        't.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn'
+        in page
+    )
     assert '"Close anyway" : "Done & close issue"' in page
     # the tier chip is replaced by the do/* chips only when the task has them
     assert "function tierChips" in page and "dos.length ? dos.map" in page
