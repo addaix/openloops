@@ -101,6 +101,7 @@
    skills
    store
    task_body
+   task_do
    tasks
    tools
    transcripts

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=32ac96fb"></script>
+    <script src="../_static/documentation_options.js?v=96d412e2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.106" />
+  <meta name="docsearch:version" content="0.1.107" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -352,6 +352,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.store.html">openloops.store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.task_body.html">openloops.task_body</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.task_do.html">openloops.task_do</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
@@ -1892,22 +1893,25 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="openloops.task_body.html#module-openloops.task_body" title="openloops.task_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_body</span></code></a></p></td>
 <td><p>The body of a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> issue as a record, and the labels that index it (ADR-015 §7).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.tasks.html#module-openloops.tasks" title="openloops.tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tasks</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.task_do.html#module-openloops.task_do" title="openloops.task_do"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_do</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span> <span class="pre">&lt;task&gt;</span> <span class="pre">--</span> <span class="pre">&lt;command&gt;</span></code>: run a manual task's command and report it (ADR-015 §2-3).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.tasks.html#module-openloops.tasks" title="openloops.tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tasks</span></code></a></p></td>
 <td><p>Everything you could act on, as one list of task records: gather, classify, merge.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.tools.html#module-openloops.tools" title="openloops.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.tools.html#module-openloops.tools" title="openloops.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The package's single list of operations: plain functions, JSON-ready dicts.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.transcripts.html#module-openloops.transcripts" title="openloops.transcripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcripts</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.transcripts.html#module-openloops.transcripts" title="openloops.transcripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcripts</span></code></a></p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">transcript_source</span></code>: a direct reader of Claude Code's on-disk state.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.unblocks.html#module-openloops.unblocks" title="openloops.unblocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unblocks</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.unblocks.html#module-openloops.unblocks" title="openloops.unblocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unblocks</span></code></a></p></td>
 <td><p>What a manual task's closing frees up, as data (ADR-015 §5).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
 <td><p>Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
 <td><p>Close one issue on the owner's own word, relayed by an assistant (voice, a chat).</p></td>
 </tr>
 </tbody>

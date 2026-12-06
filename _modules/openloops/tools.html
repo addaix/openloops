@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=32ac96fb"></script>
+    <script src="../../_static/documentation_options.js?v=96d412e2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.106" />
+  <meta name="docsearch:version" content="0.1.107" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1741,6 +1741,31 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.unblocks</span><span class="w"> </span><span class="kn">import</span> <span class="n">unblocks</span>
 
     <span class="k">return</span> <span class="n">unblocks</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">task_do</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">attended</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">ask</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">say</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Run *command* for manual task ``ref`` at the person's terminal and report it</span>
+<span class="sd">    (``ol do REF -- COMMAND``, ADR-015 §2): stop if the task is closed or its check already</span>
+<span class="sd">    passes; refuse a command the safety check refuses (``ask`` confirms one that needs</span>
+<span class="sd">    the person's word); run it with the terminal attached; on exit 0 let the check decide</span>
+<span class="sd">    (:func:`openloops.task_do.do_task`). Like :func:`task_done`, only ``ol`` reaches it."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_do</span><span class="w"> </span><span class="kn">import</span> <span class="n">do_task</span>
+
+    <span class="n">row</span> <span class="o">=</span> <span class="n">do_task</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">attended</span><span class="o">=</span><span class="n">attended</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span> <span class="n">say</span><span class="o">=</span><span class="n">say</span><span class="p">)</span>
+    <span class="n">row</span><span class="p">[</span><span class="s2">"loops_closed"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">task_closed</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"closed"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span>
+        <span class="k">else</span> <span class="p">[]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">task_snooze</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">when</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>

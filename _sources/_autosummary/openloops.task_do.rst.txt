@@ -1,0 +1,15 @@
+openloops.task\_do
+==================
+
+.. automodule:: openloops.task_do
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      do_task
+      exit_kind
+      receipts
+      receipts_dir
+   
