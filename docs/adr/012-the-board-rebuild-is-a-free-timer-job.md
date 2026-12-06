@@ -38,3 +38,7 @@ A board whose page keeps its state in a claude.ai Artifact (`store: artifact`) c
 ## When to remove it
 
 If the board is not opened from the phone (`ol receiver-job-status` shows no taps for a month), `ol uninstall-refresh-job`; the by-hand stages still work.
+
+## Amendment (2026-12-06): a status command, and changed items listed for re-enrichment
+
+`ol refresh-status WORK` reads `WORK/refresh.json` and the job: installed, loaded, when the last tick ran and what it did (`last_run`, `last_status`, written on every tick), when `tasks.json` last changed, whether the published copy is the local one, how many items await enrichment. The removal rule above reads it. A kept item whose `updated` date on GitHub moved since the last build (`refresh.json` keeps each open id's date as `seen_updated`) is listed once in `new-items.json` with `reenrich: true`; its record is not re-classified. Still open: an atomic remote publish (`scp` writes in place), and a `kit.html` kept once edited does not receive template updates.

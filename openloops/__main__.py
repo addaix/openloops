@@ -870,6 +870,36 @@ def board_refresh(
     return head
 
 
+def refresh_status(work_dir: str, *, json_out: bool = False):
+    """Is the board rebuild job alive, and is the board where it should be?
+
+    Reads WORK_DIR/refresh.json and the job: installed, loaded, when the last tick ran
+    and what it did, when tasks.json last changed, whether the published copy is the
+    local one, how many items await enrichment. Reads files only.
+    """
+    row = tools.refresh_status(work_dir=work_dir)
+    if json_out:
+        return json.dumps(row, indent=1)
+    published = {None: "nowhere to publish", True: "yes", False: "NO: differs"}[
+        row["published"]
+    ]
+    return "\n".join(
+        [
+            f"rebuild job: {'installed' if row['installed'] else 'NOT installed'}"
+            + (f", loaded: {row['loaded']}" if row["loaded"] is not None else ""),
+            f"last tick: {row['last_run'] or 'never'} ({row['last_status'] or '-'})",
+            f"last rebuild: {row['last_rebuild'] or 'never'}, {row['tasks']} tasks",
+            f"published copy is the local one: {published}",
+            f"items awaiting enrichment: {row['pending_enrichment']}",
+            *(
+                [f"mass closes withheld: {row['refused_closes']}"]
+                if row["refused_closes"]
+                else []
+            ),
+        ]
+    )
+
+
 def board_classify(*candidates: str, out: str = None, enriched: str = None):
     """Classify gathered items into task records (deterministic heuristic, no model).
 
@@ -1806,6 +1836,7 @@ _commands = [
     uninstall_receiver_job,
     install_refresh_job,
     uninstall_refresh_job,
+    refresh_status,
     install_remind_job,
     uninstall_remind_job,
     install_pile_nudge_job,

@@ -1003,3 +1003,44 @@ def test_the_links_row_is_a_menu_on_a_phone_with_44px_targets_and_marks_this_pag
     assert "setAttribute('aria-current','page')" in page
     nav = page[page.index('<nav class="links"') : page.index("</nav>")]
     assert "<script" not in nav
+
+
+def test_a_kept_item_changed_on_github_is_listed_for_re_enrichment_not_reclassified(
+    tmp_path,
+):
+    _seeded(tmp_path)
+    one = {**_item(1), "updated": "2026-12-01"}
+    first = refresh.refresh_board(tmp_path, gather=_sweep(one))
+    assert first["reenrich"] == 0  # nothing was seen before
+    tasks_before = (tmp_path / "board" / "tasks.json").read_text()
+    quiet = refresh.refresh_board(tmp_path, gather=_sweep(one))
+    assert quiet["status"] == "unchanged"
+    moved = {**one, "updated": "2026-12-05"}
+    again = refresh.refresh_board(tmp_path, gather=_sweep(moved))
+    assert again["rebuilt"] and again["reenrich"] == 1 and again["added"] == 0
+    assert (tmp_path / "board" / "tasks.json").read_text() == tasks_before
+    listed = json.loads((tmp_path / refresh.NEW_ITEMS_FILE).read_text())
+    assert [(i["id"], i.get("reenrich")) for i in listed][-1] == ("a/b#1", True)
+    # and it is listed once, not at every tick
+    assert refresh.refresh_board(tmp_path, gather=_sweep(moved))["status"] == "unchanged"
+
+
+def test_refresh_status_says_what_the_job_and_the_board_are_doing(tmp_path):
+    from openloops import tools
+
+    assert tools.refresh_status(work_dir=str(tmp_path))["last_run"] is None
+    _seeded(tmp_path)
+    refresh.refresh_board(tmp_path, gather=_sweep(_item(1)))
+    out = tmp_path / "published"
+    refresh.refresh_board(tmp_path, gather=_sweep(_item(1)), publish_to=str(out))
+    row = refresh.refresh_status(
+        tmp_path, job_status=lambda **kw: {"installed": True, "loaded": True}
+    )
+    assert row["installed"] and row["loaded"] and row["tasks"] == 1
+    assert row["last_status"] == "unchanged" and row["last_run"]
+    assert row["published"] is True and row["pending_enrichment"] == 1
+    (tmp_path / "board" / "tasks.json").write_text("[]")
+    assert (
+        refresh.refresh_status(tmp_path, job_status=lambda **kw: {})["published"]
+        is False
+    )
