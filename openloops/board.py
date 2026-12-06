@@ -78,7 +78,10 @@ _LINKS_CSS = (
 _LINKS_SCRIPT = (
     "<script>(function(){var n=document.querySelector('nav.links');if(!n)return;"
     "var d=n.querySelector('details');"
-    "if(d&&matchMedia('(min-width:601px)').matches)d.open=true;"
+    "if(d){var m=matchMedia('(min-width:601px)');"
+    "if(m.matches)d.open=true;"
+    "var f=function(e){if(e.matches)d.open=true};"
+    "if(m.addEventListener)m.addEventListener('change',f);else if(m.addListener)m.addListener(f)}"
     "n.querySelectorAll('a').forEach(function(a){"
     "if(a.origin===location.origin&&a.pathname===location.pathname)"
     "a.setAttribute('aria-current','page')})})()</script>"
