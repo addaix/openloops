@@ -965,6 +965,16 @@ def task_done(
     return row
 
 
+def task_unblocks(ref: str) -> dict[str, Any]:
+    """What closing manual task ``ref`` frees up, as data (ADR-015 §5): the open issues it
+    blocked (GitHub's edges, else the body's ``**Blocks:**`` line) with whether each is now
+    free of other blockers, and the open loops that pointed at it. Reads only; it notifies
+    nobody (:func:`openloops.unblocks.unblocks`)."""
+    from openloops.unblocks import unblocks
+
+    return unblocks(ref)
+
+
 def task_snooze(ref: str, *, when: str, max_days: int | None = None) -> dict[str, Any]:
     """Bring manual task ``ref`` back at ``when``, as a loop whose source is the issue.
 

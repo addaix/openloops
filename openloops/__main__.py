@@ -1126,6 +1126,8 @@ def done(
         row = tools.task_done(
             ref, outcome=outcome, by=by, note=note or "", dry_run=dry_run
         )
+        if row["action"] == "closed" and not dry_run:
+            row["unblocks"] = tools.task_unblocks(ref)  # what it freed, as data
         if json_out:
             print(json.dumps(row, indent=1))
         else:
@@ -1141,6 +1143,8 @@ def done(
                 else ""
             )
             print(f"{row['ref']}: {would}{act}: {row['reason']}{loops}")
+            for line in _unblocks_lines(row.get("unblocks")):
+                print(line)
         status = _TASK_EXIT.get(row["action"], _TASK_NOT_CLOSED)
         if dry_run and row["action"] != "refused":
             status = 0
@@ -1156,6 +1160,37 @@ def done(
         return json.dumps(row, indent=1)
     warning = f"\n  note: {row['warning']}" if row.get("warning") else ""
     return f"done: {row['id']} {row['title']}{warning}"
+
+
+def _unblocks_lines(plan: dict | None) -> list[str]:
+    """The lines ``ol done`` adds after a close: what it freed (empty when nothing)."""
+    if not plan:
+        return []
+    lines = [
+        f"  unblocks {row['ref']}: "
+        + {
+            True: "now free",
+            False: "still blocked by " + ", ".join(row["other_blockers"] or ()),
+            None: "other blockers unknown",
+        }[row["free"]]
+        for row in plan["blocked"]
+    ]
+    if plan["loops"]:
+        lines.append(f"  loops that pointed at it: {', '.join(plan['loops'])}")
+    lines += [f"  could not read: {e}" for e in plan["errors"]]
+    return lines
+
+
+def unblocks(ref: str, *, json_out: bool = False):
+    """What closing manual task REF frees up, as data: the open issues it blocks (GitHub's
+    blocked-by edges, else the body's `**Blocks:**` line), whether each is now free of
+    other blockers, and the open loops that pointed at it. Reads only; tells nobody
+    (ADR-015 section 5). `ol done` prints the same after it closes a task."""
+    plan = tools.task_unblocks(ref)
+    if json_out:
+        return json.dumps(plan, indent=1)
+    lines = _unblocks_lines(plan) or [f"{plan['ref']} blocks no open issue"]
+    return "\n".join([plan["ref"], *lines])
 
 
 def snooze(
@@ -1932,6 +1967,7 @@ _commands = [
     loops,
     done,
     snooze,
+    unblocks,
     unsnooze,
     until_done,
     remind_tick,
