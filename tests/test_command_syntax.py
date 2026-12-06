@@ -87,7 +87,10 @@ def _plan_file(tmp_path, command):
 
 #: The plan's issue is the person's own text (#189): an unedited body, no GitHub read.
 MINE = dict(
-    history_of=lambda ref: {"userContentEdits": {"totalCount": 0, "nodes": []}},
+    history_of=lambda ref: {
+        "author": {"login": "me"},
+        "userContentEdits": {"totalCount": 0, "nodes": []},
+    },
     login="me",
 )
 

@@ -56,6 +56,7 @@ class FakeGh:
                     "body": issue.get("graphql_body", issue["body"]),
                     "createdAt": "2026-01-01T00:00:00Z",
                     "lastEditedAt": issue.get("edited"),
+                    "author": issue.get("author"),
                     # Who edited the body; `editors: None` is a history GitHub withheld.
                     "userContentEdits": None
                     if issue.get("editors", ()) is None

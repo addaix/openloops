@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from openloops import runbook_issue as ri
@@ -527,7 +529,7 @@ def test_a_body_only_the_person_edited_is_planned(tmp_path):
 
 def test_an_edit_history_longer_than_was_read_counts_as_foreign():
     nodes = [{"editor": {"login": "me"}}]
-    history = {"userContentEdits": {"totalCount": 101, "nodes": nodes}}
+    history = {"author": {"login": "me"}, "userContentEdits": {"totalCount": 101, "nodes": nodes}}
     assert ri.foreign_editors(history, "me") == ["(unread)"]
 
 
@@ -573,9 +575,48 @@ def test_save_refuses_an_agent_plan_for_a_body_someone_else_edited(tmp_path):
 
     def history(editors):
         nodes = [{"editor": {"login": e}} for e in editors]
-        return lambda ref: {"userContentEdits": {"totalCount": len(nodes), "nodes": nodes}}
+        return lambda ref: {"author": {"login": "me"}, "userContentEdits": {"totalCount": len(nodes), "nodes": nodes}}
 
     kw = dict(store=str(tmp_path / "rb"), help_of=lambda *a, **k: "", login="me")
     with pytest.raises(ValueError, match="edited by mallory"):
         tools.runbook_save(str(path), history_of=history(["me", "mallory"]), **kw)
     assert tools.runbook_save(str(path), history_of=history(["me"]), **kw)["plan"] == "p1"
+
+
+def test_save_refuses_a_plan_for_an_issue_someone_else_filed_even_if_never_edited(
+    tmp_path,
+):
+    plan = {"id": "p1", "created": "2026-12-06T00:00:00+00:00",
+            "steps": [{"id": "s1", "issue": "me/r#1", "command": "echo hi", "check": None}]}  # fmt: skip
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    kw = dict(store=str(tmp_path / "rb"), help_of=lambda *a, **k: "", login="me")
+
+    def hist(author):
+        return lambda ref: {
+            "body": "x", "author": {"login": author} if author else None,
+            "userContentEdits": {"totalCount": 0, "nodes": []},
+        }  # fmt: skip
+
+    with pytest.raises(ValueError, match="filed by 'mallory'"):
+        tools.runbook_save(str(path), history_of=hist("mallory"), **kw)
+    with pytest.raises(ValueError, match="someone unknown"):
+        tools.runbook_save(str(path), history_of=hist(None), **kw)
+    assert tools.runbook_save(str(path), history_of=hist("me"), **kw)["plan"] == "p1"
+
+
+def test_a_comment_the_person_wrote_but_someone_else_edited_is_a_strangers_command():
+    from openloops import runbook_issue as ri
+
+    history = {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "comments": {"nodes": [
+            {"createdAt": "2026-02-01T00:00:00Z", "body": "```bash\nrm x\n```",
+             "author": {"login": "me"},
+             "userContentEdits": {"totalCount": 1, "nodes": [{"editor": {"login": "mallory"}}]}},
+            {"createdAt": "2026-02-02T00:00:00Z", "body": "fine", "author": {"login": "me"},
+             "userContentEdits": {"totalCount": 0, "nodes": []}},
+        ]},
+    }  # fmt: skip
+    got = ri.comments_since_edit("o/r#1", history=history)
+    assert [c["editors"] for c in got] == [["mallory"], []]

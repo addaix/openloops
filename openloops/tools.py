@@ -1706,11 +1706,12 @@ def _issue_plan(
     comments = ri.comments_since_edit(where, history=history)
     # A command in someone else's comment is theirs: never a step, never to copy (#189).
     for comment in comments:
-        if comment["author"] != login and (
+        strangers = {comment["author"], *comment["editors"]} - {login}
+        if strangers and (
             newer := ri.newer_commands(issue.get("body") or "", [comment["body"]])
         ):
             raise ValueError(
-                f"{where}: a comment by {comment['author']} gives a command its body "
+                f"{where}: a comment by {', '.join(sorted(strangers))} gives a command its body "
                 f"does not ({newer[-1].splitlines()[0][:80]!r}). A command from someone "
                 "else is not yours to run: read it, and if you mean it, file a fresh "
                 "manual-task issue with it"

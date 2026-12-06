@@ -207,12 +207,14 @@ def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
     return out
 
 
-#: The issue's body, its creation and last body edit, who edited the body (the newest 100
-#: edits), and its comments with their authors (the newest 100).
+#: The issue's body, its author, its creation and last body edit, who edited the body (the
+#: newest 100 edits), and its comments with their authors and editors (the newest 100).
 _COMMENTS_QUERY = (
     "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"
-    "{body createdAt lastEditedAt userContentEdits(last:100){totalCount nodes{editor{login}}}"
-    " comments(last:100){nodes{createdAt body author{login}}}}}}"
+    "{body createdAt lastEditedAt author{login}"
+    " userContentEdits(last:100){totalCount nodes{editor{login}}}"
+    " comments(last:100){nodes{createdAt body author{login}"
+    " userContentEdits(last:20){totalCount nodes{editor{login}}}}}}}}"
 )
 
 
@@ -268,14 +270,26 @@ def comment_bodies(
     return [c["body"] for c in comments_since_edit(ref, gh=gh, history=history)]
 
 
+def _editors(edits: Any) -> list[str]:
+    """The logins in a ``userContentEdits`` block (``[]`` when it names none)."""
+    if not isinstance(edits, Mapping):
+        return []
+    nodes = edits.get("nodes") or []
+    who = {((n or {}).get("editor") or {}).get("login") or "ghost" for n in nodes}
+    if int(edits.get("totalCount") or 0) > len(nodes):
+        who.add("(unread)")
+    return sorted(who)
+
+
 def comments_since_edit(
     ref: str,
     *,
     gh: Callable[..., tuple[int, str]] | None = None,
     history: Mapping[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """:func:`comment_bodies` with each comment's author: ``[{body, author}]``, oldest
-    first; a deleted account is ``"ghost"``."""
+    """:func:`comment_bodies` with each comment's author and the others who edited it:
+    ``[{body, author, editors}]``, oldest first; a deleted account is ``"ghost"``. An edit
+    list that could not be read whole reads ``["(unread)"]`` among the editors."""
     issue = history if history is not None else issue_history(ref, gh=gh)
     since = issue.get("lastEditedAt") or issue.get("createdAt") or ""
     nodes = (issue.get("comments") or {}).get("nodes") or []
@@ -283,6 +297,7 @@ def comments_since_edit(
         {
             "body": c.get("body") or "",
             "author": (c.get("author") or {}).get("login") or "ghost",
+            "editors": _editors(c.get("userContentEdits")),
         }
         for c in nodes
         if (c.get("createdAt") or "") > since
@@ -325,7 +340,8 @@ def foreign_edit_refusal(
     *body* (the body as another read gave it) must be the one the history describes:
     two reads that disagree saw an edit land between them.
 
-    >>> h = {'body': 'x', 'userContentEdits': {'totalCount': 0, 'nodes': []}}
+    >>> h = {'body': 'x', 'author': {'login': 'me'},
+    ...      'userContentEdits': {'totalCount': 0, 'nodes': []}}
     >>> foreign_edit_refusal('o/r#1', h, 'me', body='x')
     ''
     >>> foreign_edit_refusal('o/r#1', {**h, 'userContentEdits': None}, 'me')[:52]
@@ -334,6 +350,12 @@ def foreign_edit_refusal(
     if body is not None and isinstance(history.get("body"), str):
         if history["body"].replace("\r\n", "\n") != body.replace("\r\n", "\n"):
             return f"{ref}: its body changed while it was being read: run this again"
+    author = (history.get("author") or {}).get("login")
+    if author != login:
+        return (
+            f"{ref}: it was filed by {author or 'someone unknown'!r}, not by you "
+            f"({login!r}): a command in it is not yours to run from here"
+        )
     others = foreign_editors(history, login)
     if others == ["(unread)"]:
         return (
