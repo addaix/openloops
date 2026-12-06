@@ -77,11 +77,16 @@ def gh_blocking(repo: str, number: int) -> list[dict[str, Any]]:
 
 
 def gh_issue(ref: str) -> dict[str, Any]:
-    """The default ``issue_source``: ``{state, body}`` of one issue (state lower-case)."""
+    """The default ``issue_source``: ``{state, body, pull_request}`` of one issue or pull
+    request (state lower-case)."""
     owner, repo, number = parse_ref(ref)
     path = f"repos/{owner}/{repo}/issues/{number}"
     row = json.loads(_gh(["api", path], timeout=30) or "{}")
-    return {"state": str(row.get("state", "")).lower(), "body": row.get("body") or ""}
+    return {
+        "state": str(row.get("state", "")).lower(),
+        "body": row.get("body") or "",
+        "pull_request": bool(row.get("pull_request")),
+    }
 
 
 def _default_loops() -> list[dict[str, Any]]:
@@ -108,6 +113,7 @@ def unblocks(
     ] = gh_blocked_by,
     issue_source: Callable[[str], Mapping[str, Any]] = gh_issue,
     loops_source: Callable[[], Sequence[Mapping[str, Any]]] = _default_loops,
+    closed_loops: Sequence[str] = (),
 ) -> dict[str, Any]:
     """What closing manual task *ref* frees up. Returns::
 
@@ -117,7 +123,9 @@ def unblocks(
          errors: [what could not be read]}
 
     ``free`` on a blocked row is ``True`` / ``False``, or ``None`` when its other
-    blockers could not be read (never guessed ready). Only open issues are listed. A read
+    blockers could not be read (never guessed ready). Only open issues are listed.
+    ``closed_loops`` are loops already closed for the task (``ol done`` closes them first):
+    they are listed with the open ones, so the plan says which loops pointed at it. A read
     that fails lands in ``errors`` and the rest is still answered.
     """
     ref = normal_ref(ref)
@@ -133,11 +141,19 @@ def unblocks(
     if not candidates:  # no edges (or none readable): the body's line
         try:
             body = issue_source(ref).get("body") or ""
-            for named in blocks_line_refs(body, repo=f"{owner}/{repo}"):
-                if issue_source(named).get("state") == "open":
-                    candidates.setdefault(normal_ref(named), "body")
         except (GhUnavailable, ValueError, json.JSONDecodeError) as exc:
+            body = ""
             errors.append(f"Blocks line: {exc}")
+        for named in blocks_line_refs(body, repo=f"{owner}/{repo}"):
+            try:  # one unreadable reference must not hide the rest
+                found = issue_source(named)
+            except (GhUnavailable, ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"{named}: {exc}")
+                continue
+            if found.get("pull_request"):
+                continue  # a pull request is not a blocked issue
+            if found.get("state") == "open":
+                candidates.setdefault(normal_ref(named), "body")
     rows = []
     for blocked, source in candidates.items():
         b_owner, b_repo, b_number = parse_ref(blocked)
@@ -169,6 +185,7 @@ def unblocks(
     except Exception as exc:  # noqa: BLE001 - a loops store problem must not hide the rest
         errors.append(f"loops: {exc}")
         loops = []
+    loops = sorted({*loops, *closed_loops})
     return {
         "ref": ref,
         "blocked": rows,

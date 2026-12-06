@@ -1133,7 +1133,9 @@ def done(
             ref, outcome=outcome, by=by, note=note or "", dry_run=dry_run
         )
         if row["action"] == "closed" and not dry_run:
-            row["unblocks"] = tools.task_unblocks(ref)  # what it freed, as data
+            row["unblocks"] = tools.task_unblocks(
+                ref, closed_loops=row.get("loops_closed") or []
+            )  # what it freed, as data
         if json_out:
             print(json.dumps(row, indent=1))
         else:
