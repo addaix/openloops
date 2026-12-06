@@ -1525,6 +1525,7 @@ def runbook_issues(
     help_of: Any = None,
     owed_rows: Any = None,
     store: str | None = None,
+    also: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Plan several manual-task issues as ONE run plan: a batch with one id and one approval.
 
@@ -1534,7 +1535,9 @@ def runbook_issues(
     reason and does not stop the others. The steps of the rest are merged in one plan,
     the ones needing the owner's hands last, and the reviewer judges all of them in one
     call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
-    only that owner's). Runs nothing, writes nothing on GitHub.
+    only that owner's). ``also`` are commands with no issue: each joins as an untracked
+    step (judged and run like the others, reported as a step, never closing anything).
+    Runs nothing, writes nothing on GitHub.
 
     Returns ``{plan, hash, batch, title, issues, skipped, truncated, reviewed, discuss,
     steps, run_line}``; ``issues`` has one row per planned issue (``issue``, ``title``,
@@ -1569,6 +1572,7 @@ def runbook_issues(
     wanted = list(dict.fromkeys(normal_ref(r) for r in wanted))
     if not wanted:
         raise ValueError("no issues to plan: give owner/repo#N, or --from-owed")
+    commands = [c for c in dict.fromkeys(c.strip() for c in also) if c]
     gh_kw = {"gh": gh} if gh is not None else {}
     try:
         who = _closer.who(**gh_kw)
@@ -1587,7 +1591,7 @@ def runbook_issues(
             skipped.append({"issue": ref, "why": str(exc)})
     while planned:
         plan, digest, discuss, problems = _review_and_save(
-            ri.merge_plans([p for _, p in planned]),
+            ri.merge_plans([p for _, p in planned], also=commands),
             review=review,
             reviewer=reviewer,
             store=store,
@@ -1601,6 +1605,19 @@ def runbook_issues(
             for p in problems
             if p.split(":", 1)[0] in owner_of
         }
+        refused = {  # an untracked command the review or the floor refuses: dropped
+            s.command: "; ".join(p for p in problems if p.split(":", 1)[0] == s.id)
+            for s in plan.steps
+            if not s.issue and s.id in {p.split(":", 1)[0] for p in problems}
+        }
+        bad.discard("")
+        if refused:
+            skipped += [
+                {"issue": "(no issue)", "why": f"{c}: {w}"} for c, w in refused.items()
+            ]
+            commands = [c for c in commands if c not in refused]
+            if not bad:
+                continue
         if not bad:
             raise ValueError(
                 "this batch cannot be run as a plan: " + "; ".join(problems)

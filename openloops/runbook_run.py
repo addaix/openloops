@@ -796,11 +796,12 @@ def _step_header(step: Step, *, position: int, total: int, tty: bool) -> str:
     hands = tty and step.interactive
     lines = [
         "",
-        f"━━ {step.id} ({position} of {total}) · {step.issue}"
+        f"━━ {step.id} ({position} of {total}) · {step.issue or 'no issue'}"
         + (" · needs you at this keyboard" if hands else ""),
     ]
     if hands:
-        lines.append(f"   {_issue_url(step.issue)}")
+        if step.issue:
+            lines.append(f"   {_issue_url(step.issue)}")
         if step.note:
             lines += [f"   {part}" for part in step.note.splitlines()]
         lines.append(

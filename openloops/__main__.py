@@ -1607,6 +1607,11 @@ def _batch_plan_text(row):
             if item["check"]
             else "  no check"
         )
+    loose = [s for s in row["steps"] if not s["issue"]]
+    if loose:
+        lines.append("no issue (runs, reports, closes nothing):")
+        for step in loose:
+            lines += _step_lines(step)
     for item in row["skipped"]:
         lines.append(f"skipped {item['issue']}: {item['why']}")
     if row["truncated"]:
@@ -1645,9 +1650,13 @@ def runbook_issue(
     from_owed: bool = False,
     org: str = None,
     no_review: bool = False,
+    also: list[str] = None,
     json_out: bool = False,
 ):
     """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
+
+    --also 'COMMAND' ['COMMAND' ...] (after the REFs) adds a command that belongs to no issue to the batch:
+    it is judged and run like the rest, reported as a step, and closes nothing.
 
     Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
@@ -1660,10 +1669,10 @@ def runbook_issue(
     runs the plan there (logins and 2FA work), runs the check and closes the issue when it
     passes. Elsewhere it prints the one line to run it later.
     """
-    batch = from_owed or len(refs) != 1
+    batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
         row = tools.runbook_issues(
-            refs, from_owed=from_owed, org=org, review=not no_review
+            refs, from_owed=from_owed, org=org, review=not no_review, also=also or ()
         )
     else:
         row = tools.runbook_issue(refs[0], review=not no_review)

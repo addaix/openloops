@@ -239,10 +239,15 @@ def validate(
             isinstance(d, str) for d in step.after
         ):
             problems.append(f"{step.id}: after must be a list of step ids")
-        try:
-            parse_ref(step.issue)
-        except ValueError:
-            problems.append(f"{step.id}: issue {step.issue!r} is not owner/repo#number")
+        if step.issue:
+            try:
+                parse_ref(step.issue)
+            except ValueError:
+                problems.append(
+                    f"{step.id}: issue {step.issue!r} is not owner/repo#number"
+                )
+        elif step.close:
+            problems.append(f"{step.id}: a step with no issue has nothing to close")
         if not (step.command or "").strip():
             problems.append(f"{step.id}: empty command")
         level, reasons = check(step.command)
@@ -333,10 +338,15 @@ def counts(plan: Plan) -> dict[str, int]:
 
 
 def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
-    """Steps grouped by issue, in plan order."""
+    """Steps grouped by issue, in plan order. A step with no issue (untracked) is left out.
+
+    >>> [k for k in steps_by_issue([Step('a', 'o/r#1', 'x'), Step('b', '', 'y')])]
+    ['o/r#1']
+    """
     grouped: dict[str, list[Step]] = {}
     for step in steps:
-        grouped.setdefault(step.issue, []).append(step)
+        if step.issue:
+            grouped.setdefault(step.issue, []).append(step)
     return grouped
 
 

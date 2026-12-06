@@ -149,3 +149,7 @@ A publish plan's checks read `./package.json` while `run_task` ran them in the c
 ## Amendment (2026-12-06): comment code formatting, checks-only plans
 
 On a private repository the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; public repositories still get no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
+
+## Amendment (2026-12-06): untracked steps, a clean environment
+
+A step may have no issue (`issue = ""`): `ol runbook-issue A#1 B#2 --also 'CMD'` appends it to the batch (`u1`, `u2`, ...; the batch id includes the commands). It has the floor and the review of any step and is hashed with them; `validate` accepts it only with `close: false`; `steps_by_issue` leaves it out, so the closer is never called for it and the report carries its outcome as a step. A step starts without the caller's virtualenv (`runbook_run.step_env`: no `VIRTUAL_ENV`, its `bin` off `PATH`), so a bare `python` is the system one and a plan names the tools it needs; the skill asks for one step per unit of work, each with its own `timeout`.
