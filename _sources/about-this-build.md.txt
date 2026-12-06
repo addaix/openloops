@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/openloops</code> |
-| Run | <a href="https://github.com/addaix/openloops/actions/runs/47690153748">47690153748</a> |
+| Run | <a href="https://github.com/addaix/openloops/actions/runs/47690159121">47690159121</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>971bc45aea9b85f5c0e87179d64e42a1de000911</code> (in the history of the built commit) |
+| Event commit | <code>f03fcde8686afc3f6ca81988a6d919e9038319d9</code> (in the history of the built commit) |
 
 ## Tools
 
