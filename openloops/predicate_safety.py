@@ -507,9 +507,142 @@ def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], st
     return [words for words in commands if words], ""
 
 
+_HEREDOC = re.compile(
+    r"<<(-?)[ \t]*(?P<q>['\"]?)(?P<word>[A-Za-z_][A-Za-z0-9_]*)(?P=q)"
+)
+
+
+#: Programs that only read their input as data: a here-document body fed to one of them is
+#: text. Any other program (``ssh``, ``sh``, ``kubectl exec``, ``psql``...) may run it.
+HEREDOC_DATA_READERS = frozenset(
+    {
+        "cat",
+        "grep",
+        "egrep",
+        "fgrep",
+        "jq",
+        "wc",
+        "head",
+        "tail",
+        "sort",
+        "uniq",
+        "diff",
+    }
+    | {"cmp", "tr", "cut", "column", "nl", "tac", "rev", "fold", "base64", "shasum"}
+)
+
+
+def _data_reader_line(line: str) -> bool:
+    """Whether every command on *line* is a :data:`HEREDOC_DATA_READERS` one, and the line
+    has no arithmetic (where ``<<`` is a shift).
+
+    >>> _data_reader_line("cat <<EOF | grep x"), _data_reader_line("ssh h <<EOF")
+    (True, False)
+    >>> _data_reader_line("cat <<EOF && ssh h"), _data_reader_line("echo $((1<<2))")
+    (False, False)
+    """
+    if "((" in line or "`" in line or "$(" in line:
+        return False
+    segments = [seg.strip() for seg in re.split(r"[|;&]+", line) if seg.strip()]
+    return bool(segments) and all(
+        os.path.basename(seg.split()[0]) in HEREDOC_DATA_READERS for seg in segments
+    )
+
+
+def _strip_heredocs(command: str) -> tuple[str, list[str]]:
+    r"""*command* without here-document bodies, and the bodies the shell would expand.
+
+    A body is data for the command it feeds only when that is a known data reader
+    (:data:`HEREDOC_DATA_READERS`, ``cat <<EOF``): parsed as shell it gives false refusals
+    (a ``>`` in prose, an unbalanced quote). A body fed to any other program (``ssh``, a
+    shell, ``psql``) stays in place, checked as shell as before. Where the delimiter is
+    quoted nothing in it is expanded; where it is not, ``$(...)`` and backticks in it run,
+    so those bodies are returned to be checked. A ``<<`` inside quotes, a comment or
+    ``<<<`` opens nothing, and a body with no closing line is left in place (checked as
+    shell). A shell or interpreter fed a body is still refused as running its input.
+
+    >>> _strip_heredocs("cat <<'EOF'\nrm -rf x > y\nEOF\necho done")
+    ('cat <<EOF\necho done', [])
+    >>> _strip_heredocs("cat <<EOF\nhi $(date)\nEOF")[1]
+    ['hi $(date)']
+    >>> _strip_heredocs("echo '<<EOF'\nrm x\nEOF")[0]
+    "echo '<<EOF'\nrm x\nEOF"
+    """
+    lines = command.split("\n")
+    kept: list[str] = []
+    expanded: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        kept.append(line)
+        # A quote left open by the lines so far: this line may be inside it.
+        quote_open = (
+            "\n".join(kept[:-1]).count("'") % 2 == 1
+            or "\n".join(kept[:-1]).count('"') % 2 == 1
+        )
+        i += 1
+        opened: list[tuple[str, bool, bool]] = []  # (delimiter, quoted, dash)
+        in_single = in_double = escaped = False
+        pos = 0
+        while pos < len(line):
+            char = line[pos]
+            if escaped:
+                escaped = False
+            elif char == "\\" and not in_single:
+                escaped = True
+            elif char == "'" and not in_double:
+                in_single = not in_single
+            elif char == '"' and not in_single:
+                in_double = not in_double
+            elif (
+                char == "#"
+                and not (in_single or in_double)
+                and (pos == 0 or line[pos - 1] in " \t;&|(")
+            ):
+                break  # a comment: no heredoc opens in it
+            elif (
+                char == "<"
+                and not (in_single or in_double)
+                and line.startswith("<<", pos)
+                and not line.startswith("<<<", pos)
+                and (m := _HEREDOC.match(line, pos))
+            ):
+                after = line[m.end() : m.end() + 1]
+                if (
+                    _data_reader_line(line)
+                    and (after == "" or after in " \t;&|)")
+                    and not quote_open
+                ):
+                    opened.append(
+                        (m.group("word"), bool(m.group("q")), bool(m.group(1)))
+                    )
+                pos = m.end()
+                continue
+            pos += 1
+        for word, quoted, dash in opened:
+            for j in range(i, len(lines)):
+                body_line = lines[j].lstrip("\t") if dash else lines[j]
+                if body_line == word:
+                    if not quoted:
+                        expanded.append("\n".join(lines[i:j]))
+                    kept[-1] = _HEREDOC.sub(
+                        lambda m: f"<<{m.group('word')}", kept[-1], count=1
+                    )
+                    i = j + 1
+                    break
+            else:
+                break  # unterminated: leave the rest to be read as shell
+    return "\n".join(kept), expanded
+
+
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
+    command, bodies = _strip_heredocs(command)
+    for body in bodies:  # an unquoted here-document expands $(...) and backticks
+        for inner in [*_substitutions(body), *_backtick_bodies(body)]:
+            if reason := _check(inner, depth=depth + 1):
+                return reason
     try:
         tokens = _tokens(command)
     except ValueError:
@@ -531,12 +664,43 @@ def _check(command: str, *, depth: int) -> str:
     return ""
 
 
+_LITERAL_ANGLES = {">": "\ue000", "<": "\ue001"}
+
+
+def _unescaped_redirects(command: str) -> str:
+    r"""*command* with an unquoted ``\>`` or ``\<`` (a literal character, as in
+    ``[ 3 \> 2 ]``) turned into a private character, so it is not read as a redirect.
+
+    >>> _unescaped_redirects(r"[ 3 \> 2 ] && echo '\>' x > y") == "[ 3 \ue000 2 ] && echo '\\>' x > y"
+    True
+    """
+    out, in_single, in_double, i = [], False, False, 0
+    while i < len(command):
+        char = command[i]
+        if char == "\\" and not in_single and i + 1 < len(command):
+            nxt = command[i + 1]
+            if not in_double and nxt in _LITERAL_ANGLES:
+                out.append(_LITERAL_ANGLES[nxt])
+            else:
+                out.extend((char, nxt))
+            i += 2
+            continue
+        if char == "'" and not in_double:
+            in_single = not in_single
+        elif char == '"' and not in_single:
+            in_double = not in_double
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def _tokens(command: str) -> list[str]:
     """Shell words, with each run of unquoted operator characters as its own token.
 
     >>> _tokens("a 'b > c' 2>&1 | d\\ne")
     ['a', 'b > c', '2', '>&', '1', '|', 'd', '\\n', 'e']
     """
+    command = _unescaped_redirects(command)
     lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARS)
     lexer.whitespace = " \t\r"  # a newline separates commands: it is an operator
     lexer.whitespace_split = True

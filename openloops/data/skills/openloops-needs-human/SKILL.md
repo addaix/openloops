@@ -406,6 +406,11 @@ for name in ("title.txt", "body.md"):
     except e.CredentialFound as exc:
         sys.exit(f"REFUSE: {exc}\nAsk the human for safe wording; do not redact and file.")
 
+from openloops import tools as _ol_tools  # the guard `ol owed` and `ol do` apply to the check
+
+_lint = _ol_tools.lint_body(clean["body.md"])
+if _lint["problems"]:
+    sys.exit("REFUSE: " + "; ".join(_lint["problems"]) + " (step 5: a read-only check, or `none possible`).")
 if "**Verify:**" not in clean["body.md"]:
     sys.exit("REFUSE: the body has no `**Verify:**` field. Add one — a shell command "
              "whose exit status is 0 once the ask is done, or the literal words "

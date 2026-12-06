@@ -1257,6 +1257,28 @@ def unblocks(ref: str, *, json_out: bool = False):
     return "\n".join([plan["ref"], *lines])
 
 
+def lint_body(path: str = "-", *, json_out: bool = False):
+    """Check a manual-task issue body before posting it: PATH is a file; with none, the body is read from stdin.
+
+    Says what would stop its `**Verify:**` check from ever running: no Verify field, or a
+    command the write guard refuses. Exit 0 when the body is fine, 1 when not. Reads only.
+    """
+    import sys
+    from pathlib import Path
+
+    text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    result = tools.lint_body(text)
+    out = (
+        json.dumps(result, indent=1)
+        if json_out
+        else "\n".join(result["problems"] or ["ok"])
+    )
+    if result["problems"]:
+        print(out)
+        raise SystemExit(1)
+    return out
+
+
 def do(
     ref: str,
     *command: str,
@@ -2079,6 +2101,7 @@ _commands = [
     do,
     snooze,
     unblocks,
+    lint_body,
     in_flight,
     unsnooze,
     until_done,
