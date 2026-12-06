@@ -1,6 +1,6 @@
 ---
 name: openloops-needs-human
-description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; or a RECORDED decision (an ADR, a convention, a default) that is now in your way or looks wrong. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers on: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', 'the ADR says X but', or any honest hand-back. File it BEFORE writing the hand-back message, not instead of it. Skip only when you could do it yourself. Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
+description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; or a RECORDED decision (an ADR, a convention) now in your way. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', any honest hand-back. File it BEFORE the hand-back message. Not for LISTING what the owner owes or is blocked on: that is `ol owed` / `ol blocked` (the `openloops` skill). Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
 metadata:
   audience: users
 ---
@@ -12,15 +12,17 @@ the human may never re-read, in a session that is about to end. Nothing tracks i
 found again weeks later, or not at all.
 
 A `manual-task` issue is the fix. It is queryable across every repo with one command,
-from a terminal or a phone, with every session stopped:
+from a terminal or a phone, with every session stopped. **To list them, run `ol owed
+--no-verify`** (all of them at once, read-only; plain `ol owed` also **re-runs the check
+each one carries** before showing it — so an ask discharged out of band reads *done*
+instead of sitting open for months). Without openloops installed, the fallback is:
 
 ```bash
 gh search issues --owner OWNER --label manual-task --state open
 ```
 
-And with `openloops` installed, `ol owed` lists the same issues and **re-runs the check
-each one carries** before showing it — so an ask discharged out of band reads *done*
-instead of sitting open for months. That only works if you write the check. It is step 5,
+Ranking which of them matters most is not `ol owed`'s job (it is the desk's, equerry's);
+do not invent a ranking. That only works if you write the check. It is step 5,
 and it is the field that stops the issue from becoming a lie.
 
 So: **the ask goes in an issue first, and in your closing message second.**

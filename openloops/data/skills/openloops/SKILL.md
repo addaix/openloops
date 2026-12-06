@@ -2,18 +2,16 @@
 name: openloops
 description: >-
   Answer "what is being done, and what needs my attention?" across every coding
-  session and every repository, by running the `ol` command and synthesising its
-  answers rather than pasting them. Use when the user asks what needs their
-  attention, what their agents have been doing or left unfinished, what they
-  missed while they were away, what they still owe an agent, what is blocked or
-  waiting on another repo, or what quietly became unblocked and nobody noticed.
-  Triggers on: 'what needs my attention', 'anything waiting on me', 'catch me
-  up', 'what did I miss', 'where are we', 'status across my sessions', 'what are
-  my agents doing', 'what did my sessions leave open', 'what do I owe', 'what am
-  I blocked on', 'what can I start now', 'give me the overview', 'morning
-  briefing', 'what should I look at first', 'is anything stuck'. Also use before
-  planning a day's work, so the plan starts from what is outstanding rather than
-  from memory. Read-only: it never closes, reopens or relabels anything.
+  session and repository by running `ol` and synthesising its answers. Commands:
+  `ol owed` = 'what manual tasks do I have / what do I owe' (re-checks each
+  issue's Verify line); `ol blocked` = 'what is blocked / newly unblocked';
+  `ol review` = the weekly review; bare `ol` = what sessions left open. Triggers:
+  'what needs my attention', 'anything waiting on me', 'catch me up', 'what did I
+  miss', 'what are my agents doing', 'what do I owe', 'what am I blocked on',
+  'what can I start now', 'morning briefing', 'is anything stuck'; also before
+  planning a day's work. Live sessions and 'was my question answered' belong to
+  crowsnest (`crowsnest triage`, `crowsnest questions`). Read-only: never
+  closes, reopens or relabels.
 metadata:
   audience: users
 ---
