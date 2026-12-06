@@ -1058,3 +1058,21 @@ def test_an_issue_with_a_command_is_owed_with_its_run_line_first():
     row = only([issue(7, body=body)])
     assert row["run"] == "cd ~ && ol runbook-issue acme/widget#7"
     assert only([issue(predicate="test -f x")])["run"] == ""
+
+
+CRLF_BODY = "**Ask:** set it\r\n\r\n```bash\r\ngh secret set PYPI_TOKEN -R o/r\r\n```\r\n**Verify:** `test -f x`\r\n"
+
+
+def test_a_crlf_body_gives_the_same_command_everywhere():
+    from openloops import runbook_issue as ri
+    from openloops import tasks
+    from openloops.obligations import command_blocks, is_runnable, parse_verify
+
+    assert command_blocks(CRLF_BODY) == ["gh secret set PYPI_TOKEN -R o/r"]
+    assert tasks._first_command(CRLF_BODY) == "gh secret set PYPI_TOKEN -R o/r"
+    assert is_runnable(CRLF_BODY)
+    assert parse_verify(CRLF_BODY)[0] == "test -f x"
+    plan = ri.plan_from_issue(
+        {"ref": "o/r#1", "body": CRLF_BODY, "title": "t"}, keep_open=None
+    )
+    assert plan.steps[0].command == "gh secret set PYPI_TOKEN -R o/r"

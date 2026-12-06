@@ -560,7 +560,7 @@ def _without_quoted_code(body: str) -> str:
     def blank(match: re.Match) -> str:
         return "\n" * match.group(0).count("\n")
 
-    body = _FENCED_BLOCK.sub(blank, body)
+    body = _FENCED_BLOCK.sub(blank, _lf(body))
     # An indented code block is four spaces or a tab at the start of a line. The field
     # itself is never indented that far in the documented format.
     return "\n".join(
@@ -1199,6 +1199,12 @@ _SHELL_LANGS = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-sessio
 _DETAILS = re.compile(r"<details>.*?</details>", re.DOTALL | re.IGNORECASE)
 
 
+def _lf(text: str | None) -> str:
+    """*text* with CRLF and CR line ends read as LF: a body saved from GitHub's web editor
+    has CRLF, and a fence line ending in ``\\r`` matches no closing fence."""
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
 def command_blocks(body: str) -> list[str]:
     """The shell code blocks of an issue body, outside any ``<details>`` section.
 
@@ -1209,7 +1215,7 @@ def command_blocks(body: str) -> list[str]:
     >>> command_blocks(body)
     ['echo hi']
     """
-    visible = _DETAILS.sub("", body or "")
+    visible = _DETAILS.sub("", _lf(body))
     return [
         m.group("code").strip()
         for m in _FENCE.finditer(visible)
