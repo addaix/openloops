@@ -15,7 +15,7 @@ command they carry. So ``--jq 'length > 0'`` is an argument, not a redirect, and
 ``ssh tw 'rm -rf x'`` is an ``rm``.
 
 ``gh``, ``git`` and the package managers (npm, pnpm, yarn, pip, uv, brew, cargo, twine,
-pipx, go; poetry, pdm and gem by version flag only) are **allowlisted** (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a
+pipx, go) are **allowlisted**; poetry, pdm and gem are refused (they load plugin code on every command) (:data:`GH_READS`, :data:`GIT_READS`, :data:`PACKAGE_READS`): a
 verb not known to read is refused, so ``npm unpublish`` or ``yarn`` (an install) never
 runs as a check. Package runners (``npx``, ``uvx``, ``bunx``...) fetch and run code and
 are refused. Everything else is denylisted by name (:data:`MUTATORS`,
@@ -259,13 +259,8 @@ PACKAGE_READS: dict[str, dict[str, frozenset[str] | None]] = {
     "pipx": dict.fromkeys(("list", "environment"), _ANY),
     "corepack": {},  # it runs the package manager it is given: version only
     "bun": {"pm": frozenset({"ls", "bin"})},  # `bun x`, `bun run`, `bun f.js` run code
-    # poetry, pdm and gem run code or write on every verb, `show` and `list` included
-    # (a project's pdm `pre_invoke` script, poetry's per-project plugin folder and virtualenv
-    # creation, an installed gem's `rubygems_plugin.rb`): a version flag only.
-    **dict.fromkeys(("poetry", "pdm", "gem"), {}),
-    # `go install x@latest`, `go run`, `go get`, `go generate` fetch or run code.
     # `go env` alone runs the C compiler to describe it; `go mod` verbs download.
-    "go": dict.fromkeys(("version", "env", "list", "doc", "help"), _ANY),
+    "go": dict.fromkeys(("version", "env", "list", "help"), _ANY),
 }
 PACKAGE_READS["yarnpkg"] = PACKAGE_READS["yarn"]
 #: The options a package manager takes before its verb or sub-verb: those taking a value
@@ -319,10 +314,20 @@ PACKAGE_OPTIONS["yarnpkg"] = PACKAGE_OPTIONS["yarn"]
 #: (``go env -w``, ``go list -toolexec=x``, ``-mod=mod``, ``-export``).
 GO_RUNS_OR_WRITES = frozenset(
     {"w", "u", "toolexec", "exec", "overlay", "export", "compiled", "mod", "modfile"}
+    | {"m", "json", "http"}  # `-m` and a build need the network and the module cache
 )
+#: ``go env`` variables that need no C compiler to read; any other name may run ``$CC``.
+GO_ENV_SAFE = frozenset(
+    {"GOPATH", "GOROOT", "GOVERSION", "GOOS", "GOARCH", "GOMOD", "GOFLAGS", "GOPROXY"}
+    | {"GOCACHE", "GOENV", "GOWORK", "GOTOOLCHAIN", "GOMODCACHE", "GONOSUMDB"}
+)
+#: Programs that load plugin code before they look at a verb or a version flag (a
+#: project's ``.pdm-plugins`` or ``.poetry/plugins`` folder, an installed gem's
+#: ``rubygems_plugin.rb``): no invocation of them is a read.
+PLUGIN_LOADERS = frozenset({"poetry", "pdm", "gem"})
 #: Package managers that run no environment-prefixed command: ``CC=./x go env`` and the
 #: like are not a read whatever the variable.
-NO_ENV_PREFIX = frozenset({"go", "poetry", "pdm", "gem"})
+NO_ENV_PREFIX = frozenset({"go"})
 #: A package manager's options that write, run or open something, whatever its verb
 #: (``pnpm audit --fix``, ``npm fund --browser=PROG``).
 PACKAGE_WRITE_OPTIONS = frozenset({"--fix", "--write", "--browser", "--viewer"})
@@ -627,6 +632,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     words = _strip_prefix(words)
     if not words:
         return ""
+    if os.path.basename(words[0]) in PLUGIN_LOADERS:
+        return f"{os.path.basename(words[0])} loads plugin code on every command"
     if os.path.basename(words[0]) in NO_ENV_PREFIX and any(
         "=" in word and not word.startswith("-") for word in prefix
     ):
@@ -845,15 +852,18 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
     for arg in args:
         if arg.split("=", 1)[0] in PACKAGE_WRITE_OPTIONS:
             return f"{name} {arg.split('=', 1)[0]}"
-    if name == "go":
+    if name == "go" and args[:1] != ["version"]:
         for arg in args:
             if (
                 arg.startswith("-")
                 and arg.lstrip("-").split("=", 1)[0] in GO_RUNS_OR_WRITES
             ):
                 return f"go {arg.split('=', 1)[0]}"
-        if args[:1] == ["env"] and not any(not a.startswith("-") for a in args[1:]):
-            return "go env with no variable named (it probes the C compiler)"
+        if args[:1] == ["env"] and not (
+            (named := [a for a in args[1:] if not a.startswith("-")])
+            and set(named) <= GO_ENV_SAFE
+        ):
+            return "go env of a variable that may probe the C compiler"
     if not args:
         return f"{name} (an install)" if name in BARE_INSTALLS else ""
     if set(args) <= PACKAGE_READ_FLAGS:
