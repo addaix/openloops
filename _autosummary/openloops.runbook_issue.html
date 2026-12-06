@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=f21bc2a6"></script>
+    <script src="../_static/documentation_options.js?v=1a016164"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.117" />
+  <meta name="docsearch:version" content="0.1.118" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -493,8 +493,20 @@ the one place openloops asks a model, and only when the owner runs this command.
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.newer_commands" title="openloops.runbook_issue.newer_commands"><code class="xref py py-obj docutils literal notranslate"><span class="pre">newer_commands</span></code></a>(body, comments)</p></td>
 <td><p>Each shell block a comment gives that the body does not, oldest first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comment_bodies</span></code></a>(ref, *[, gh])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comment_bodies</span></code></a>(ref, *[, gh, history])</p></td>
 <td><p>The comments of issue <em>ref</em> posted after its body was last edited, oldest first.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.comments_since_edit" title="openloops.runbook_issue.comments_since_edit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comments_since_edit</span></code></a>(ref, *[, gh, history])</p></td>
+<td><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-func docutils literal notranslate"><span class="pre">comment_bodies()</span></code></a> with each comment's author: <code class="docutils literal notranslate"><span class="pre">[{body,</span> <span class="pre">author}]</span></code>, oldest first; a deleted account is <code class="docutils literal notranslate"><span class="pre">&quot;ghost&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.foreign_editors" title="openloops.runbook_issue.foreign_editors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">foreign_editors</span></code></a>(history, login)</p></td>
+<td><p>Who, other than <em>login</em>, edited the issue's body: its text is then not only the person's own, and a command in it is not theirs to run from a plan (#189).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.foreign_edit_refusal" title="openloops.runbook_issue.foreign_edit_refusal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">foreign_edit_refusal</span></code></a>(ref, history, login, *)</p></td>
+<td><p>Why issue <em>ref</em>'s body is not the person's own text to run, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (#189).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.issue_history" title="openloops.runbook_issue.issue_history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">issue_history</span></code></a>(ref, *[, gh])</p></td>
+<td><p>Issue <em>ref</em>'s body edits and comments, as GitHub's GraphQL gives them (one read).</p></td>
 </tr>
 </tbody>
 </table>
@@ -566,10 +578,69 @@ alone unless the owner says so (<code class="docutils literal notranslate"><span
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_issue.comment_bodies">
-<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">comment_bodies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#comment_bodies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.comment_bodies" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">comment_bodies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#comment_bodies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.comment_bodies" title="Link to this definition">#</a></dt>
 <dd><p>The comments of issue <em>ref</em> posted after its body was last edited, oldest first.</p>
 <p>Read only to find shell blocks in them (<a class="reference internal" href="#openloops.runbook_issue.newer_commands" title="openloops.runbook_issue.newer_commands"><code class="xref py py-func docutils literal notranslate"><span class="pre">newer_commands()</span></code></a>). A comment older than
-the body’s last edit was already folded into it, or superseded by it.</p>
+the body’s last edit was already folded into it, or superseded by it. <code class="docutils literal notranslate"><span class="pre">history</span></code>
+(<a class="reference internal" href="#openloops.runbook_issue.issue_history" title="openloops.runbook_issue.issue_history"><code class="xref py py-func docutils literal notranslate"><span class="pre">issue_history()</span></code></a>) saves the read when the caller already has it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.comments_since_edit">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">comments_since_edit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#comments_since_edit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.comments_since_edit" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-func docutils literal notranslate"><span class="pre">comment_bodies()</span></code></a> with each comment’s author: <code class="docutils literal notranslate"><span class="pre">[{body,</span> <span class="pre">author}]</span></code>, oldest
+first; a deleted account is <code class="docutils literal notranslate"><span class="pre">&quot;ghost&quot;</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.foreign_edit_refusal">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">foreign_edit_refusal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#foreign_edit_refusal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.foreign_edit_refusal" title="Link to this definition">#</a></dt>
+<dd><p>Why issue <em>ref</em>’s body is not the person’s own text to run, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (#189).</p>
+<p><em>body</em> (the body as another read gave it) must be the one the history describes:
+two reads that disagree saw an edit land between them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'body'</span><span class="p">:</span> <span class="s1">'x'</span><span class="p">,</span> <span class="s1">'userContentEdits'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'totalCount'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">'nodes'</span><span class="p">:</span> <span class="p">[]}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foreign_edit_refusal</span><span class="p">(</span><span class="s1">'o/r#1'</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="s1">'me'</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="s1">'x'</span><span class="p">)</span>
+<span class="go">''</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foreign_edit_refusal</span><span class="p">(</span><span class="s1">'o/r#1'</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">h</span><span class="p">,</span> <span class="s1">'userContentEdits'</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span> <span class="s1">'me'</span><span class="p">)[:</span><span class="mi">52</span><span class="p">]</span>
+<span class="go">'o/r#1: its edit history could not be read whole, so '</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.foreign_editors">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">foreign_editors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#foreign_editors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.foreign_editors" title="Link to this definition">#</a></dt>
+<dd><p>Who, other than <em>login</em>, edited the issue’s body: its text is then not only the
+person’s own, and a command in it is not theirs to run from a plan (#189).</p>
+<p>Anyone with write access to a repository (an organisation member, an outside
+collaborator) can edit a body the person filed. An edit history that could not be read
+whole (missing, or more edits than were read) counts as foreign: <code class="docutils literal notranslate"><span class="pre">[&quot;(unread)&quot;]</span></code>. A
+deleted account reads as <code class="docutils literal notranslate"><span class="pre">&quot;ghost&quot;</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">edits</span> <span class="o">=</span> <span class="k">lambda</span> <span class="o">*</span><span class="n">who</span><span class="p">:</span> <span class="p">{</span><span class="s1">'userContentEdits'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'totalCount'</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">who</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="s1">'nodes'</span><span class="p">:</span> <span class="p">[{</span><span class="s1">'editor'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'login'</span><span class="p">:</span> <span class="n">w</span><span class="p">}</span> <span class="k">if</span> <span class="n">w</span> <span class="k">else</span> <span class="kc">None</span><span class="p">}</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">who</span><span class="p">]}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foreign_editors</span><span class="p">(</span><span class="n">edits</span><span class="p">(),</span> <span class="s1">'me'</span><span class="p">),</span> <span class="n">foreign_editors</span><span class="p">(</span><span class="n">edits</span><span class="p">(</span><span class="s1">'me'</span><span class="p">,</span> <span class="s1">'me'</span><span class="p">),</span> <span class="s1">'me'</span><span class="p">)</span>
+<span class="go">([], [])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foreign_editors</span><span class="p">(</span><span class="n">edits</span><span class="p">(</span><span class="s1">'me'</span><span class="p">,</span> <span class="s1">'mallory'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s1">'me'</span><span class="p">)</span>
+<span class="go">['ghost', 'mallory']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foreign_editors</span><span class="p">({},</span> <span class="s1">'me'</span><span class="p">)</span>
+<span class="go">['(unread)']</span>
+</pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -586,6 +657,18 @@ Reads only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.issue_history">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">issue_history</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#issue_history"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.issue_history" title="Link to this definition">#</a></dt>
+<dd><p>Issue <em>ref</em>’s body edits and comments, as GitHub’s GraphQL gives them (one read).</p>
+<p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-func docutils literal notranslate"><span class="pre">comment_bodies()</span></code></a> and <a class="reference internal" href="#openloops.runbook_issue.foreign_editors" title="openloops.runbook_issue.foreign_editors"><code class="xref py py-func docutils literal notranslate"><span class="pre">foreign_editors()</span></code></a> take it, so a plan reads it once.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -766,7 +849,11 @@ Not the issue’s text, not the floor’s levels: a second opinion has not read 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.batch_id"><code class="docutils literal notranslate"><span class="pre">batch_id()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.claude_reviewer"><code class="docutils literal notranslate"><span class="pre">claude_reviewer()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.comment_bodies"><code class="docutils literal notranslate"><span class="pre">comment_bodies()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.comments_since_edit"><code class="docutils literal notranslate"><span class="pre">comments_since_edit()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.foreign_edit_refusal"><code class="docutils literal notranslate"><span class="pre">foreign_edit_refusal()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.foreign_editors"><code class="docutils literal notranslate"><span class="pre">foreign_editors()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.gather_facts"><code class="docutils literal notranslate"><span class="pre">gather_facts()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.issue_history"><code class="docutils literal notranslate"><span class="pre">issue_history()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.merge_plans"><code class="docutils literal notranslate"><span class="pre">merge_plans()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.newer_commands"><code class="docutils literal notranslate"><span class="pre">newer_commands()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.parse_review"><code class="docutils literal notranslate"><span class="pre">parse_review()</span></code></a></li>

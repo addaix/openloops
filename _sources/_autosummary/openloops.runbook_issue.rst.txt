@@ -26,4 +26,8 @@ openloops.runbook\_issue
       claude_reviewer
       newer_commands
       comment_bodies
+      comments_since_edit
+      foreign_editors
+      foreign_edit_refusal
+      issue_history
    

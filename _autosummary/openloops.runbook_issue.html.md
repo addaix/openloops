@@ -42,7 +42,11 @@ the one place openloops asks a model, and only when the owner runs this command.
 | [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                   | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                      |
 | [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout]) | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                     |
 | [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                | Each shell block a comment gives that the body does not, oldest first.                                                                                               |
-| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh])                 | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                     |
+| [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh, history])        | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                     |
+| [`comments_since_edit`](#openloops.runbook_issue.comments_since_edit)(ref, \*[, gh, history])   | [`comment_bodies()`](#openloops.runbook_issue.comment_bodies) with each comment's author: `[{body, author}]`, oldest first; a deleted account is `"ghost"`.      |
+| [`foreign_editors`](#openloops.runbook_issue.foreign_editors)(history, login)               | Who, other than *login*, edited the issue's body: its text is then not only the person's own, and a command in it is not theirs to run from a plan (#189).           |
+| [`foreign_edit_refusal`](#openloops.runbook_issue.foreign_edit_refusal)(ref, history, login, \*) | Why issue *ref*'s body is not the person's own text to run, or `""` (#189).                                                                                          |
+| [`issue_history`](#openloops.runbook_issue.issue_history)(ref, \*[, gh])                  | Issue *ref*'s body edits and comments, as GitHub's GraphQL gives them (one read).                                                                                    |
 
 ### openloops.runbook_issue.DFLT_REVIEW_MODEL *= 'opus'*
 
@@ -96,12 +100,63 @@ alone unless the owner says so (`--no-review`).
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Plan`](openloops.runbook.html.md#openloops.runbook.Plan), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
-### openloops.runbook_issue.comment_bodies(ref, , gh=None)
+### openloops.runbook_issue.comment_bodies(ref, , gh=None, history=None)
 
 The comments of issue *ref* posted after its body was last edited, oldest first.
 
 Read only to find shell blocks in them ([`newer_commands()`](#openloops.runbook_issue.newer_commands)). A comment older than
-the body’s last edit was already folded into it, or superseded by it.
+the body’s last edit was already folded into it, or superseded by it. `history`
+([`issue_history()`](#openloops.runbook_issue.issue_history)) saves the read when the caller already has it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.runbook_issue.comments_since_edit(ref, , gh=None, history=None)
+
+[`comment_bodies()`](#openloops.runbook_issue.comment_bodies) with each comment’s author: `[{body, author}]`, oldest
+first; a deleted account is `"ghost"`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### openloops.runbook_issue.foreign_edit_refusal(ref, history, login, , body=None)
+
+Why issue *ref*’s body is not the person’s own text to run, or `""` (#189).
+
+*body* (the body as another read gave it) must be the one the history describes:
+two reads that disagree saw an edit land between them.
+
+```pycon
+>>> h = {'body': 'x', 'userContentEdits': {'totalCount': 0, 'nodes': []}}
+>>> foreign_edit_refusal('o/r#1', h, 'me', body='x')
+''
+>>> foreign_edit_refusal('o/r#1', {**h, 'userContentEdits': None}, 'me')[:52]
+'o/r#1: its edit history could not be read whole, so '
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook_issue.foreign_editors(history, login)
+
+Who, other than *login*, edited the issue’s body: its text is then not only the
+person’s own, and a command in it is not theirs to run from a plan (#189).
+
+Anyone with write access to a repository (an organisation member, an outside
+collaborator) can edit a body the person filed. An edit history that could not be read
+whole (missing, or more edits than were read) counts as foreign: `["(unread)"]`. A
+deleted account reads as `"ghost"`.
+
+```pycon
+>>> edits = lambda *who: {'userContentEdits': {'totalCount': len(who),
+...     'nodes': [{'editor': {'login': w} if w else None} for w in who]}}
+>>> foreign_editors(edits(), 'me'), foreign_editors(edits('me', 'me'), 'me')
+([], [])
+>>> foreign_editors(edits('me', 'mallory', None), 'me')
+['ghost', 'mallory']
+>>> foreign_editors({}, 'me')
+['(unread)']
+```
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -114,6 +169,15 @@ Reads only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### openloops.runbook_issue.issue_history(ref, , gh=None)
+
+Issue *ref*’s body edits and comments, as GitHub’s GraphQL gives them (one read).
+
+[`comment_bodies()`](#openloops.runbook_issue.comment_bodies) and [`foreign_editors()`](#openloops.runbook_issue.foreign_editors) take it, so a plan reads it once.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.runbook_issue.merge_plans(plans, , also=(), plan_id_=None, made_by='ol runbook-issue (batch)', now=None)
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f21bc2a6"></script>
+    <script src="../../_static/documentation_options.js?v=1a016164"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.117" />
+  <meta name="docsearch:version" content="0.1.118" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -770,6 +770,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"DFLT_REVIEW_TIMEOUT"</span><span class="p">,</span>
     <span class="s2">"newer_commands"</span><span class="p">,</span>
     <span class="s2">"comment_bodies"</span><span class="p">,</span>
+    <span class="s2">"comments_since_edit"</span><span class="p">,</span>
+    <span class="s2">"foreign_editors"</span><span class="p">,</span>
+    <span class="s2">"foreign_edit_refusal"</span><span class="p">,</span>
+    <span class="s2">"issue_history"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The reviewer runs on the strongest tier (the agent definition says ``model: opus``).</span>
@@ -929,22 +933,23 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="c1">#: The issue's creation and last body edit, and its comments (the newest 100).</span>
+<span class="c1">#: The issue's body, its creation and last body edit, who edited the body (the newest 100</span>
+<span class="c1">#: edits), and its comments with their authors (the newest 100).</span>
 <span class="n">_COMMENTS_QUERY</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"</span>
-    <span class="s2">"{createdAt lastEditedAt comments(last:100){nodes{createdAt body}}}}}"</span>
+    <span class="s2">"{body createdAt lastEditedAt userContentEdits(last:100){totalCount nodes{editor</span><span class="si">{login}</span><span class="s2">}}"</span>
+    <span class="s2">" comments(last:100){nodes{createdAt body author</span><span class="si">{login}</span><span class="s2">}}}}}"</span>
 <span class="p">)</span>
 
 
-<div class="viewcode-block" id="comment_bodies">
-<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.comment_bodies">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">comment_bodies</span><span class="p">(</span>
+<div class="viewcode-block" id="issue_history">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.issue_history">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">issue_history</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The comments of issue *ref* posted after its body was last edited, oldest first.</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Issue *ref*'s body edits and comments, as GitHub's GraphQL gives them (one read).</span>
 
-<span class="sd">    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than</span>
-<span class="sd">    the body's last edit was already folded into it, or superseded by it.</span>
+<span class="sd">    :func:`comment_bodies` and :func:`foreign_editors` take it, so a plan reads it once.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh_cli</span>
 
@@ -971,9 +976,118 @@ window.runMermaid = runMermaid;</script>
         <span class="n">issue</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: could not read its comments (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: could not read its comments (no issue)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">issue</span></div>
+
+
+
+<div class="viewcode-block" id="comment_bodies">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.comment_bodies">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">comment_bodies</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">history</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The comments of issue *ref* posted after its body was last edited, oldest first.</span>
+
+<span class="sd">    Read only to find shell blocks in them (:func:`newer_commands`). A comment older than</span>
+<span class="sd">    the body's last edit was already folded into it, or superseded by it. ``history``</span>
+<span class="sd">    (:func:`issue_history`) saves the read when the caller already has it.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">comments_since_edit</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">history</span><span class="p">)]</span></div>
+
+
+
+<div class="viewcode-block" id="comments_since_edit">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.comments_since_edit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">comments_since_edit</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">history</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">""":func:`comment_bodies` with each comment's author: ``[{body, author}]``, oldest</span>
+<span class="sd">    first; a deleted account is ``"ghost"``."""</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">history</span> <span class="k">if</span> <span class="n">history</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">issue_history</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
     <span class="n">since</span> <span class="o">=</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lastEditedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="n">nodes</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-    <span class="k">return</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">nodes</span> <span class="k">if</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">since</span><span class="p">]</span></div>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"body"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="s2">"author"</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"ghost"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">nodes</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">since</span>
+    <span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="foreign_editors">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.foreign_editors">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">foreign_editors</span><span class="p">(</span><span class="n">history</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Who, other than *login*, edited the issue's body: its text is then not only the</span>
+<span class="sd">    person's own, and a command in it is not theirs to run from a plan (#189).</span>
+
+<span class="sd">    Anyone with write access to a repository (an organisation member, an outside</span>
+<span class="sd">    collaborator) can edit a body the person filed. An edit history that could not be read</span>
+<span class="sd">    whole (missing, or more edits than were read) counts as foreign: ``["(unread)"]``. A</span>
+<span class="sd">    deleted account reads as ``"ghost"``.</span>
+
+<span class="sd">    &gt;&gt;&gt; edits = lambda *who: {'userContentEdits': {'totalCount': len(who),</span>
+<span class="sd">    ...     'nodes': [{'editor': {'login': w} if w else None} for w in who]}}</span>
+<span class="sd">    &gt;&gt;&gt; foreign_editors(edits(), 'me'), foreign_editors(edits('me', 'me'), 'me')</span>
+<span class="sd">    ([], [])</span>
+<span class="sd">    &gt;&gt;&gt; foreign_editors(edits('me', 'mallory', None), 'me')</span>
+<span class="sd">    ['ghost', 'mallory']</span>
+<span class="sd">    &gt;&gt;&gt; foreign_editors({}, 'me')</span>
+<span class="sd">    ['(unread)']</span>
+<span class="sd">    """</span>
+    <span class="n">edits</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"userContentEdits"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">edits</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"(unread)"</span><span class="p">]</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">edits</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">edits</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"totalCount"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">nodes</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"(unread)"</span><span class="p">]</span>
+    <span class="n">who</span> <span class="o">=</span> <span class="p">{((</span><span class="n">n</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"editor"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"ghost"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">}</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">who</span> <span class="k">if</span> <span class="n">w</span> <span class="o">!=</span> <span class="n">login</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="foreign_edit_refusal">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.foreign_edit_refusal">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">foreign_edit_refusal</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">history</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why issue *ref*'s body is not the person's own text to run, or ``""`` (#189).</span>
+
+<span class="sd">    *body* (the body as another read gave it) must be the one the history describes:</span>
+<span class="sd">    two reads that disagree saw an edit land between them.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = {'body': 'x', 'userContentEdits': {'totalCount': 0, 'nodes': []}}</span>
+<span class="sd">    &gt;&gt;&gt; foreign_edit_refusal('o/r#1', h, 'me', body='x')</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; foreign_edit_refusal('o/r#1', {**h, 'userContentEdits': None}, 'me')[:52]</span>
+<span class="sd">    'o/r#1: its edit history could not be read whole, so '</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">body</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">history</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">history</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">body</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: its body changed while it was being read: run this again"</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="n">foreign_editors</span><span class="p">(</span><span class="n">history</span><span class="p">,</span> <span class="n">login</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">others</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"(unread)"</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: its edit history could not be read whole, so nothing shows the "</span>
+            <span class="sa">f</span><span class="s2">"body is only yours (</span><span class="si">{</span><span class="n">login</span><span class="si">}</span><span class="s2">): file a fresh manual-task issue and plan that"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">others</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: its body was edited by </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">o</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">others</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="s1">'(unread)'</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"not only by you (</span><span class="si">{</span><span class="n">login</span><span class="si">}</span><span class="s2">): a command in it is not yours to run from here. "</span>
+            <span class="s2">"Read the body, file a fresh manual-task issue with the commands you mean, "</span>
+            <span class="s2">"and plan that"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span></div>
 
 
 
