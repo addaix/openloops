@@ -438,8 +438,9 @@ def report(
 
     Returns ``{ref, action, reason, check, check_status, commented}`` where ``action`` is
     one of ``closed``, ``attempted``, ``open`` (nothing ran and the check fails: nothing
-    written), ``no-check`` (reported in a comment when something ran; never closed) or
-    ``refused`` (a condition failed: nothing written). ``dry_run`` decides as usual and
+    written), ``no-check`` (reported in a comment when something ran; never closed),
+    ``refused`` (a condition failed: nothing written) or ``error`` (``gh`` could not read
+    or write: retry; the same attempt id posts no second comment). ``dry_run`` decides as usual and
     writes nothing.
     """
     deliver = deliver or GhDeliver(gh)
@@ -454,8 +455,11 @@ def report(
     login = _login(gh) if login is None else login
     try:
         issue = read_issue(ref, gh=gh, login=login or None)
-    except (LookupError, ValueError, json.JSONDecodeError) as exc:
+    except ValueError as exc:  # not an issue reference, or not a login
         result["reason"] = str(exc)
+        return result
+    except (LookupError, json.JSONDecodeError) as exc:  # gh could not read it: retry
+        result.update(action="error", reason=str(exc))
         return result
     if owners is None or shared_repos is None:
         settings = close_settings()
@@ -526,13 +530,16 @@ def report(
         ok, detail = deliver.comment(issue["ref"], body)
         result["commented"] = ok
         if not ok:
-            result.update(action="refused", reason=f"the comment failed: {detail}")
+            result.update(action="error", reason=f"the comment failed: {detail}")
             return result
     labels = _label_names(issue)
     if result["action"] == "closed":
         ok, detail = deliver.close(issue["ref"])
         if not ok:
-            result.update(action="refused", reason=f"the close failed: {detail}")
+            result.update(
+                action="error",
+                reason=f"the close failed after the comment was posted: {detail}",
+            )
             return result
         if ATTEMPTED_LABEL in labels:
             deliver.label(issue["ref"], ATTEMPTED_LABEL, add=False)

@@ -143,6 +143,7 @@ from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
 
 __all__ = [
+    "set_aside_snoozed",
     "DISCHARGED",
     "OBLIGATION_FIELDS",
     "OBLIGATION_STATES",
@@ -1239,3 +1240,39 @@ def is_runnable(body: str) -> bool:
     False
     """
     return bool(command_blocks(body))
+
+
+def set_aside_snoozed(
+    report: dict[str, Any], snoozed: Mapping[str, str]
+) -> dict[str, Any]:
+    """Move the rows of snoozed tasks from ``rows`` to ``snoozed``, and out of the counts.
+
+    A discharged row (its check passes) stays: it is done, whatever its snooze.
+
+    >>> r = {"listed": True, "rows": [{"repo": "O/r", "number": 1, "state": "open"}],
+    ...      "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1}}
+    >>> out = set_aside_snoozed(r, {"o/r#1": "2026-12-07T09:00:00Z"})
+    >>> out["rows"], out["snoozed"][0]["snoozed_until"], out["counts"]["open"], out["counts"]["snoozed"]
+    ([], '2026-12-07T09:00:00Z', 0, 1)
+    """
+    report = {**report, "snoozed": []}
+    if not report.get("listed") or not snoozed:
+        report.setdefault("counts", {})
+        report["counts"] = {**report["counts"], "snoozed": 0}
+        return report
+    counts = dict(report.get("counts") or {})
+    shown = []
+    for row in report.get("rows") or ():
+        until = snoozed.get(f"{row['repo']}#{row['number']}".lower())
+        if until and row.get("state") != DISCHARGED:
+            report["snoozed"].append({**row, "snoozed_until": until})
+            if row.get("state") in counts:
+                counts[row["state"]] -= 1
+            if "total" in counts:
+                counts["total"] -= 1
+            if row.get("predicate") and "with_predicate" in counts:
+                counts["with_predicate"] -= 1
+        else:
+            shown.append(row)
+    counts["snoozed"] = len(report["snoozed"])
+    return {**report, "rows": shown, "counts": counts}

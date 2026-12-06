@@ -33,12 +33,12 @@ from openloops.blockers import (
     blocked as _blocked,
 )
 from openloops.obligations import (
-    DISCHARGED,
     DFLT_LABEL,
     DFLT_LIMIT,
     DFLT_LIST_TIMEOUT,
     DFLT_PREDICATE_TIMEOUT,
     owed as _owed,
+    set_aside_snoozed,
 )
 from openloops import board as _board
 from openloops import board_refresh as _refresh
@@ -373,8 +373,11 @@ def owed(
     A task you snoozed (``ol snooze owner/repo#N WHEN``, the board's Snooze) is set
     aside until its time: it moves from ``rows`` to ``snoozed`` (with ``snoozed_until``)
     and out of the state counts, unless its check already passes (a done task is shown
-    whatever its snooze). ``snoozed`` maps ``owner/repo#N`` (lower case) to that time;
-    default: read from the reminder loops (:func:`openloops.remind.snoozed_tasks`).
+    whatever its snooze; :func:`openloops.obligations.set_aside_snoozed`). ``snoozed``
+    maps ``owner/repo#N`` (lower case) to that time; default: read from this machine's
+    reminder loops (:func:`openloops.remind.snoozed_tasks`), so a machine with no loops
+    sets nothing aside. ``runbook_issues(from_owed=True)`` leaves a snoozed task out too;
+    the core ``openloops.owed()`` and the block nudge do not read snoozes.
 
     >>> report = owed(issues_source=[], run_predicate=lambda command: 0, snoozed={})
     >>> report['listed'], report['counts']['total'], report['snoozed']
@@ -394,42 +397,6 @@ def owed(
     if snoozed is None:
         snoozed = _remind_module().snoozed_tasks()
     return set_aside_snoozed(report, snoozed)
-
-
-def set_aside_snoozed(
-    report: dict[str, Any], snoozed: Mapping[str, str]
-) -> dict[str, Any]:
-    """Move the rows of snoozed tasks from ``rows`` to ``snoozed``, and out of the counts.
-
-    A discharged row (its check passes) stays: it is done, whatever its snooze.
-
-    >>> r = {"listed": True, "rows": [{"repo": "O/r", "number": 1, "state": "open"}],
-    ...      "counts": {"open": 1, "discharged": 0, "unknown": 0, "total": 1}}
-    >>> out = set_aside_snoozed(r, {"o/r#1": "2026-12-07T09:00:00Z"})
-    >>> out["rows"], out["snoozed"][0]["snoozed_until"], out["counts"]["open"], out["counts"]["snoozed"]
-    ([], '2026-12-07T09:00:00Z', 0, 1)
-    """
-    report = {**report, "snoozed": []}
-    if not report.get("listed") or not snoozed:
-        report.setdefault("counts", {})
-        report["counts"] = {**report["counts"], "snoozed": 0}
-        return report
-    counts = dict(report.get("counts") or {})
-    shown = []
-    for row in report.get("rows") or ():
-        until = snoozed.get(f"{row['repo']}#{row['number']}".lower())
-        if until and row.get("state") != DISCHARGED:
-            report["snoozed"].append({**row, "snoozed_until": until})
-            if row.get("state") in counts:
-                counts[row["state"]] -= 1
-            if "total" in counts:
-                counts["total"] -= 1
-            if row.get("predicate") and "with_predicate" in counts:
-                counts["with_predicate"] -= 1
-        else:
-            shown.append(row)
-    counts["snoozed"] = len(report["snoozed"])
-    return {**report, "rows": shown, "counts": counts}
 
 
 def page(
@@ -1005,6 +972,19 @@ def task_snooze(ref: str, *, when: str, max_days: int | None = None) -> dict[str
         settings=settings,
         now=now,
     )
+
+
+def task_unsnooze(ref: str) -> dict[str, Any]:
+    """Take manual task ``ref``'s snooze back: close the loops that bring it back.
+
+    Returns ``{task, loops_closed}``. Chosen by the task's reference, never a loop id.
+    """
+    from openloops.runbook import normal_ref
+
+    return {
+        "task": normal_ref(ref),
+        "loops_closed": _remind_module().unsnooze_task(ref),
+    }
 
 
 def remind_tick() -> dict[str, Any]:

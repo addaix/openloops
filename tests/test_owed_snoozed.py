@@ -39,6 +39,51 @@ def test_a_task_snoozed_into_the_future_is_listed_and_one_in_the_past_is_not():
     }
 
 
+def test_a_snoozed_task_comes_back_even_while_its_loop_repeats():
+    """The loop re-arms each day; the snooze is over at its own time."""
+    kit = dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+    made = R.snooze_task("me/r#1", for_="1h", is_closed=Issues(), now=NOW, **kit)
+    at = NOW + timedelta(hours=1, seconds=30)
+    R.tick(now=at, is_closed=Issues(), **kit)  # delivered, re-armed for tomorrow
+    R.tick(now=at + timedelta(minutes=1), is_closed=Issues(), **kit)
+    assert kit["store"][made["id"]].remind_at > "2026-12-07"
+    assert R.snoozed_tasks(store=kit["store"], now=NOW + timedelta(hours=2)) == {}
+
+
+def test_a_plain_reminder_about_an_issue_does_not_hide_its_task():
+    kit = dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+    R.remind("look at it", issue="me/r#2", is_closed=Issues(), now=NOW, **kit)
+    assert R.snoozed_tasks(store=kit["store"], now=NOW) == {}
+
+
+def test_an_unreadable_loop_is_skipped_not_fatal():
+    from dataclasses import replace
+
+    kit = dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+    made = R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    loop = kit["store"][made["id"]]
+    kit["store"][loop.id] = replace(
+        loop, extra={**loop.extra, "snoozed_until": "garbage"}
+    )
+    assert R.snoozed_tasks(store=kit["store"], now=NOW) == {}
+
+
+def test_a_browser_time_is_a_time():
+    when = R.parse_when("2026-12-07T09:00:00.000Z", now=NOW, zone=timezone.utc)
+    assert when == datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+
+
+def test_unsnooze_closes_only_that_tasks_loops():
+    kit = dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+    a = R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    b = R.snooze_task("me/r#2", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    assert R.unsnooze_task("ME/r#1", **kit) == [a["id"]]
+    assert R.snoozed_tasks(store=kit["store"], now=NOW) == {
+        "me/r#2": "2026-12-07T12:00:00Z"
+    }
+    assert kit["store"][b["id"]].open
+
+
 def _owed(snoozed, issues, passing=()):
     return tools.owed(
         owners=["Me"],
@@ -78,4 +123,4 @@ def test_the_cli_names_what_is_snoozed(monkeypatch, capsys):
     report = _owed({"me/r#1": "2026-12-07T12:00:00Z"}, [_issue(1)])
     text = cli._owed_report(report)
     assert "snoozed (1), back at their time:" in text
-    assert "until 2026-12-07T12:00  Me/r#1" in text and "(nothing owed)" in text
+    assert "until 2026-12-07T12:00 UTC  Me/r#1" in text and "(nothing owed)" in text
