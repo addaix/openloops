@@ -6,6 +6,7 @@ that cannot be run or answers badly, and a comment history GitHub does not give.
 """
 
 import json
+import os
 import subprocess
 from datetime import datetime, timedelta, timezone
 
@@ -14,6 +15,11 @@ import pytest
 from openloops import runbook_issue as ri
 from openloops import runbook_run as rr
 from openloops.runbook import Plan, Step
+
+posix_only = pytest.mark.skipif(
+    not os.path.exists("/bin/bash") or not hasattr(os, "getpgid"),
+    reason="run plans run their commands with /bin/bash",
+)
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 
@@ -94,6 +100,7 @@ def test_a_step_whose_output_does_not_match_what_it_expects_fails():
     assert not row["ok"] and "does not match" in row["why"]
 
 
+@posix_only
 def test_the_shell_runner_refuses_a_missing_working_directory(tmp_path):
     status, why = rr.shell_runner(
         "true", cwd=str(tmp_path / "gone"), timeout=5, tty=False, log_path=None
@@ -101,6 +108,7 @@ def test_the_shell_runner_refuses_a_missing_working_directory(tmp_path):
     assert status is None and "working directory does not exist" in why
 
 
+@posix_only
 def test_a_step_that_runs_out_of_time_is_killed_and_said_so(tmp_path):
     log = tmp_path / "logs" / "step.log"
     status, out = rr.shell_runner(
@@ -118,6 +126,7 @@ def test_a_step_that_cannot_start_is_reported_not_raised(monkeypatch, tmp_path):
     assert status is None and "could not start: no fork" in out
 
 
+@posix_only
 def test_killing_a_step_falls_back_to_the_process_when_its_group_is_gone(monkeypatch):
     killed = []
 
