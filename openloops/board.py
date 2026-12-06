@@ -65,9 +65,23 @@ DFLT_TITLE = "Phone Task Board"
 #: The element of the page's header that a ``links`` row is placed before.
 _LINKS_ANCHOR = '<div id="banner" class="banner" hidden></div>'
 _LINKS_CSS = (
-    "<style>nav.links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;"
-    "font:400 .85rem var(--f-body)}nav.links a{color:var(--muted);"
-    "text-underline-offset:2px}</style>"
+    "<style>nav.links{margin-top:6px;font:400 .85rem var(--f-body)}"
+    "nav.links .row{display:flex;flex-wrap:wrap;gap:0 14px}"
+    "nav.links a,nav.links summary{display:inline-flex;align-items:center;"
+    "min-height:44px;color:var(--muted);text-underline-offset:2px}"
+    "nav.links a[aria-current]{color:inherit;font-weight:600;text-decoration:none}"
+    "nav.links summary{cursor:pointer}"
+    "@media (min-width:601px){nav.links summary{display:none}}</style>"
+)
+#: Wide screens show the row; a phone keeps it behind the one "Pages" button (a closed
+#: ``<details>``). Either way the link to the page itself is marked.
+_LINKS_SCRIPT = (
+    "<script>(function(){var n=document.querySelector('nav.links');if(!n)return;"
+    "var d=n.querySelector('details');"
+    "if(d&&matchMedia('(min-width:601px)').matches)d.open=true;"
+    "n.querySelectorAll('a').forEach(function(a){"
+    "if(a.origin===location.origin&&a.pathname===location.pathname)"
+    "a.setAttribute('aria-current','page')})})()</script>"
 )
 
 
@@ -128,7 +142,11 @@ def with_links(page: str, links: Sequence[Mapping[str, str]]) -> str:
         f'<a href="{_html.escape(link["url"], quote=True)}">{_html.escape(link["name"])}</a>'
         for link in links
     )
-    nav = f'{_LINKS_CSS}<nav class="links" aria-label="Other pages">{row}</nav>'
+    nav = (
+        f'{_LINKS_CSS}<nav class="links" aria-label="Other pages"><details>'
+        f'<summary>Pages</summary><div class="row">{row}</div></details></nav>'
+        f"{_LINKS_SCRIPT}"
+    )
     return page.replace(_LINKS_ANCHOR, nav + _LINKS_ANCHOR, 1)
 
 

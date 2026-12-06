@@ -991,3 +991,15 @@ def test_links_come_from_a_file_through_the_cli_and_the_refresh_keeps_them(tmp_p
         {"name": "Questions", "url": "/questions/"}
     ]
     assert "Questions" in (tmp_path / "b" / "index.html").read_text(encoding="utf-8")
+
+
+def test_the_links_row_is_a_menu_on_a_phone_with_44px_targets_and_marks_this_page(
+    tmp_path,
+):
+    board.build_board([], tmp_path, links={"Here": "/board/", "Q": "/q/"})
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "<details><summary>Pages</summary>" in page
+    assert "min-height:44px" in page and "@media (min-width:601px)" in page
+    assert "setAttribute('aria-current','page')" in page
+    nav = page[page.index('<nav class="links"') : page.index("</nav>")]
+    assert "<script" not in nav
