@@ -116,3 +116,22 @@ def test_labels_are_total_deterministic_and_in_one_order():
         "needs/money",
         "irreversible",
     }
+
+
+def test_a_template_shaped_body_gets_its_command_labels_from_the_shell_block():
+    body = (
+        "**Ask:** set the secret\n\n```bash\ngh secret set PYPI_TOKEN --repo a/b\n```\n"
+    )
+    rec = parse_task_body(body)
+    assert rec.command == "gh secret set PYPI_TOKEN --repo a/b"
+    assert "needs/secret" in labels_of(rec) and (
+        "do/run" in labels_of(rec) or "do/hands" in labels_of(rec)
+    )
+
+
+def test_a_crlf_body_reads_as_an_lf_one_and_a_fence_still_masks_fields():
+    body = "**Ask:** real\r\n```\r\n**Impact:** irreversible\r\n```\r\n"
+    rec = parse_task_body(body)
+    assert rec.impact == "" and "\r" not in rec.ask and rec.ask.startswith("real")
+    cmd = parse_task_body("**Command:**\r\n```bash\r\necho hi\r\n```\r\n").command
+    assert cmd == "echo hi" and "\r" not in cmd

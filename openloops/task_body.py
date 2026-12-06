@@ -113,7 +113,8 @@ def parse_task_body(body: str) -> TaskBody:
     """Read the template's fields out of an issue body. Pure; an older body, with none of
     the newer fields, gives the same record it always did (those fields empty).
 
-    ``Command`` is the one fenced (or inline) command; ``Browser prompt`` the one fenced
+    ``Command`` is the one fenced (or inline) command, else the first shell block of the body
+    (:func:`openloops.obligations.command_blocks`, what ``tasks.command`` reads); ``Browser prompt`` the one fenced
     block; ``Options`` the bullets under it (or one line); ``Confidence`` and ``Impact``
     only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`.
 
@@ -123,7 +124,9 @@ def parse_task_body(body: str) -> TaskBody:
     >>> parse_task_body("") == TaskBody()
     True
     """
-    text = body or ""
+    text = (
+        (body or "").replace("\r\n", "\n").replace("\r", "\n")
+    )  # web-editor bodies are CRLF
     # Fields are read outside fenced code: a `**Ask:**` inside a block is not a field.
     shadow = _FENCED.sub(lambda m: "\x00" * len(m.group(0)), text)
     marks = [
@@ -152,6 +155,14 @@ def parse_task_body(body: str) -> TaskBody:
             values[attr] = _one_of(value, IMPACTS)
         else:
             values[attr] = value.strip()
+    if not values.get("command"):
+        # The shipped template puts the command in a plain shell block, with no field: the
+        # one reader of those blocks (`obligations.command_blocks`) is the one used here.
+        from openloops.obligations import command_blocks
+
+        blocks = command_blocks(text)
+        if blocks:
+            values["command"] = blocks[0]
     return TaskBody(**values)  # type: ignore[arg-type]
 
 
