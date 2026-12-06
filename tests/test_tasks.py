@@ -31,9 +31,12 @@ class FakeGh:
     """Answers each query from a table keyed by (owner, kind of query); records the calls."""
 
     def __init__(self, table):
-        self.table, self.calls = table, []
+        self.table, self.calls, self.visibility_calls = table, [], []
 
     def __call__(self, args, *, timeout):
+        if args[:2] == ["repo", "list"]:  # the visibility lookup: not a search
+            self.visibility_calls.append(args)
+            return json.dumps(self.table.get(("visibility", args[2]), []))
         self.calls.append(args)
         owner = args[args.index("--owner") + 1]
         if "prs" in args:
@@ -593,3 +596,38 @@ def test_a_task_whose_issue_gives_a_command_carries_its_run_line():
     # A brief that says nothing about the command keeps the gatherer's, and its run line.
     merged = merge_records([t.as_dict()], [{"url": url, "ask": "Publish"}])[0]
     assert merged["run"] == "cd ~ && ol runbook-issue a/b#3"
+
+
+def test_every_candidate_carries_its_repositorys_visibility_and_unknown_is_none():
+    gh = FakeGh(
+        {
+            ("acme", "label"): [_row("acme/pub", 1, "a"), _row("acme/new", 2, "b")],
+            ("beta", "label"): [_row("beta/priv", 3, "c")],
+            ("visibility", "acme"): [
+                {"nameWithOwner": "acme/pub", "visibility": "PUBLIC"}
+            ],
+            ("visibility", "beta"): [
+                {"nameWithOwner": "beta/priv", "visibility": "PRIVATE"}
+            ],
+        }
+    )
+    report = tasks.gather(owners=["acme", "beta"], run_gh=gh)
+    assert {c["id"]: c["visibility"] for c in report["candidates"]} == {
+        "acme/pub#1": "public",
+        "acme/new#2": None,  # not in the owner's list: unknown, never public
+        "beta/priv#3": "private",
+    }
+    assert len(gh.visibility_calls) == 2  # one per owner, however many repos
+
+
+def test_an_unreadable_visibility_list_leaves_unknown_and_the_sweep_listed():
+    class Broken(FakeGh):
+        def __call__(self, args, *, timeout):
+            if args[:2] == ["repo", "list"]:
+                raise tasks.GhUnavailable("no")
+            return super().__call__(args, timeout=timeout)
+
+    report = tasks.gather(
+        owners=["acme"], run_gh=Broken({("acme", "label"): [_row("acme/w", 1, "a")]})
+    )
+    assert report["listed"] and report["candidates"][0]["visibility"] is None
