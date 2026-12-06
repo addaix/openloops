@@ -109,7 +109,9 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 The default `deliver`: correspond’s ntfy channel, one sequence id per loop.
 
 `send` and `get_channel` default to correspond’s, imported when first used, so
-`import openloops.remind` costs nothing and tests inject fakes.
+`import openloops.remind` costs nothing and tests inject fakes. \*\*Under pytest the
+real ones are held\*\* (`under_test()`): a test that forgot its fake gets a
+`DeliveryError` saying nothing was sent, never a real push on the owner’s phone.
 
 ### openloops.remind.REPLY_TYPES *= ('done', 'snooze', 'cancel', 'dismissed')*
 

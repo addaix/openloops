@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=c94237c0"></script>
+    <script src="../../_static/documentation_options.js?v=2a665092"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.89" />
+  <meta name="docsearch:version" content="0.1.90" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -884,13 +884,36 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Set to ``1`` to let the real sender run inside a test (an end-to-end check that</span>
+<span class="c1">#: really means to send). Anything else, under pytest, holds it.</span>
+<span class="n">ALLOW_SEND_UNDER_TEST</span> <span class="o">=</span> <span class="s2">"OPENLOOPS_ALLOW_SEND_UNDER_TEST"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">under_test</span><span class="p">(</span><span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a test is running and has not asked for real sends.</span>
+
+<span class="sd">    &gt;&gt;&gt; under_test({"PYTEST_CURRENT_TEST": "t.py::x (call)"})</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; under_test({"PYTEST_CURRENT_TEST": "t", "OPENLOOPS_ALLOW_SEND_UNDER_TEST": "1"})</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; under_test({})</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">bool</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PYTEST_CURRENT_TEST"</span><span class="p">))</span> <span class="ow">and</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ALLOW_SEND_UNDER_TEST</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"1"</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="NtfyDelivery">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.NtfyDelivery">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NtfyDelivery</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The default ``deliver``: correspond's ntfy channel, one sequence id per loop.</span>
 
 <span class="sd">    ``send`` and ``get_channel`` default to correspond's, imported when first used, so</span>
-<span class="sd">    ``import openloops.remind`` costs nothing and tests inject fakes.</span>
+<span class="sd">    ``import openloops.remind`` costs nothing and tests inject fakes. **Under pytest the</span>
+<span class="sd">    real ones are held** (:func:`under_test`): a test that forgot its fake gets a</span>
+<span class="sd">    ``DeliveryError`` saying nothing was sent, never a real push on the owner's phone.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ntfy:"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">get_channel</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -900,6 +923,11 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_correspond</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_channel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">under_test</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="n">DeliveryError</span><span class="p">(</span>
+                    <span class="s2">"not sent: running under a test with no fake sender injected "</span>
+                    <span class="sa">f</span><span class="s2">"(set </span><span class="si">{</span><span class="n">ALLOW_SEND_UNDER_TEST</span><span class="si">}</span><span class="s2">=1 to send for real)"</span>
+                <span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="kn">import</span><span class="w"> </span><span class="nn">correspond</span>
             <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># pragma: no cover - depends on the extra</span>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=c94237c0"></script>
+    <script src="../_static/documentation_options.js?v=2a665092"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.89" />
+  <meta name="docsearch:version" content="0.1.90" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -592,7 +592,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The default <code class="docutils literal notranslate"><span class="pre">deliver</span></code>: correspond’s ntfy channel, one sequence id per loop.</p>
 <p><code class="docutils literal notranslate"><span class="pre">send</span></code> and <code class="docutils literal notranslate"><span class="pre">get_channel</span></code> default to correspond’s, imported when first used, so
-<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">openloops.remind</span></code> costs nothing and tests inject fakes.</p>
+<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">openloops.remind</span></code> costs nothing and tests inject fakes. **Under pytest the
+real ones are held** (<code class="xref py py-func docutils literal notranslate"><span class="pre">under_test()</span></code>): a test that forgot its fake gets a
+<code class="docutils literal notranslate"><span class="pre">DeliveryError</span></code> saying nothing was sent, never a real push on the owner’s phone.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
