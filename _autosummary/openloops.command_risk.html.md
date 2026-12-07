@@ -60,7 +60,7 @@ and every credential (he keeps credentials and access). Such a step is marked
 * **Type:**
   What needs the owner’s own hands at a terminal
 
-### openloops.command_risk.READ_FORMS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[ReadForm](#openloops.command_risk.ReadForm), ...]]* *= {'crowsnest': (ReadForm(verbs=('config', 'get'), operands=1, flags=frozenset({'-h', '--quiet', '--json', '--help'}), values=frozenset({'--config'})), ReadForm(verbs=('--help',), operands=0, flags=frozenset(), values=frozenset()), ReadForm(verbs=('-h',), operands=0, flags=frozenset(), values=frozenset()))}*
+### openloops.command_risk.READ_FORMS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[ReadForm](#openloops.command_risk.ReadForm), ...]]* *= {'crowsnest': (ReadForm(verbs=('config', 'get'), operands=1, flags=frozenset({'--json', '--quiet', '--help', '-h'}), values=frozenset({'--config'})), ReadForm(verbs=('--help',), operands=0, flags=frozenset(), values=frozenset()), ReadForm(verbs=('-h',), operands=0, flags=frozenset(), values=frozenset()))}*
 
 Programs the floor cannot read in general that read in the forms listed, checked word by
 word. `crowsnest config get KEY` prints one value of crowsnest’s config and writes

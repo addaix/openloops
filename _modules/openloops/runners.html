@@ -912,6 +912,14 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 <span class="p">)</span>
 <span class="n">RUNNERS</span><span class="p">[</span><span class="s2">"django-admin"</span><span class="p">]</span> <span class="o">=</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="s2">"manage.py"</span><span class="p">]</span>
+<span class="c1">#: Programs that run the command lines they are given through a shell (#289): what they</span>
+<span class="c1">#: run is built from quoted text and input, so only their version and help read.</span>
+<span class="n">RUNNERS</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+    <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+        <span class="p">(</span><span class="s2">"parallel"</span><span class="p">,</span> <span class="s2">"sem"</span><span class="p">,</span> <span class="s2">"env_parallel"</span><span class="p">,</span> <span class="s2">"parset"</span><span class="p">,</span> <span class="s2">"hyperfine"</span><span class="p">),</span>
+        <span class="n">Runner</span><span class="p">(</span><span class="n">refusal</span><span class="o">=</span><span class="s2">"runs the command lines it is given through a shell"</span><span class="p">),</span>
+    <span class="p">)</span>
+<span class="p">)</span>
 <span class="c1">#: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the</span>
 <span class="c1">#: program they are judged as.</span>
 <span class="n">MODULE_PROGRAMS</span> <span class="o">=</span> <span class="p">{</span>

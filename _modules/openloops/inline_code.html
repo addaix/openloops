@@ -992,7 +992,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"print len sorted reversed any all sum min max abs round divmod pow int float str "</span>
     <span class="s2">"bool bytes list dict set frozenset tuple isinstance enumerate zip range map filter "</span>
     <span class="s2">"repr ord chr format next iter open SystemExit exit quit Exception ValueError "</span>
-    <span class="s2">"KeyError IndexError LookupError TypeError OSError FileNotFoundError"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="s2">"KeyError IndexError LookupError TypeError OSError FileNotFoundError "</span>
+    <span class="s2">"type"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>  <span class="c1"># `type(e).__name__` (#290); what it makes still meets these rules</span>
 <span class="p">)</span>
 <span class="c1">#: Every builtin name: a program may not bind one, even where the binding never runs</span>
 <span class="c1">#: (``[0 for exec in ()]; exec(...)`` calls the real ``exec``).</span>
@@ -1038,6 +1039,13 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: read (of str, dict, list, set, re matches, files open for reading, paths, stat results,</span>
 <span class="c1">#: dates). ``open`` is allowed only when called, with a read mode; ``replace`` is left out</span>
 <span class="c1">#: (``Path.replace`` moves a file), as is every writer (``write``, ``unlink``, ``touch``...).</span>
+<span class="c1">#: Dunder attributes that only name or describe (``type(e).__name__``, #290).</span>
+<span class="n">READ_DUNDERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"__qualname__"</span><span class="p">,</span> <span class="s2">"__doc__"</span><span class="p">,</span> <span class="s2">"__version__"</span><span class="p">,</span> <span class="s2">"__module__"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Safe methods that write when given an argument: ``Path.copy(target)`` (3.14), where</span>
+<span class="c1">#: ``dict.copy()`` and ``list.copy()`` take none (#289).</span>
+<span class="n">ARGLESS_METHODS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"copy"</span><span class="p">})</span>
 <span class="n">SAFE_METHODS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="c1"># str</span>
     <span class="s2">"split rsplit splitlines strip lstrip rstrip lower upper casefold title capitalize "</span>
@@ -1333,7 +1341,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"uses </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_attribute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">e</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">called</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"_"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="ow">in</span> <span class="n">ARGLESS_METHODS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">called</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"passes .</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2"> around (Path.</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2"> writes)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">READ_DUNDERS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"uses .</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">module</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_module</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">value</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">MODULE_ATTRS</span><span class="p">[</span><span class="n">module</span><span class="p">]:</span>
@@ -1345,6 +1355,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span><span class="s2">"passes .open around"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SAFE_METHODS</span>
+            <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">READ_DUNDERS</span>
             <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span> <span class="o">!=</span> <span class="s2">"open"</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">e</span><span class="o">.</span><span class="n">attr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"st_"</span><span class="p">)</span>
         <span class="p">):</span>
@@ -1361,6 +1372,16 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_open_mode</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">mode_at</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">attr</span> <span class="o">==</span> <span class="s2">"open"</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_open_mode</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">mode_at</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Name</span><span class="p">)</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="s2">"type"</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span><span class="s2">"type(...) with other than one argument (makes a class)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="n">attr</span> <span class="ow">in</span> <span class="n">ARGLESS_METHODS</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">args</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">keywords</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">_Refused</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">func</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2">(...) with an argument (Path.</span><span class="si">{</span><span class="n">func</span><span class="o">.</span><span class="n">attr</span><span class="si">}</span><span class="s2"> writes)"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">_string_replace</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_expr</span><span class="p">(</span>
                 <span class="n">func</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="kc">True</span>
