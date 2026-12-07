@@ -1,5 +1,7 @@
 """Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
-conda, mamba, micromamba, pixi, hatch, pipenv, rye, direnv, nix, bundle, rustup, tox, nox...
+conda, mamba, micromamba, pixi, hatch, pipenv, rye, direnv, nix, bundle, rustup, tox, nox...;
+and database clients (#282: psql, mysql, duckdb, sqlite3, mongosh, redis-cli...), which read
+only their version and help.
 
 Each runner here is default-deny: a use is a read only when it is one of the runner's
 :attr:`Runner.reads` (a subcommand, with any arguments after it) or :attr:`Runner.sole`
@@ -17,6 +19,8 @@ refused by :data:`~openloops.predicate_safety.RUNS_PROGRAM_ENV`. Pure: no I/O.
 (['rm', 'x'], '')
 >>> judge('pixi', ['run', 'test'])
 'pixi run (runs a task or code the guard cannot read)'
+>>> judge('psql', ['-c', 'select 1']), judge('psql', ['--version'])
+('psql (a database client: it runs SQL or client commands the guard cannot read)', '')
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-__all__ = ["RUNNERS", "Runner", "judge"]
+__all__ = ["DB_CLIENTS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
 
 #: Version and help: reads only as the whole argument list.
 _SOLE = frozenset(
@@ -39,7 +43,8 @@ class Runner:
     *reads*: subcommands that only read, as one or two words (``"env list"``), with any
     arguments after them. *sole*: argument lists of one word that read only on their own.
     *run*: subcommands whose remaining words (after the options in *run_values* /
-    *run_flags*) are a command to judge; any other run option is refused.
+    *run_flags*) are a command to judge; any other run option is refused. *refusal*: why
+    any other use is refused, when one reason fits them all.
     """
 
     reads: frozenset[str] = frozenset()
@@ -47,6 +52,7 @@ class Runner:
     run: frozenset[str] = frozenset()
     run_values: frozenset[str] = frozenset()
     run_flags: frozenset[str] = frozenset()
+    refusal: str = ""
 
 
 #: pyenv and the tools cloned from it: their ``exec`` runs the command with the selected
@@ -102,6 +108,54 @@ RUNNERS: dict[str, Runner] = {
     "direnv": Runner(reads=frozenset({"status", "version"})),
     **dict.fromkeys(_ONLY_VERSION, Runner()),
 }
+#: Database clients (#282): they run SQL or client commands from their options, operands or
+#: input, and both can write (``DROP TABLE``, ``SELECT lo_export(...)``, a function with
+#: side effects, ``\\!`` / ``system`` / ``.shell``, ``.output FILE``, a dump to a file). Which
+#: SQL only reads cannot be shown from its text, so only the version and help read.
+DB_CLIENTS = (
+    "psql pg_dump pg_dumpall pg_restore pgcli mysql mariadb mysqldump mariadb-dump mycli "
+    "duckdb sqlite3 sqlite litecli sqlite-utils mongosh mongo mongodump mongorestore "
+    "mongoexport mongoimport redis-cli valkey-cli clickhouse clickhouse-client sqlcmd "
+    "cqlsh snowsql usql influx "
+    # single-purpose database tools: create, drop, vacuum, start or stop, back up, restore
+    "dropdb createdb dropuser createuser vacuumdb reindexdb clusterdb pg_ctl pg_ctlcluster "
+    "pg_dropcluster pg_createcluster initdb postgres pg_basebackup pgbench pg_upgrade "
+    "pg_receivewal pg_recvlogical mysqladmin mariadb-admin mysqlsh mysqlimport mysqlcheck "
+    "mysqlpump mysqlbinlog mariadb-backup mongofiles mongod redis-server keydb-cli ysqlsh "
+    "ycqlsh sqlcipher spatialite sqlite3_rsync isql sqlplus db2 hdbsql trino presto "
+    "beeline hive spark-sql impala-shell cypher-shell arangosh mssql-cli csvsql sql2csv "
+    "datasette harlequin"
+).split()
+#: What reads, alone, for a database client: only the long version and help. A short form
+#: is a read only where it is that client's own flag: to psql ``-version`` is ``-v ersion``
+#: (set a variable, then run SQL from the input) and ``-help`` is ``-h elp`` (a host).
+_DB_SOLE = frozenset({"--version", "--help"})
+_DB_SHORT = {
+    **dict.fromkeys(("sqlite3", "sqlite", "duckdb"), frozenset({"-version", "-help"})),
+    "psql": frozenset({"-V", "-?"}),
+    **dict.fromkeys(
+        ("pg_dump", "pg_dumpall", "pg_restore", "mysql", "mariadb", "mysqldump"),
+        frozenset({"-V"}),
+    ),
+}
+RUNNERS.update(
+    {
+        client: Runner(
+            sole=_DB_SOLE | _DB_SHORT.get(client, frozenset()),
+            refusal="a database client: it runs SQL or client commands the guard cannot read",
+        )
+        for client in DB_CLIENTS
+    }
+)
+#: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the
+#: program they are judged as.
+MODULE_PROGRAMS = {
+    "sqlite3": "sqlite3",
+    "sqlite_utils": "sqlite-utils",
+    "pgcli": "pgcli",
+    "mycli": "mycli",
+    "litecli": "litecli",
+}
 #: Subcommands that run a project's task or code: named in the refusal.
 _RUNS = frozenset({"run", "exec", "x", "shell", "develop", "activate", "up"})
 
@@ -123,6 +177,8 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
     words = list(args)
     if len(words) == 1 and words[0] in runner.sole:
         return ""
+    if runner.refusal:
+        return f"{name} ({runner.refusal})"
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
     for size in (2, 1):
