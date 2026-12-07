@@ -9,15 +9,20 @@ steps that need a named yes, the plan's hash. It is pure, like
 The page **can run nothing and fetch nothing**: every text an issue wrote is escaped, it
 holds no script, form or control, and its Content-Security-Policy is ``default-src
 'none'``, so the browser itself refuses a script or a request even if escaping failed.
-The yes is still typed in the terminal, which asks for the same 12 characters of hash the
-page shows. (Approving from the page needs a local server: addaix/openloops#254, option C,
-waits for the owner's decision.)
+Every text is also passed through :func:`openloops.runbook.visible`, so a bidi override
+or a terminal escape in a command shows as ``⟨U+202E⟩`` instead of reordering what is
+read; the terminal shows the same text. The yes is still typed in the terminal, whose
+question names the plan and the same 12 characters of hash the page shows. (Approving
+from the page needs a local server: addaix/openloops#254, option C, waits for the
+owner's decision.)
 
 :func:`write_plan_page` writes it where only its owner reads it (mode 0600, under
-:data:`DFLT_PAGES_DIR`): a plan is private data, the commands of private issues.
+:data:`DFLT_PAGES_DIR`, one file per plan version; POSIX permissions: on Windows the
+folder's own access rules apply): a plan is private data, the commands of private
+issues, and the page never leaves the machine.
 :func:`can_open_browser` says whether a browser can show it here (not over SSH, not on a
-Linux box with no display), and :func:`show_plan_page` writes it and opens it or says
-where it is.
+Linux box with no display, not in a tmux attached over SSH), and :func:`show_plan_page`
+writes it and opens it or says where it is.
 
     >>> row = {'issue': 'o/r#1', 'title': 'Publish', 'plan': 'o-r-1', 'hash': 'ab' * 32,
     ...        'reviewed': True, 'closes': True, 'keep_open': '', 'discuss': [],
@@ -33,11 +38,14 @@ from __future__ import annotations
 
 import html as _html
 import os
+import subprocess
 import sys
 import webbrowser
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+from openloops.runbook import visible
 
 __all__ = ["plan_page", "write_plan_page", "can_open_browser", "show_plan_page"]
 
@@ -104,7 +112,7 @@ border-top:1px solid var(--border);padding-top:12px}
 
 
 def _e(text: Any) -> str:
-    return _html.escape(str(text or ""), quote=True)
+    return _html.escape(visible(str(text or "")), quote=True)
 
 
 def _step(step: Mapping[str, Any]) -> str:
@@ -157,16 +165,29 @@ def _header(row: Mapping[str, Any], *, title: str, ref: str) -> str:
         if row.get("reviewed")
         else "NOT reviewed: the deterministic floor alone"
     )
+    steps = list(row.get("steps") or ())
+    counts = ", ".join(
+        f"{n} {lv}"
+        for lv in LEVEL_WORDS
+        if (n := sum(1 for s in steps if s.get("level") == lv))
+    )
     return (
         f'<header><div class="ref">{_e(ref)}</div><h1>{_e(title)}</h1>'
-        f'<div class="meta">plan {_e(row.get("plan"))}, {_e(reviewed)}</div>'
-        f'<div class="hash" title="the hash the terminal asks about">'
+        f'<div class="meta">plan {_e(row.get("plan"))}, {_e(reviewed)}; '
+        f"{len(steps)} step(s){': ' + _e(counts) if counts else ''}</div>"
+        f'<div class="hash" title="the hash the terminal names in its question">'
         f"{_e(str(row.get('hash') or '')[:HASH_SHOWN])}</div></header>"
     )
 
 
 def _single(row: Mapping[str, Any]) -> str:
     steps = list(row.get("steps") or ())
+    done = (
+        '<p class="note plain">Its check already passes: the issue is closed and '
+        "nothing runs.</p>"
+        if row.get("already_done")
+        else ""
+    )
     keep_open = (
         f'<p class="note plain">{_e(row.get("keep_open"))}</p>'
         if not row.get("closes") and row.get("keep_open")
@@ -174,6 +195,7 @@ def _single(row: Mapping[str, Any]) -> str:
     )
     return (
         _header(row, title=row.get("title") or "", ref=row.get("issue") or "")
+        + done
         + _discuss(row)
         + "".join(_step(s) for s in steps)
         + _check(steps[-1].get("check", "") if steps else "")
@@ -197,7 +219,9 @@ def _batch(row: Mapping[str, Any]) -> str:
         parts.append(
             f"<h2>{_e(item.get('issue'))}: {_e(item.get('title'))}{_e(state)}</h2>"
         )
-        parts += [_step(by_id[sid]) for sid in item.get("steps") or () if sid in by_id]
+        parts += [
+            _step(by_id[sid]) for sid in item.get("steps") or ()
+        ]  # never hide one
         parts.append(_check(item.get("check") or ""))
     loose = [s for s in row.get("steps") or () if not s.get("issue")]
     if loose:
@@ -226,8 +250,10 @@ def plan_page(row: Mapping[str, Any]) -> str:
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="referrer" content="no-referrer">'
         f"<title>{_e(title)}</title><style>{_CSS}</style></head><body><main>"
-        f"{body}<footer>Nothing on this page can run anything. To run this plan, type "
-        "<b>yes</b> in the terminal that opened it, which asks about the hash above."
+        f"{body}<footer>Nothing on this page can run anything. A yes is given only in a "
+        f"terminal, to plan <b>{_e(row.get('plan'))}</b> at hash "
+        f"<b>{_e(str(row.get('hash') or '')[:HASH_SHOWN])}</b>: check that its question "
+        "names this hash. A page of an older version of the plan has another hash."
         "</footer></main></body></html>"
     )
 
@@ -235,12 +261,14 @@ def plan_page(row: Mapping[str, Any]) -> str:
 def write_plan_page(
     row: Mapping[str, Any], *, directory: Path | str | None = None
 ) -> Path:
-    """Write :func:`plan_page` of *row* to ``DIRECTORY/<plan>.html``, readable by its owner
-    alone (0600), replacing an earlier page of the same plan. Returns its path."""
+    """Write :func:`plan_page` of *row* to ``DIRECTORY/<plan>-<hash12>.html``, readable by
+    its owner alone (0600), never through a symlink. Each version of a plan gets its own
+    file, so a tab left open on an older version is never silently a different plan.
+    Returns its path."""
     folder = Path(directory or DFLT_PAGES_DIR).expanduser()
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     name = "".join(c if c.isalnum() or c in "-_." else "-" for c in str(row["plan"]))
-    path = folder / f"{name}.html"
+    path = folder / f"{name}-{str(row['hash'])[:HASH_SHOWN]}.html"
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags, 0o600)  # never through a link planted in its place
     with os.fdopen(fd, "w", encoding="utf-8") as out:
@@ -249,13 +277,36 @@ def write_plan_page(
     return path
 
 
+def _tmux_over_ssh() -> bool | None:
+    """Is the tmux client this pane is attached to an SSH one? None when unknown."""
+    try:
+        out = subprocess.run(
+            ["tmux", "show-environment", "SSH_CONNECTION"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0 and "unknown variable" not in out.stderr:
+        return None
+    return out.stdout.startswith("SSH_CONNECTION=")
+
+
 def can_open_browser(
-    *, environ: Mapping[str, str] | None = None, platform: str | None = None
+    *,
+    environ: Mapping[str, str] | None = None,
+    platform: str | None = None,
+    tmux_over_ssh: Callable[[], bool | None] = _tmux_over_ssh,
 ) -> bool:
     """Can a browser here show a page to the person at this terminal? Not over SSH (the
-    browser would open on the far machine), not on Linux without a display."""
+    browser would open on the far machine, for whoever is in front of it), not in a tmux
+    pane attached over SSH (the pane keeps the environment it was made with), not on Linux
+    without a display. Unknown counts as no: the path is printed instead."""
     env = os.environ if environ is None else environ
     if env.get("SSH_CONNECTION") or env.get("SSH_TTY"):
+        return False
+    if env.get("TMUX") and tmux_over_ssh() is not False:
         return False
     if (platform or sys.platform).startswith("linux"):
         return bool(env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"))
@@ -270,10 +321,16 @@ def _open(uri: str) -> bool:
 
 
 def show_plan_page(
-    row: Mapping[str, Any], *, directory: Path | str | None = None
+    row: Mapping[str, Any],
+    *,
+    directory: Path | str | None = None,
+    open_browser: bool = True,
+    can_open: Callable[[], bool] | None = None,
+    opener: Callable[[str], bool] | None = None,
 ) -> tuple[Path, bool]:
-    """Write the plan's page and open it in the browser where one can show it. Returns
-    the path and whether a browser was asked to open it."""
-    path = write_plan_page(row, directory=directory or DFLT_PAGES_DIR)
-    opened = can_open_browser() and _open(path.as_uri())
-    return path, opened
+    """Write the plan's page and, when *open_browser* and a browser can show it here,
+    open it. Returns the path and whether a browser was asked to open it."""
+    path = write_plan_page(row, directory=directory or DFLT_PAGES_DIR).resolve()
+    able = can_open_browser if can_open is None else can_open
+    opened = open_browser and able() and (opener or _open)(path.as_uri())
+    return path, bool(opened)

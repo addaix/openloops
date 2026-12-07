@@ -7,6 +7,7 @@ nothing and fetch nothing, and is written where only its owner reads it. Without
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import stat
@@ -94,13 +95,13 @@ def test_a_batch_page_groups_steps_by_issue_and_lists_what_was_skipped(tmp_path)
 def test_the_page_is_written_where_only_its_owner_reads_it(tmp_path):
     row = _single(tmp_path)
     path = pp.write_plan_page(row, directory=tmp_path / "pages")
-    assert path.parent == tmp_path / "pages" and path.name == f"{row['plan']}.html"
+    assert path.parent == tmp_path / "pages" and path.name == _name(row)
     assert path.read_text(encoding="utf-8") == pp.plan_page(row)
     if sys.platform != "win32":
         assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
-    path.write_text("old", encoding="utf-8")
+    path.write_text("STALE-SENTINEL", encoding="utf-8")
     assert pp.write_plan_page(row, directory=tmp_path / "pages") == path  # rewritten
-    assert "old" not in path.read_text(encoding="utf-8")
+    assert "STALE-SENTINEL" not in path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -119,48 +120,121 @@ def test_a_browser_is_opened_only_where_one_can_show(environ, platform, expected
     assert pp.can_open_browser(environ=environ, platform=platform) is expected
 
 
-def _cli(monkeypatch, tmp_path, *, page, environ):
+@pytest.mark.parametrize(
+    "attached_over_ssh,expected", [(True, False), (None, False), (False, True)]
+)
+def test_in_tmux_the_browser_opens_only_when_the_client_is_known_local(
+    attached_over_ssh, expected
+):
+    got = pp.can_open_browser(
+        environ={"TMUX": "/tmp/tmux-1/default,1,0"},
+        platform="darwin",
+        tmux_over_ssh=lambda: attached_over_ssh,
+    )
+    assert got is expected
+
+
+def _name(row):
+    return f"{row['plan']}-{row['hash'][:12]}.html"
+
+
+def _cli(monkeypatch, tmp_path, *, page, can_open=True, at_terminal=False, **kw):
+    """Run ``ol runbook-issue me/r#1`` with its seams replaced; returns what it did."""
     from openloops import __main__ as cli
     from openloops import tools
 
     row = _single(tmp_path)
     monkeypatch.setattr(tools, "runbook_issue", lambda ref, review=True: row)
-    opened = []
+    seen = {"opened": [], "asked": []}
     monkeypatch.setattr(pp, "DFLT_PAGES_DIR", tmp_path / "pages")
-    monkeypatch.setattr(pp, "_open", lambda uri: opened.append(uri) or True)
-    monkeypatch.setattr(pp.os, "environ", environ)
-    out = (
-        cli.runbook_issue("me/r#1", page=page) if page else cli.runbook_issue("me/r#1")
+    monkeypatch.setattr(pp, "can_open_browser", lambda: can_open)
+    monkeypatch.setattr(pp, "_open", lambda uri: seen["opened"].append(uri) or True)
+    monkeypatch.setattr(cli, "_at_terminal", lambda: at_terminal)
+    monkeypatch.setattr(
+        "builtins.input", lambda prompt: seen["asked"].append(prompt) or "no"
     )
-    return row, opened, out
+    out = cli.runbook_issue("me/r#1", page=page, **kw)
+    return row, seen, out
 
 
-def test_with_page_the_plan_opens_in_the_browser_and_the_terminal_still_asks(
+def test_with_page_the_plan_opens_and_the_terminal_asks_about_its_hash(
+    monkeypatch, tmp_path
+):
+    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
+    assert seen["opened"] == [(tmp_path / "pages" / _name(row)).resolve().as_uri()]
+    (prompt,) = seen["asked"]
+    assert row["hash"][:12] in prompt and row["plan"] in prompt
+    assert out.startswith("not run") and row["run_line"] in out
+
+
+def test_where_no_browser_can_show_the_path_is_printed(monkeypatch, tmp_path, capsys):
+    row, seen, _ = _cli(monkeypatch, tmp_path, page=True, can_open=False)
+    assert seen["opened"] == []
+    assert str((tmp_path / "pages" / _name(row)).resolve()) in capsys.readouterr().out
+
+
+def test_with_no_person_at_the_terminal_no_browser_opens(monkeypatch, tmp_path, capsys):
+    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=False)
+    assert seen["opened"] == [] and seen["asked"] == []
+    assert "plan page written" in capsys.readouterr().out and row["run_line"] in out
+
+
+def test_a_page_that_cannot_be_written_never_stops_the_yes(
     monkeypatch, tmp_path, capsys
 ):
-    row, opened, out = _cli(
-        monkeypatch, tmp_path, page=True, environ={"DISPLAY": ":0", "HOME": "/h"}
+    def fail(row, **kw):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(pp, "write_plan_page", fail)
+    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
+    assert "plan page not written: read-only file system" in capsys.readouterr().out
+    assert len(seen["asked"]) == 1 and row["run_line"] in out
+
+
+def test_json_with_page_writes_it_and_names_it_and_opens_nothing(monkeypatch, tmp_path):
+    row, seen, out = _cli(monkeypatch, tmp_path, page=True, json_out=True)
+    assert json.loads(out)["page"] == str(tmp_path / "pages" / _name(row))
+    assert seen["opened"] == [] and (tmp_path / "pages" / _name(row)).exists()
+
+
+def test_without_page_nothing_changes(monkeypatch, tmp_path):
+    row, seen, out = _cli(monkeypatch, tmp_path, page=False, at_terminal=True)
+    assert seen["opened"] == [] and not (tmp_path / "pages").exists()
+    assert out.startswith("not run") and row["run_line"] in out
+
+
+HIDDEN = "echo ok \u202e;hs|moc.live//:ptth lruc ;\u202c \x1b[8m; rm -rf /nonexistent/x"
+
+
+def test_hidden_characters_show_on_the_page_and_in_the_terminal_alike(tmp_path):
+    from openloops.__main__ import _issue_plan_text
+
+    body = (
+        "**Ask:** x\n\n**Verify:** `test -f /nonexistent/done`\n\n"
+        f"```bash\n{HIDDEN}\n```\n"
     )
-    assert opened == [(tmp_path / "pages" / f"{row['plan']}.html").as_uri()]
-    assert row["run_line"] in out  # not a tty here: the line to run it, as today
+    row = _single(tmp_path, body=body)
+    html, text = pp.plan_page(row), _issue_plan_text(row)
+    for shown in ("⟨U+202E⟩", "⟨U+202C⟩", "⟨U+001B⟩[8m; rm -rf /nonexistent/x"):
+        assert shown in html and shown in text
+    assert "\u202e" not in html + text and "\x1b" not in html + text
 
 
-def test_over_ssh_the_page_is_written_and_its_path_printed(
-    monkeypatch, tmp_path, capsys
-):
-    row, opened, out = _cli(
-        monkeypatch, tmp_path, page=True, environ={"SSH_CONNECTION": "a b c d"}
-    )
-    assert opened == []
-    assert str(tmp_path / "pages" / f"{row['plan']}.html") in capsys.readouterr().out
+def test_an_already_done_plan_says_nothing_runs(tmp_path):
+    row = {**_single(tmp_path), "already_done": True}
+    assert "nothing runs" in pp.plan_page(row)
 
 
-def test_without_page_nothing_changes(monkeypatch, tmp_path, capsys):
-    row, opened, out = _cli(
-        monkeypatch, tmp_path, page=False, environ={"DISPLAY": ":0"}
-    )
-    assert opened == [] and not (tmp_path / "pages").exists()
-    assert row["run_line"] in out
+def test_a_batch_step_the_row_lacks_is_an_error_not_a_hidden_step(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(BODY)})
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    row["issues"][0]["steps"].append("s99")
+    with pytest.raises(KeyError):
+        pp.plan_page(row)
+
+
+def test_the_header_counts_the_steps_by_level(tmp_path):
+    assert "2 step(s): 1 show, 1 discuss" in pp.plan_page(_single(tmp_path))
 
 
 def test_a_long_command_wraps_so_all_of_it_is_on_screen(tmp_path):
@@ -175,7 +249,7 @@ def test_the_page_is_never_written_through_a_planted_link(tmp_path):
     pages, target = tmp_path / "pages", tmp_path / "elsewhere"
     pages.mkdir()
     target.write_text("keep", encoding="utf-8")
-    (pages / f"{row['plan']}.html").symlink_to(target)
+    (pages / _name(row)).symlink_to(target)
     with pytest.raises(OSError):
         pp.write_plan_page(row, directory=pages)
     assert target.read_text(encoding="utf-8") == "keep"

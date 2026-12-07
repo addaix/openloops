@@ -5,7 +5,7 @@
 ## 1. What it is, and for whom
 
 - **Kind:** devtool (developer tool, log or config viewer).
-- **Who uses it, where:** the owner at his Mac, in a desktop browser tab opened by `ol runbook-issue --page`, while the terminal waits for his yes; sometimes the same file opened later on a phone.
+- **Who uses it, where:** the owner at his Mac, in a desktop browser tab opened by `ol runbook-issue --page`, while the terminal waits for his yes. The page never leaves the machine (it holds private commands, unfiltered so that he approves exactly what runs).
 - **Top three tasks:** 1. See what each step will run and how risky it is. 2. See what the reviewer says changes, where, and how to undo it. 3. Confirm which plan (its hash) the terminal is asking about, then go back and answer.
 - **Mode:** productive. **Personality in one word:** competent.
 
@@ -41,12 +41,12 @@ The page has no controls in this slice: it shows the plan, and the yes is typed 
 
 ## 5. Information architecture
 
-- **Order:** what is asked (issue and title, plan id and hash, reviewed or not), what needs a named yes (steps that reach beyond the machine or cannot be undone), the steps in run order, the check, what stays open, what was skipped.
+- **Order:** what is asked (issue and title, plan id and hash, reviewed or not), what needs a named yes (steps that reach beyond the machine or cannot be undone), the steps (a batch: grouped by issue, as the terminal shows them; the run order puts steps needing his hands last), a count of steps by level in the header, the check, what stays open, what was skipped.
 - **A batch:** one section per issue with its steps and check, then the steps that belong to no issue, then the skipped issues.
 
 ## 6. Interaction rules
 
-- No script, no request, no form. Everything from an issue is escaped text.
+- No script, no request, no form. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
 - A step's level is said in words as well as colour ("discuss: needs your named yes").
 
 ## 7. Components
@@ -60,7 +60,7 @@ The page has no controls in this slice: it shows the plan, and the yes is typed 
 
 ## 9. Acceptance checks
 
-Run `python3 ~/.claude/skills/design-lead/scripts/ui_probe.py <url>` (and again with `--dark`) and have the `design-critic` agent review the screenshots against this file.
+Run the design-lead skill's `ui_probe.py` on the served page (and again with `--dark`) and have the `design-critic` agent review the screenshots against this file.
 
 - [ ] First step within the top 30% of the phone screen; no horizontal overflow; every command is fully visible without scrolling sideways.
 - [ ] Text at 4.5:1 or better in both modes, including the level labels.
