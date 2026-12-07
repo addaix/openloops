@@ -321,10 +321,20 @@ OUTPUT_OPTIONS: dict[str, frozenset[str]] = {
     "diff": frozenset({"--output"}),
     "shuf": frozenset({"-o", "--output"}),
     "iconv": frozenset({"-o", "--output"}),
+    "file": frozenset({"-C", "--compile"}),  # writes MAGIC.mgc (#292)
+}
+#: Options that make an otherwise reading program run another program or change the
+#: system (#292), matched as :data:`OUTPUT_OPTIONS` are; with what each does.
+ACTING_OPTIONS: dict[str, tuple[frozenset[str], str]] = {
+    "rg": (frozenset({"--pre", "--hostname-bin"}), "runs a program"),
+    "sort": (frozenset({"--compress-program"}), "runs a program"),
+    "date": (frozenset({"-s", "--set"}), "sets the clock"),
 }
 #: Their short options that take a value: in a group, what follows one is its value
 #: (``sort -to``: ``-t o``).
 OUTPUT_VALUE_LETTERS = {"sort": "kStTo", "base64": "bio", "shuf": "ino", "iconv": "fto"}
+OUTPUT_VALUE_LETTERS |= {"file": "mfFeP", "date": "dfrvtIz", "fd": "dEetSjc"}
+OUTPUT_VALUE_LETTERS["rg"] = "efgmABCEjMrtT"  # `rg -e --pre`: a pattern
 #: Programs that write their last operand when given two (``uniq IN OUT``, ``xxd IN OUT``),
 #: with their short options that take a value.
 OUT_OPERAND = {"uniq": "fsw", "xxd": "cglosC"}
@@ -748,6 +758,11 @@ SUBCOMMAND_WRITES: dict[str, frozenset[str]] = {
         {"kickstart", "load", "unload", "bootstrap", "bootout", "start", "stop"}
     ),
     "docker": _DOCKER_WRITES,
+    # docker's twins (#286): `exec`, `run`, `rm`... as docker's
+    **dict.fromkeys(
+        ("docker-compose", "podman", "podman-compose", "nerdctl"), _DOCKER_WRITES
+    ),
+    "service": frozenset({"start", "stop", "restart", "reload", "force-reload"}),
     "crontab": frozenset({"-r", "-e", "-"}),
     "find": frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint"}),
 }
@@ -763,6 +778,8 @@ WRAPPERS = frozenset(
     | {"setsid", "chroot", "stdbuf", "ionice", "taskset", "caffeinate", "unbuffer"}
     | {"fakeroot", "strace", "nsenter", "unshare", "doas", "pkexec", "runuser"}
     | {"systemd-run", "parallel", "ssh-agent", "sg"}
+    | {"arch", "valgrind", "ltrace", "torsocks", "chrt", "sandbox-exec"}  # (#286)
+    | {"proxychains", "proxychains4", "firejail"}
     | {"command", "exec", "builtin"}
 )
 #: Every bash builtin and keyword (``compgen -b; compgen -k``): a closed set, so the guard
@@ -1692,7 +1709,20 @@ def _backtick_bodies(command: str) -> list[str]:
 
 
 def _command_effect(words: Sequence[str], *, depth: int) -> str:
-    """Why one simple command (a list of words) is refused, or ``""``."""
+    """Why one simple command (a list of words) is refused, or ``""``.
+
+    A program named with capitals is judged under its own name and lowercased (#286): on a
+    case-insensitive file system (a Mac's default) ``Rm`` runs ``rm``.
+    """
+    stripped = _strip_prefix(words)
+    if stripped and (name := os.path.basename(stripped[0])) != name.lower():
+        lowered = [*words[: len(words) - len(stripped)], name.lower(), *stripped[1:]]
+        if reason := _judge_command(lowered, depth=depth):
+            return reason
+    return _judge_command(words, depth=depth)
+
+
+def _judge_command(words: Sequence[str], *, depth: int) -> str:
     for assignment in words[: len(words) - len(_strip_prefix(words))]:
         if RUNS_PROGRAM_ENV.match(_bare_assignment(assignment)):
             return f"environment {assignment.partition('=')[0]} runs a program"
@@ -1748,7 +1778,9 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return _awk_effect(args)
     if name in ("find", "gfind", "bfs"):
         return _find_effect(args)
-    if name == "fd" and any(a in ("-x", "-X", "--exec", "--exec-batch") for a in args):
+    if name == "fd" and _output_option(
+        "fd", args, options=frozenset({"-x", "-X", "--exec", "--exec-batch"})
+    ):  # grouped (`-Hx`) and `--exec=` too
         return "fd runs a command for each match"
     if name.startswith("-") and re.search(r"\b(?:find|bfs)\b", _JUDGED.get()):
         return f"{name} as a command word (a split find primary or option)"
@@ -1819,6 +1851,13 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return _command_effect(module, depth=depth)  # `python -m pip install x`
     if reason := _inline_code_effect(name, unversioned, args):
         return reason  # `python -c CODE`, `node -e CODE`... (#281)
+    if (unversioned in INTERPRETERS or unversioned == "pypy") and (
+        script := _script_at(args)
+    ) is not None:
+        if os.path.basename(args[script]) == "manage.py":  # `python -u manage.py flush`
+            name, args = "manage.py", args[script + 1 :]
+    if name == "django-admin":
+        name = "manage.py"
     if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
         judged = runners.judge(name, args)
         if isinstance(judged, list):
@@ -1872,6 +1911,16 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "perl -i"
     if writes := _output_option(name, args):
         return f"{name} {writes} (writes a file)"
+    if (
+        name == "date"
+        and "-j" not in args
+        and any(not a.startswith(("-", "+")) for a in _operands(args, "dfrvtIz"))
+    ):
+        return "date with a time operand (sets the clock)"
+    if name in ACTING_OPTIONS:
+        options, does = ACTING_OPTIONS[name]
+        if acts := _output_option(name, args, options=options):
+            return f"{name} {acts} ({does})"
     if name in OUT_OPERAND and len(_operands(args, OUT_OPERAND[name])) > 1:
         return f"{name} IN OUT (writes a file)"
     if name in ("tar", "bsdtar", "gtar") and not _tar_lists(args):
@@ -2002,7 +2051,9 @@ ENV_LONG_OPTIONS = (
 )
 
 
-def _output_option(name: str, args: Sequence[str]) -> str:
+def _output_option(
+    name: str, args: Sequence[str], *, options: frozenset[str] | None = None
+) -> str:
     """The :data:`OUTPUT_OPTIONS` option *args* give *name*, or ``""``. A long option is
     matched by any abbreviation of it (``--out``), and ``openssl --out`` as ``-out``; a
     short one anywhere in a group before a letter that takes a value
@@ -2013,9 +2064,21 @@ def _output_option(name: str, args: Sequence[str]) -> str:
     >>> _output_option('sort', ['--outp=f']), _output_option('openssl', ['rand', '--out', 'f'])
     ('--output', '-out')
     """
-    options = OUTPUT_OPTIONS.get(name, frozenset())
+    if options is None:
+        options = OUTPUT_OPTIONS.get(name, frozenset())
     value_letters = OUTPUT_VALUE_LETTERS.get(name, "")
+    skip = False
     for arg in args:
+        if skip:
+            skip = False
+            continue
+        if arg == "--":
+            break  # operands follow
+        if arg in options:
+            return arg
+        if len(arg) == 2 and arg[0] == "-" and arg[1] in value_letters:
+            skip = True  # `rg -e --pre`: the option's value
+            continue
         word = arg.split("=", 1)[0]
         if name == "openssl" and word.startswith("--"):
             word = word[1:]  # openssl takes `--opt` for `-opt`
@@ -2327,6 +2390,26 @@ def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
     )
     has_script = any(not a.startswith("-") for a in args)
     return not inline and not has_script
+
+
+def _script_at(args: Sequence[str]) -> int | None:
+    """Where an interpreter's script operand is, after its options (``-u``, ``-W ignore``,
+    ``-X dev``); ``None`` when there is none or ``-c``/``-m`` comes first.
+
+    >>> _script_at(['-u', '-W', 'ignore', 'manage.py', 'flush']), _script_at(['-c', 'x'])
+    (3, None)
+    """
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            return i + 1 if i + 1 < len(args) else None
+        if not arg.startswith("-") or arg == "-":
+            return i
+        if arg[1:2] in ("c", "m"):
+            return None
+        i += 2 if arg in ("-W", "-X", "--check-hash-based-pycs") else 1
+    return None
 
 
 def _module_run(args: Sequence[str]) -> list[str]:
@@ -3437,8 +3520,48 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
             yield arg.partition("=")[2] or next(stream, "")
 
 
+#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``).
+_CREDENTIAL_VAR = re.compile(
+    r"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION)\w*", re.IGNORECASE
+)
+
+
+#: Command substitutions that name a commit, a file or a date, not a secret: in a URL they
+#: are a read (``.../commits/$(git rev-parse HEAD)/status``).
+_NAMING_SUBST = re.compile(
+    r"\s*(?:git\s+(?:rev-parse|branch\s+--show-current|describe)|basename|dirname|date|pwd)"
+    r"\b(?:[^`$;&|<>()]|\$\{?(?:PWD|HOME)\}?)*"
+)
+
+
+def _url_carries_data(url: str) -> bool:
+    """Does a URL the shell expanded carry what a command printed or a credential (#292)?
+    A plain GET sends its URL to any host, so ``?k=$(cat ~/.netrc)`` is an upload. A
+    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read.
+
+    >>> _url_carries_data("https://h/?k=$(cat f)"), _url_carries_data("https://h/$GH_TOKEN")
+    (True, True)
+    >>> _url_carries_data("$BASE/x?page=$p"), _url_carries_data("https://h/c/$(git rev-parse HEAD)")
+    (False, False)
+    """
+    bodies = _substitutions(url)
+    if url.endswith("$"):  # an unquoted `$(...)`: the word was cut at its `(`
+        # every `$(...)` from here to the end of the line: the words after the first
+        # one are cut from curl's too (`.../$(git rev-parse HEAD)/x?t=$(cat f)`)
+        raw = _LEVEL.get()
+        at = raw.find(url[:-1] + "$(")
+        line = raw[at + len(url) - 1 :].split("\n", 1)[0].replace("`", "")
+        bodies = (_substitutions(line) if at >= 0 else []) or [""]
+    elif not _expanded_by_shell(url):
+        return False
+    if "`" in url or _CREDENTIAL_VAR.search(url):
+        return True
+    return any(not _NAMING_SUBST.fullmatch(body) for body in bodies)
+
+
 def _curl_effect(args: Sequence[str]) -> str:
     method, data, upload, writes, as_query = "", "", "", "", False
+    sends = False
     options = _options(
         args, short_values=CURL_SHORT_VALUES, long_values=CURL_LONG_VALUES
     )
@@ -3461,8 +3584,12 @@ def _curl_effect(args: Sequence[str]) -> str:
             writes = writes or f"{option} %output"
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
+        if (option is None or option == "--url") and _url_carries_data(value or ""):
+            sends = True
     if method and method not in READ_METHODS:
         return f"curl -X {method}"
+    if sends:
+        return "curl sending data in its URL (a command's output or a credential, #292)"
     if writes:
         return f"curl writing a local file ({writes})"
     if upload:

@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-__all__ = ["DB_CLIENTS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
+__all__ = ["DB_CLIENTS", "DB_TOOLS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
 
 #: Version and help: reads only as the whole argument list.
 _SOLE = frozenset(
@@ -53,6 +53,7 @@ class Runner:
     run_values: frozenset[str] = frozenset()
     run_flags: frozenset[str] = frozenset()
     refusal: str = ""
+    every: bool = False  # it runs every task it is given: each word must be a read
 
 
 #: pyenv and the tools cloned from it: their ``exec`` runs the command with the selected
@@ -147,6 +148,53 @@ RUNNERS.update(
         for client in DB_CLIENTS
     }
 )
+#: Tools that do other things too, with database subcommands among them (#286): default-deny,
+#: only the listed subcommands read (``bq ls``, ``heroku logs``); the rest may drop, reset,
+#: migrate or open a SQL shell (``bq rm``, ``supabase db reset``, ``rails db:drop``).
+DB_TOOLS: dict[str, frozenset[str]] = {
+    "cockroach": frozenset({"version"}),
+    "bq": frozenset({"ls", "show", "head", "version", "help"}),
+    "supabase": frozenset(
+        {"status", "projects list", "functions list", "migration list"}
+    ),
+    "prisma": frozenset({"version", "validate", "migrate status"}),
+    "sqlx": frozenset({"migrate info"}),
+    "dbmate": frozenset({"status"}),
+    "flyway": frozenset({"info", "validate", "version"}),
+    "liquibase": frozenset({"status", "history", "validate"}),
+    "alembic": frozenset({"current", "history", "heads", "branches", "show", "check"}),
+    "manage.py": frozenset(
+        {"check", "showmigrations", "diffsettings", "help", "version"}
+    ),
+    "rails": frozenset(
+        {"routes", "about", "version", "stats", "notes", "db:version", "-v"}
+    )
+    | {"db:migrate:status"},
+    "rake": frozenset(
+        {"-T", "--tasks", "-W", "-P", "-A", "--all", "about", "db:version"}
+    )
+    | {"db:migrate:status"},
+    "turso": frozenset(
+        {"db list", "db show", "db locations", "auth whoami", "org list"}
+    ),
+    "pscale": frozenset({"database list", "branch list", "org list", "version"}),
+    "neonctl": frozenset({"projects list", "branches list", "databases list", "me"})
+    | {"roles list"},
+    "heroku": frozenset(
+        {"logs", "ps", "apps", "apps:info", "info", "releases", "status"}
+    )
+    | {"addons", "pg:info", "whoami", "domains", "access", "config", "config:get"},
+}
+#: Of these, the ones that run every task or command they are given: every word must be
+#: a read, options included.
+_RUNS_EVERY = frozenset({"rake", "rails", "flyway", "liquibase"})
+RUNNERS.update(
+    {
+        tool: Runner(reads=reads, every=tool in _RUNS_EVERY)
+        for tool, reads in DB_TOOLS.items()
+    }
+)
+RUNNERS["django-admin"] = RUNNERS["manage.py"]
 #: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the
 #: program they are judged as.
 MODULE_PROGRAMS = {
@@ -155,6 +203,7 @@ MODULE_PROGRAMS = {
     "pgcli": "pgcli",
     "mycli": "mycli",
     "litecli": "litecli",
+    "django": "manage.py",  # `python -m django flush` (#286)
 }
 #: Subcommands that run a project's task or code: named in the refusal.
 _RUNS = frozenset({"run", "exec", "x", "shell", "develop", "activate", "up"})
@@ -179,6 +228,12 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
         return ""
     if runner.refusal:
         return f"{name} ({runner.refusal})"
+    if runner.every:  # `rake about db:drop` runs both; `rake -e` is Ruby
+        if bad := [word for word in words if word not in runner.reads]:
+            return (
+                f"{name} {bad[0]} (it runs every task it is given; not known to read)"
+            )
+        return "" if words else f"{name} with no task (runs the default task)"
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
     for size in (2, 1):
