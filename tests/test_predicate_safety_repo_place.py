@@ -43,6 +43,10 @@ REFUSED = [
     "builtin cd /tmp/x && git log",
     'cd "$(mktemp -d)" && git log',
     "ssh tw 'cd /tmp/x && git log'",
+    "cd /tmp/x && bash -c 'git log'",
+    "pushd /tmp/x; ls; git log",
+    "cd /tmp/x && /usr/bin/git log",
+    "cd /tmp/x && cd sub && git log",
     "ssh tw 'git -C ~/Downloads/x log'",
     "bash -c 'git -C /tmp/x log'",
 ]
@@ -64,6 +68,10 @@ READS = [
     "cd - && git log",
     "pushd ~/x && git log; popd",
     "ssh tw 'cd /opt/app && git log -1'",
+    # `cd` there is harmless until git runs: an honest check of downloaded files.
+    "cd ~/Downloads/x && [ $(ls f/*.mp4 | wc -l) -ge 3 ]",
+    "cd /tmp/x && test -f y",
+    "git log -1; cd /tmp/x && ls",
 ]
 
 

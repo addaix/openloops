@@ -26,7 +26,8 @@ cost of a wrong run is a write nobody asked for.
 A git read runs programs its repository's config names, in any repository. So ``git -C
 DIR`` and ``cd DIR`` stay reads (``git -C ~/x log``, a named checkout), and are refused
 only when DIR is a place where a repository arrives as files with its own config: a
-temporary, download or trash folder, or a place the text cannot fix (:data:`REPO_DROP_PLACES`).
+temporary, download or trash folder, or a place the text cannot fix (:data:`REPO_DROP_PLACES`);
+a ``cd`` there only when git runs after it.
 
     >>> write_effect('gh workflow run deploy.yml --repo o/r')
     'gh workflow run'
@@ -187,6 +188,8 @@ _HOME_ROOTS = ("Users/[^/]+", "home/[^/]+", "root")
 _HOME_PREFIX = re.compile(
     r"(~|\$HOME|\$\{HOME\}|" + "|".join("/" + r for r in _HOME_ROOTS) + r")(?=/|$)"
 )
+#: A word that runs git, directly or in a command it carries (``bash -c 'git log'``).
+_GIT_WORD = re.compile(r"(?<![\w.-])git(?![\w.-])")
 _VARIABLE_PREFIX = re.compile(r"\$\{?(\w+)\}?(?=/|$)")
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
@@ -717,9 +720,13 @@ def _check(command: str, *, depth: int) -> str:
     commands, reason = _simple_commands(tokens)
     if reason:
         return reason
+    moved = ""  # why the last `cd` went somewhere git must not read (#234)
     for words in commands:
+        if moved and any(_GIT_WORD.search(word) for word in words):
+            return moved
         if reason := _command_effect(words, depth=depth):
             return reason
+        moved = _directory_change(words) or moved
     return ""
 
 
@@ -966,8 +973,6 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
         return _check(" ".join(args), depth=depth + 1)
-    if name in DIRECTORY_CHANGERS and (reason := _directory_change_effect(name, args)):
-        return reason
     if name in MUTATORS:
         return name
     for word in args:
@@ -1475,11 +1480,25 @@ def _repo_place_effect(path: str) -> str:
     return ""
 
 
-def _directory_change_effect(name: str, args: Sequence[str]) -> str:
-    """``cd DIR`` / ``pushd DIR`` into a place a repository arrives as files (#234)."""
+def _directory_change(words: Sequence[str]) -> str:
+    """Why ``cd DIR`` / ``pushd DIR`` moves into a place where a repository arrives as
+    files, or ``""`` (#234). :func:`_check` refuses it only when git runs after it:
+    ``cd ~/Downloads/x && ls`` reads, ``cd ~/Downloads/x && git log`` is refused.
+
+    >>> _directory_change(['builtin', 'cd', '/tmp/x'])
+    'cd into /tmp/x, a temporary folder (git there runs its config)'
+    >>> _directory_change(['cd', '~/x'])
+    ''
+    """
+    words = _strip_prefix(words)
+    while words and os.path.basename(words[0]) in ("builtin", "command"):
+        words = words[1:]
+    if not words or words[0] not in DIRECTORY_CHANGERS:
+        return ""
+    name, args = words[0], words[1:]
     operands = [a for a in args if not a.startswith(("-", "+"))]
     if operands and (reason := _repo_place_effect(operands[0])):
-        return f"{name} into {operands[0]}, {reason} (a repository there runs its own config)"
+        return f"{name} into {operands[0]}, {reason} (git there runs its config)"
     return ""
 
 
