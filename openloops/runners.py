@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-__all__ = ["DB_CLIENTS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
+__all__ = ["DB_CLIENTS", "DB_TOOLS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
 
 #: Version and help: reads only as the whole argument list.
 _SOLE = frozenset(
@@ -147,6 +147,40 @@ RUNNERS.update(
         for client in DB_CLIENTS
     }
 )
+#: Tools that do other things too, with database subcommands among them (#286): default-deny,
+#: only the listed subcommands read (``bq ls``, ``heroku logs``); the rest may drop, reset,
+#: migrate or open a SQL shell (``bq rm``, ``supabase db reset``, ``rails db:drop``).
+DB_TOOLS: dict[str, frozenset[str]] = {
+    "cockroach": frozenset({"version"}),
+    "bq": frozenset({"ls", "show", "head", "version", "help"}),
+    "supabase": frozenset(
+        {"status", "projects list", "functions list", "migration list"}
+    ),
+    "prisma": frozenset({"version", "validate", "migrate status"}),
+    "sqlx": frozenset({"migrate info"}),
+    "dbmate": frozenset({"status"}),
+    "flyway": frozenset({"info", "validate", "version"}),
+    "liquibase": frozenset({"status", "history", "validate"}),
+    "alembic": frozenset({"current", "history", "heads", "branches", "show", "check"}),
+    "manage.py": frozenset(
+        {"check", "showmigrations", "diffsettings", "help", "version"}
+    ),
+    "rails": frozenset({"routes", "about", "version", "stats", "notes", "db:version"})
+    | {"db:migrate:status"},
+    "rake": frozenset({"-T", "--tasks", "-W", "-P", "about", "db:version"})
+    | {"db:migrate:status"},
+    "turso": frozenset(
+        {"db list", "db show", "db locations", "auth whoami", "org list"}
+    ),
+    "pscale": frozenset({"database list", "branch list", "org list", "version"}),
+    "neonctl": frozenset({"projects list", "branches list", "databases list", "me"})
+    | {"roles list"},
+    "heroku": frozenset(
+        {"logs", "ps", "apps", "apps:info", "info", "releases", "status"}
+    )
+    | {"addons", "pg:info", "whoami", "domains", "access", "config"},
+}
+RUNNERS.update({tool: Runner(reads=reads) for tool, reads in DB_TOOLS.items()})
 #: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the
 #: program they are judged as.
 MODULE_PROGRAMS = {

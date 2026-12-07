@@ -321,10 +321,19 @@ OUTPUT_OPTIONS: dict[str, frozenset[str]] = {
     "diff": frozenset({"--output"}),
     "shuf": frozenset({"-o", "--output"}),
     "iconv": frozenset({"-o", "--output"}),
+    "file": frozenset({"-C", "--compile"}),  # writes MAGIC.mgc (#292)
+}
+#: Options that make an otherwise reading program run another program or change the
+#: system (#292), matched as :data:`OUTPUT_OPTIONS` are; with what each does.
+ACTING_OPTIONS: dict[str, tuple[frozenset[str], str]] = {
+    "rg": (frozenset({"--pre"}), "runs a program on each file"),
+    "sort": (frozenset({"--compress-program"}), "runs a program"),
+    "date": (frozenset({"-s", "--set"}), "sets the clock"),
 }
 #: Their short options that take a value: in a group, what follows one is its value
 #: (``sort -to``: ``-t o``).
 OUTPUT_VALUE_LETTERS = {"sort": "kStTo", "base64": "bio", "shuf": "ino", "iconv": "fto"}
+OUTPUT_VALUE_LETTERS |= {"file": "mfFeP", "date": "dfrvtIz"}
 #: Programs that write their last operand when given two (``uniq IN OUT``, ``xxd IN OUT``),
 #: with their short options that take a value.
 OUT_OPERAND = {"uniq": "fsw", "xxd": "cglosC"}
@@ -748,6 +757,11 @@ SUBCOMMAND_WRITES: dict[str, frozenset[str]] = {
         {"kickstart", "load", "unload", "bootstrap", "bootout", "start", "stop"}
     ),
     "docker": _DOCKER_WRITES,
+    # docker's twins (#286): `exec`, `run`, `rm`... as docker's
+    **dict.fromkeys(
+        ("docker-compose", "podman", "podman-compose", "nerdctl"), _DOCKER_WRITES
+    ),
+    "service": frozenset({"start", "stop", "restart", "reload", "force-reload"}),
     "crontab": frozenset({"-r", "-e", "-"}),
     "find": frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint"}),
 }
@@ -763,6 +777,8 @@ WRAPPERS = frozenset(
     | {"setsid", "chroot", "stdbuf", "ionice", "taskset", "caffeinate", "unbuffer"}
     | {"fakeroot", "strace", "nsenter", "unshare", "doas", "pkexec", "runuser"}
     | {"systemd-run", "parallel", "ssh-agent", "sg"}
+    | {"arch", "valgrind", "ltrace", "torsocks", "chrt", "sandbox-exec"}  # (#286)
+    | {"proxychains", "proxychains4", "firejail"}
     | {"command", "exec", "builtin"}
 )
 #: Every bash builtin and keyword (``compgen -b; compgen -k``): a closed set, so the guard
@@ -1692,7 +1708,20 @@ def _backtick_bodies(command: str) -> list[str]:
 
 
 def _command_effect(words: Sequence[str], *, depth: int) -> str:
-    """Why one simple command (a list of words) is refused, or ``""``."""
+    """Why one simple command (a list of words) is refused, or ``""``.
+
+    A program named with capitals is judged under its own name and lowercased (#286): on a
+    case-insensitive file system (a Mac's default) ``Rm`` runs ``rm``.
+    """
+    stripped = _strip_prefix(words)
+    if stripped and (name := os.path.basename(stripped[0])) != name.lower():
+        lowered = [*words[: len(words) - len(stripped)], name.lower(), *stripped[1:]]
+        if reason := _judge_command(lowered, depth=depth):
+            return reason
+    return _judge_command(words, depth=depth)
+
+
+def _judge_command(words: Sequence[str], *, depth: int) -> str:
     for assignment in words[: len(words) - len(_strip_prefix(words))]:
         if RUNS_PROGRAM_ENV.match(_bare_assignment(assignment)):
             return f"environment {assignment.partition('=')[0]} runs a program"
@@ -1819,6 +1848,12 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return _command_effect(module, depth=depth)  # `python -m pip install x`
     if reason := _inline_code_effect(name, unversioned, args):
         return reason  # `python -c CODE`, `node -e CODE`... (#281)
+    if (
+        _unversioned(name) in ("python", "python3")
+        and args[:1]
+        and args[0].endswith("manage.py")
+    ):
+        name, args = "manage.py", args[1:]  # `python manage.py flush` (#286)
     if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
         judged = runners.judge(name, args)
         if isinstance(judged, list):
@@ -1872,6 +1907,10 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "perl -i"
     if writes := _output_option(name, args):
         return f"{name} {writes} (writes a file)"
+    if name in ACTING_OPTIONS:
+        options, does = ACTING_OPTIONS[name]
+        if acts := _output_option(name, args, options=options):
+            return f"{name} {acts} ({does})"
     if name in OUT_OPERAND and len(_operands(args, OUT_OPERAND[name])) > 1:
         return f"{name} IN OUT (writes a file)"
     if name in ("tar", "bsdtar", "gtar") and not _tar_lists(args):
@@ -2002,7 +2041,9 @@ ENV_LONG_OPTIONS = (
 )
 
 
-def _output_option(name: str, args: Sequence[str]) -> str:
+def _output_option(
+    name: str, args: Sequence[str], *, options: frozenset[str] | None = None
+) -> str:
     """The :data:`OUTPUT_OPTIONS` option *args* give *name*, or ``""``. A long option is
     matched by any abbreviation of it (``--out``), and ``openssl --out`` as ``-out``; a
     short one anywhere in a group before a letter that takes a value
@@ -2013,7 +2054,8 @@ def _output_option(name: str, args: Sequence[str]) -> str:
     >>> _output_option('sort', ['--outp=f']), _output_option('openssl', ['rand', '--out', 'f'])
     ('--output', '-out')
     """
-    options = OUTPUT_OPTIONS.get(name, frozenset())
+    if options is None:
+        options = OUTPUT_OPTIONS.get(name, frozenset())
     value_letters = OUTPUT_VALUE_LETTERS.get(name, "")
     for arg in args:
         word = arg.split("=", 1)[0]
@@ -3437,8 +3479,30 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
             yield arg.partition("=")[2] or next(stream, "")
 
 
+#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``).
+_CREDENTIAL_VAR = re.compile(
+    r"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION)\w*", re.IGNORECASE
+)
+
+
+def _url_carries_data(url: str) -> bool:
+    """Does a URL the shell expanded carry what a command printed or a credential (#292)?
+    A plain GET sends its URL to any host, so ``?k=$(cat ~/.netrc)`` is an upload. A
+    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read.
+
+    >>> _url_carries_data("https://h/?k=$(cat f)"), _url_carries_data("https://h/$GH_TOKEN")
+    (True, True)
+    >>> _url_carries_data("$BASE/x?page=$p")
+    False
+    """
+    if not _expanded_by_shell(url):
+        return False
+    return "$(" in url or "`" in url or bool(_CREDENTIAL_VAR.search(url))
+
+
 def _curl_effect(args: Sequence[str]) -> str:
     method, data, upload, writes, as_query = "", "", "", "", False
+    sends = False
     options = _options(
         args, short_values=CURL_SHORT_VALUES, long_values=CURL_LONG_VALUES
     )
@@ -3461,8 +3525,12 @@ def _curl_effect(args: Sequence[str]) -> str:
             writes = writes or f"{option} %output"
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
+        if (option is None or option == "--url") and _url_carries_data(value or ""):
+            sends = True
     if method and method not in READ_METHODS:
         return f"curl -X {method}"
+    if sends:
+        return "curl sending data in its URL (a command's output or a credential, #292)"
     if writes:
         return f"curl writing a local file ({writes})"
     if upload:
