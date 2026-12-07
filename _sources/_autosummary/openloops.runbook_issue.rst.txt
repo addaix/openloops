@@ -26,6 +26,8 @@ openloops.runbook\_issue
       claude_reviewer
       newer_commands
       trusted_newer_command
+      trusted_newer_verify
+      read_stale_verifies
       read_stale_commands
       comment_bodies
       comments_since_edit

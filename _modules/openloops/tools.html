@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4f0c6b85"></script>
+    <script src="../../_static/documentation_options.js?v=eb74ef9c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.162" />
+  <meta name="docsearch:version" content="0.1.163" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1106,6 +1106,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">checks_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">stale_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">verify_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What you still owe your agents, with each obligation re-checked against the world.</span>
 
@@ -1116,7 +1117,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``checks_source=`` (``(owners) -&gt; {ref: check}``) is the seam for tests.</span>
 <span class="sd">    ``checks=True`` also adds ``newer_command`` to each row: the current command when a</span>
 <span class="sd">    comment by your own login alone corrected it and the body kept the old one (#276; a</span>
-<span class="sd">    comment by anyone else is never shown), ``stale_source=`` its seam.</span>
+<span class="sd">    comment by anyone else is never shown), ``stale_source=`` its seam; ``newer_verify``</span>
+<span class="sd">    is the same for the ``**Verify:**`` predicate (``verify_source=``).</span>
 
 <span class="sd">    Lists the open `manual-task` issues across ``owners`` and evaluates the</span>
 <span class="sd">    ``**Verify:**`` predicate each one carries, reporting three states: ``open``,</span>
@@ -1155,12 +1157,19 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">snoozed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">snoozed</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">snoozed_tasks</span><span class="p">()</span>
     <span class="n">report</span> <span class="o">=</span> <span class="n">set_aside_snoozed</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">snoozed</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">_with_checks</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">checks_source</span><span class="p">,</span> <span class="n">stale_source</span><span class="p">)</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="n">report</span></div>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">_with_checks</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">checks_source</span><span class="p">,</span> <span class="n">stale_source</span><span class="p">,</span> <span class="n">verify_source</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">checks</span>
+        <span class="k">else</span> <span class="n">report</span>
+    <span class="p">)</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_with_checks</span><span class="p">(</span>
-    <span class="n">report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">stale_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">stale_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">verify_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""*report* with each row's ``checked_at`` and ``verdict`` (a read that fails leaves</span>
 <span class="sd">    them empty and says so in ``checks_error``: never a verdict from a failed read)."""</span>
@@ -1187,6 +1196,12 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># a failed read shows no command: never a guess</span>
         <span class="n">stale</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">verifies</span> <span class="o">=</span> <span class="p">(</span><span class="n">verify_source</span> <span class="ow">or</span> <span class="n">_owner_stale_reader</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">True</span><span class="p">))(</span>
+            <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="n">verifies</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="p">[]):</span>
         <span class="n">ref</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
@@ -1195,6 +1210,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">{</span>
                 <span class="o">**</span><span class="n">row</span><span class="p">,</span>
                 <span class="s2">"newer_command"</span><span class="p">:</span> <span class="n">stale</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+                <span class="s2">"newer_verify"</span><span class="p">:</span> <span class="n">verifies</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span> <span class="k">if</span> <span class="n">latest</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                 <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="k">if</span> <span class="n">latest</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="p">}</span>
@@ -1629,18 +1645,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span>
         <span class="n">read_checks</span><span class="o">=</span><span class="n">_owner_checks_reader</span><span class="p">()</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">read_stale</span><span class="o">=</span><span class="n">_owner_stale_reader</span><span class="p">()</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">read_stale_verify</span><span class="o">=</span><span class="n">_owner_stale_reader</span><span class="p">(</span><span class="n">verify</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">pile</span><span class="o">=</span><span class="n">pile</span><span class="p">,</span>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_owner_stale_reader</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_owner_stale_reader</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">verify</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``owners -&gt; {ref: current command}`` over comments by the signed-in login alone."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">owners</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="n">login</span> <span class="o">=</span> <span class="n">_gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">60.0</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">ri</span><span class="o">.</span><span class="n">read_stale_commands</span><span class="p">(</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span>
+        <span class="n">read_it</span> <span class="o">=</span> <span class="n">ri</span><span class="o">.</span><span class="n">read_stale_verifies</span> <span class="k">if</span> <span class="n">verify</span> <span class="k">else</span> <span class="n">ri</span><span class="o">.</span><span class="n">read_stale_commands</span>
+        <span class="k">return</span> <span class="n">read_it</span><span class="p">(</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">read</span>
 
