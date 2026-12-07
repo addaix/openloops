@@ -1373,3 +1373,14 @@ def test_a_task_carries_a_two_line_reference():
     what, where = t.ref.split("\n")
     assert where == "https://github.com/a/b/issues/3" and len(what) <= 120
     assert Task.from_mapping({"id": "x"}).ref == "x"
+
+
+def test_a_new_check_reaches_a_card_already_on_the_board():
+    """A kept card takes its newest check from the sweep, and that counts as an update (#273)."""
+    from openloops.board_refresh import merge_refresh
+
+    live = [{"id": "a/b#1", "title": "T", "manual_task": True}]
+    seen = [{**live[0], "checked_at": "2026-12-07T10:00:00+00:00", "verdict": "done"}]
+    records, _, plan = merge_refresh(live, seen)
+    assert (records[0]["checked_at"], records[0]["verdict"]) == ("2026-12-07T10:00:00+00:00", "done")
+    assert plan.updated == ("a/b#1",)
