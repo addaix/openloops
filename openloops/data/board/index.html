@@ -387,8 +387,10 @@ function derived(taskId) {
   const evs = eventsByTask()[taskId] || [];
   const undone = new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
   let st = { status: "todo" };
+  let checkAsked = false;
   for (const e of evs) {
     if (undone.has(e.id) || e.action === "undo" || e.action === "note") continue;
+    if (e.action === "check") { checkAsked = true; continue }
     if (e.action === "done" || e.action === "done_close") st = { status: "done", ev: e };
     else if (e.action === "skip") st = { status: "skipped", ev: e };
     else if (e.action === "snooze") st = { status: "snoozed", until: e.until, ev: e };
@@ -399,7 +401,7 @@ function derived(taskId) {
     const v = doneVerdict(evs, server.receipts);
     if (leftOpen(v)) st = { status: "todo", verdict: v };
   }
-  return st;
+  return checkAsked ? { ...st, checkAsked } : st;
 }
 function stOf(t) {
   const d = derived(t.id);
@@ -453,6 +455,7 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 // The preference annotation is untrusted text: el() sets textContent only, never innerHTML.
+const CHECK_SAID = { "still-needed": "still needed", done: "looks done (close proposed)", "not-needed": "no longer needed (close proposed)", "needs-edit": "needs an edit (proposed)", unclear: "unclear: needs your look" };
 const VERDICT_SAID = { shown: "held for you", auto: "acted", logged: "logged" };
 function reviewLines(r) {
   if (!r) return null;
@@ -622,6 +625,7 @@ function card(t) {
     el("button", { class: "btn primary", disabled: !w || d.ran, onclick: () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }) }, d.ran ? "Agent asked" : "Have an agent do it"),
     el("button", { class: "btn", onclick: () => copy(t.prompt, "Prompt copied") }, "Copy prompt")));
   if (t.unblocks?.length) kids.push(el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")));
+  if (t.manual_task) kids.push(el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked"));
   if (t.links?.length > 1) kids.push(el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))));
   kids.push(...noteBox(key, t.id, "Note for " + t.id));
   // Only when the options are not already buttons: the recommendation is free text, so the
@@ -632,6 +636,7 @@ function card(t) {
     el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, st === "done" ? "Undo" : "Done"),
     el("button", { class: "btn", disabled: !w, onclick: () => st === "skipped" ? undo(t) : act(t, "skip") }, st === "skipped" ? "Unskip" : "Skip"),
     el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask"),
+    t.manual_task && !isOn ? el("button", { class: "btn", disabled: !w, title: "Asks an agent to look at this task again: still needed? done? needs an edit? It records a verdict and never closes or edits", onclick: () => act(t, "check") }, d.checkAsked ? "Check asked" : "Check it") : null,
     el("button", { class: "btn", title: "Copies a short reference (what it is, and its link) to paste into a session", onclick: () => copy(t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n"), "Reference copied: paste it into a session") }, "Copy reference")));
   kids.push(el("div", { class: "sub" },
     el("button", { class: "btn", disabled: !w, onclick: () => act(t, "note") }, "Post note only"),

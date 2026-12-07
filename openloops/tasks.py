@@ -200,6 +200,9 @@ class Task:
     review: dict[str, Any] | None = None
     command: str | None = None
     run: str | None = None
+    #: The last check of the task (ADR-021): when, and what it said; ``None`` = never read.
+    checked_at: str | None = None
+    verdict: str | None = None
     ref: str | None = None
     blocked_by: list[str] | None = None
     facets: dict[str, list[str]] = field(default_factory=dict)
@@ -258,6 +261,10 @@ class Task:
         if task.command is not None:
             task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
         task.run = _run_line(task)
+        task.checked_at = _iso_or_none(task.checked_at)
+        task.verdict = _in_or_none(task.verdict, tuple(_check_verdicts()))
+        if not task.checked_at:
+            task.verdict = None
         task.ref = reference(task)
         task.due = _iso_or_none(task.due)
         task.remind_at = _iso_or_none(task.remind_at)
@@ -296,6 +303,43 @@ def reference(task: Task) -> str | None:
         what = what[: MAX_REF_LINE - 1].rstrip() + "…"
     where = task.url or task.id or ""
     return "\n".join(x for x in (what, where) if x) or None
+
+
+def _check_verdicts() -> Sequence[str]:
+    from openloops.checks import VERDICTS
+
+    return tuple(VERDICTS)
+
+
+def with_checks(
+    candidates: Iterable[Mapping[str, Any]],
+    *,
+    owners: Sequence[str],
+    read: Callable[[list[str]], Mapping[str, Mapping[str, Any]]],
+) -> list[dict[str, Any]]:
+    """*candidates* with ``checked_at`` and ``verdict`` set on each manual task that has a
+    check (ADR-021: read from the person's own check comments by *read*, ``owners -> {ref:
+    check}``). A read that fails leaves every candidate as it was: never a verdict from a
+    failed read.
+
+    >>> from datetime import datetime, timezone
+    >>> at = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    >>> found = lambda owners: {'a/b#1': {'verdict': 'done', 'at': at}}
+    >>> got = with_checks([{'id': 'a/b#1', 'manual_task': True}, {'id': 'a/b#2', 'manual_task': True}], owners=['a'], read=found)
+    >>> got[0]['verdict'], got[1].get('verdict')
+    ('done', None)
+    """
+    out = [dict(c) for c in candidates]
+    try:
+        found = read(list(owners))
+    except Exception:  # a failed read adds nothing
+        return out
+    for record in out:
+        latest = found.get(str(record.get("id", "")).lower())
+        if latest and record.get("manual_task"):
+            record["checked_at"] = latest["at"].isoformat()
+            record["verdict"] = latest["verdict"]
+    return out
 
 
 def _run_line(task: Task) -> str | None:
@@ -1094,12 +1138,21 @@ def classify(
 # --------------------------------------------------------------------------------
 
 
-_BODY_FIELDS = ("manual_task", "confidence", "impact", "task_labels")
+_BODY_FIELDS = (
+    "manual_task",
+    "confidence",
+    "impact",
+    "task_labels",
+    "checked_at",
+    "verdict",
+)
 _BODY_DEFAULTS: dict[str, Any] = {
     "manual_task": False,
     "confidence": "",
     "impact": "",
     "task_labels": [],
+    "checked_at": None,
+    "verdict": None,
 }
 
 

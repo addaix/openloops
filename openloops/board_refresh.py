@@ -707,6 +707,7 @@ def refresh_board(
     gather: Callable[..., Mapping[str, Any]] = _tasks.gather,
     settings: Mapping[str, Any] | None = None,
     edges: Callable[..., Mapping[str, Any] | None] | None = None,
+    read_checks: Callable[..., Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.
 
@@ -792,6 +793,13 @@ def refresh_board(
             # the timer, which lacks the shell's environment, sweeps the same owners.
             _save_state(work, {**load_state(work), "owners": list(report["owners"])})
         candidates = list(report["candidates"])
+        if read_checks is not None:
+            # ADR-021: each manual task's last check, from the person's own comments.
+            candidates = _tasks.with_checks(
+                candidates,
+                owners=report.get("owners") or scope["owners"] or (),
+                read=read_checks,
+            )
         seen_updated = load_state(work).get("seen_updated")
         records, fresh, plan = merge_refresh(
             live, candidates, saturated=saturated, seen_updated=seen_updated

@@ -866,6 +866,7 @@ def board_refresh(
     run_extras: str = None,
     publish_to: str = None,
     force: bool = False,
+    checks: bool = False,
 ) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
 
@@ -879,7 +880,8 @@ def board_refresh(
     half the board is refused (`--force` overrides): those closes are withheld and named,
     while additions and retitles still apply (a partial rebuild, exit 0). Exits 1 when
     the sweep was incomplete, a refused close left nothing else to apply, or publishing
-    failed.
+    failed. `--checks` also reads each manual task's last check ("checked 2 d ago: still
+    needed") from your own check comments, so each card can show it.
     """
     from openloops.board_refresh import PublishError
 
@@ -893,6 +895,7 @@ def board_refresh(
             run_extras=run_extras,
             publish_to=publish_to,
             force=force,
+            **({"checks": True} if checks else {}),
         )
     except PublishError as exc:
         print(f"ol: {exc}", file=sys.stderr)
