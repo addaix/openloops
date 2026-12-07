@@ -46,6 +46,7 @@ __all__ = [
     "parse_marker",
     "newest",
     "read_checks",
+    "read_owner_checks",
     "note_digest",
     "describe",
     "check_brief",
@@ -183,6 +184,88 @@ def read_checks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str,
         if isinstance(comment, dict) and comment.get("login") == login:
             if check := _check_of(comment):
                 found.append(check)
+    return found
+
+
+#: How many of an issue's newest comments the bulk read looks at for a marker.
+DFLT_BULK_COMMENTS = 30
+_BULK_QUERY = (
+    """
+query($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
+    nodes { ... on Issue {
+      number repository { nameWithOwner }
+      comments(last: %d) { nodes { createdAt body author { login } } }
+    } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"""
+    % DFLT_BULK_COMMENTS
+)
+
+
+def read_owner_checks(
+    owners: Iterable[str],
+    *,
+    login: str,
+    label: str = "manual-task",
+    run_gh: Callable[..., str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """The newest check of every open *label* issue of *owners*, ``{"owner/repo#N" (lower
+    case): {verdict, at, marked_at, n}}``, read in bulk (one GraphQL search with comments
+    per owner), from *login*'s own comments only, as :func:`read_checks` reads one issue.
+
+    An issue with no check is absent. Raises ``LookupError`` when *login* is empty or no
+    owner could be read at all (a partial read is returned: an owner that failed adds
+    nothing, never a verdict).
+    """
+    if not login or not _LOGIN.match(login):
+        raise LookupError(
+            f"no GitHub login ({login!r}): a check is read only from your own comments"
+        )
+    from openloops.obligations import GhUnavailable, _gh
+
+    run = run_gh or (lambda args, timeout: _gh(args, timeout=timeout))
+    found: dict[str, dict[str, Any]] = {}
+    read_any, errors = False, []
+    for owner in owners:
+        q = f'user:{owner} is:issue is:open label:"{label}"'
+        try:
+            out = run(
+                ["api", "graphql", "--paginate", "-f", f"query={_BULK_QUERY}",
+                 "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
+                timeout=120.0,
+            )  # fmt: skip
+        except GhUnavailable as error:
+            errors.append(f"{owner}: {error}")
+            continue
+        read_any = True
+        for line in (out or "").splitlines():
+            try:
+                node = json.loads(line)
+                ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()
+                comments = node["comments"]["nodes"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            mine = [
+                c
+                for c in comments
+                if isinstance(c, dict) and (c.get("author") or {}).get("login") == login
+            ]
+            checks = [
+                check
+                for c in mine
+                if (
+                    check := _check_of(
+                        {"body": c.get("body"), "created_at": c.get("createdAt")}
+                    )
+                )
+            ]
+            if latest := newest(checks):
+                found[ref] = dict(latest)
+    if not read_any and errors:
+        raise LookupError("; ".join(errors))
     return found
 
 
