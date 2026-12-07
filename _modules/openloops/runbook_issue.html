@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=78f4e1ef"></script>
+    <script src="../../_static/documentation_options.js?v=4f0c6b85"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.161" />
+  <meta name="docsearch:version" content="0.1.162" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -769,6 +769,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"DFLT_REVIEW_MODEL"</span><span class="p">,</span>
     <span class="s2">"DFLT_REVIEW_TIMEOUT"</span><span class="p">,</span>
     <span class="s2">"newer_commands"</span><span class="p">,</span>
+    <span class="s2">"trusted_newer_command"</span><span class="p">,</span>
+    <span class="s2">"read_stale_commands"</span><span class="p">,</span>
     <span class="s2">"comment_bodies"</span><span class="p">,</span>
     <span class="s2">"comments_since_edit"</span><span class="p">,</span>
     <span class="s2">"foreign_editors"</span><span class="p">,</span>
@@ -930,6 +932,87 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">comment</span> <span class="ow">in</span> <span class="n">comments</span><span class="p">:</span>
         <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">comment</span><span class="p">)</span> <span class="k">if</span> <span class="n">norm</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="trusted_newer_command">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.trusted_newer_command">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">trusted_newer_command</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""The newest shell block that a comment of *login* alone gives and the body does not,</span>
+<span class="sd">    or ``None`` (#276). Same provenance rule as a plan: a comment another account wrote or</span>
+<span class="sd">    edited is theirs, never shown; only comments posted after the body's last edit count.</span>
+
+<span class="sd">    &gt;&gt;&gt; node = {'body': '```bash\nold\n```', 'createdAt': '2026-01-01T00:00:00Z',</span>
+<span class="sd">    ...   'comments': {'nodes': [{'createdAt': '2026-01-02T00:00:00Z', 'author': {'login': 'me'},</span>
+<span class="sd">    ...     'body': '```bash\nnew\n```', 'userContentEdits': {'totalCount': 0, 'nodes': []}}]}}</span>
+<span class="sd">    &gt;&gt;&gt; trusted_newer_command(node, 'me'), trusted_newer_command(node, 'someone')</span>
+<span class="sd">    ('new', None)</span>
+<span class="sd">    """</span>
+    <span class="n">comments</span> <span class="o">=</span> <span class="n">comments_since_edit</span><span class="p">(</span><span class="s2">"o/r#1"</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">issue</span><span class="p">)</span>
+    <span class="n">mine</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">comments</span> <span class="k">if</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"author"</span><span class="p">],</span> <span class="o">*</span><span class="n">c</span><span class="p">[</span><span class="s2">"editors"</span><span class="p">]}</span> <span class="o">&lt;=</span> <span class="p">{</span><span class="n">login</span><span class="p">}]</span>
+    <span class="n">newer</span> <span class="o">=</span> <span class="n">newer_commands</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">mine</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">newer</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">newer</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<span class="n">_STALE_QUERY</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">query($q: String!, $endCursor: String) {</span>
+<span class="s2">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
+<span class="s2">    nodes { ... on Issue {</span>
+<span class="s2">      number body createdAt lastEditedAt repository { nameWithOwner }</span>
+<span class="s2">      comments(last: 30) { nodes { createdAt body author { login }</span>
+<span class="s2">        userContentEdits(last: 20) { totalCount nodes { editor { login } } } } }</span>
+<span class="s2">    } }</span>
+<span class="s2">    pageInfo { hasNextPage endCursor }</span>
+<span class="s2">  }</span>
+<span class="s2">}</span>
+<span class="s2">"""</span>
+
+
+<div class="viewcode-block" id="read_stale_commands">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_issue.html#openloops.runbook_issue.read_stale_commands">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_stale_commands</span><span class="p">(</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"manual-task"</span><span class="p">,</span>
+    <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``{"owner/repo#N" (lower case): the current command}`` for each open *label* issue</span>
+<span class="sd">    of *owners* whose command was corrected in a comment by *login* alone (one GraphQL</span>
+<span class="sd">    search per owner). Raises ``LookupError`` with no login or when no owner could be read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">GhUnavailable</span><span class="p">,</span> <span class="n">_gh</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">login</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
+            <span class="s2">"no GitHub login: a command is trusted only from your own comments"</span>
+        <span class="p">)</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">run_gh</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">args</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n">_gh</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">))</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">read_any</span><span class="p">,</span> <span class="n">errors</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'user:</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s1"> is:issue is:open label:"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">"'</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_STALE_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                 <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="mf">120.0</span><span class="p">,</span>
+            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">read_any</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">node</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+                <span class="n">ref</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">node</span><span class="p">[</span><span class="s1">'repository'</span><span class="p">][</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">node</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">command</span> <span class="o">:=</span> <span class="n">trusted_newer_command</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">login</span><span class="p">):</span>
+                <span class="n">found</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="n">command</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">read_any</span> <span class="ow">and</span> <span class="n">errors</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">found</span></div>
 
 
 

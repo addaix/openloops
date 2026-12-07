@@ -233,7 +233,7 @@ False
 * **Return type:**
   [`RefreshPlan`](#openloops.board_refresh.RefreshPlan)
 
-### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None, read_checks=None, pile=None, pile_items=None)
+### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None, read_checks=None, read_stale=None, pile=None, pile_items=None)
 
 Rebuild `WORK/board` when the set of open items changed. Returns what happened.
 

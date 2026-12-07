@@ -42,6 +42,8 @@ the one place openloops asks a model, and only when the owner runs this command.
 | [`apply_review`](#openloops.runbook_issue.apply_review)(plan, reviews)                   | *plan* with each step's `review` stored and its level raised to the reviewer's.                                                                                                                       |
 | [`claude_reviewer`](#openloops.runbook_issue.claude_reviewer)(\*[, claude, model, timeout]) | The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as `claude -p` with no tools and no saved session.                                                                      |
 | [`newer_commands`](#openloops.runbook_issue.newer_commands)(body, comments)                | Each shell block a comment gives that the body does not, oldest first.                                                                                                                                |
+| [`trusted_newer_command`](#openloops.runbook_issue.trusted_newer_command)(issue, login)           | The newest shell block that a comment of *login* alone gives and the body does not, or `None` (#276).                                                                                                 |
+| [`read_stale_commands`](#openloops.runbook_issue.read_stale_commands)(owners, \*, login[, ...]) | `{"owner/repo#N" (lower case): the current command}` for each open *label* issue of *owners* whose command was corrected in a comment by *login* alone (one GraphQL search per owner).                |
 | [`comment_bodies`](#openloops.runbook_issue.comment_bodies)(ref, \*[, gh, history])        | The comments of issue *ref* posted after its body was last edited, oldest first.                                                                                                                      |
 | [`comments_since_edit`](#openloops.runbook_issue.comments_since_edit)(ref, \*[, gh, history])   | [`comment_bodies()`](#openloops.runbook_issue.comment_bodies) with each comment's author and the others who edited it: `[{body, author, editors}]`, oldest first; a deleted account is `"ghost"`. |
 | [`foreign_editors`](#openloops.runbook_issue.foreign_editors)(history, login)               | Who, other than *login*, edited the issue's body: its text is then not only the person's own, and a command in it is not theirs to run from a plan (#189).                                            |
@@ -272,6 +274,15 @@ The plan id for an issue: one plan per issue, replaced when planned again.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### openloops.runbook_issue.read_stale_commands(owners, , login, label='manual-task', run_gh=None)
+
+`{"owner/repo#N" (lower case): the current command}` for each open *label* issue
+of *owners* whose command was corrected in a comment by *login* alone (one GraphQL
+search per owner). Raises `LookupError` with no login or when no owner could be read.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### openloops.runbook_issue.review_prompt(plan, facts)
 
 What the reviewer is given: each step’s command, folder and check, and the facts.
@@ -286,3 +297,20 @@ Not the issue’s text, not the floor’s levels: a second opinion has not read 
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook_issue.trusted_newer_command(issue, login)
+
+The newest shell block that a comment of *login* alone gives and the body does not,
+or `None` (#276). Same provenance rule as a plan: a comment another account wrote or
+edited is theirs, never shown; only comments posted after the body’s last edit count.
+
+```pycon
+>>> node = {'body': '```bash\nold\n```', 'createdAt': '2026-01-01T00:00:00Z',
+...   'comments': {'nodes': [{'createdAt': '2026-01-02T00:00:00Z', 'author': {'login': 'me'},
+...     'body': '```bash\nnew\n```', 'userContentEdits': {'totalCount': 0, 'nodes': []}}]}}
+>>> trusted_newer_command(node, 'me'), trusted_newer_command(node, 'someone')
+('new', None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=78f4e1ef"></script>
+    <script src="../_static/documentation_options.js?v=4f0c6b85"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.161" />
+  <meta name="docsearch:version" content="0.1.162" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -497,6 +497,12 @@ the one place openloops asks a model, and only when the owner runs this command.
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.newer_commands" title="openloops.runbook_issue.newer_commands"><code class="xref py py-obj docutils literal notranslate"><span class="pre">newer_commands</span></code></a>(body, comments)</p></td>
 <td><p>Each shell block a comment gives that the body does not, oldest first.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.trusted_newer_command" title="openloops.runbook_issue.trusted_newer_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trusted_newer_command</span></code></a>(issue, login)</p></td>
+<td><p>The newest shell block that a comment of <em>login</em> alone gives and the body does not, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (#276).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.read_stale_commands" title="openloops.runbook_issue.read_stale_commands"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_stale_commands</span></code></a>(owners, *, login[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;owner/repo#N&quot;</span> <span class="pre">(lower</span> <span class="pre">case):</span> <span class="pre">the</span> <span class="pre">current</span> <span class="pre">command}</span></code> for each open <em>label</em> issue of <em>owners</em> whose command was corrected in a comment by <em>login</em> alone (one GraphQL search per owner).</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.comment_bodies" title="openloops.runbook_issue.comment_bodies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">comment_bodies</span></code></a>(ref, *[, gh, history])</p></td>
 <td><p>The comments of issue <em>ref</em> posted after its body was last edited, oldest first.</p></td>
 </tr>
@@ -783,6 +789,19 @@ closer would refuse it, or it has no Verify line); the last step then has
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.read_stale_commands">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">read_stale_commands</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">owners</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manual-task'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#read_stale_commands"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.read_stale_commands" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{&quot;owner/repo#N&quot;</span> <span class="pre">(lower</span> <span class="pre">case):</span> <span class="pre">the</span> <span class="pre">current</span> <span class="pre">command}</span></code> for each open <em>label</em> issue
+of <em>owners</em> whose command was corrected in a comment by <em>login</em> alone (one GraphQL
+search per owner). Raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> with no login or when no owner could be read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_issue.review_prompt">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">review_prompt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">facts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#review_prompt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.review_prompt" title="Link to this definition">#</a></dt>
 <dd><p>What the reviewer is given: each step’s command, folder and check, and the facts.
@@ -796,6 +815,26 @@ Not the issue’s text, not the floor’s levels: a second opinion has not read 
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_issue.trusted_newer_command">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">trusted_newer_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">issue</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#trusted_newer_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.trusted_newer_command" title="Link to this definition">#</a></dt>
+<dd><p>The newest shell block that a comment of <em>login</em> alone gives and the body does not,
+or <code class="docutils literal notranslate"><span class="pre">None</span></code> (#276). Same provenance rule as a plan: a comment another account wrote or
+edited is theirs, never shown; only comments posted after the body’s last edit count.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">node</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'body'</span><span class="p">:</span> <span class="s1">'```bash</span><span class="se">\n</span><span class="s1">old</span><span class="se">\n</span><span class="s1">```'</span><span class="p">,</span> <span class="s1">'createdAt'</span><span class="p">:</span> <span class="s1">'2026-01-01T00:00:00Z'</span><span class="p">,</span>
+<span class="gp">... </span>  <span class="s1">'comments'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'nodes'</span><span class="p">:</span> <span class="p">[{</span><span class="s1">'createdAt'</span><span class="p">:</span> <span class="s1">'2026-01-02T00:00:00Z'</span><span class="p">,</span> <span class="s1">'author'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'login'</span><span class="p">:</span> <span class="s1">'me'</span><span class="p">},</span>
+<span class="gp">... </span>    <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'```bash</span><span class="se">\n</span><span class="s1">new</span><span class="se">\n</span><span class="s1">```'</span><span class="p">,</span> <span class="s1">'userContentEdits'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'totalCount'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">'nodes'</span><span class="p">:</span> <span class="p">[]}}]}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trusted_newer_command</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s1">'me'</span><span class="p">),</span> <span class="n">trusted_newer_command</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s1">'someone'</span><span class="p">)</span>
+<span class="go">('new', None)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -865,7 +904,9 @@ Not the issue’s text, not the floor’s levels: a second opinion has not read 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.parse_review"><code class="docutils literal notranslate"><span class="pre">parse_review()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.plan_from_issue"><code class="docutils literal notranslate"><span class="pre">plan_from_issue()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.plan_id"><code class="docutils literal notranslate"><span class="pre">plan_id()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.read_stale_commands"><code class="docutils literal notranslate"><span class="pre">read_stale_commands()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.review_prompt"><code class="docutils literal notranslate"><span class="pre">review_prompt()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_issue.trusted_newer_command"><code class="docutils literal notranslate"><span class="pre">trusted_newer_command()</span></code></a></li>
 </ul>
   </nav></div>
 
