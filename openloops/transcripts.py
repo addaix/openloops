@@ -467,6 +467,7 @@ class ClaudeCodeTranscripts(Mapping[str, Session]):
         projects: Iterable[str] | str | None = None,
         skip_scratchpads: bool = True,
     ) -> None:
+        """Read transcripts under ``root`` (default: Claude Code's projects folder), optionally only the last ``since_days`` days and only the named ``projects``."""
         self.root: Path = claude_projects_dir(root)
         self.since_days = since_days
         self.projects: list[str] = (
@@ -521,17 +522,21 @@ class ClaudeCodeTranscripts(Mapping[str, Session]):
         return {k: v[1] for k, v in found.items()}
 
     def __iter__(self) -> Iterator[str]:
+        """The session ids, sorted, after re-reading the folder."""
         self.refresh()
         return iter(sorted(self._index()))
 
     def __len__(self) -> int:
+        """The number of sessions."""
         self.refresh()
         return len(self._index())
 
     def __contains__(self, key: object) -> bool:
+        """Whether ``key`` is a session id."""
         return key in self._index()
 
     def __getitem__(self, key: str) -> Session:
+        """The session with this id; ``KeyError`` if there is none."""
         path = self._index().get(key)
         if path is None:
             raise KeyError(key)
@@ -610,16 +615,20 @@ class Revisioned(Mapping[str, Session]):
     """
 
     def __init__(self, source: Mapping[str, Session]) -> None:
+        """Wrap ``source``, a mapping of session ids to sessions, keeping its revision tokens if it has them."""
         self.source = source
         self._own = getattr(source, "revision", None)
 
     def __iter__(self) -> Iterator[str]:
+        """The session ids of the wrapped source."""
         return iter(self.source)
 
     def __len__(self) -> int:
+        """The number of sessions in the wrapped source."""
         return len(self.source)
 
     def __getitem__(self, key: str) -> Session:
+        """The session with this id from the wrapped source."""
         return self.source[key]
 
     def revision(self, key: str | None = None) -> str:

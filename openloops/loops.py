@@ -151,6 +151,7 @@ class Loop:
     extra: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Refuse an unknown state, a missing place or a missing title; store ``contexts`` and ``log`` as tuples."""
         if self.state not in STATES:
             raise ValueError(f"unknown state {self.state!r}; expected one of {STATES}")
         if not isinstance(self.list, str) or not self.list.strip():
@@ -162,9 +163,11 @@ class Loop:
 
     @property
     def open(self) -> bool:
+        """Whether the loop is still open (its state is not a terminal one)."""
         return self.state not in TERMINAL
 
     def to_dict(self) -> dict[str, Any]:
+        """The loop as a JSON-ready dict; keys a newer writer added are kept."""
         d = asdict(self)
         extra = d.pop("extra") or {}
         d["contexts"] = list(self.contexts)

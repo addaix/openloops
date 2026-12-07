@@ -139,6 +139,7 @@ class RefreshPlan:
 
     @property
     def changed(self) -> bool:
+        """Whether anything on the board has to change."""
         return bool(self.added or self.closed or self.updated or self.stale)
 
 

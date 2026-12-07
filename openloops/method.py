@@ -79,6 +79,7 @@ class Question:
     when: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
+        """The question as a plain dict; ``choices`` and ``when`` appear only when set."""
         d = {"key": self.key, "ask": self.ask, "kind": self.kind}
         if self.choices:
             d["choices"] = list(self.choices)
@@ -153,7 +154,8 @@ class Method(Protocol):
     questions: tuple[Question, ...]
     criteria: tuple[str, ...]
 
-    def clarify(self, answers: Mapping[str, Any]) -> dict[str, Any]: ...
+    def clarify(self, answers: Mapping[str, Any]) -> dict[str, Any]:
+        """This method's decision tree over ``answers`` (keyed by :attr:`questions`), as data."""
 
     def organise(
         self,
@@ -163,9 +165,11 @@ class Method(Protocol):
         *,
         others: Iterable[Loop] = (),
         **fields: Any,
-    ) -> dict[str, Any]: ...
+    ) -> dict[str, Any]:
+        """Move ``loop`` to ``place`` at ``now``, applying ``fields``; ``others`` are the loops it is checked against."""
 
-    def review(self, loops: Iterable[Loop], now: datetime) -> dict[str, Any]: ...
+    def review(self, loops: Iterable[Loop], now: datetime) -> dict[str, Any]:
+        """The periodic review of ``loops`` at ``now``: what needs a decision, as data."""
 
     def engage(
         self,
@@ -174,7 +178,8 @@ class Method(Protocol):
         *,
         limit: int | None = None,
         **criteria: Any,
-    ) -> list[dict[str, Any]]: ...
+    ) -> list[dict[str, Any]]:
+        """What to do next among ``loops`` at ``now``, filtered by ``criteria``, at most ``limit`` of them."""
 
 
 def default_method() -> Method:

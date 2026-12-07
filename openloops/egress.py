@@ -66,6 +66,7 @@ class CredentialFound(ValueError):
     """
 
     def __init__(self, pattern_name: str, offset: int, *, where: str = "") -> None:
+        """Keep the pattern class and ``offset`` of the match (never the match itself) and where it was found."""
         self.pattern_name = pattern_name
         self.offset = offset
         self.where = where

@@ -132,6 +132,7 @@ class Sanitizer:
     """
 
     def __init__(self, aliases: Mapping[str, str] | None = None) -> None:
+        """Keep ``aliases`` (names to show in place of identifiers) and start with nothing withheld."""
         self.aliases = aliases
         self.withheld: list[str] = []
 

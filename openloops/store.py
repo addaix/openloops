@@ -218,6 +218,7 @@ class AtomicTextFiles(MutableMapping[str, str]):
     """
 
     def __init__(self, root: str | Path) -> None:
+        """Keep files under ``root``, which is created if missing."""
         self.root: Path = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -228,12 +229,14 @@ class AtomicTextFiles(MutableMapping[str, str]):
         return path
 
     def __getitem__(self, key: str) -> str:
+        """The text of the file at ``key``; ``KeyError`` if there is none."""
         try:
             return self._path(key).read_text(encoding="utf-8")
         except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
             raise KeyError(key) from None
 
     def __setitem__(self, key: str, value: str) -> None:
+        """Write ``value`` to ``key`` atomically: a reader sees the old or the new text, never half."""
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
@@ -250,17 +253,20 @@ class AtomicTextFiles(MutableMapping[str, str]):
             raise
 
     def __delitem__(self, key: str) -> None:
+        """Remove the file at ``key``; ``KeyError`` if there is none."""
         try:
             os.remove(self._path(key))
         except FileNotFoundError:
             raise KeyError(key) from None
 
     def __iter__(self) -> Iterator[str]:
+        """The relative keys of the files under the root, leaving out hidden temporary files."""
         for path in self.root.rglob("*"):
             if path.is_file() and not path.name.startswith("."):
                 yield path.relative_to(self.root).as_posix()
 
     def __len__(self) -> int:
+        """The number of files."""
         return sum(1 for _ in self)
 
 

@@ -60,9 +60,11 @@ class Claim:
     comment_url: str = ""
 
     def live(self, now: datetime) -> bool:
+        """Whether the claim is still held at ``now``: claimed, and its ``until`` has not passed."""
         return self.state == "claimed" and (_when(self.until) or now) > now
 
     def as_dict(self) -> dict[str, Any]:
+        """The claim as a plain dict."""
         return asdict(self)
 
 
