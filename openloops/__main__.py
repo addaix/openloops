@@ -2191,9 +2191,12 @@ def check_record(
 
     if verdict not in VERDICTS:
         raise SystemExit(f"VERDICT is one of {', '.join(VERDICTS)}")
-    row = record_check(
-        ref, verdict, note=note, proposal=proposal, by=by, dry_run=dry_run
-    )
+    try:
+        row = record_check(
+            ref, verdict, note=note, proposal=proposal, by=by, dry_run=dry_run
+        )
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     text = (
         json.dumps(row, indent=1)
         if json_out
@@ -2210,17 +2213,20 @@ def last_check(ref: str, *, json_out: bool = False) -> str:
     needed"), read from your own `openloops-check` comments on it."""
     from datetime import datetime, timezone
 
-    from openloops.checks import describe
-    from openloops.closer import last_check as _last
+    from openloops.checks import _gh_read, describe, newest, read_checks
 
     try:
-        found = _last(ref)
+        status, login = _gh_read(["api", "user", "--jq", ".login"])
+        found = newest(read_checks(ref, login=login.strip() if status == 0 else ""))
     except (LookupError, ValueError) as error:
         raise SystemExit(str(error)) from None
     if json_out:
-        return json.dumps(
-            {"ref": ref, **({**found, "at": found["at"].isoformat()} if found else {})}
+        shown = (
+            {"verdict": found["verdict"], "at": found["at"].isoformat()}
+            if found
+            else {}
         )
+        return json.dumps({"ref": ref, **shown})
     return f"{ref}: {describe(found, now=datetime.now(timezone.utc))}"
 
 

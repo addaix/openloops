@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -30,9 +31,11 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 class FakeGh:
     """Issues in memory; records every write."""
 
-    def __init__(self, issues, *, login="me", public=(), shared=None):
+    def __init__(self, issues, *, login="me", public=(), shared=None, now=None):
         self.issues = issues
         self.login = login
+        #: ``created_at`` given to each comment posted from now on (ISO, UTC).
+        self.now = now or "2026-12-07T10:00:00Z"
         self.public = set(public)
         self.shared = dict(
             shared or {}
@@ -84,8 +87,23 @@ class FakeGh:
         if args[0] == "api" and args[1].endswith("/comments"):
             _, owner, repo, _, number, _ = args[1].split("/")
             issue = self.issues[f"{owner}/{repo}#{number}"]
-            return 0, "".join(
-                c.rstrip("\n").split("\n")[-1] + "\n" for c in issue["comments"]
+            jq = args[args.index("--jq") + 1] if "--jq" in args else ""
+            by = issue.get("commenters", {})
+            times = issue.get("comment_times", {})
+            rows = [
+                (by.get(i, "me"), times.get(i, "2026-02-01T00:00:00Z"), c)
+                for i, c in enumerate(issue["comments"])
+            ]
+            if jq.startswith(".[] | {login"):  # checks.read_checks: whole comments
+                return 0, "".join(
+                    json.dumps({"login": who, "created_at": at, "body": c}) + "\n"
+                    for who, at, c in rows
+                )
+            wanted = re.search(r'select\(\.user\.login == "([^"]+)"\)', jq)
+            return 0, "".join(  # closer.read_issue: last lines, the login's own
+                c.rstrip("\n").split("\n")[-1] + "\n"
+                for who, _, c in rows
+                if not wanted or who == wanted.group(1)
             )
         repo = args[args.index("-R") + 1]
         ref = f"{repo}#{args[2]}"
@@ -99,6 +117,7 @@ class FakeGh:
             )
         self.writes.append((args[1], ref))
         if args[:2] == ["issue", "comment"]:
+            issue.setdefault("comment_times", {})[len(issue["comments"])] = self.now
             issue["comments"].append(input)
         elif args[:2] == ["issue", "close"]:
             issue["state"] = "CLOSED"

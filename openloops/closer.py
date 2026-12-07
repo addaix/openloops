@@ -67,7 +67,6 @@ __all__ = [
     "config_path",
     "Deliver",
     "GhDeliver",
-    "last_check",
     "read_issue",
     "record_check",
     "refusal",
@@ -739,9 +738,17 @@ def task_done(
 
 
 def _checker_text(text: str, limit: int) -> str:
-    """A checker's note or proposal as inline code: :func:`_said`, and a comment opener
-    broken so it can never read as a marker."""
-    return _said(text.replace("<!--", "< !--"), limit)
+    """A checker's note or proposal as inline code: :func:`_said` (which drops invisible
+    characters first), then any comment opener broken so it can never read as a marker.
+
+    >>> _checker_text("ok <!\u200b-- x", 80)
+    '`ok < !-- x`'
+    """
+    return _said(text, limit).replace("<!--", "< !--")
+
+
+#: What ``--by`` may say: a short name, never a free sentence (it is shown on the issue).
+_BY = re.compile(r"^[\w.@-]{1,40}$")
 
 
 #: The most a check's note or proposal may say in the comment.
@@ -758,9 +765,9 @@ def _check_comment(
     shown: bool,
     ref: str,
 ) -> str:
-    from openloops.checks import PROPOSALS, VERDICTS, marker
+    from openloops.checks import PROPOSALS, VERDICTS, marker, note_digest
 
-    who_ = f" by {_said(by, MAX_WHO)}" if by else ""
+    who_ = f" by `{by}`" if by and shown else ""
     lines = [f"Checked{who_}: **{VERDICTS[verdict]}**."]
     withheld = "(withheld: this repository is public)"
     if note.strip():
@@ -777,7 +784,8 @@ def _check_comment(
                 f"Proposal: {_checker_text(proposal, MAX_PROPOSAL) if shown else withheld}"
             )
         lines.append("Nothing was closed or edited: this is a proposal for you.")
-    return "\n\n".join(lines) + "\n\n" + marker(verdict, at=at) + "\n"
+    n = note_digest(verdict, note, proposal)
+    return "\n\n".join(lines) + "\n\n" + marker(verdict, at=at, n=n) + "\n"
 
 
 def record_check(
@@ -801,17 +809,22 @@ def record_check(
     It never closes, edits or labels: a ``done``, ``not-needed`` or ``needs-edit`` verdict
     is written as a proposal. Every condition of :func:`refusal` holds, as for a report.
     The note and the proposal are scrubbed, capped, put in inline code, and withheld on
-    a repository that is not private. The same verdict on the same UTC day posts once
-    (only the person's own comments are read, so nobody else can silence or fake one).
+    a repository that is not private (the result row keeps them, for the person). ``by``
+    is a short name (letters, digits, ``.@-``), shown only on a private repository.
+    Posting again when the newest check already says the same verdict, the same note, the
+    same UTC day, posts nothing (only the person's own comments are read, so nobody else
+    can silence or fake one); a different verdict or note in between is a new check.
 
-    Returns ``{ref, verdict, action, reason, title, proposal, commented}``: ``action`` is
+    Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is
     ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
     ``error`` (``gh`` failed: retry).
     """
-    from openloops.checks import PROPOSALS, VERDICTS, parse_marker
+    from openloops.checks import PROPOSALS, VERDICTS, newest, note_digest, read_checks
 
     if verdict not in VERDICTS:
         raise ValueError(f"verdict {verdict!r}: one of {', '.join(VERDICTS)}")
+    if by and not _BY.match(by):
+        raise ValueError(f"--by is a short name (letters, digits, .@-), not {by!r}")
     at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     result: dict[str, Any] = {
         "ref": ref,
@@ -821,6 +834,7 @@ def record_check(
         "title": "",
         "proposal": verdict in PROPOSALS,
         "commented": False,
+        "note": note,
     }
     deliver = deliver or GhDeliver(gh)
     login = _login(gh) if login is None else login
@@ -842,14 +856,22 @@ def record_check(
     ):
         result["reason"] = why
         return result
-    for line in issue.get("comment_last_lines") or ():
-        seen = parse_marker(line)
-        if seen and seen["verdict"] == verdict and seen["at"].date() == at.date():
-            result.update(
-                action="already-recorded",
-                reason=f"already checked {verdict} today; nothing new posted",
-            )
-            return result
+    try:
+        last = newest(read_checks(issue["ref"], login=login, gh=gh))
+    except LookupError as exc:  # without the checks a retry could post twice
+        result.update(action="error", reason=str(exc))
+        return result
+    if (
+        last
+        and last["verdict"] == verdict
+        and last["at"].date() == at.date()
+        and last["n"] == note_digest(verdict, note, proposal)
+    ):
+        result.update(
+            action="already-recorded",
+            reason=f"already checked {verdict} today, with this note; nothing new posted",
+        )
+        return result
     body = _check_comment(
         verdict, at=at, by=by, note=note, proposal=proposal,
         shown=bool(issue.get("private")), ref=issue["ref"],
@@ -864,15 +886,3 @@ def record_check(
     else:
         result.update(action="error", reason=f"the comment failed: {detail}")
     return result
-
-
-def last_check(
-    ref: str, *, gh: Gh = _gh_cli, login: str | None = None
-) -> dict[str, Any] | None:
-    """The newest check of *ref* (``{verdict, at}``) among the person's own comments,
-    or ``None``. Reads only; raises ``LookupError`` when ``gh`` cannot read the issue."""
-    from openloops.checks import last_check as _newest
-
-    login = _login(gh) if login is None else login
-    issue = read_issue(ref, gh=gh, login=login or None)
-    return _newest(issue.get("comment_last_lines") or ())
