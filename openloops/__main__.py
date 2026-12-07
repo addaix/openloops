@@ -25,6 +25,7 @@ from openloops import tools
 from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
 from openloops.claims import DFLT_STALE_DAYS as DFLT_CLAIM_STALE_DAYS
 from openloops.obligations import DFLT_LIMIT
+from openloops.runbook import visible
 from openloops.held_prs import DFLT_STALE_DAYS
 
 __all__ = ["main"]
@@ -1893,13 +1894,13 @@ def _step_lines(step):
     """One step as the owner reads it before he says yes: command, reviewer, reasons."""
     hands = ", at your terminal" if step["interactive"] else ""
     lines = [f"  {step['id']}  [{step['level']}{hands}]"]
-    lines += [f"      $ {part}" for part in step["command"].splitlines()]
+    lines += [f"      $ {part}" for part in visible(step["command"]).split("\n")]
     review = step.get("review") or {}
     for key in ("changes", "where", "undo"):
         if review.get(key):
-            lines.append(f"      {key}: {review[key]}")
+            lines.append(f"      {key}: {visible(review[key])}")
     for reason in (review.get("reasons") or step["floor_reasons"])[:3]:
-        lines.append(f"      - {reason}")
+        lines.append(f"      - {visible(reason)}")
     return lines
 
 
@@ -1916,12 +1917,12 @@ def _unreviewed(row):
 
 def _issue_plan_text(row):
     lines = [
-        f"{row['issue']}: {row['title']}",
+        f"{row['issue']}: {visible(row['title'])}",
         f"  plan {row['plan']} at hash {row['hash'][:12]}{_unreviewed(row)}",
     ]
     for step in row["steps"]:
         lines += _step_lines(step)
-    check = row["steps"][-1]["check"]
+    check = visible(row["steps"][-1]["check"])
     lines.append(f"  check (run first, and after): {check}" if check else "  no check")
     if not row["closes"]:
         lines.append(f"  {row['keep_open']}")
@@ -1942,11 +1943,11 @@ def _batch_plan_text(row):
             if item["already_done"]
             else ("" if item["closes"] else f"  ({item['keep_open']})")
         )
-        lines.append(f"{item['issue']}: {item['title']}{state}")
+        lines.append(f"{item['issue']}: {visible(item['title'])}{state}")
         for sid in item["steps"]:
             lines += _step_lines(by_id[sid])
         lines.append(
-            f"  check (run first, and after): {item['check']}"
+            f"  check (run first, and after): {visible(item['check'])}"
             if item["check"]
             else "  no check"
         )
@@ -1966,15 +1967,32 @@ def _batch_plan_text(row):
     return "\n".join(lines)
 
 
-def _approve_and_run(row, *, what, via):
-    """Ask the owner's yes to a planned *row*, run it at his terminal, report it."""
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return f"to run it at your terminal:\n  {row['run_line']}"
+def _at_terminal():
+    """Is a person at this terminal (both ends a tty)?"""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _terminal_yes(row, *, what):
+    """The owner's yes, typed here, to the plan and hash the question names."""
     try:
-        answer = input(f"Run {what} now, here? Type yes to approve this plan: ")
+        answer = input(
+            f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
+            "Type yes to approve it: "
+        )
     except EOFError:
         answer = ""
-    if answer.strip().lower() not in ("y", "yes"):
+    return answer.strip().lower() in ("y", "yes")
+
+
+def _approve_and_run(row, *, what, via, confirm=None):
+    """Ask the owner's yes to a planned *row*, run it at his terminal, report it.
+
+    *confirm* (``confirm(row, what=...) -> bool``) is where the yes comes from: the
+    terminal by default; another surface (#254's page) is another strategy, bound to the
+    same ``row['hash']``."""
+    if not _at_terminal():
+        return f"to run it at your terminal:\n  {row['run_line']}"
+    if not (confirm or _terminal_yes)(row, what=what):
         return f"not run. Later:\n  {row['run_line']}"
     report = tools.runbook_run(
         row["plan"],
@@ -1988,12 +2006,24 @@ def _approve_and_run(row, *, what, via):
     return _run_report_text(report)
 
 
+def _plan_page_line(row):
+    """Write the plan's page, open it where a browser can show it, say where it is."""
+    from openloops.plan_page import show_plan_page
+
+    try:
+        path, opened = show_plan_page(row, open_browser=_at_terminal())
+    except (OSError, ValueError) as error:  # an optional view never stops the yes
+        return f"plan page not written: {error}"
+    return f"plan page {'opened' if opened else 'written'}: {path}"
+
+
 def runbook_issue(
     *refs: str,
     from_owed: bool = False,
     org: str = None,
     no_review: bool = False,
     also: list[str] = None,
+    page: bool = False,
     json_out: bool = False,
 ) -> str:
     """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
@@ -2011,6 +2041,11 @@ def runbook_issue(
     it. If the task is already done, closes it. At a terminal it then asks for your yes,
     runs the plan there (logins and 2FA work), runs the check and closes the issue when it
     passes. Elsewhere it prints the one line to run it later.
+
+    --page also shows the plan as a readable page in your browser (a private file that can
+    run nothing); over SSH, with no display or no terminal it prints the file's path (with
+    --json-out: the path is the row's "page"). Your yes is still typed here, to the plan
+    and hash the question names.
     """
     batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
@@ -2020,8 +2055,14 @@ def runbook_issue(
     else:
         row = tools.runbook_issue(refs[0], review=not no_review)
     if json_out:
+        if page:
+            from openloops.plan_page import write_plan_page
+
+            row = {**row, "page": str(write_plan_page(row))}
         return json.dumps(row, indent=1)
     print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    if page:
+        print(_plan_page_line(row))
     if batch:
         return _approve_and_run(
             row,

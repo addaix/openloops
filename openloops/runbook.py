@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
@@ -34,7 +35,28 @@ from openloops.command_risk import LEVELS, combine, interactive_reasons, risk_fl
 from openloops.obligations import command_blocks, is_runnable
 from openloops.predicate_safety import write_effect
 
+
+def visible(text: str) -> str:
+    r"""*text* with every control and format character shown as ``⟨U+XXXX⟩``, newlines and
+    tabs kept: what a person reads before saying yes is what runs. A bidi override
+    (Trojan Source) or a terminal escape would otherwise reorder or hide part of a
+    command on the screen while the shell runs all of it (#254).
+
+    >>> visible("echo ok \u202e;x\x1b[8m")
+    'echo ok ⟨U+202E⟩;x⟨U+001B⟩[8m'
+    >>> visible("a\tb\nc")
+    'a\tb\nc'
+    """
+    return "".join(
+        c
+        if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf", "Zl", "Zp")
+        else f"⟨U+{ord(c):04X}⟩"
+        for c in str(text or "")
+    )
+
+
 __all__ = [
+    "visible",
     "Step",
     "Plan",
     "parse_ref",
