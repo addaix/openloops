@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e962dfd9"></script>
+    <script src="../../_static/documentation_options.js?v=4d1a5bc0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.144" />
+  <meta name="docsearch:version" content="0.1.145" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -857,7 +857,16 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"|GH_(PAGER|BROWSER|CONFIG_DIR)"</span>
     <span class="c1"># more ways to run a planted program or config, or to make a read write a file (#232)</span>
     <span class="sa">r</span><span class="s2">"|SSH_ASKPASS\w*|ZDOTDIR|LESSKEY\w*|MANPAGER|SYSTEMD_PAGER|JAVA_TOOL_OPTIONS"</span>
-    <span class="sa">r</span><span class="s2">"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX)\+?="</span>
+    <span class="sa">r</span><span class="s2">"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX"</span>
+    <span class="c1"># a rule, not a list (#234): by its name a variable says it is a search path, a</span>
+    <span class="c1"># library or option list, a home, a preload or a warning filter (which imports a</span>
+    <span class="c1"># module), and those decide what the next command loads; and the other loaders</span>
+    <span class="sa">r</span><span class="s2">"|\w*(PATH|LIB|LIBS|LIBRARY|OPT|OPTS|OPTIONS|HOME|PRELOAD|WARNINGS)|PERL5\w*"</span>
+    <span class="sa">r</span><span class="s2">"|PROMPT_COMMAND|PS[0-4]|BASH_FUNC_\S*"</span>
+    <span class="c1"># the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module</span>
+    <span class="c1"># list, a config file that can name a program to run, a tool's option variables</span>
+    <span class="sa">r</span><span class="s2">"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"</span>
+    <span class="sa">r</span><span class="s2">"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*)\+?="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
@@ -1551,6 +1560,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">name</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">list</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
     <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">XARGS_INPUT</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"xargs hands its input over as the command"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"env"</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"env </span><span class="si">{</span><span class="n">word</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'='</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> runs a program"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"set"</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"a"</span> <span class="ow">in</span> <span class="n">a</span><span class="p">)</span> <span class="ow">or</span> <span class="n">a</span> <span class="o">==</span> <span class="s2">"allexport"</span>
+        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"set -a exports every variable assigned after it"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">ENV_SETTERS</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
@@ -1695,7 +1713,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">a</span> <span class="o">==</span> <span class="s2">"-C"</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-C"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="s2">"a callback (-C)"</span>
-        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-a"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-a"</span><span class="p">)]</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">a</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-a"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">a</span>
+            <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-a"</span><span class="p">)</span>
+        <span class="p">]</span>
         <span class="n">computed</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"$"</span> <span class="ow">in</span> <span class="n">a</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">computed</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"$"</span> <span class="ow">in</span> <span class="n">v</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">names</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">"a computed name"</span>
