@@ -157,6 +157,7 @@ def _cli(monkeypatch, tmp_path, *, page, can_open=True, at_terminal=False, **kw)
     return row, seen, out
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the live page is POSIX-only")
 def test_with_page_at_a_terminal_the_page_answers_through_its_server(
     monkeypatch, tmp_path
 ):
@@ -178,6 +179,7 @@ def test_with_page_at_a_terminal_the_page_answers_through_its_server(
     assert not (tmp_path / "pages").exists()  # served, not written
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the live page is POSIX-only")
 def test_a_page_approval_runs_the_plan_bound_to_its_full_hash_and_says_so(
     monkeypatch, tmp_path
 ):
@@ -199,6 +201,7 @@ def test_a_page_approval_runs_the_plan_bound_to_its_full_hash_and_says_so(
     assert kw["via"] == f"page: ol runbook-issue {row['issue']}" and out == "ran"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the live page is POSIX-only")
 def test_no_socket_means_the_terminal_asks(monkeypatch, tmp_path, capsys):
     from openloops import plan_approval
 

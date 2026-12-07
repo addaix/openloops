@@ -225,12 +225,17 @@ def _confirm(terminal, *, timeout=5.0, page=None, tmp=None, opens=True, **kw):
     return got, said, flushed, opened
 
 
+def _file_of(file_uri):
+    """The file a ``file://`` URI names (``/C:/...`` on Windows too)."""
+    from pathlib import Path
+    from urllib.request import url2pathname
+
+    return Path(url2pathname(urlsplit(file_uri).path))
+
+
 def _url_in(file_uri):
     """The page URL a launcher file redirects to."""
-    from pathlib import Path
-    from urllib.parse import unquote
-
-    text = Path(unquote(urlsplit(file_uri).path)).read_text(encoding="utf-8")
+    text = _file_of(file_uri).read_text(encoding="utf-8")
     return text.split("url=", 1)[1].split('"', 1)[0].replace("&amp;", "&")
 
 
@@ -285,13 +290,11 @@ def test_the_question_names_the_plan_and_hash(tmp_path):
 def test_the_token_never_reaches_a_process_argument(tmp_path):
     import os
     import stat
-    from pathlib import Path
-    from urllib.parse import unquote
 
     seen = {}
 
     def page(file_uri):
-        path = Path(unquote(urlsplit(file_uri).path))
+        path = _file_of(file_uri)
         seen["mode"] = stat.S_IMODE(os.stat(path).st_mode)
         seen["url"] = _url_in(file_uri)
         _click("decline")(file_uri)
