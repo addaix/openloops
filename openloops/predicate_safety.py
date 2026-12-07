@@ -137,7 +137,10 @@ RUNS_PROGRAM_ENV = re.compile(
     r"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"
     r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
     r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
-    r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)\+?="
+    r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV"
+    # where a program or its config is looked up (#230): a planted one runs
+    r"|PATH|HOME|XDG_CONFIG_HOME|GIT_DIR|LESSOPEN|LESSCLOSE|BROWSER|GH_(PAGER|BROWSER"
+    r"|CONFIG_DIR))\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
