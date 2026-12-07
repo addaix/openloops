@@ -1988,12 +1988,21 @@ def _approve_and_run(row, *, what, via):
     return _run_report_text(report)
 
 
+def _plan_page_line(row):
+    """Write the plan's page, open it where a browser can show it, say where it is."""
+    from openloops.plan_page import show_plan_page
+
+    path, opened = show_plan_page(row)
+    return f"plan page {'opened' if opened else 'written'}: {path}"
+
+
 def runbook_issue(
     *refs: str,
     from_owed: bool = False,
     org: str = None,
     no_review: bool = False,
     also: list[str] = None,
+    page: bool = False,
     json_out: bool = False,
 ) -> str:
     """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
@@ -2011,6 +2020,10 @@ def runbook_issue(
     it. If the task is already done, closes it. At a terminal it then asks for your yes,
     runs the plan there (logins and 2FA work), runs the check and closes the issue when it
     passes. Elsewhere it prints the one line to run it later.
+
+    --page also shows the plan as a readable page in your browser (a private file that can
+    run nothing); over SSH or with no display it prints the file's path. Your yes is still
+    typed here.
     """
     batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
@@ -2022,6 +2035,8 @@ def runbook_issue(
     if json_out:
         return json.dumps(row, indent=1)
     print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    if page:
+        print(_plan_page_line(row))
     if batch:
         return _approve_and_run(
             row,
