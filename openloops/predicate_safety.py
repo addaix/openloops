@@ -436,7 +436,7 @@ OPERATOR_CHARS = "();<>|&\n"
 #: How deep ``bash -c "ssh h 'sh -c ...'"`` nesting is followed before refusing.
 MAX_DEPTH = 4
 
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=")
 
 # --------------------------------------------------------------------------------
 # The guard.
@@ -808,7 +808,7 @@ def _backtick_bodies(command: str) -> list[str]:
 def _command_effect(words: Sequence[str], *, depth: int) -> str:
     """Why one simple command (a list of words) is refused, or ``""``."""
     for assignment in words[: len(words) - len(_strip_prefix(words))]:
-        if RUNS_PROGRAM_ENV.match(assignment):
+        if RUNS_PROGRAM_ENV.match(_bare_assignment(assignment)):
             return f"environment {assignment.partition('=')[0]} runs a program"
     prefix = words[: len(words) - len(_strip_prefix(words))]
     words = _strip_prefix(words)
@@ -840,6 +840,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
                 return f"{name} {word.partition('=')[0]} runs a program"
         return ""
     if name in NAME_SETTERS and (var := _sets_dangerous(name, args)):
+        if var.startswith("a "):
+            return f"{name} with {var}"
         return f"{name} sets {var}, which runs a program"
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
@@ -930,21 +932,51 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
 NAME_SETTERS = frozenset({"printf", "read", "mapfile", "readarray", "getopts", "let"})
 
 
+def _bare_assignment(word: str) -> str:
+    """``PATH[0]=x`` as ``PATH=x``."""
+    return re.sub(r"^([A-Za-z_]\w*)\[[^\]]*\]", r"\1", word)
+
+
+def _bare(name: str) -> str:
+    """A variable name without a subscript (``PATH[0]`` is ``PATH``)."""
+    return re.sub(r"\[[^\]]*\](?=\+?=|$)", "", name)
+
+
 def _sets_dangerous(name: str, args: Sequence[str]) -> str:
-    """The variable of :data:`RUNS_PROGRAM_ENV` that a name-setting builtin would set, or ``""``.
+    """Why a name-setting builtin would set a variable that runs a program, or ``""``.
+
+    Gives the variable, or the reason when the name is computed at run time or the
+    builtin runs a callback.
 
     >>> _sets_dangerous("printf", ["-v", "PATH", "%s", "/tmp/x"])
     'PATH'
-    >>> _sets_dangerous("read", ["-r", "line"]), _sets_dangerous("let", ["PATH=1"])
-    ('', 'PATH')
+    >>> _sets_dangerous("printf", ["-vPATH[0]", "%s", "x"]), _sets_dangerous("let", ["PATH=1"])
+    ('PATH', 'PATH')
+    >>> _sets_dangerous("read", ["-r", "line"]), _sets_dangerous("read", ["$x"])
+    ('', 'a computed name')
+    >>> _sets_dangerous("mapfile", ["-C", "touch x", "-c", "1", "a"])
+    'a callback (-C)'
     """
     if name == "printf":
-        names = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "-v"]
+        names = [
+            a[2:] if a.startswith("-v") and len(a) > 2 else args[i + 1]
+            for i, a in enumerate(args)
+            if a.startswith("-v") and (len(a) > 2 or i + 1 < len(args))
+        ]
+        computed = False
     elif name == "let":
-        names = [a.partition("=")[0] for a in args]
+        names = [m.group(1) for a in args if (m := re.match(r"\s*([A-Za-z_]\w*)", a))]
+        computed = False
     else:
-        names = [a for a in args if not a.startswith("-")]
-    return next((v for v in names if RUNS_PROGRAM_ENV.match(v + "=")), "")
+        if name in ("mapfile", "readarray") and any(
+            a == "-C" or a.startswith("-C") for a in args
+        ):
+            return "a callback (-C)"
+        names = [a.lstrip("-")[1:] if a.startswith("-a") and len(a) > 2 else a for a in args if not a.startswith("-") or a.startswith("-a")]
+        computed = any("$" in a or "`" in a for a in args)
+    if computed or any("$" in v or "`" in v for v in names):
+        return "a computed name"
+    return next((_bare(v) for v in names if RUNS_PROGRAM_ENV.match(_bare(v) + "=")), "")
 
 
 def _strip_prefix(words: Sequence[str]) -> Sequence[str]:

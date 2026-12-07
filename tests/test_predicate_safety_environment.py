@@ -59,3 +59,30 @@ def test_a_way_to_run_a_planted_program_or_write_a_file_is_refused(command):
 @pytest.mark.parametrize("command", READS)
 def test_what_only_reads_is_not_refused(command):
     assert write_effect(command) == "", command
+
+
+REFUSED_MORE = [
+    "printf -vPATH %s /tmp/x; git log",
+    "read -aPATH < f; git log",
+    "PATH[0]=/tmp/x; git log",
+    "read 'PATH[0]' < f; git log",
+    "printf -v PATH[0] %s /tmp/x; git log",
+    "x=PATH; read $x < f; git log",
+    'x=PATH; read "$x" < f; git log',
+    'x=PATH; printf -v "$x" %s /tmp/x; git log',
+    "mapfile -C 'touch /tmp/pwn' -c 1 arr < f",
+    "readarray -C'touch /tmp/pwn' -c 1 arr < f",
+    "let 'PATH = 1'",
+]
+
+
+@pytest.mark.parametrize("command", REFUSED_MORE)
+def test_the_other_forms_of_setting_a_name_are_refused_too(command):
+    assert write_effect(command) != "", command
+
+
+@pytest.mark.parametrize(
+    "command", ["read -r line < f", "mapfile -t lines < f", "printf -v msg '%s' \"$x\"", "arr[0]=1; echo $arr"]
+)
+def test_ordinary_setters_still_read(command):
+    assert write_effect(command) == "", command
