@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -249,7 +250,10 @@ def test_the_table_knows_every_builtin_of_dash():
     assert DASH_BUILTINS <= SHELL_BUILTINS, DASH_BUILTINS - SHELL_BUILTINS
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="no bash to ask")
+@pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="no POSIX bash to ask (on Windows `bash` is the WSL launcher)",
+)
 def test_the_table_knows_every_builtin_of_this_machines_bash():
     listed = subprocess.run(
         ["bash", "-c", "compgen -b; compgen -k"],
