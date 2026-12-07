@@ -156,7 +156,7 @@ RUNS_PROGRAM_ENV = re.compile(
     # library or option list, a home, a preload or a warning filter (which imports a
     # module), and those decide what the next command loads; and the other loaders
     r"|\w*(PATH|LIB|LIBS|LIBRARY|OPT|OPTS|OPTIONS|HOME|PRELOAD|WARNINGS)|PERL5\w*"
-    r"|PROMPT_COMMAND|PS[0-4]|BASH_FUNC_\S*"
+    r"|PROMPT_COMMAND|PS[0-4]|BASH_FUNC_\S*|BASH_CMDS|BASH_ALIASES"
     # the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module
     # list, a config file that can name a program to run, a tool's option variables
     r"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"
@@ -180,6 +180,8 @@ REPO_DROP_PLACES = (
     "/dev/shm",
     "/Volumes",
     "/media",
+    "/run/media",  # where Linux mounts a removable disk (`/mnt` is a server's own disk)
+    "/run/user",  # a per-user tmpfs, as /dev/shm
 )
 #: Variables that name a temporary folder.
 REPO_DROP_VARIABLES = frozenset({"TMPDIR", "TMP", "TEMP"})
@@ -272,6 +274,43 @@ MUTATORS = frozenset(
     {"rm", "mv", "rmdir", "kill", "pkill", "killall", "tee", "chmod", "chown"}
     | {"truncate", "cp", "touch", "mkdir", "ln", "unlink", "shred", "dd"}
     | {"rsync", "scp", "make", "just", "wget"}
+    # each writes a file whatever its options (#241): `gzip x` replaces x by x.gz,
+    # `script` records into a file, `sqlite3` creates its database
+    | {"split", "csplit", "install", "script", "sqlite3", "patch", "mkfifo", "mknod"}
+    | {"zip", "uudecode", "ssh-keygen"}
+)
+#: Compressors: each replaces or writes a file, except when it lists, tests or writes to
+#: its output (``gzip -l``, ``xz -t f``, ``gzip -dc f | head``), :func:`_compressor_reads`.
+COMPRESSORS = frozenset(
+    {"gzip", "gunzip", "bzip2", "bunzip2", "xz", "unxz", "zstd", "unzstd", "compress"}
+    | {"lzma", "unlzma", "pigz", "unpigz"}
+)
+#: Archivers that read only when they list or test (``unzip -l``, ``cpio -t``): the
+#: letters that make such a run, :func:`_lists_only`.
+LISTING_LETTERS = {"unzip": "lvtpZz", "cpio": "t"}
+#: Options that make an otherwise reading program write a file (#241), compared with
+#: ``=VALUE`` and an attached short value removed (``sort -oout``).
+OUTPUT_OPTIONS: dict[str, frozenset[str]] = {
+    "sort": frozenset({"-o", "--output"}),
+    "base64": frozenset({"-o", "--output"}),
+    "openssl": frozenset({"-out", "-keyout", "-writerand"}),
+    "yq": frozenset({"-i", "--inplace", "--in-place", "-s", "--split-exp"}),
+    "diff": frozenset({"--output"}),
+    "shuf": frozenset({"-o", "--output"}),
+    "iconv": frozenset({"-o", "--output"}),
+}
+#: Their short options that take a value: in a group, what follows one is its value
+#: (``sort -to``: ``-t o``).
+OUTPUT_VALUE_LETTERS = {"sort": "kStTo", "base64": "bio", "shuf": "ino", "iconv": "fto"}
+#: Programs that write their last operand when given two (``uniq IN OUT``, ``xxd IN OUT``),
+#: with their short options that take a value.
+OUT_OPERAND = {"uniq": "fsw", "xxd": "cglosC"}
+#: What ``tar`` may be given and still only list an archive (``tar -tzvf a.tgz``); any
+#: other option may run a program or write (``--use-compress-program``, ``--to-command``).
+TAR_LIST_LETTERS = frozenset("tvfzjJaZ")
+TAR_LIST_LONG = frozenset(
+    {"--list", "--file", "--verbose", "--gzip", "--gunzip", "--ungzip", "--bzip2"}
+    | {"--xz", "--zstd", "--auto-compress", "--numeric-owner", "--quiet", "--wildcards"}
 )
 #: Package managers, judged like ``gh``: ``{verb: None}`` reads whatever follows,
 #: ``{verb: {sub-verbs}}`` reads only with one of those sub-verbs (or none). Any other verb
@@ -653,7 +692,7 @@ def _data_reader_line(line: str) -> bool:
     >>> _data_reader_line("cat <<EOF && ssh h"), _data_reader_line("echo $((1<<2))")
     (False, False)
     """
-    if "((" in line or "`" in line or "$(" in line:
+    if any(mark in line for mark in ("((", "`", "$(", "${", "$[", "$'")):
         return False
     segments = [seg.strip() for seg in re.split(r"[|;&]+", line) if seg.strip()]
     return bool(segments) and all(
@@ -715,8 +754,14 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
             elif (
                 char == "<"
                 and not (in_single or in_double)
+                and line.startswith("<<<", pos)
+            ):
+                pos += 3  # a here-string: its `<` are not the start of a `<<WORD`
+                continue
+            elif (
+                char == "<"
+                and not (in_single or in_double)
                 and line.startswith("<<", pos)
-                and not line.startswith("<<<", pos)
                 and (m := _HEREDOC.match(line, pos))
             ):
                 after = line[m.end() : m.end() + 1]
@@ -938,6 +983,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     name, args = os.path.basename(words[0]), list(words[1:])
     if words[0] == XARGS_INPUT:
         return "xargs hands its input over as the command"
+    if name == "env" and any(o == "-P" for o, _ in _env_options(args)[0]):
+        return "env -P (a search path for the command: a planted one runs)"
     if name == "env":
         for word in args:
             if (
@@ -1005,6 +1052,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return f"{name} runs code that cannot be read (no -c, no script file)"
     if name in SOURCERS:
         return f"{name} runs code that cannot be read"
+    if reason := _rebinds_a_name(name, args):
+        return reason
     if name in INTERPRETERS and _interpreter_reads_stdin(args):
         return f"{name} runs code from its input"
     unversioned = _VERSION_SUFFIX.sub("", name)
@@ -1032,6 +1081,9 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     if name == "eval":
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
+        # the folder an eval'd `cd` moves to is not followed to the commands after it
+        if any(_directory_target(w) for w in _eval_commands(args)):
+            return "eval of a folder change (the folder is not followed after it)"
         return _check(" ".join(args), depth=depth + 1)
     if name in MUTATORS:
         return name
@@ -1042,6 +1094,16 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "sed -i"
     if name == "perl" and any(a.startswith("-") and "i" in a.lstrip("-") for a in args):
         return "perl -i"
+    if writes := _output_option(name, args):
+        return f"{name} {writes} (writes a file)"
+    if name in OUT_OPERAND and len(_operands(args, OUT_OPERAND[name])) > 1:
+        return f"{name} IN OUT (writes a file)"
+    if name in ("tar", "bsdtar", "gtar") and not _tar_lists(args):
+        return f"{name} (writes, extracts, or an option that may run a program)"
+    if name in COMPRESSORS and not _compressor_reads(args):
+        return f"{name} (writes or replaces a file)"
+    if name in LISTING_LETTERS and not _lists_only(args, LISTING_LETTERS[name]):
+        return f"{name} (extracts files)"
     if name == "gh":
         return _gh_effect(args)
     if name == "git":
@@ -1142,38 +1204,235 @@ def _xargs_operands(args: Sequence[str]) -> list[str]:
     return [w.replace(token, XARGS_INPUT) for w in out]
 
 
+#: ``env`` options (GNU and BSD) that take a value: a short one takes the rest of its group
+#: or the next word, a long one the next word unless given with ``=``.
+ENV_LETTERS_WITH_VALUE = frozenset("uCSPLUa")
+ENV_LONG_WITH_VALUE = frozenset({"--unset", "--chdir", "--split-string", "--argv0"})
+#: GNU env's long options: an abbreviation (``--sp``) is read as the one it starts.
+ENV_LONG_OPTIONS = (
+    "--ignore-environment",
+    "--null",
+    "--unset",
+    "--chdir",
+    "--split-string",
+    "--block-signal",
+    "--default-signal",
+    "--ignore-signal",
+    "--list-signal-handling",
+    "--debug",
+    "--help",
+    "--version",
+    "--argv0",
+)
+
+
+def _output_option(name: str, args: Sequence[str]) -> str:
+    """The :data:`OUTPUT_OPTIONS` option *args* give *name*, or ``""``. A long option is
+    matched by any abbreviation of it (``--out``), and ``openssl --out`` as ``-out``; a
+    short one anywhere in a group before a letter that takes a value
+    (:data:`OUTPUT_VALUE_LETTERS`).
+
+    >>> _output_option('sort', ['-r', '-oout', 'in']), _output_option('sort', ['-to', 'in'])
+    ('-o', '')
+    >>> _output_option('sort', ['--outp=f']), _output_option('openssl', ['rand', '--out', 'f'])
+    ('--output', '-out')
+    """
+    options = OUTPUT_OPTIONS.get(name, frozenset())
+    value_letters = OUTPUT_VALUE_LETTERS.get(name, "")
+    for arg in args:
+        word = arg.split("=", 1)[0]
+        if name == "openssl" and word.startswith("--"):
+            word = word[1:]  # openssl takes `--opt` for `-opt`
+        if word in options:
+            return word
+        if word.startswith("--") and len(word) > 2:
+            if hits := sorted(o for o in options if o.startswith(word)):
+                return hits[0]
+            continue
+        if word.startswith("-") and len(word) > 1 and name != "openssl":
+            for letter in arg[1:]:
+                if "-" + letter in options:
+                    return "-" + letter
+                if letter in value_letters:
+                    break
+    return ""
+
+
+def _operands(args: Sequence[str], value_letters: str) -> list[str]:
+    """The operands of a command, ``-`` (standard input) included, skipping the values of
+    its short options that take one.
+
+    >>> _operands(['-c', '-f', '1', 'in', '-'], 'fsw')
+    ['in', '-']
+    """
+    out, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg == "-" or not arg.startswith("-"):
+            out.append(arg)
+        elif not arg.startswith("--") and arg[-1] in value_letters:
+            skip = True
+    return out
+
+
+def _tar_lists(args: Sequence[str]) -> bool:
+    """Whether a ``tar`` command only lists an archive, with no option outside
+    :data:`TAR_LIST_LETTERS` / :data:`TAR_LIST_LONG` and no remote archive (``host:f``).
+
+    >>> _tar_lists(['-tzf', 'a.tgz']), _tar_lists(['xf', 'a.tar']), _tar_lists(['--list', '-f', 'a'])
+    (True, False, True)
+    >>> _tar_lists(['-tf', 'a.tar', '--use-compress-program=x']), _tar_lists(['-tf', 'h:a'])
+    (False, False)
+    """
+    listing = False
+    for k, arg in enumerate(args):
+        if ":" in arg:
+            return False  # `-f host:file` reaches the host through rsh
+        if arg.startswith("--"):
+            if arg.split("=", 1)[0] not in TAR_LIST_LONG:
+                return False
+            listing = listing or arg == "--list"
+        elif arg.startswith("-") or k == 0:  # the first word may be a bare mode group
+            letters = arg.lstrip("-")
+            if not set(letters) <= TAR_LIST_LETTERS:
+                return False
+            listing = listing or "t" in letters
+    return listing
+
+
+def _compressor_reads(args: Sequence[str]) -> bool:
+    """Whether a compressor only lists, tests or writes to its output (and names no
+    output file).
+
+    >>> _compressor_reads(['-dc', 'f.gz']), _compressor_reads(['-l', 'f.gz']), _compressor_reads(['f'])
+    (True, True, False)
+    >>> _compressor_reads(['-c', '-o', 'out', 'f'])
+    False
+    """
+    letters = "".join(
+        a[1:] for a in args if a.startswith("-") and not a.startswith("--")
+    )
+    longs = {a.split("=", 1)[0] for a in args if a.startswith("--")}
+    if "o" in letters or longs & {
+        "--output",
+        "--output-dir-flat",
+        "--output-dir-mirror",
+    }:
+        return False
+    return bool(set(letters) & set("ltc")) or bool(
+        longs & {"--list", "--test", "--stdout", "--to-stdout"}
+    )
+
+
+def _lists_only(args: Sequence[str], letters: str) -> bool:
+    """Whether an option group holds one of *letters* (a listing or test run).
+
+    >>> _lists_only(['-l', 'a.zip'], 'lvtpZz'), _lists_only(['a.zip'], 'lvtpZz')
+    (True, False)
+    """
+    return any(
+        set(a[1:]) & set(letters)
+        for a in args
+        if a.startswith("-") and not a.startswith("--")
+    )
+
+
+def _rebinds_a_name(name: str, args: Sequence[str]) -> str:
+    """Why a builtin makes a later command name run something else, or ``""`` (#239):
+    ``hash -p PROG git`` and ``alias git=PROG`` (a script's aliases expand under
+    ``sh``), and ``enable -f LIB`` loads a library into the shell.
+
+    >>> _rebinds_a_name('hash', ['-p', '/usr/bin/touch', 'git']), _rebinds_a_name('hash', ['-r'])
+    ('hash -p (a command name runs another program)', '')
+    >>> _rebinds_a_name('alias', ['git=touch']), _rebinds_a_name('alias', ['ll'])
+    ('alias git (a command name runs another program)', '')
+    """
+    if name in ("hash", "alias", "enable") and any(
+        c in a for a in args for c in "$`*?["
+    ):
+        return f"{name} with a word computed at run time"
+    if name == "hash" and any(a.startswith("-") and "p" in a for a in args):
+        return "hash -p (a command name runs another program)"
+    if name == "alias" and (defined := [a for a in args if "=" in a]):
+        return f"alias {defined[0].partition('=')[0]} (a command name runs another program)"
+    if name == "enable" and any(a.startswith("-") and "f" in a for a in args):
+        return "enable -f (loads a library into the shell)"
+    return ""
+
+
+def _long_name(word: str, known: Sequence[str]) -> str:
+    """The long option *word* names: itself, or the one of *known* it abbreviates, as
+    getopt_long reads it (``--sp`` is ``--split-string``); else *word* without its value.
+
+    >>> _long_name('--sp=x', ENV_LONG_OPTIONS), _long_name('--d', ENV_LONG_OPTIONS)
+    ('--split-string', '--d')
+    """
+    name = word.split("=", 1)[0]
+    hits = [k for k in known if k.startswith(name)]
+    return name if name in known or len(hits) != 1 else hits[0]
+
+
+def _env_options(args: Sequence[str]) -> tuple[list[tuple[str, str]], int]:
+    """env's own options as getopt reads them, ``(option, value)`` each (a long one by its
+    full name), and the index of the first word after them (#237).
+
+    >>> _env_options(['-iuSHELL', '--ch', '/x', 'git', 'log'])
+    ([('-i', ''), ('-u', 'SHELL'), ('--chdir', '/x')], 3)
+    """
+    out: list[tuple[str, str]] = []
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--":
+            return out, i + 1
+        if word == "-" or not word.startswith("-"):
+            return out, i  # an assignment or the command
+        i += 1
+        if word.startswith("--"):
+            name = _long_name(word, ENV_LONG_OPTIONS)
+            if "=" in word:
+                out.append((name, word.partition("=")[2]))
+            elif name in ENV_LONG_WITH_VALUE:
+                out.append((name, args[i] if i < len(args) else ""))
+                i += 1
+            else:
+                out.append((name, ""))
+            continue
+        for j, letter in enumerate(word[1:], start=1):
+            if letter not in ENV_LETTERS_WITH_VALUE:
+                out.append(("-" + letter, ""))
+                continue
+            if tail := word[j + 1 :]:
+                out.append(("-" + letter, tail))
+            else:
+                out.append(("-" + letter, args[i] if i < len(args) else ""))
+                i += 1
+            break
+    return out, i
+
+
 def _env_split_command(args: Sequence[str]) -> str:
     """The command ``env -S STRING`` / ``--split-string=STRING`` runs (STRING, then any
-    words after it), or ``""`` when *args* has no such option.
+    words after env's options), or ``""`` when *args* has no such option.
 
     >>> _env_split_command(['-S', 'npm install x']), _env_split_command(['-Snpm i', 'y'])
     ('npm install x', 'npm i y')
     >>> _env_split_command(['--split-string=a b']), _env_split_command(['A=1', 'ls'])
     ('a b', '')
+
+    Only env's own options are read (:func:`_env_options`): ``-uSHELL`` is an unset, and
+    the carried command's ``-S`` is its own (#237):
+
+    >>> _env_split_command(['-uSHELL', 'touch', 'x']), _env_split_command(['cp', '-S', 'b'])
+    ('', '')
     """
-    for i, word in enumerate(args):
-        if word.startswith("--"):
-            if word == "--split-string":
-                value, rest = (
-                    (args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", [])
-                )
-            elif word.startswith("--split-string="):
-                value, rest = word.partition("=")[2], args[i + 1 :]
-            else:
-                continue
-        elif word.startswith("-") and len(word) > 1 and "S" in word:
-            # short options group like getopt: `-iS STR`, `-vSSTR`; S takes the rest or the next
-            tail = word.split("S", 1)[1]
-            value, rest = (
-                (tail, args[i + 1 :])
-                if tail
-                else ((args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", []))
-            )
-        else:
-            continue
-        if "\\" in value:
-            return "\x00"  # env's own escapes (`\_` splits a word): not readable
-        return " ".join([value, *map(shlex.quote, rest)]).strip()
+    options, end = _env_options(args)
+    for option, value in options:
+        if option in ("-S", "--split-string"):
+            if "\\" in value:
+                return "\x00"  # env's own escapes (`\_` splits a word): not readable
+            return " ".join([value, *map(shlex.quote, args[end:])]).strip()
     return ""
 
 
@@ -1502,6 +1761,14 @@ def _git_effect(args: Sequence[str]) -> str:
     return f"git {verb}"
 
 
+def _eval_commands(args: Sequence[str]) -> list[list[str]]:
+    """The simple commands ``eval ARGS`` runs (``[]`` when they cannot be read)."""
+    try:
+        return _simple_commands(_tokens(" ".join(args)))[0]
+    except ValueError:
+        return []
+
+
 def _repo_place_effect(path: str) -> str:
     """Why a repository at *path* may have arrived as files, or ``""`` (#234).
 
@@ -1616,23 +1883,49 @@ def _carried_directory_effect(words: Sequence[str], here: str) -> str:
     if not words or (name := os.path.basename(words[0])) not in CARRIED_CHDIR:
         return ""
     short, long = CARRIED_CHDIR[name]
-    with_value = CARRIED_OPTIONS_WITH_VALUE[name]
-    args, i = words[1:], 0
-    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
-        arg, directory = args[i], None
-        if arg in (short, long):
-            directory = args[i + 1] if i + 1 < len(args) else ""
-        elif arg.startswith(long + "="):
-            directory = arg.partition("=")[2]
-        elif arg.startswith(short) and len(arg) > len(short):
-            directory = arg[len(short) :]
-        i += 2 if arg in with_value else 1
-        if directory is None:
+    args = words[1:]
+    if name == "env":
+        options, end = _env_options(args)
+    else:
+        options, end = _sudo_options(args)
+    for option, directory in options:
+        # a long option by any abbreviation of it (`--chd`): getopt_long takes them
+        if option != short and not (
+            option.startswith("--") and long.startswith(option)
+        ):
             continue
         place = _moved(here, directory)
-        if (reason := _repo_place_effect(place)) and _runs_git(args[i:]):
+        if (reason := _repo_place_effect(place)) and _runs_git(args[end:]):
             return f"{name} {short} {place}, {reason} (git there runs its config)"
     return ""
+
+
+def _sudo_options(args: Sequence[str]) -> tuple[list[tuple[str, str]], int]:
+    """sudo's options before its command, as getopt reads them (as :func:`_env_options`)."""
+    with_value = CARRIED_OPTIONS_WITH_VALUE["sudo"]
+    letters = {o[1] for o in with_value if len(o) == 2}
+    out: list[tuple[str, str]] = []
+    i = 0
+    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
+        word = args[i]
+        i += 1
+        if word.startswith("--"):
+            name, eq, value = word.partition("=")
+            if not eq and any(o.startswith(name) for o in with_value if o[:2] == "--"):
+                value, i = (args[i] if i < len(args) else ""), i + 1
+            out.append((name, value))
+            continue
+        for j, letter in enumerate(word[1:], start=1):
+            if letter not in letters:
+                out.append(("-" + letter, ""))
+                continue
+            if tail := word[j + 1 :]:
+                out.append(("-" + letter, tail))
+            else:
+                out.append(("-" + letter, args[i] if i < len(args) else ""))
+                i += 1
+            break
+    return out, i + (1 if i < len(args) and args[i] == "--" else 0)
 
 
 def _git_directories(words: Sequence[str]) -> list[str]:
