@@ -150,12 +150,60 @@ READS = [
     "case $x in a) echo a;; esac",
     "while read -r l; do echo $l; done < f",
     "time git log -1",
+    "sed --version",
+    "sed --help",
+    "sed -e '/x/{' -e p -e '}' f",
+    "sed -l 70 -n l in",
+    "sed -n '$=' in",
+    "sed '$!N' in",
+    "sed '0~2d' in",
+    "sed '0,/re/d' in",
+    "sed -n '/a/,+2p' in",
+    "sed 's%a%b%' in",
+    "sed -n '\\%re%p' in",
+    "trap -lp",
+    "trap 'echo $x' EXIT",
+    "jobs -l",
+    "chdir ~/x && git log",
 ]
+
+
+#: The review of #245: each confirmed on a real shell, with the reason it must give.
+REVIEW_245 = {
+    "sed -n ':a e touch made' in": "cannot be read",
+    "sed -n 'v 4.2 e touch made' in": "cannot be read",
+    "sed -n 'b end w out' in": "cannot be read",
+    "sed -n 'pw out' in": "cannot be read",
+    "sed -l 'w out' in": "sed -l",
+    "sed -nl 'w out' in": "sed -l",
+    "sed -n 'w out' -e p in": "sed w",
+    """p='w out'; sed -n "$p" in""": "not single-quoted",
+    'sed -n "s/x/$V/" in': "not single-quoted",
+    "sed -n -e 'a\\' -e 'w out' in": "sed w",
+    'trap "echo $p" EXIT': "not single-quoted",
+    "trap 'cd /tmp/x' DEBUG; git status": "folder change",
+    "jobs -x touch made": "jobs -x",
+    "chdir /tmp/x && git status": "temporary folder",
+}
+
+#: The reason each #243 case must give, so a refusal for another reason does not pass.
+PINNED = {
+    **{c: "trap" for c in REPLAY if c.startswith("trap")},
+    **{c: "sed" for c in REPLAY + SED_REFUSED if c.startswith("sed")},
+    **{c: "shell builtin" for c in BUILTINS_REFUSED if not c.startswith("shopt")},
+    "shopt -s expand_aliases": "shopt expand_aliases",
+    **REVIEW_245,
+}
 
 
 @pytest.mark.parametrize("command", REPLAY + BUILTINS_REFUSED + SED_REFUSED)
 def test_every_bypass_found_stays_refused(command):
     assert write_effect(command) != "", command
+
+
+@pytest.mark.parametrize("command,reason", sorted(PINNED.items()))
+def test_a_bypass_is_refused_for_its_own_reason(command, reason):
+    assert reason in write_effect(command), (command, write_effect(command))
 
 
 @pytest.mark.parametrize("command", READS)
@@ -171,9 +219,27 @@ def test_every_builtin_has_a_row_and_unlisted_ones_are_refused():
         assert write_effect(f"{name} x") != "", name
 
 
+#: dash's builtins (its manual, 0.5.12): `/bin/sh` on the Debian and Ubuntu servers.
+DASH_BUILTINS = frozenset(
+    {":", ".", "[", "alias", "bg", "break", "cd", "chdir", "command", "continue"}
+    | {"echo", "eval", "exec", "exit", "export", "false", "fc", "fg", "getopts"}
+    | {"hash", "jobs", "kill", "local", "printf", "pwd", "read", "readonly"}
+    | {"return", "set", "shift", "test", "times", "trap", "true", "type", "ulimit"}
+    | {"umask", "unalias", "unset", "wait"}
+)
+
+
+def test_the_table_knows_every_builtin_of_dash():
+    assert DASH_BUILTINS <= SHELL_BUILTINS, DASH_BUILTINS - SHELL_BUILTINS
+
+
 @pytest.mark.skipif(shutil.which("bash") is None, reason="no bash to ask")
 def test_the_table_knows_every_builtin_of_this_machines_bash():
     listed = subprocess.run(
-        ["bash", "-c", "compgen -b; compgen -k"], capture_output=True, text=True
+        ["bash", "-c", "compgen -b; compgen -k"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
+    assert len(listed) > 50, listed  # an empty answer must not pass
     assert set(listed) <= SHELL_BUILTINS, set(listed) - SHELL_BUILTINS
