@@ -163,7 +163,11 @@ RUNS_PROGRAM_ENV = re.compile(
     # the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module
     # list, a config file that can name a program to run, a tool's option variables
     r"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"
-    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*)\+?="
+    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*"
+    # an environment runner's own variables: where it finds versions, plugins, its config
+    # and the program it wraps (#283)
+    r"|(PYENV|RBENV|NODENV|GOENV|JENV|ASDF|MISE|RTX|PIXI|HATCH|PIPENV|RYE|DIRENV|NIX"
+    r"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")

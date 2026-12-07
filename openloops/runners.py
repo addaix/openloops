@@ -1,18 +1,22 @@
-"""Environment and tool runners for the write guard (#283): pyenv, asdf, mise, conda, mamba,
-micromamba, pixi, hatch, pipenv, rye, direnv, nix.
+"""Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
+conda, mamba, micromamba, pixi, hatch, pipenv, rye, direnv, nix, bundle, rustup, tox, nox...
 
-Each runner here is default-deny: a use is a read only when its subcommand is one of the
-runner's :attr:`Runner.reads`. The other uses install, switch versions, run a project's
-tasks (``pixi run TASK``, ``hatch run``, ``rye run``), or evaluate a project's code
-(``direnv exec`` loads ``.envrc``, ``nix-shell`` evaluates ``shell.nix``, mise config can
-run templates). The exception is a runner that only hands a command to an environment
-(``pyenv exec CMD``, ``asdf exec CMD``, ``conda run -n ENV CMD``): there CMD is returned to
-be judged like any command. Pure: no I/O.
+Each runner here is default-deny: a use is a read only when it is one of the runner's
+:attr:`Runner.reads` (a subcommand, with any arguments after it) or :attr:`Runner.sole`
+(read only as the whole argument list: ``mise -v`` prints the version, but ``mise -v run
+x`` is the verbose flag on a task; ``pipenv --venv`` reads, ``pipenv --venv run x`` runs).
+The other uses install, switch versions, run a project's tasks (``pixi run TASK``, ``hatch
+run``), or evaluate a project's code (``direnv exec`` loads ``.envrc``, ``nix-shell``
+evaluates ``shell.nix``, ``bundle exec`` the ``Gemfile``). The exception is a runner that
+only hands a command to an environment (``pyenv exec CMD``, ``asdf exec CMD``, ``conda run
+-n ENV CMD``): there CMD is returned to be judged like any command. The variables that
+point these runners at other code (``PYENV_ROOT``, ``CONDA_EXE``, ``CONDARC``...) are
+refused by :data:`~openloops.predicate_safety.RUNS_PROGRAM_ENV`. Pure: no I/O.
 
 >>> judge('pyenv', ['exec', 'rm', 'x']), judge('pyenv', ['versions'])
 (['rm', 'x'], '')
 >>> judge('pixi', ['run', 'test'])
-'pixi run (runs a task or code the guard cannot read; not known to only read)'
+'pixi run (runs a task or code the guard cannot read)'
 """
 
 from __future__ import annotations
@@ -22,77 +26,84 @@ from dataclasses import dataclass
 
 __all__ = ["RUNNERS", "Runner", "judge"]
 
+#: Version and help: reads only as the whole argument list.
+_SOLE = frozenset(
+    {"--version", "-V", "--help", "-h"}
+)  # a bare `help` is a file to nix-build
+
 
 @dataclass(frozen=True)
 class Runner:
     """What one runner does that reads, and how it hands a command over.
 
-    *reads*: subcommands that only read, as one or two words (``"env list"``); anything may
-    follow them. *run*: subcommands whose remaining words (after the options in
-    *run_values* / *run_flags*) are a command to judge. Any other run option is refused.
+    *reads*: subcommands that only read, as one or two words (``"env list"``), with any
+    arguments after them. *sole*: argument lists of one word that read only on their own.
+    *run*: subcommands whose remaining words (after the options in *run_values* /
+    *run_flags*) are a command to judge; any other run option is refused.
     """
 
-    reads: frozenset[str]
+    reads: frozenset[str] = frozenset()
+    sole: frozenset[str] = _SOLE
     run: frozenset[str] = frozenset()
     run_values: frozenset[str] = frozenset()
     run_flags: frozenset[str] = frozenset()
 
 
-_VERSION = frozenset({"--version", "-V", "--help", "-h", "help"})
-_CONDA = Runner(
-    reads=_VERSION | {"info", "list", "search", "env list", "--envs"},
-    run=frozenset({"run"}),
-    # `--cwd` is left out: the command would run in a folder the guard does not follow
-    run_values=frozenset(
-        {
-            "-n",
-            "--name",
-            "-p",
-            "--prefix",
-            "-a",
-            "--attach",
-            "--label",
-        }
+#: pyenv and the tools cloned from it: their ``exec`` runs the command with the selected
+#: version's ``bin`` first on PATH.
+_PYENV = Runner(
+    reads=frozenset(
+        "versions version version-name version-file version-origin which whence root "
+        "prefix commands shims completions virtualenvs latest".split()
     ),
+    run=frozenset({"exec"}),
+)
+_CONDA = Runner(
+    reads=frozenset({"info", "list", "search", "env list"}),
+    run=frozenset({"run"}),
+    # `--cwd` moves to a folder the guard does not follow; `-p` / `--prefix` runs whatever
+    # a folder holds (its activation scripts and its `bin`), so both are left out
+    run_values=frozenset({"-n", "--name", "-a", "--attach", "--label"}),
     run_flags=frozenset(
         {"-v", "--verbose", "-q", "--quiet", "--dev", "--debug-wrapper-scripts"}
         | {"--no-capture-output", "--live-stream", "--clean-env", "-d", "--detach"}
     ),
 )
+#: Runners with no read beyond their version and help: each other use installs, updates,
+#: deletes, builds, or runs a project's code or tasks.
+_ONLY_VERSION = (
+    "nix nix-shell nix-build nix-env nix-store nix-collect-garbage nix-channel "
+    "nix-instantiate bundle rustup tox nox devbox devenv flox spack volta fnm sdk "
+    "conda-env"
+).split()
+
 #: The runners, by program name.
 RUNNERS: dict[str, Runner] = {
-    "pyenv": Runner(
-        reads=_VERSION
-        | {
-            "-v",
-            "versions",
-            "version",
-            "version-name",
-            "version-file",
-            "which",
-            "whence",
-        }
-        | {"root", "prefix", "commands", "shims", "completions"},
-        run=frozenset({"exec"}),
-    ),
+    **dict.fromkeys(("pyenv", "rbenv", "nodenv", "goenv", "jenv"), _PYENV),
     "asdf": Runner(
-        reads=_VERSION | {"version", "current", "list", "where", "which", "info"},
+        reads=frozenset(
+            {"version", "current", "list", "where", "which", "info", "plugin list"}
+        ),
         run=frozenset({"exec"}),
     ),
     # mise exec installs a missing tool first, and mise config can run code
-    **dict.fromkeys(("mise", "rtx"), Runner(reads=_VERSION | {"-v", "version"})),
+    **dict.fromkeys(("mise", "rtx"), Runner(sole=_SOLE | {"-v", "version"})),
     **dict.fromkeys(("conda", "mamba", "micromamba"), _CONDA),
     # pixi list and most other pixi commands may update the lock file and install
-    "pixi": Runner(reads=_VERSION | {"info", "task list", "search"}),
-    # hatch version can run the project's build hooks
-    "hatch": Runner(reads=_VERSION | {"status", "env show", "env find"}),
-    "pipenv": Runner(reads=_VERSION | {"--where", "--venv", "--py", "graph"}),
-    "rye": Runner(reads=_VERSION | {"show", "list", "toolchain list"}),
-    "direnv": Runner(reads=_VERSION | {"status", "version"}),
-    **dict.fromkeys(
-        ("nix", "nix-shell", "nix-build", "nix-env"), Runner(reads=_VERSION)
+    "pixi": Runner(reads=frozenset({"info", "task list", "search"})),
+    # hatch env show/find install the project's environment plugins; hatch version can
+    # run its build hooks
+    "hatch": Runner(reads=frozenset({"status"})),
+    # pipenv reads its root flags only when there is no subcommand
+    "pipenv": Runner(
+        reads=frozenset({"graph"}), sole=_SOLE | {"--where", "--venv", "--py"}
     ),
+    "rye": Runner(reads=frozenset({"show", "list", "toolchain list"})),
+    "direnv": Runner(reads=frozenset({"status", "version"})),
+    **dict.fromkeys(_ONLY_VERSION, Runner()),
 }
+#: Subcommands that run a project's task or code: named in the refusal.
+_RUNS = frozenset({"run", "exec", "x", "shell", "develop", "activate", "up"})
 
 
 def judge(name: str, args: Sequence[str]) -> list[str] | str:
@@ -105,29 +116,37 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
     'conda run --cwd (an option this guard does not know)'
     >>> judge('conda', ['env', 'list']), judge('conda', ['install', 'x'])
     ('', 'conda install (not known to only read)')
+    >>> judge('mise', ['-v']), judge('mise', ['-v', 'run', 'x'])
+    ('', 'mise -v (not known to only read)')
     """
     runner = RUNNERS[name]
     words = list(args)
+    if len(words) == 1 and words[0] in runner.sole:
+        return ""
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
     for size in (2, 1):
         if len(words) >= size and " ".join(words[:size]) in runner.reads:
             return ""
-    verb = " ".join(words[:2]) if words else "with no subcommand"
-    if words and words[0] in ("run", "exec", "x", "shell", "develop"):
-        return f"{name} {words[0]} (runs a task or code the guard cannot read; not known to only read)"
-    return f"{name} {verb.split()[0] if words else verb} (not known to only read)"
+    if not words:
+        return f"{name} with no subcommand (not known to only read)"
+    if words[0] in _RUNS:
+        return f"{name} {words[0]} (runs a task or code the guard cannot read)"
+    return f"{name} {words[0]} (not known to only read)"
 
 
 def _handed_over(
     name: str, runner: Runner, verb: str, rest: list[str]
 ) -> list[str] | str:
     """The command after ``NAME VERB OPTIONS``, or why it is refused."""
+    if any("\n" in word or "\r" in word for word in rest):
+        # conda writes an argument holding a newline into a script and runs it
+        return f"{name} {verb} with a line break in an argument (it becomes a script)"
     i = 0
     while i < len(rest) and rest[i].startswith("-"):
-        option = rest[i].split("=", 1)[0]
         if rest[i] == "--":
             return rest[i + 1 :]
+        option = rest[i].split("=", 1)[0]
         if option in runner.run_values:
             i += 1 if "=" in rest[i] else 2
         elif option in runner.run_flags:
