@@ -697,6 +697,20 @@ BARE_INSTALLS = frozenset({"yarn", "yarnpkg", "vercel"})  # `vercel` alone deplo
 PACKAGE_RUNNERS = frozenset({"npx", "pnpx", "bunx", "uvx"})
 #: ``pip3.12``, ``python3.12``: a versioned name is looked up without its version.
 _VERSION_SUFFIX = re.compile(r"(?<=[A-Za-z])\d+(\.\d+)*$")
+#: A build suffix after a version: free-threaded ``python3.13t``, debug ``python3.13d`` and
+#: ``python3-dbg`` (#281).
+_BUILD_SUFFIX = re.compile(r"(?<=\d)[td]$|-dbg$")
+
+
+def _unversioned(name: str) -> str:
+    """*name* without its version and build suffix.
+
+    >>> _unversioned('python3.13t'), _unversioned('python3-dbg'), _unversioned('pip3.12')
+    ('python', 'python', 'pip')
+    """
+    return _VERSION_SUFFIX.sub("", _BUILD_SUFFIX.sub("", name))
+
+
 _DOCKER_WRITES = frozenset(
     {
         "up",
@@ -830,6 +844,14 @@ INTERPRETERS = frozenset(
         "bun",
         "lua",
         "Rscript",
+        # read their code from the input when given no script (#281)
+        "tclsh",
+        "wish",
+        "jshell",
+        "swift",
+        "micropython",
+        "graalpy",
+        "jython",
     }
 )
 #: Programs that read their code from a file and run it in this shell.
@@ -1724,9 +1746,10 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return f"{name} runs code that cannot be read"
     if reason := _rebinds_a_name(name, args):
         return reason
-    if name in INTERPRETERS and _interpreter_reads_stdin(args):
+    unversioned = _unversioned(name)
+    if unversioned in INTERPRETERS and _interpreter_reads_stdin(args):
         return f"{name} runs code from its input"
-    unversioned = _VERSION_SUFFIX.sub("", name)
+
     if unversioned in INTERPRETERS and (module := _module_run(args)):
         return _command_effect(module, depth=depth)  # `python -m pip install x`
     if reason := _inline_code_effect(name, unversioned, args):
@@ -2203,6 +2226,8 @@ def _inline_code_effect(name: str, unversioned: str, args: Sequence[str]) -> str
     ''
     """
     if unversioned in inline_code.PYTHONS:
+        if reason := inline_code.python_options_effect(args):
+            return f"{name} {reason}"
         code = inline_code.python_code(args)
         if code is None:
             return ""

@@ -26,7 +26,9 @@ script file. Pure: no I/O.
 from __future__ import annotations
 
 import ast
+import builtins
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -49,18 +51,32 @@ class InlineForm:
     -Mfeature``: the ``e`` there is part of a module name); *long*: whole option words that
     take code (``--eval``, ``--eval=CODE``, erl's ``-eval``); *subcommands*: a first
     operand that makes what follows code (``deno eval``); *digits*: short options whose
-    value is the digits that follow them (``perl -l0ne``: ``l`` takes ``0``, then ``ne``).
+    value is the digits that follow them (``perl -l0ne``: ``l`` takes ``0``, then ``ne``);
+    *modules*: short options whose value is a module name and must look like one (``perl
+    -M``: its text is spliced into ``use ...;``); *urls*: an operand that is a ``data:`` or
+    ``http(s):`` URL is code (``deno run https://...``).
     """
 
     letters: str = ""
     rest: str = ""
     digits: str = ""
+    modules: str = ""
+    urls: bool = False
     long: frozenset[str] = frozenset()
     subcommands: frozenset[str] = frozenset()
 
 
 _E = InlineForm(letters="e", long=frozenset({"--eval"}))
-_JS = InlineForm(letters="ep", rest="rC", long=frozenset({"--eval", "--print"}))
+_JS = InlineForm(
+    letters="ep",
+    rest="rC",
+    long=frozenset(
+        {"--eval", "--print", "--import", "--loader", "--experimental-loader"}
+    ),  # --import / --loader take a module, and a module can be a data: URL
+)
+#: What a ``perl -M`` / ``-m`` value may be: a module name, ``-`` for ``no``, an import list.
+_PERL_MODULE = re.compile(r"-?[A-Za-z_][\w:]*(=[\w,:]*)?")
+_URL_SCHEMES = ("data:", "http:", "https:")
 
 #: Programs (version suffix removed: ``python3.12`` is ``python``) that run code given on
 #: their command line, and how. Every program here other than :data:`PYTHONS` is refused
@@ -68,11 +84,13 @@ _JS = InlineForm(letters="ep", rest="rC", long=frozenset({"--eval", "--print"}))
 INLINE_FORMS: dict[str, InlineForm] = {
     **dict.fromkeys(("node", "nodejs", "bun", "tsx", "ts-node"), _JS),
     "deno": InlineForm(
-        long=frozenset({"--eval", "--eval-file"}), subcommands=frozenset({"eval"})
+        long=frozenset({"--eval", "--eval-file"}),
+        subcommands=frozenset({"eval"}),
+        urls=True,
     ),
     "qjs": _E,
     "gjs": InlineForm(letters="c", long=frozenset({"--command"})),
-    "perl": InlineForm(letters="eE", rest="IMmxiCdDVF", digits="l0"),
+    "perl": InlineForm(letters="eE", rest="IxiCdDVF", digits="l0", modules="Mm"),
     **dict.fromkeys(
         ("ruby", "irb", "jruby", "truffleruby"),
         InlineForm(letters="e", rest="IrxCEFKTW", digits="0"),
@@ -96,7 +114,11 @@ INLINE_FORMS: dict[str, InlineForm] = {
     ),
     "guile": InlineForm(letters="ce"),
     "erl": InlineForm(long=frozenset({"-eval", "-s", "-run"})),
-    "ipython": InlineForm(letters="c"),
+    **dict.fromkeys(
+        ("ipython", "micropython", "graalpy", "jython"), InlineForm(letters="c")
+    ),
+    "gnuplot": InlineForm(letters="e"),
+    "dc": InlineForm(letters="e", long=frozenset({"--expression"})),
     **dict.fromkeys(("python", "pypy", "pythonw"), InlineForm(letters="c")),
 }
 #: The programs whose ``-c`` code is read (:func:`python_reads`) rather than refused.
@@ -116,17 +138,21 @@ def runs_inline(name: str, args: Sequence[str]) -> str:
     ('-e', '')
     >>> runs_inline('deno', ['eval', 'x']), runs_inline('deno', ['run', 'x.ts'])
     ('eval', '')
+    >>> runs_inline('perl', ['-MList::Util=sum', 'f']), runs_inline('perl', ['-MPOSIX;system(1)'])
+    ('', '-M')
     """
     form = INLINE_FORMS.get(name)
     if form is None:
         return ""
     first_operand = True
-    for word in args:
+    for i, word in enumerate(args):
         if word == "--":
             break
         if not word.startswith("-") or word == "-":
             if first_operand and word in form.subcommands:
                 return word
+            if form.urls and word.startswith(_URL_SCHEMES):
+                return word.split(":", 1)[0] + ":"
             first_operand = False
             continue
         head = word.split("=", 1)[0]
@@ -141,6 +167,11 @@ def runs_inline(name: str, args: Sequence[str]) -> str:
                 return f"-{letter}"
             if letter in form.rest:
                 break  # the rest of the group is this option's value
+            if letter in form.modules:
+                value = group[k:] or (args[i + 1] if i + 1 < len(args) else "")
+                if not _PERL_MODULE.fullmatch(value):
+                    return f"-{letter}"
+                break
             if letter in form.digits:
                 while k < len(group) and group[k].isdigit():
                     k += 1
@@ -182,6 +213,54 @@ def python_code(args: Sequence[str]) -> str | None:
     return None
 
 
+#: ``-X`` options that change nothing outside the process (``pycache_prefix`` and ``perf``
+#: write files).
+SAFE_X = frozenset(
+    "utf8 dev importtime warn_default_encoding no_debug_ranges faulthandler tracemalloc "
+    "int_max_str_digits frozen_modules".split()
+)
+
+
+def python_options_effect(args: Sequence[str]) -> str:
+    """Why python's own options (before ``-c``, ``-m`` or the script) are refused, or ``""``:
+    ``-i`` runs the input as code after the program, ``-W`` with a dotted warning category
+    imports that module, an ``-X`` not in :data:`SAFE_X` may write files.
+
+    >>> python_options_effect(['-I', '-c', 'x']), python_options_effect(['-ic', 'x'])
+    ('', '-i (runs its input as code after the program)')
+    >>> python_options_effect(['-W', 'ignore::venv.X', '-c', 'pass'])
+    '-W with a warning category from a module (imports it)'
+    >>> python_options_effect(['-Xpycache_prefix=p', 'f.py']), python_options_effect(['-X', 'utf8', 'f.py'])
+    ('-X pycache_prefix=p', '')
+    """
+    i = 0
+    while i < len(args):
+        arg, i = args[i], i + 1
+        if arg == "--check-hash-based-pycs":
+            i += 1
+            continue
+        if not arg.startswith("-") or arg in ("-", "--"):
+            return ""
+        if arg.startswith("--"):
+            continue
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter in "cm":
+                return ""
+            if letter == "i":
+                return "-i (runs its input as code after the program)"
+            if letter in "XW":
+                value = arg[j + 1 :]
+                if not value:
+                    value, i = (args[i] if i < len(args) else ""), i + 1
+                category = (value.split(":") + ["", "", ""])[2]
+                if letter == "W" and "." in category:
+                    return "-W with a warning category from a module (imports it)"
+                if letter == "X" and value.split("=", 1)[0] not in SAFE_X:
+                    return f"-X {value}"
+                break
+    return ""
+
+
 # --------------------------------------------------------------------------------
 # What a read-only python -c program may use.
 
@@ -189,8 +268,12 @@ def python_code(args: Sequence[str]) -> str | None:
 SAFE_BUILTINS = frozenset(
     "print len sorted reversed any all sum min max abs round divmod pow int float str "
     "bool bytes list dict set frozenset tuple isinstance enumerate zip range map filter "
-    "repr ord chr format next iter open SystemExit exit quit".split()
+    "repr ord chr format next iter open SystemExit exit quit Exception ValueError "
+    "KeyError IndexError LookupError TypeError OSError FileNotFoundError".split()
 )
+#: Every builtin name: a program may not bind one, even where the binding never runs
+#: (``[0 for exec in ()]; exec(...)`` calls the real ``exec``).
+_BUILTIN_NAMES = frozenset(dir(builtins))
 _MATH = frozenset(name for name in dir(math) if not name.startswith("_"))
 #: Each module a read may import, with the attributes that read. A value that is itself a
 #: listed module (``os.path``) is a submodule.
@@ -217,6 +300,12 @@ MODULE_ATTRS: dict[str, frozenset[str]] = {
     "pathlib": frozenset({"Path", "PurePath", "PurePosixPath", "PosixPath"}),
     "datetime": frozenset({"datetime", "date", "timedelta", "timezone", "UTC"}),
     "collections": frozenset({"Counter", "defaultdict", "OrderedDict", "deque"}),
+    "importlib": frozenset({"metadata"}),
+    "importlib.metadata": frozenset({"version", "PackageNotFoundError"}),
+    "hashlib": frozenset(
+        "sha256 sha1 md5 sha512 sha224 sha384 blake2b blake2s".split()
+    ),
+    "csv": frozenset({"reader", "DictReader"}),
     "itertools": frozenset(
         "chain islice groupby count product permutations combinations accumulate "
         "zip_longest takewhile dropwhile repeat compress filterfalse pairwise batched".split()
@@ -251,7 +340,7 @@ SAFE_METHODS = frozenset(
     "now today utcnow fromisoformat fromtimestamp isoformat strftime strptime timestamp "
     "year month day hour minute second microsecond weekday isoweekday days seconds "
     "total_seconds astimezone utc tzinfo date major minor micro real imag bit_length "
-    "is_integer most_common elements total".split()
+    "is_integer most_common elements total hexdigest digest fieldnames".split()
 )
 #: ``open`` arguments besides the file and the mode.
 _OPEN_KEYWORDS = frozenset({"mode", "encoding", "errors", "newline"})
@@ -265,15 +354,39 @@ _COMPOUND = (
 _INERT = (ast.operator, ast.unaryop, ast.boolop, ast.cmpop, ast.expr_context)
 
 
+#: Methods whose result is a string (or bytes), so ``.replace`` on it is ``str.replace``.
+_STRING_RESULTS = frozenset(
+    "read read_text readline strip lstrip rstrip lower upper casefold title decode format "
+    "join replace group as_posix removeprefix removesuffix expandtabs zfill".split()
+)
+
+
 def _string_replace(call: ast.Call) -> bool:
-    """``x.replace(OLD, NEW)``: two positional arguments or more. ``Path.replace`` (which
-    moves a file) takes one, so this cannot be it."""
-    return (
-        isinstance(call.func, ast.Attribute)
-        and call.func.attr == "replace"
-        and len(call.args) >= 2
-        and not any(isinstance(a, ast.Starred) for a in call.args)
-    )
+    """``S.replace(OLD, NEW)`` where ``S`` is certainly a string: a literal, an f-string,
+    ``str(...)``, or the result of a method in :data:`_STRING_RESULTS`. Anything else may be
+    ``Path`` itself (``Path.replace(src, dst)`` moves a file), so ``.replace`` stays refused.
+
+    >>> _string_replace(ast.parse('"a".replace("a", "b")').body[0].value)
+    True
+    >>> _string_replace(ast.parse('Path.replace("a", "b")').body[0].value)
+    False
+    """
+    func = call.func
+    if not (isinstance(func, ast.Attribute) and func.attr == "replace"):
+        return False
+    if len(call.args) < 2 or any(isinstance(a, ast.Starred) for a in call.args):
+        return False
+    receiver = func.value
+    if isinstance(receiver, ast.Constant):
+        return isinstance(receiver.value, (str, bytes))
+    if isinstance(receiver, ast.JoinedStr):
+        return True
+    if isinstance(receiver, ast.Call):
+        inner = receiver.func
+        if isinstance(inner, ast.Name):
+            return inner.id == "str"
+        return isinstance(inner, ast.Attribute) and inner.attr in _STRING_RESULTS
+    return False
 
 
 class _Refused(Exception):
@@ -315,6 +428,8 @@ class _Reader:
     # -- names ---------------------------------------------------------------------
 
     def _bind(self, table: dict[str, str], name: str, target: str) -> None:
+        if name in _BUILTIN_NAMES:
+            raise _Refused(f"rebinds {name}")
         bound = self.modules.get(name) or self.objects.get(name)
         if bound is not None and bound != target:
             raise _Refused(f"binds {name} twice")
@@ -351,8 +466,10 @@ class _Reader:
                 names.append(node.id)
             elif isinstance(node, ast.arg):
                 names.append(node.arg)
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                names.append(node.name)
         for name in names:
-            if name in self.modules or name in self.objects or name in SAFE_BUILTINS:
+            if name in self.modules or name in self.objects or name in _BUILTIN_NAMES:
                 raise _Refused(f"rebinds {name}")
             if name.startswith("__"):
                 raise _Refused(f"uses {name}")
@@ -408,6 +525,14 @@ class _Reader:
                 if item.optional_vars is not None:
                     self._target(item.optional_vars)
             return self._body(s.body)
+        if isinstance(s, ast.Try):
+            self._body(s.body)
+            for handler in s.handlers:
+                if handler.type is not None:
+                    self._expr(handler.type)
+                self._body(handler.body)
+            self._body(s.orelse)
+            return self._body(s.finalbody)
         if isinstance(s, ast.Assert):
             self._expr(s.test)
             if s.msg is not None:
