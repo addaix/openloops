@@ -981,7 +981,7 @@ def test_a_predicate_that_looks_like_a_write_is_not_run(command):
         "gh run list -R o/r --created '>2026-09-10' -q length",
         "gh api repos/o/r/pulls/3 --jq 'length > 0'",
         "gh api graphql -f query='{viewer{login}}'",
-        "python3 -c 'import sys; sys.exit(0 if 1<>2 else 1)'",
+        "python3 -c 'import sys; sys.exit(0 if \"<>\" else 1)'",
         "gh issue view 3 -R o/r --json state -q .state | grep -q CLOSED",
         "gh pr view 3",
         "curl -sf https://x.test/h?a=1&b=2",

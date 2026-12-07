@@ -52,6 +52,8 @@ import shlex
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
+from openloops import inline_code
+
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
 # --------------------------------------------------------------------------------
@@ -1727,6 +1729,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     unversioned = _VERSION_SUFFIX.sub("", name)
     if unversioned in INTERPRETERS and (module := _module_run(args)):
         return _command_effect(module, depth=depth)  # `python -m pip install x`
+    if reason := _inline_code_effect(name, unversioned, args):
+        return reason  # `python -c CODE`, `node -e CODE`... (#281)
     if unversioned in PACKAGE_RUNNERS:
         return f"{name} (fetches and runs a package)"
     if name in PACKAGE_READS or unversioned in PACKAGE_READS:
@@ -2185,6 +2189,37 @@ def _shell_runs_a_file(args: Sequence[str]) -> bool:
     ):
         return False
     return any(not a.startswith(("-", "+")) for a in args)
+
+
+def _inline_code_effect(name: str, unversioned: str, args: Sequence[str]) -> str:
+    """Why code given on the command line (``python -c``, ``node -e``, ``perl -e``...) is
+    refused, or ``""`` (#281). Only ``python -c`` code that only reads passes
+    (:func:`~openloops.inline_code.python_reads`), and only when the shell did not expand
+    it: a ``$`` in double quotes means the code run is not the code written.
+
+    >>> _inline_code_effect('node', 'node', ['-e', 'x'])
+    'node -e runs inline code (put it in a script file and run that)'
+    >>> _inline_code_effect('python3', 'python', ['-c', 'print(1)'])
+    ''
+    """
+    if unversioned in inline_code.PYTHONS:
+        code = inline_code.python_code(args)
+        if code is None:
+            return ""
+        if _expanded_by_shell(code):
+            return f"{name} -c with code the shell expands (single-quote it)"
+        if why := inline_code.python_reads(code):
+            return (
+                f"{name} -c runs code that {why} (put it in a script file and run that)"
+            )
+        return ""
+    if option := inline_code.runs_inline(unversioned, args) or inline_code.runs_inline(
+        name, args
+    ):
+        return (
+            f"{name} {option} runs inline code (put it in a script file and run that)"
+        )
+    return ""
 
 
 def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
