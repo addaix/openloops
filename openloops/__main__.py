@@ -1643,6 +1643,18 @@ def pile_plan(
     )  # fmt: skip
 
 
+def pile_migrate_status(*, repo: str = None) -> str:
+    """The steps (JSON) that give items handed off before the native status the status too. Changes nothing.
+
+    The migrate step of moving the pile's `working` label onto GitHub's `In progress`
+    status: each open item with the label and no status gets one `labels` step that adds
+    and removes no label and sets `status`. Run the steps as for `ol pile-plan` (skip one
+    where the repository has no statuses); the label stays. Run it again afterwards: it
+    plans nothing once every labelled item has the status.
+    """
+    return json.dumps(tools.pile_migrate_status(repo=repo), indent=2)
+
+
 def pile_sign(
     text: str = None,
     *,
@@ -2123,6 +2135,7 @@ _commands = [
     pile_show,
     pile_propose,
     pile_plan,
+    pile_migrate_status,
     pile_sign,
     pile_nudge,
     blocking_nudge,

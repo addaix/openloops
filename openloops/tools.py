@@ -1336,6 +1336,17 @@ def pile_plan(
     )
 
 
+def pile_migrate_status(*, repo: str | None = None) -> dict[str, Any]:
+    """The steps that give items handed off before the native status the status too. Changes nothing.
+
+    Open pile items with the ``working`` label and no ``In progress`` status each get one
+    ``labels`` step (no label added or removed) that sets the status: the migrate step of
+    #95. The caller runs the steps, skipping any it cannot set (a repository without
+    statuses). Returns ``{repo, kind, labelled, already, steps}``.
+    """
+    return _pile_module().migrate_status_plan(repo=repo)
+
+
 def pile_sign(
     text: str,
     *,
@@ -2122,6 +2133,7 @@ _dispatch_funcs = [
     pile_show,
     pile_propose,
     pile_plan,
+    pile_migrate_status,
     pile_sign,
     pile_nudge,
     blocking_nudge,

@@ -54,6 +54,8 @@ ol pile-plan N <kind> --reading-file reading.md [kind's options] > plan.json
 
 `--issue-body-file` is the file form of the issue body. The plan is signed: `Agent:` is `--by` (default `OPENLOOPS_AGENT`, else this Claude Code session), and `Claude-Session:` is this session's link. It is kept only on a private repo of the pile's owner; anywhere else (public, internal, a client's) the name alone. **Use your crowsnest name for `--by`** when you have one (`<name>@<home>`). If the item already records a destination (a half-run plan), the plan refuses: finish that plan's remaining steps instead.
 
+Items handed off before a hand-off also set the native status carry only the `working` label: `ol pile-migrate-status > plan.json` lists one `labels` step per such item (it adds and removes no label and sets `status`); run those steps as below, skipping a step where the repository has no statuses, then run it again: it plans nothing once every labelled item has the status.
+
 Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step produced (an issue URL, a loop id, an idea id) replaces `{result}` in later steps' bodies:
 
 | op | run (each value read from the step with `jq -r`) |
