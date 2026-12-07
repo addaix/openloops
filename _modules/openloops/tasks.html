@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1e2d01ee"></script>
+    <script src="../../_static/documentation_options.js?v=ba5585f7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.156" />
+  <meta name="docsearch:version" content="0.1.157" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -916,6 +916,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">review</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: The last check of the task (ADR-021): when, and what it said; ``None`` = never read.</span>
+    <span class="n">checked_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">verdict</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">blocked_by</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">facets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -976,6 +979,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="n">task</span><span class="o">.</span><span class="n">run</span> <span class="o">=</span> <span class="n">_run_line</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">checked_at</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">checked_at</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">verdict</span> <span class="o">=</span> <span class="n">_in_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">verdict</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_check_verdicts</span><span class="p">()))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">checked_at</span><span class="p">:</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">verdict</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">task</span><span class="o">.</span><span class="n">ref</span> <span class="o">=</span> <span class="n">reference</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">due</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">due</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">remind_at</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span>
@@ -1019,6 +1026,43 @@ window.runMermaid = runMermaid;</script>
         <span class="n">what</span> <span class="o">=</span> <span class="n">what</span><span class="p">[:</span> <span class="n">MAX_REF_LINE</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
     <span class="n">where</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">url</span> <span class="ow">or</span> <span class="n">task</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">what</span><span class="p">,</span> <span class="n">where</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_verdicts</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">VERDICTS</span>
+
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">VERDICTS</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_checks</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""*candidates* with ``checked_at`` and ``verdict`` set on each manual task that has a</span>
+<span class="sd">    check (ADR-021: read from the person's own check comments by *read*, ``owners -&gt; {ref:</span>
+<span class="sd">    check}``). A read that fails leaves every candidate as it was: never a verdict from a</span>
+<span class="sd">    failed read.</span>
+
+<span class="sd">    &gt;&gt;&gt; from datetime import datetime, timezone</span>
+<span class="sd">    &gt;&gt;&gt; at = datetime(2026, 12, 7, tzinfo=timezone.utc)</span>
+<span class="sd">    &gt;&gt;&gt; found = lambda owners: {'a/b#1': {'verdict': 'done', 'at': at}}</span>
+<span class="sd">    &gt;&gt;&gt; got = with_checks([{'id': 'a/b#1', 'manual_task': True}, {'id': 'a/b#2', 'manual_task': True}], owners=['a'], read=found)</span>
+<span class="sd">    &gt;&gt;&gt; got[0]['verdict'], got[1].get('verdict')</span>
+<span class="sd">    ('done', None)</span>
+<span class="sd">    """</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">owners</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># a failed read adds nothing</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">latest</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"manual_task"</span><span class="p">):</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"checked_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="o">=</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_line</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Task</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1838,12 +1882,21 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># --------------------------------------------------------------------------------</span>
 
 
-<span class="n">_BODY_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"manual_task"</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">)</span>
+<span class="n">_BODY_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"manual_task"</span><span class="p">,</span>
+    <span class="s2">"confidence"</span><span class="p">,</span>
+    <span class="s2">"impact"</span><span class="p">,</span>
+    <span class="s2">"task_labels"</span><span class="p">,</span>
+    <span class="s2">"checked_at"</span><span class="p">,</span>
+    <span class="s2">"verdict"</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">_BODY_DEFAULTS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"manual_task"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"task_labels"</span><span class="p">:</span> <span class="p">[],</span>
+    <span class="s2">"checked_at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="s2">"verdict"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">}</span>
 
 

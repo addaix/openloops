@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1e2d01ee"></script>
+    <script src="../../_static/documentation_options.js?v=ba5585f7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.156" />
+  <meta name="docsearch:version" content="0.1.157" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1453,6 +1453,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">gather</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">gather</span><span class="p">,</span>
     <span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">edges</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">read_checks</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.</span>
 
@@ -1538,6 +1539,13 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># the timer, which lacks the shell's environment, sweeps the same owners.</span>
             <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"owners"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">])})</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"candidates"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">read_checks</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># ADR-021: each manual task's last check, from the person's own comments.</span>
+            <span class="n">candidates</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">with_checks</span><span class="p">(</span>
+                <span class="n">candidates</span><span class="p">,</span>
+                <span class="n">owners</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">(),</span>
+                <span class="n">read</span><span class="o">=</span><span class="n">read_checks</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="n">seen_updated</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seen_updated"</span><span class="p">)</span>
         <span class="n">records</span><span class="p">,</span> <span class="n">fresh</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">merge_refresh</span><span class="p">(</span>
             <span class="n">live</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">saturated</span><span class="o">=</span><span class="n">saturated</span><span class="p">,</span> <span class="n">seen_updated</span><span class="o">=</span><span class="n">seen_updated</span>
