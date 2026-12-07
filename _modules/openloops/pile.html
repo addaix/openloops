@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1513c57e"></script>
+    <script src="../../_static/documentation_options.js?v=b16b4167"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.140" />
+  <meta name="docsearch:version" content="0.1.141" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -773,6 +773,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"RESULT"</span><span class="p">,</span>
     <span class="s2">"signed"</span><span class="p">,</span>
     <span class="s2">"plan"</span><span class="p">,</span>
+    <span class="s2">"migrate_status_plan"</span><span class="p">,</span>
     <span class="s2">"is_own_private"</span><span class="p">,</span>
     <span class="s2">"nudge"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -1398,6 +1399,52 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"item"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
             <span class="s2">"steps"</span><span class="p">:</span> <span class="n">steps</span><span class="p">,</span> <span class="o">**</span><span class="n">who</span><span class="p">}</span>  <span class="c1"># fmt: skip</span></div>
 
+
+
+<div class="viewcode-block" id="migrate_status_plan">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile.html#openloops.pile.migrate_status_plan">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">migrate_status_plan</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The steps that give items handed off before the native status the status too. Changes nothing.</span>
+
+<span class="sd">    The migrate step of expand, migrate, contract (#95): an open item carrying the</span>
+<span class="sd">    :data:`WORKING` label but not the native status :data:`IN_PROGRESS` gets one</span>
+<span class="sd">    ``labels`` step that adds and removes no label and sets that status, in the shape</span>
+<span class="sd">    :func:`plan` already uses, so the caller runs it as it runs any other (a repository</span>
+<span class="sd">    without statuses is skipped by the caller, as there). Nothing is removed: the label</span>
+<span class="sd">    stays until the contract step. Items already in the status are counted, not planned,</span>
+<span class="sd">    so running it again once the steps ran plans nothing.</span>
+
+<span class="sd">    Returns ``{repo, kind: "migrate-status", labelled, already, steps}``.</span>
+<span class="sd">    """</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">_private_pile</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">labelled</span> <span class="o">=</span> <span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">WORKING</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">have</span> <span class="o">=</span> <span class="n">_numbers_in_status</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"remove"</span><span class="p">:</span> <span class="p">[],</span>
+         <span class="s2">"status"</span><span class="p">:</span> <span class="n">IN_PROGRESS</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">labelled</span>
+        <span class="k">if</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">have</span>
+    <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"migrate-status"</span><span class="p">,</span> <span class="s2">"labelled"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">labelled</span><span class="p">),</span>
+            <span class="s2">"already"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">labelled</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">),</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="n">steps</span><span class="p">}</span>  <span class="c1"># fmt: skip</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_numbers_in_status</span><span class="p">(</span>
+    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The numbers of the open items of ``repo`` whose native status is :data:`IN_PROGRESS`."""</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'repo:</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s1"> is:issue is:open status:"</span><span class="si">{</span><span class="n">IN_PROGRESS</span><span class="si">}</span><span class="s1">"'</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+        <span class="n">run_gh</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_STATUS_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+         <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
+    <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"number"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)}</span>
 
 
 <span class="c1"># --------------------------------------------------------------------------------</span>

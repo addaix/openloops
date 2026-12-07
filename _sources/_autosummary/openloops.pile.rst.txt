@@ -29,6 +29,7 @@ openloops.pile
       agent_identity
       signed
       plan
+      migrate_status_plan
       is_own_private
       nudge
    

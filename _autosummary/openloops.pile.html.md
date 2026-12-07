@@ -57,6 +57,7 @@ write is [`nudge()`](#openloops.pile.nudge)’s reminder loop, through openloops
 | [`agent_identity`](#openloops.pile.agent_identity)([by, session, env])               | Who is writing: `by` (an agent or session name) and `session` (a URL or address).                            |
 | [`signed`](#openloops.pile.signed)(text, \*[, by, session, to_repo, run_gh]) | `text` with the writer's signature, for a comment on `to_repo` (default: the pile).                          |
 | [`plan`](#openloops.pile.plan)(number, kind, \*[, reading, by, ...])       | The steps that carry out one decision the owner said yes to, as data.                                        |
+| [`migrate_status_plan`](#openloops.pile.migrate_status_plan)(\*[, repo, run_gh])          | The steps that give items handed off before the native status the status too.                                |
 | [`is_own_private`](#openloops.pile.is_own_private)(repo, \*, owner[, run_gh])        | True only for a `PRIVATE` repo of `owner` with no outside collaborators: anything else is treated as public. |
 | [`nudge`](#openloops.pile.nudge)(\*[, stale_days, at, repo, run_gh, ...])   | Keep one reminder coming while any pile item waits longer than `stale_days`.                                 |
 
@@ -161,6 +162,23 @@ The open items carrying `label` (default: untriaged), oldest first. Read-only.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`PileItem`](#openloops.pile.PileItem)]
+
+### openloops.pile.migrate_status_plan(, repo=None, run_gh=None)
+
+The steps that give items handed off before the native status the status too. Changes nothing.
+
+The migrate step of expand, migrate, contract (#95): an open item carrying the
+`WORKING` label but not the native status `IN_PROGRESS` gets one
+`labels` step that adds and removes no label and sets that status, in the shape
+[`plan()`](#openloops.pile.plan) already uses, so the caller runs it as it runs any other (a repository
+without statuses is skipped by the caller, as there). Nothing is removed: the label
+stays until the contract step. Items already in the status are counted, not planned,
+so running it again once the steps ran plans nothing.
+
+Returns `{repo, kind: "migrate-status", labelled, already, steps}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.pile.nudge(, stale_days=3.0, at='09:00', repo=None, run_gh=None, loops_api=None, now=None)
 

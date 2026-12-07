@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=1513c57e"></script>
+    <script src="../_static/documentation_options.js?v=b16b4167"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.140" />
+  <meta name="docsearch:version" content="0.1.141" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -514,10 +514,13 @@ write is <a class="reference internal" href="#openloops.pile.nudge" title="openl
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.plan" title="openloops.pile.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a>(number, kind, *[, reading, by, ...])</p></td>
 <td><p>The steps that carry out one decision the owner said yes to, as data.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.is_own_private" title="openloops.pile.is_own_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_private</span></code></a>(repo, *, owner[, run_gh])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.migrate_status_plan" title="openloops.pile.migrate_status_plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">migrate_status_plan</span></code></a>(*[, repo, run_gh])</p></td>
+<td><p>The steps that give items handed off before the native status the status too.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.is_own_private" title="openloops.pile.is_own_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_private</span></code></a>(repo, *, owner[, run_gh])</p></td>
 <td><p>True only for a <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> repo of <code class="docutils literal notranslate"><span class="pre">owner</span></code> with no outside collaborators: anything else is treated as public.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nudge</span></code></a>(*[, stale_days, at, repo, run_gh, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nudge</span></code></a>(*[, stale_days, at, repo, run_gh, ...])</p></td>
 <td><p>Keep one reminder coming while any pile item waits longer than <code class="docutils literal notranslate"><span class="pre">stale_days</span></code>.</p></td>
 </tr>
 </tbody>
@@ -660,6 +663,25 @@ visibility or collaborator list that cannot be read all get the public treatment
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#openloops.pile.PileItem" title="openloops.pile.PileItem"><code class="xref py py-class docutils literal notranslate"><span class="pre">PileItem</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.pile.migrate_status_plan">
+<span class="sig-prename descclassname"><span class="pre">openloops.pile.</span></span><span class="sig-name descname"><span class="pre">migrate_status_plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile.html#migrate_status_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile.migrate_status_plan" title="Link to this definition">#</a></dt>
+<dd><p>The steps that give items handed off before the native status the status too. Changes nothing.</p>
+<p>The migrate step of expand, migrate, contract (#95): an open item carrying the
+<code class="xref py py-data docutils literal notranslate"><span class="pre">WORKING</span></code> label but not the native status <code class="xref py py-data docutils literal notranslate"><span class="pre">IN_PROGRESS</span></code> gets one
+<code class="docutils literal notranslate"><span class="pre">labels</span></code> step that adds and removes no label and sets that status, in the shape
+<a class="reference internal" href="#openloops.pile.plan" title="openloops.pile.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a> already uses, so the caller runs it as it runs any other (a repository
+without statuses is skipped by the caller, as there). Nothing is removed: the label
+stays until the contract step. Items already in the status are counted, not planned,
+so running it again once the steps ran plans nothing.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">kind:</span> <span class="pre">&quot;migrate-status&quot;,</span> <span class="pre">labelled,</span> <span class="pre">already,</span> <span class="pre">steps}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -880,6 +902,7 @@ and one handed off before the status existed are both listed, once each.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.heuristic_propose"><code class="docutils literal notranslate"><span class="pre">heuristic_propose()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.is_own_private"><code class="docutils literal notranslate"><span class="pre">is_own_private()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.items"><code class="docutils literal notranslate"><span class="pre">items()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.migrate_status_plan"><code class="docutils literal notranslate"><span class="pre">migrate_status_plan()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.nudge"><code class="docutils literal notranslate"><span class="pre">nudge()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.parse_item"><code class="docutils literal notranslate"><span class="pre">parse_item()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile.pile_repo"><code class="docutils literal notranslate"><span class="pre">pile_repo()</span></code></a></li>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1513c57e"></script>
+    <script src="../../_static/documentation_options.js?v=b16b4167"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.140" />
+  <meta name="docsearch:version" content="0.1.141" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2131,6 +2131,17 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_migrate_status</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The steps that give items handed off before the native status the status too. Changes nothing.</span>
+
+<span class="sd">    Open pile items with the ``working`` label and no ``In progress`` status each get one</span>
+<span class="sd">    ``labels`` step (no label added or removed) that sets the status: the migrate step of</span>
+<span class="sd">    #95. The caller runs the steps, skipping any it cannot set (a repository without</span>
+<span class="sd">    statuses). Returns ``{repo, kind, labelled, already, steps}``.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_pile_module</span><span class="p">()</span><span class="o">.</span><span class="n">migrate_status_plan</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">pile_sign</span><span class="p">(</span>
     <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -2917,6 +2928,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">pile_show</span><span class="p">,</span>
     <span class="n">pile_propose</span><span class="p">,</span>
     <span class="n">pile_plan</span><span class="p">,</span>
+    <span class="n">pile_migrate_status</span><span class="p">,</span>
     <span class="n">pile_sign</span><span class="p">,</span>
     <span class="n">pile_nudge</span><span class="p">,</span>
     <span class="n">blocking_nudge</span><span class="p">,</span>
