@@ -52,7 +52,8 @@ import shlex
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
-from openloops import inline_code, runners
+import openloops.inline_code as inline_code
+import openloops.runners as runners
 
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
