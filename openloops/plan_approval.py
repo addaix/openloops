@@ -1,0 +1,293 @@
+"""Approve or decline a run plan from its page (#254, option C): a one-shot loopback server.
+
+``ol runbook-issue --page`` at a terminal, where a browser can show a page, serves the plan
+from :class:`ApprovalServer` and opens it; :func:`confirm_on_page` then waits for the first
+answer, from the page's Approve or Decline, or from a line typed in the terminal (which
+still counts, so a page that never loads costs nothing). No answer in time declines.
+
+What can answer, and why nothing else can:
+
+- the server listens on ``127.0.0.1`` only, on a port the system picks, and serves one
+  plan;
+- every path carries a one-time token of 256 bits (:data:`TOKEN_BYTES`), compared in
+  constant time; a request without it gets 404, so another local process or a web page
+  that finds the port learns nothing and changes nothing;
+- the answer is a ``POST`` of the page's own form: ``Host`` must be ``127.0.0.1:<port>``
+  (a DNS-rebinding page sends its own name), ``Origin`` must be the page's own origin
+  (a browser always sends it on a form post; a missing or ``null`` one is refused),
+  ``Sec-Fetch-Site``, when sent, must be ``same-origin``, the body must be a small form;
+- the answer carries the plan's **full** hash, which must equal the plan being asked
+  about: what is approved is the plan shown (ADR-018); the run that follows approves the
+  same hash, as a terminal yes does;
+- a ``GET`` changes nothing; the first answer wins and every later one gets 409; the
+  server stops when the question ends.
+
+Responses forbid framing, caching and referrers. The page itself has no script; the
+"answered" page has one nonced line, ``window.close()``, which browsers honour only for a
+tab a script opened, so it says to go back to the terminal either way.
+
+This module opens a network socket: nothing in the core imports it; ``__main__`` loads it
+only for ``--page`` at a terminal.
+"""
+
+from __future__ import annotations
+
+import hmac
+import secrets
+import select
+import sys
+import threading
+import time
+from collections.abc import Callable, Mapping
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs
+
+from openloops.plan_page import HASH_SHOWN, _e, plan_page
+
+__all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
+
+#: The only address the server listens on.
+LOOPBACK = "127.0.0.1"
+#: Bytes of randomness in the one-time token (256 bits).
+TOKEN_BYTES = 32
+#: How long the question waits for an answer before it declines (seconds).
+DFLT_TIMEOUT_S = 600
+#: The largest answer body accepted (the form sends well under 200 bytes).
+MAX_BODY = 2048
+#: The answers the form can give.
+DECISIONS = ("approve", "decline")
+
+_PAGE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+    "base-uri 'none'; frame-ancestors 'none'"
+)
+_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "same-origin",  # no-referrer: the form posts Origin: null
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+def _answered_page(decision: str, via: str, *, nonce: str) -> str:
+    said = {
+        ("approve", "page"): "Approved",
+        ("decline", "page"): "Declined",
+    }.get((decision, via), "Already answered")
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{_e(said)}</title><style>body{{font:16px/1.5 system-ui,sans-serif;"
+        "margin:0;display:grid;place-items:center;min-height:100vh;background:#fbfbfb;"
+        "color:#18181b}@media (prefers-color-scheme:dark){body{background:#0e0e10;"
+        "color:#ededf0}}</style></head><body><main>"
+        f"<h1>{_e(said)}</h1><p>Back to your terminal: it carries on from here. "
+        "You can close this tab.</p></main>"
+        f'<script nonce="{nonce}">window.close()</script></body></html>'
+    )
+
+
+class ApprovalServer:
+    """One plan's page and its one answer, on ``127.0.0.1`` (a context manager).
+
+    ``url`` is the page (with its one-time token), ``decision`` is ``None`` until the
+    first answer (``"approve"`` or ``"decline"``), ``via`` says who gave it
+    (``"page"``, ``"terminal"`` or ``"timeout"``), :meth:`answer` records one from
+    elsewhere (the first wins), :meth:`wait` waits for it.
+    """
+
+    def __init__(self, row: Mapping[str, Any], *, host: str = LOOPBACK):
+        if host != LOOPBACK:
+            raise ValueError(f"the approval server listens on {LOOPBACK} only")
+        self.row = row
+        self.host = host
+        self._hash = str(row["hash"])
+        self._token = secrets.token_urlsafe(TOKEN_BYTES)
+        self._lock = threading.Lock()
+        self._answered = threading.Event()
+        self.decision: str | None = None
+        self.via: str | None = None
+        self._httpd = ThreadingHTTPServer((host, 0), self._handler())
+        self._httpd.daemon_threads = True
+        self.port = self._httpd.server_address[1]
+        self._path = f"/p/{self._token}"
+        self.url = f"http://{host}:{self.port}{self._path}"
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+        self._closed = False
+
+    def __enter__(self) -> ApprovalServer:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Stop listening (idempotent)."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._thread.is_alive():
+            self._httpd.shutdown()
+        self._httpd.server_close()
+
+    def answer(self, decision: str, *, via: str) -> bool:
+        """Record *decision* if nothing answered yet; True if it was the first."""
+        if decision not in DECISIONS:
+            raise ValueError(f"decision must be one of {DECISIONS}, not {decision!r}")
+        with self._lock:
+            if self.decision is not None:
+                return False
+            self.decision, self.via = decision, via
+        self._answered.set()
+        return True
+
+    def wait(self, timeout: float | None) -> bool:
+        """Wait up to *timeout* seconds for an answer; True once there is one."""
+        return self._answered.wait(timeout)
+
+    # -- HTTP -------------------------------------------------------------------------
+
+    def _is(self, path: str, expected: str) -> bool:
+        return hmac.compare_digest(path.encode(), expected.encode())
+
+    def _handler(self) -> type[BaseHTTPRequestHandler]:
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            server_version = "openloops"
+            sys_version = ""
+
+            def log_message(self, *args: object) -> None:  # nothing on the terminal
+                return
+
+            def _send(self, status: int, body: str = "", *, csp: str = _PAGE_CSP):
+                data = body.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Security-Policy", csp)
+                for key, value in _HEADERS.items():
+                    self.send_header(key, value)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _send_answered(self, status: int) -> None:
+                nonce = secrets.token_urlsafe(16)
+                csp = (
+                    f"default-src 'none'; style-src 'unsafe-inline'; "
+                    f"script-src 'nonce-{nonce}'; form-action 'none'; base-uri 'none'; "
+                    "frame-ancestors 'none'"
+                )
+                page = _answered_page(
+                    server.decision or "", server.via or "", nonce=nonce
+                )
+                self._send(status, page, csp=csp)
+
+            def _host_ok(self) -> bool:
+                return self.headers.get("Host", "") == f"{LOOPBACK}:{server.port}"
+
+            def do_GET(self) -> None:
+                if not (self._host_ok() and server._is(self.path, server._path)):
+                    return self._send(HTTPStatus.NOT_FOUND)
+                if server.decision is not None:
+                    return self._send_answered(HTTPStatus.OK)
+                page = plan_page(server.row, answer_action=server._path + "/answer")
+                return self._send(HTTPStatus.OK, page)
+
+            def do_POST(self) -> None:
+                if not server._is(self.path, server._path + "/answer"):
+                    return self._send(HTTPStatus.NOT_FOUND)
+                if not self._host_ok():
+                    return self._send(HTTPStatus.FORBIDDEN)
+                if self.headers.get("Origin") != f"http://{LOOPBACK}:{server.port}":
+                    return self._send(HTTPStatus.FORBIDDEN)
+                if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                    return self._send(HTTPStatus.FORBIDDEN)
+                kind = self.headers.get("Content-Type", "").split(";")[0].strip()
+                if kind != "application/x-www-form-urlencoded":
+                    return self._send(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+                try:
+                    length = int(self.headers.get("Content-Length", ""))
+                except ValueError:
+                    return self._send(HTTPStatus.LENGTH_REQUIRED)
+                if length < 0 or length > MAX_BODY:
+                    return self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+                decision = form.get("decision", [""])
+                sent_hash = form.get("hash", [""])
+                if (
+                    len(decision) != 1
+                    or decision[0] not in DECISIONS
+                    or len(sent_hash) != 1
+                    or not hmac.compare_digest(
+                        sent_hash[0].encode(), server._hash.encode()
+                    )
+                ):
+                    return self._send(HTTPStatus.BAD_REQUEST)
+                if not server.answer(decision[0], via="page"):
+                    return self._send_answered(HTTPStatus.CONFLICT)
+                return self._send_answered(HTTPStatus.OK)
+
+            def _refuse(self) -> None:
+                self._send(HTTPStatus.METHOD_NOT_ALLOWED)
+
+            do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _refuse
+
+        return Handler
+
+
+def _stdin_ready(timeout: float) -> bool:
+    return bool(select.select([sys.stdin], [], [], timeout)[0])
+
+
+def _stdin_line() -> str:
+    return sys.stdin.readline()
+
+
+def confirm_on_page(
+    row: Mapping[str, Any],
+    *,
+    what: str,
+    timeout: float = DFLT_TIMEOUT_S,
+    opener: Callable[[str], bool] | None = None,
+    read_ready: Callable[[float], bool] = _stdin_ready,
+    read_line: Callable[[], str] = _stdin_line,
+    say: Callable[[str], Any] = print,
+    poll: float = 0.2,
+) -> bool:
+    """Serve *row*'s page with Approve and Decline, open it, and return the first answer:
+    the page's, or a line typed here (``yes`` approves, anything else declines). No answer
+    within *timeout* seconds declines. A ``confirm=`` strategy of ``ol runbook-issue``."""
+    from openloops.plan_page import _open
+
+    short = str(row["hash"])[:HASH_SHOWN]
+    with ApprovalServer(row) as server:
+        opened = (opener or _open)(server.url)
+        where = "on the page just opened, or" if opened else "(no browser opened)"
+        say(
+            f"Run {what} now? Plan {row['plan']} at hash {short}: Approve or Decline "
+            f"{where} type yes here. No answer in {int(timeout)} s declines."
+        )
+        deadline = time.monotonic() + timeout
+        while True:
+            if server.wait(0):
+                break
+            left = deadline - time.monotonic()
+            if left <= 0:
+                server.answer("decline", via="timeout")
+                break
+            if read_ready(min(poll, left)):
+                line = read_line()
+                yes = line.strip().lower() in ("y", "yes")
+                server.answer("approve" if yes else "decline", via="terminal")
+                break
+        decision, via = server.decision, server.via
+    if via == "page":
+        say(f"{'approved' if decision == 'approve' else 'declined'} on the page")
+    elif via == "timeout":
+        say(f"no answer in {int(timeout)} s: declined")
+    return decision == "approve"

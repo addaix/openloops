@@ -2017,6 +2017,24 @@ def _plan_page_line(row):
     return f"plan page {'opened' if opened else 'written'}: {path}"
 
 
+def _live_page_confirm(row, *, timeout):
+    """The page's Approve and Decline as the yes (#254), where they can work: a person
+    at this terminal, a browser that shows pages here, a POSIX terminal (the wait reads
+    the terminal and the page together). None elsewhere: the static page is shown."""
+    from openloops import plan_page
+
+    if row.get("already_done") or sys.platform == "win32":
+        return None
+    if not (_at_terminal() and plan_page.can_open_browser()):
+        return None
+    from openloops.plan_approval import confirm_on_page
+
+    def confirm(row, *, what):
+        return confirm_on_page(row, what=what, timeout=timeout)
+
+    return confirm
+
+
 def runbook_issue(
     *refs: str,
     from_owed: bool = False,
@@ -2024,6 +2042,7 @@ def runbook_issue(
     no_review: bool = False,
     also: list[str] = None,
     page: bool = False,
+    page_timeout: int = None,
     json_out: bool = False,
 ) -> str:
     """Plan, check, run manual-task issues (REF: owner/repo#N or its URL), one or several.
@@ -2042,10 +2061,12 @@ def runbook_issue(
     runs the plan there (logins and 2FA work), runs the check and closes the issue when it
     passes. Elsewhere it prints the one line to run it later.
 
-    --page also shows the plan as a readable page in your browser (a private file that can
-    run nothing); over SSH, with no display or no terminal it prints the file's path (with
-    --json-out: the path is the row's "page"). Your yes is still typed here, to the plan
-    and hash the question names.
+    --page also shows the plan as a readable page in your browser, with Approve and
+    Decline: served once from 127.0.0.1 behind a one-time token, bound to the plan's
+    hash. The first answer counts, the page's or a yes typed here; none within
+    --page-timeout seconds (default 600) declines. Over SSH, with no display, no terminal
+    or on Windows it writes the page as a private file that can run nothing and prints its
+    path (with --json-out: the row's "page"), and the yes is typed here.
     """
     batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
@@ -2061,19 +2082,30 @@ def runbook_issue(
             row = {**row, "page": str(write_plan_page(row))}
         return json.dumps(row, indent=1)
     print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    confirm = None
     if page:
-        print(_plan_page_line(row))
+        from openloops.plan_approval import DFLT_TIMEOUT_S
+
+        confirm = _live_page_confirm(
+            row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
+        )
+        if confirm is None:
+            print(_plan_page_line(row))
     if batch:
         return _approve_and_run(
             row,
             what="the batch",
             via=f"terminal: ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
+            confirm=confirm,
         )
     if row["already_done"]:
         print("its check already passes: closing it, nothing runs")
         return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
     return _approve_and_run(
-        row, what="it", via=f"terminal: ol runbook-issue {row['issue']}"
+        row,
+        what="it",
+        via=f"terminal: ol runbook-issue {row['issue']}",
+        confirm=confirm,
     )
 
 

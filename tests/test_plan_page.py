@@ -157,13 +157,34 @@ def _cli(monkeypatch, tmp_path, *, page, can_open=True, at_terminal=False, **kw)
     return row, seen, out
 
 
-def test_with_page_the_plan_opens_and_the_terminal_asks_about_its_hash(
+def test_with_page_at_a_terminal_the_page_answers_through_its_server(
     monkeypatch, tmp_path
 ):
-    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
-    assert seen["opened"] == [(tmp_path / "pages" / _name(row)).resolve().as_uri()]
+    from openloops import plan_approval
+
+    calls = []
+    monkeypatch.setattr(
+        plan_approval,
+        "confirm_on_page",
+        lambda row, *, what, timeout: calls.append((row["hash"], timeout)) or False,
+    )
+    row, seen, out = _cli(
+        monkeypatch, tmp_path, page=True, at_terminal=True, page_timeout=30
+    )
+    assert calls == [(row["hash"], 30)] and seen["asked"] == []
+    assert out.startswith("not run") and row["run_line"] in out
+    assert not (tmp_path / "pages").exists()  # served, not written
+
+
+def test_where_no_browser_shows_pages_the_terminal_asks_about_the_hash(
+    monkeypatch, tmp_path
+):
+    row, seen, out = _cli(
+        monkeypatch, tmp_path, page=True, at_terminal=True, can_open=False
+    )
     (prompt,) = seen["asked"]
     assert row["hash"][:12] in prompt and row["plan"] in prompt
+    assert (tmp_path / "pages" / _name(row)).exists()
     assert out.startswith("not run") and row["run_line"] in out
 
 
@@ -186,7 +207,9 @@ def test_a_page_that_cannot_be_written_never_stops_the_yes(
         raise OSError("read-only file system")
 
     monkeypatch.setattr(pp, "write_plan_page", fail)
-    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
+    row, seen, out = _cli(
+        monkeypatch, tmp_path, page=True, at_terminal=True, can_open=False
+    )
     assert "plan page not written: read-only file system" in capsys.readouterr().out
     assert len(seen["asked"]) == 1 and row["run_line"] in out
 

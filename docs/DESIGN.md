@@ -37,7 +37,7 @@ icons: none (text labels; the page has no controls)
 
 ## 4. Actions and icons
 
-The page has no controls in this slice: it shows the plan, and the yes is typed in the terminal. A footer says so in words. Approve and Decline on the page are option C of addaix/openloops#254 and wait for the owner's decision.
+Served live (`--page` at a terminal where a browser shows pages): one sticky bar at the bottom with the question (plan id and hash) and two labelled buttons, **Decline** (secondary) then **Approve** (the one accent), 44 px tall, kept together on a phone. Written as a file (the fallback): no control at all; the yes is typed in the terminal, and the footer says so.
 
 ## 5. Information architecture
 
@@ -46,7 +46,7 @@ The page has no controls in this slice: it shows the plan, and the yes is typed 
 
 ## 6. Interaction rules
 
-- No script, no request, no form. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
+- No script and no request; the only form is the live page's Approve and Decline, posted to its own server. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
 - A step's level is said in words as well as colour ("discuss: needs your named yes").
 
 ## 7. Components
@@ -56,7 +56,7 @@ The page has no controls in this slice: it shows the plan, and the yes is typed 
 ## 8. Do and do not
 
 - Do: colour only the level; set commands in monospace on a muted surface; keep the hash visible at the top.
-- Do not: add a button that does nothing, or anything that could look like an approval on the page.
+- Do not: put a control on the written file (it cannot answer), or an Approve that does not name the plan and hash it approves.
 
 ## 9. Acceptance checks
 
@@ -73,3 +73,4 @@ Run the design-lead skill's `ui_probe.py` on the served page (and again with `--
 |---|---|---|
 | 2026-12-07 | Direction `quiet-pro`, layout `reader`, system fonts | A reading page beside a terminal; no request allowed, so no web font |
 | 2026-12-07 | Approval stays in the terminal | A page that approves needs a local server: the owner's call (addaix/openloops#254) |
+| 2026-12-07 | Approve and Decline on the served page | Decided on addaix/openloops#254; the written file stays control-free |
