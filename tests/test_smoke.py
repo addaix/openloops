@@ -86,7 +86,12 @@ def test_the_console_script_entry_point_resolves():
 WRITERS = frozenset({"closer.py", "word_close.py"})
 #: Surfaces that reach the writer: running an owner-approved run plan (ADR-018). Named
 #: here so a new one is a decision, not an accident. None is named for a write.
-WRITING_SURFACES = frozenset({"close_issue"})  # ADR-020: on the owner's spoken word
+WRITING_SURFACES = frozenset(
+    {
+        "close_issue",  # ADR-020: on the owner's spoken word
+        "check_record",  # ADR-021: one verdict comment through closer, never a close
+    }
+)
 
 
 def test_the_writer_is_imported_by_nothing_in_the_core():
