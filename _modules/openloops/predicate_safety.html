@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=b37d7122"></script>
+    <script src="../../_static/documentation_options.js?v=1705f53b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.166" />
+  <meta name="docsearch:version" content="0.1.167" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -766,7 +766,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">inline_code</span><span class="p">,</span> <span class="n">runners</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">openloops.inline_code</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">inline_code</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">openloops.runners</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">runners</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"write_effect"</span><span class="p">,</span> <span class="s2">"command_names"</span><span class="p">,</span> <span class="s2">"simple_commands"</span><span class="p">]</span>
 
@@ -881,7 +882,11 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># an environment runner's own variables: where it finds versions, plugins, its config</span>
     <span class="c1"># and the program it wraps (#283)</span>
     <span class="sa">r</span><span class="s2">"|(PYENV|RBENV|NODENV|GOENV|JENV|ASDF|MISE|RTX|PIXI|HATCH|PIPENV|RYE|DIRENV|NIX"</span>
-    <span class="sa">r</span><span class="s2">"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*)\+?="</span>
+    <span class="sa">r</span><span class="s2">"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*"</span>
+    <span class="c1"># a database client's own variables: its host, service and option files, startup</span>
+    <span class="c1"># scripts (#282)</span>
+    <span class="sa">r</span><span class="s2">"|(PG|MYSQL|MARIADB|MONGOSH|REDISCLI|SQLCMD|CQLSH|LITECLI|MYCLI|PGCLI|DUCKDB|SQLITE"</span>
+    <span class="sa">r</span><span class="s2">"|CLICKHOUSE|USQL|INFLUX)\w*)\+?="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
@@ -3026,6 +3031,8 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>
                         <span class="k">return</span> <span class="p">[]</span>
                     <span class="n">module</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rest</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+                <span class="k">if</span> <span class="n">program</span> <span class="o">:=</span> <span class="n">runners</span><span class="o">.</span><span class="n">MODULE_PROGRAMS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">module</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]):</span>
+                    <span class="k">return</span> <span class="p">[</span><span class="n">program</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span><span class="p">]</span>  <span class="c1"># `python -m sqlite3 DB SQL` (#282)</span>
                 <span class="n">top</span> <span class="o">=</span> <span class="n">_VERSION_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">module</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
                 <span class="k">return</span> <span class="p">[</span><span class="n">top</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span><span class="p">]</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="p">[]</span>

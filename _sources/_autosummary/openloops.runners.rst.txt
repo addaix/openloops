@@ -9,6 +9,8 @@ openloops.runners
    .. autosummary::
    
       RUNNERS
+      DB_CLIENTS
+      MODULE_PROGRAMS
    
    .. rubric:: Functions
 
