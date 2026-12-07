@@ -731,6 +731,9 @@ KEYWORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "{",
 #: take values we do not know, so every later operand is tried as the command word.
 WRAPPERS = frozenset(
     {"sudo", "xargs", "env", "nohup", "nice", "time", "timeout", "watch"}
+    | {"setsid", "chroot", "stdbuf", "ionice", "taskset", "caffeinate", "unbuffer"}
+    | {"fakeroot", "strace", "nsenter", "unshare", "doas", "pkexec", "runuser"}
+    | {"systemd-run", "parallel", "ssh-agent", "sg"}
     | {"command", "exec", "builtin"}
 )
 #: Every bash builtin and keyword (``compgen -b; compgen -k``): a closed set, so the guard
@@ -834,7 +837,9 @@ READERS = frozenset(
     | {"printf", "test", "[", "true", "false", "sort", "uniq", "cut", "tr", "stat"}
 )
 #: Shells whose ``-c`` argument is a command to read; their options taking a value.
-SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
+SHELLS = frozenset(
+    {"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "mksh", "yash"}
+)
 SHELL_OPTIONS_WITH_VALUE = frozenset({"-o", "+o", "-O", "+O"})
 #: ``ssh`` options taking a value; the first operand after them is the host.
 SSH_OPTIONS_WITH_VALUE = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
@@ -848,6 +853,332 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=")
 
 # --------------------------------------------------------------------------------
 # The guard.
+
+
+# --------------------------------------------------------------------------------
+# Default-deny for closed languages and command carriers (#244, #253).
+
+#: awk programs reach outside only through a closed set of forms: a redirection after
+#: ``print``/``printf``, a pipe, ``system()``, ``getline`` from a command, and the
+#: options that load or write files. Anything else it reads.
+AWKS = frozenset({"awk", "gawk", "mawk", "nawk", "original-awk"})
+AWK_VALUE_OPTIONS = frozenset({"-F", "-v", "--field-separator", "--assign"})
+AWK_FLAGS = frozenset({"--version", "-V", "--posix", "--traditional", "--re-interval"})
+_AWK_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
+# a regex literal starts only where an operand may: after one of these (or the start)
+_AWK_REGEX = re.compile(r"(^|[(,~!{;&|=\n])\s*/(?:[^/\\\n]|\\.)+/")
+_AWK_PRINT = re.compile(r"\bprintf?\b")
+
+
+def _su_script(args: Sequence[str]) -> str | None:
+    """The command string of ``su ... -c CMD``, or ``None`` when there is none or when a
+    shell, group or other program is named (``-s``, ``--shell``: that program runs)."""
+    script = None
+    for i, word in enumerate(args):
+        if word in (
+            "-s",
+            "--shell",
+            "-g",
+            "--group",
+            "-G",
+            "--supp-group",
+        ) or word.startswith(("--shell=", "-s/", "-s.", "--group=")):
+            return None
+        if word in ("-c", "--command") and i + 1 < len(args) and script is None:
+            script = args[i + 1]
+        elif word.startswith("--command=") and script is None:
+            script = word.split("=", 1)[1]
+    return script
+
+
+#: ``watch`` options: those taking a value, and those taking none. Any other option is
+#: refused, as its value could be read as the command (or the reverse).
+WATCH_VALUE_OPTIONS = frozenset({"-n", "--interval"})
+WATCH_FLAGS = frozenset(
+    "-d -t -x -b -e -g -c -p --differences --no-title --exec --beep --errexit "
+    "--chgexit --color --precise --no-color -w --no-wrap".split()
+)
+
+
+def _watch_command(args: Sequence[str]) -> str | None:
+    """What ``watch`` runs: its operands after its own options, joined (it passes them to
+    ``sh -c``); ``None`` when an option is not known."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        arg = args[i]
+        name = arg.split("=", 1)[0]
+        if name in WATCH_VALUE_OPTIONS:
+            i += 1 if "=" in arg else 2
+        elif arg[:2] == "-n" and arg[2:].isdigit():
+            i += 1
+        elif arg in WATCH_FLAGS:
+            i += 1
+        elif arg == "--":
+            i += 1
+            break
+        else:
+            return None
+    return " ".join(args[i:])
+
+
+def _awk_effect(args: Sequence[str]) -> str:
+    """awk reads when its options are known and its program has no output redirection, pipe,
+    ``system`` or load (:data:`AWKS`); a program file (``-f``) cannot be read.
+
+    >>> _awk_effect(['{print $1}', 'f']), _awk_effect(['/a|b/ {n++} END{print n}', 'f'])
+    ('', '')
+    >>> _awk_effect(['$3 > 5 {print $1}']), _awk_effect(['{print > "x"}'])
+    ('', 'awk print redirects into a file or a pipe')
+    """
+    program, i = None, 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            i += 1
+            break
+        if not arg.startswith("-") or arg == "-":
+            break
+        name = arg.split("=", 1)[0]
+        if name in AWK_VALUE_OPTIONS:
+            i += 1 if "=" in arg else 2
+        elif arg[:2] in ("-F", "-v") and len(arg) > 2 and not arg.startswith("--"):
+            i += 1
+        elif arg in AWK_FLAGS:
+            i += 1
+        elif (
+            arg == "-W"
+            and args[i + 1 : i + 2]
+            and args[i + 1] in ("version", "usage", "help")
+        ):
+            return ""
+        else:
+            return f"awk {name} (an option this guard does not know: it may load or write a file)"
+    if i < len(args):
+        program = args[i]
+    if program is None:
+        return ""
+    if "@" in program:
+        return "awk with an @ directive (load or include)"
+    text = _AWK_STRING.sub('""', program).replace("\\\n", " ")
+    text = _AWK_REGEX.sub(lambda m: m.group(1) + " ", text)
+    if re.search(r"\bsystem\s*\(", text) or "|&" in text:
+        return "awk system() or a coprocess"
+    if "|" in text.replace("||", ""):
+        return "awk pipes into or out of a command"
+    for match in _AWK_PRINT.finditer(text):
+        depth = 0
+        rest = text[match.end() :]
+        for k, ch in enumerate(rest):
+            if ch in "({[":
+                depth += 1
+            elif ch in ")}]":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif ch == ";" and depth == 0:
+                break
+            elif ch == "\n" and depth == 0 and not rest[:k].rstrip().endswith(","):
+                break
+            elif ch == ">" and depth == 0:
+                return "awk print redirects into a file or a pipe"
+    return ""
+
+
+#: ``find`` primaries and options that only read or steer the walk; any other word that
+#: starts with a dash is refused (``-exec``, ``-delete``, ``-fprint``, ``-fprintf``,
+#: ``-fls``, ``-okdir``...), whatever the tool adds next.
+FIND_READS = frozenset(
+    "-name -iname -path -ipath -wholename -iwholename -regex -iregex -lname -ilname "
+    "-type -xtype -newer -mtime -atime -ctime -mmin -amin -cmin -size -empty -perm "
+    "-user -group -uid -gid -nouser -nogroup -links -inum -samefile -readable "
+    "-writable -executable -maxdepth -mindepth -depth -prune -print -print0 -true "
+    "-false -not -and -or -a -o -! -L -H -P -xdev -mount -follow -daystart "
+    "-ignore_readdir_race -noleaf -regextype -fstype -printf -quit -d -s -x "
+    "-E -X -flags -mnewer -anewer -cnewer -newerat -newerct -newermt -newerac "
+    "-newerbt -newerBm -newerBt -iname -help -version -ls".split()
+)
+#: Primaries that take no value; every other listed one takes the next word.
+FIND_NO_VALUE = frozenset(
+    "-print -print0 -true -false -not -and -or -a -o -! -L -H -P -xdev -mount -follow "
+    "-daystart -ignore_readdir_race -noleaf -depth -prune -empty -nouser -nogroup "
+    "-readable -writable -executable -quit -d -s -x -E -X -help -version -ls".split()
+)
+_FIND_NEWER = re.compile(r"-newer[acBm][acBmt]$")
+
+
+def _find_effect(args: Sequence[str]) -> str:
+    """``find`` reads with an allowlisted primary only; a primary not listed is refused.
+
+    >>> _find_effect(['.', '-name', '*.py', '-type', 'f', '-print']), _find_effect(['.', '-fprintf', 'o', 'x'])
+    ('', 'find -fprintf')
+    """
+    i = 0
+    while i < len(args):
+        word = args[i]
+        i += 1
+        if word.startswith("-") and len(word) > 1:
+            if word not in FIND_READS and not _FIND_NEWER.match(word):
+                return f"find {word}"
+            if word not in FIND_NO_VALUE:
+                i += 1  # its value may start with a dash (`-mtime -1`)
+    return ""
+
+
+#: Programs that run a command string or script they are given, or read one from input.
+#: Each reads only with the forms listed; any other use is refused (#244).
+CARRIER_READS: dict[str, frozenset[str]] = {
+    "screen": frozenset({"-ls", "-list", "-v", "--version"}),
+    "at": frozenset({"-l", "-c", "-V"}),
+    "batch": frozenset(),
+    "osascript": frozenset({"--version"}),
+    **dict.fromkeys(
+        ("flock expect m4 gdb lldb emacs man less open xdg-open pwsh nu xonsh").split(),
+        frozenset({"--version"}),
+    ),
+    **dict.fromkeys(
+        ("vim", "vi", "ex", "nvim", "vimdiff", "ed"), frozenset({"--version"})
+    ),
+}
+TMUX_READS = frozenset(
+    "ls lsc lsw lsp lsb show showw list-sessions list-windows list-panes list-clients list-commands has-session "
+    "show-options show-window-options show-environment list-keys list-buffers".split()
+)
+TMUX_VALUE_OPTIONS = frozenset({"-L", "-S", "-T"})
+#: zsh adds builtins that load code, bind keys or change options; none is a read.
+#: tmux commands that run or change something; after a quoted ``\\;`` they come as words of
+#: a command of their own.
+TMUX_ONLY = frozenset(
+    "run-shell if-shell send-keys new-session new-window neww split-window "
+    "splitw pipe-pane pipep respawn-pane respawn-window source-file set-hook "
+    "bind-key kill-server kill-session kill-window kill-pane".split()
+)
+ZSH_BUILTINS = frozenset(
+    "zmodload autoload zcompile sched emulate zle bindkey zstyle compdef compinit "
+    "zparseopts zregexparse zformat ztcp zsocket zpty vared setopt unsetopt "
+    "noglob nocorrect".split()
+)
+
+
+def _carrier_effect(name: str, args: Sequence[str]) -> str:
+    """A program that carries a command (``screen -dm touch x``, ``tmux new -d ...``,
+    ``at now <<< ...``, ``osascript -e``, ``vim -c``) reads only with a form of
+    :data:`CARRIER_READS` / :data:`TMUX_READS`; its command cannot be read, so it is refused."""
+    if name == "tmux":
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            if args[i] == "-V":
+                return ""
+            if args[i] in TMUX_VALUE_OPTIONS:
+                i += 2
+            elif args[i] == "-f":
+                return "tmux -f (a config file runs commands)"
+            else:
+                i += 1
+        if i >= len(args) or args[i] in TMUX_READS:
+            return ""
+        if args[i] in ("display-message", "capture-pane") and "-p" in args[i + 1 :]:
+            return ""
+        return f"tmux {args[i]} (runs or changes something)"
+    if args and all(a in CARRIER_READS[name] or a.isdigit() for a in args):
+        return ""
+    if not args and name in ("at",):
+        return "at reads its job from input"
+    return f"{name} carries a command that cannot be read"
+
+
+_NUMBER = re.compile(r"""^["']?-?\d+["']?$""")
+_PRINTF_V = re.compile(r"\bprintf\s+-v\s+([A-Za-z_]\w*)")
+_READ_INTO = re.compile(r"\b(?:read|mapfile|readarray)\b([^;&|\n<]*)")
+_ASSIGN = re.compile(
+    r"(?:^|[;&|(\n]|\b(?:declare|typeset|local|export|readonly)\b)\s*(?:-\S+\s+)*([A-Za-z_]\w*)="
+    r"((?:\\.|\"(?:[^\"\\]|\\.)*\"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|[^\s;&|)])*)"
+)
+#: A command substitution that yields a count or a time, not text: not an expression.
+_NUMERIC_SUBST = re.compile(
+    r"\bwc\b|\bgrep\s+-\w*c|--count|\bjq\b[^)]*\blength\b|\bdate\s+\+%s|\bnproc\b|\bid\s+-u"
+)
+_NAME_REF = re.compile(r"^[\"']?\$?\{?([A-Za-z_]\w*)\}?[\"']?$")
+_ARITH_OPEN = re.compile(r"\$\(\(|(?<![\w$])\(\(|\$\[")
+_ARITH_FLAT = re.compile(
+    r"\blet\s+([^;&|\n]*)"
+    r"|\[\[([^\]\n]*?\s-(?:eq|ne|lt|gt|le|ge)\s[^\]\n]*?)\]\]"
+    r"|\$\{[A-Za-z_]\w*\[([^\]]*)\]"
+    r"|\$\{[A-Za-z_]\w*:([^}]*)\}"
+    r"|(?<![\w$])[A-Za-z_]\w*\[([^\]]*)\]="
+    r"|\b(?:declare|typeset|local)\s+-\w*i\w*\s+([^;&|\n]*)"
+)
+
+
+def _arith_regions(command: str) -> list[str]:
+    """The text of every arithmetic context in *command*: ``$(( ))`` and ``(( ))`` (nested
+    parentheses balanced), ``$[ ]``, ``let``, the numeric tests of ``[[ ]]``, array
+    subscripts and ``${v:off:len}`` offsets, and ``declare -i`` assignments."""
+    out = [
+        g for m in _ARITH_FLAT.finditer(command) for g in m.groups() if g is not None
+    ]
+    for m in _ARITH_OPEN.finditer(command):
+        if m.group().endswith("["):
+            depth, closer = 1, "]"
+        else:
+            depth, closer = 2, ")"
+        k = m.end()
+        start = k
+        while k < len(command) and depth:
+            ch = command[k]
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            k += 1
+        out.append(command[start : k - (2 if closer == ")" else 1)])
+    return out
+
+
+def _runtime_arithmetic(command: str) -> str:
+    """A refusal when an arithmetic context (:func:`_arith_regions`) uses a name that the
+    command itself sets at run time (``printf -v``, ``read``, ``mapfile``, a value with a
+    ``[`` or built by a command substitution that does not count, or copied from such a
+    name): bash evaluates a variable's value there as an expression, subscripts and the
+    ``$(...)`` inside them included (#253).
+
+    >>> _runtime_arithmetic("printf -v x 'a[%s(touch made)]' '$'; echo $((x))")
+    'arithmetic on x, which the command sets at run time'
+    >>> _runtime_arithmetic('n=3; echo $((n*2))'), _runtime_arithmetic('echo $((n+1))')
+    ('', '')
+    >>> _runtime_arithmetic('n=$(wc -l < f); echo $((n-1))')
+    ''
+    """
+    if not re.search(
+        r"\(\(|\$\[|\blet\b|\[\[|\$\{|\[[^\]]*\]=|\bdeclare\b|\btypeset\b|\blocal\b",
+        command,
+    ):
+        return ""
+    risky = set(_PRINTF_V.findall(command))
+    for m in _READ_INTO.finditer(command):
+        risky |= {w for w in m.group(1).split() if re.fullmatch(r"[A-Za-z_]\w*", w)}
+    assigns = [(m.group(1), m.group(2)) for m in _ASSIGN.finditer(command)]
+    for name, value in assigns:
+        if _NUMBER.match(value):
+            continue
+        if "[" in value or "`" in value:
+            risky.add(name)
+        elif "$(" in value and not _NUMERIC_SUBST.search(value):
+            risky.add(name)
+    changed = True
+    while changed:  # `y=x` copies a name that bash evaluates again
+        changed = False
+        for name, value in assigns:
+            ref = _NAME_REF.match(value)
+            if ref and ref.group(1) in risky and name not in risky:
+                risky.add(name)
+                changed = True
+    if not risky:
+        return ""
+    for text in _arith_regions(command):
+        for name in sorted(risky):
+            if re.search(r"(?<![\w])\$?\{?" + re.escape(name) + r"\}?(?!\w)", text):
+                return f"arithmetic on {name}, which the command sets at run time"
+    return ""
 
 
 def write_effect(command: str) -> str:
@@ -868,7 +1199,7 @@ def write_effect(command: str) -> str:
     """
     token = _JUDGED.set(command or "")
     try:
-        return _check(command or "", depth=0)
+        return _check(command or "", depth=0) or _runtime_arithmetic(command or "")
     finally:
         _JUDGED.reset(token)
 
@@ -1324,6 +1655,32 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if var.startswith("a "):
             return f"{name} with {var}"
         return f"{name} sets {var}, which runs a program"
+    if name in AWKS:
+        return _awk_effect(args)
+    if name in ("find", "gfind", "bfs"):
+        return _find_effect(args)
+    if name == "fd" and any(a in ("-x", "-X", "--exec", "--exec-batch") for a in args):
+        return "fd runs a command for each match"
+    if name.startswith("-") and re.search(r"\b(?:find|bfs)\b", _JUDGED.get()):
+        return f"{name} as a command word (a split find primary or option)"
+    if name == "tmux" or name in CARRIER_READS:
+        return _carrier_effect(name, args)
+    if name in TMUX_ONLY:
+        return f"{name} (a tmux command that runs or changes something)"
+    if name in ZSH_BUILTINS:
+        return f"{name} (a zsh builtin that loads code or changes the shell)"
+    if name == "su":
+        script = _su_script(args)
+        if script is None:
+            return "su opens a shell as another user"
+        return _reparsed(script, [script], depth=depth)
+    if name == "watch":
+        rest = _watch_command(args)
+        if rest is None:
+            return "watch with an option this guard does not know"
+        if rest:
+            return _reparsed(rest, args, depth=depth)  # watch runs it with sh -c
+        return ""
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
