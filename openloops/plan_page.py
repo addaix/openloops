@@ -108,6 +108,17 @@ ul{margin:6px 0;padding-left:20px;font-size:.95rem}
 .check code{font-family:var(--mono);font-size:.9rem}
 footer{margin-top:32px;color:var(--muted-fg);font-size:.9rem;
 border-top:1px solid var(--border);padding-top:12px}
+form.answer{display:flex;gap:10px;align-items:center;
+flex-wrap:wrap;background:var(--bg);border-top:1px solid var(--border);
+padding:12px 0;margin-top:16px}
+form.answer .ask{flex:1 1 220px;font-size:.95rem}
+form.answer .buttons{display:flex;gap:10px;margin-left:auto}
+form.answer button{font:600 1rem var(--sans);min-height:44px;padding:0 18px;
+border-radius:var(--radius);border:1px solid var(--border);cursor:pointer}
+form.answer button.approve{background:var(--brand);color:#fff;border-color:var(--brand)}
+@media (prefers-color-scheme:dark){form.answer button.approve{color:#0e0e10}}
+form.answer button.decline{background:var(--card);color:var(--fg)}
+button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 """
 
 
@@ -155,7 +166,7 @@ def _discuss(row: Mapping[str, Any]) -> str:
         return ""
     return (
         f'<p class="note">{_e(names)} cannot be undone or reach beyond your own machine: '
-        "your yes in the terminal covers them by name (a named yes).</p>"
+        "your yes to this plan covers them by name (a named yes).</p>"
     )
 
 
@@ -165,19 +176,25 @@ def _header(row: Mapping[str, Any], *, title: str, ref: str) -> str:
         if row.get("reviewed")
         else "NOT reviewed: the deterministic floor alone"
     )
+    counts = _counts(row)
+    return (
+        f'<header><div class="ref">{_e(ref)}</div><h1>{_e(title)}</h1>'
+        f'<div class="meta">plan {_e(row.get("plan"))}, {_e(reviewed)}; '
+        f"{_e(counts)}</div>"
+        f'<div class="hash" title="the hash the terminal names in its question">'
+        f"{_e(str(row.get('hash') or '')[:HASH_SHOWN])}</div></header>"
+    )
+
+
+def _counts(row: Mapping[str, Any]) -> str:
+    """``2 step(s): 1 show, 1 discuss``: how many steps, by level."""
     steps = list(row.get("steps") or ())
     counts = ", ".join(
         f"{n} {lv}"
         for lv in LEVEL_WORDS
         if (n := sum(1 for s in steps if s.get("level") == lv))
     )
-    return (
-        f'<header><div class="ref">{_e(ref)}</div><h1>{_e(title)}</h1>'
-        f'<div class="meta">plan {_e(row.get("plan"))}, {_e(reviewed)}; '
-        f"{len(steps)} step(s){': ' + _e(counts) if counts else ''}</div>"
-        f'<div class="hash" title="the hash the terminal names in its question">'
-        f"{_e(str(row.get('hash') or '')[:HASH_SHOWN])}</div></header>"
-    )
+    return f"{len(steps)} step(s)" + (f": {counts}" if counts else "")
 
 
 def _single(row: Mapping[str, Any]) -> str:
@@ -239,23 +256,83 @@ def _batch(row: Mapping[str, Any]) -> str:
     return "".join(parts)
 
 
-def plan_page(row: Mapping[str, Any]) -> str:
+def _answer_form(row: Mapping[str, Any], action: str) -> str:
+    """Approve and Decline, posted to *action* with the plan's full hash (#254)."""
+    short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
+    return (
+        f'<form class="answer" method="post" action="{_e(action)}">'
+        f'<input type="hidden" name="hash" value="{_e(row.get("hash"))}">'
+        f'<span class="ask">Run plan <b>{_e(row.get("plan"))}</b> at hash <b>{short}</b>: '
+        f"{_e(_counts(row))}?</span>"
+        '<span class="buttons">'
+        '<button class="decline" type="submit" name="decision" value="decline">'
+        "Decline</button>"
+        '<button class="approve" type="submit" name="decision" value="approve">'
+        "Approve</button></span></form>"
+    )
+
+
+def plan_page(row: Mapping[str, Any], *, answer_action: str | None = None) -> str:
     """The plan *row* of ``ol runbook-issue`` (one issue, or a batch with ``issues``) as
-    one script-free HTML page. Pure."""
+    one HTML page with no script. Pure.
+
+    With *answer_action* (the one-time path of :mod:`openloops.plan_approval`'s server)
+    the page also carries Approve and Decline, a form posted there with the plan's full
+    hash; without it, the page has no form and no control at all."""
     title = f"Plan {row.get('plan', '')}"
     body = _batch(row) if "issues" in row else _single(row)
+    csp = (
+        _CSP.replace("form-action 'none'", "form-action 'self'")
+        if answer_action
+        else _CSP
+    )
+    short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
+    # no-referrer would make a browser send ``Origin: null`` on the form's post, which the
+    # server refuses; same-origin sends the page's own origin and nothing elsewhere.
+    referrer = "same-origin" if answer_action else "no-referrer"
+    if answer_action:
+        body += _answer_form(row, answer_action)
+        footer = (
+            "Approve or Decline here, or answer in the terminal that opened this page: "
+            f"the first answer counts, for plan <b>{_e(row.get('plan'))}</b> at hash "
+            f"<b>{short}</b> only. No answer in time declines."
+        )
+    else:
+        footer = (
+            "Nothing on this page can run anything. A yes is given only in a "
+            f"terminal, to plan <b>{_e(row.get('plan'))}</b> at hash <b>{short}</b>: "
+            "check that its question names this hash. A page of an older version of "
+            "the plan has another hash."
+        )
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-        f'<meta http-equiv="Content-Security-Policy" content="{_CSP}">'
+        f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<meta name="referrer" content="no-referrer">'
+        f'<meta name="referrer" content="{referrer}">'
         f"<title>{_e(title)}</title><style>{_CSS}</style></head><body><main>"
-        f"{body}<footer>Nothing on this page can run anything. A yes is given only in a "
-        f"terminal, to plan <b>{_e(row.get('plan'))}</b> at hash "
-        f"<b>{_e(str(row.get('hash') or '')[:HASH_SHOWN])}</b>: check that its question "
-        "names this hash. A page of an older version of the plan has another hash."
-        "</footer></main></body></html>"
+        f"{body}<footer>{footer}</footer></main></body></html>"
     )
+
+
+def page_file_name(row: Mapping[str, Any], *, suffix: str = "") -> str:
+    """``<plan>-<hash12><suffix>.html``, safe as a file name: one file per plan version."""
+    name = "".join(c if c.isalnum() or c in "-_." else "-" for c in str(row["plan"]))
+    return f"{name}-{str(row['hash'])[:HASH_SHOWN]}{suffix}.html"
+
+
+def write_private(directory: Path | str, name: str, text: str) -> Path:
+    """Write *text* to ``DIRECTORY/NAME`` readable by its owner alone (0600), never
+    through a symlink planted in its place (POSIX; on Windows the folder's own access
+    rules apply). Returns its path."""
+    folder = Path(directory).expanduser()
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = folder / name
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(text)
+    os.chmod(path, 0o600)  # an older file may have been made with other bits
+    return path
 
 
 def write_plan_page(
@@ -265,16 +342,9 @@ def write_plan_page(
     its owner alone (0600), never through a symlink. Each version of a plan gets its own
     file, so a tab left open on an older version is never silently a different plan.
     Returns its path."""
-    folder = Path(directory or DFLT_PAGES_DIR).expanduser()
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    name = "".join(c if c.isalnum() or c in "-_." else "-" for c in str(row["plan"]))
-    path = folder / f"{name}-{str(row['hash'])[:HASH_SHOWN]}.html"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o600)  # never through a link planted in its place
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
-        out.write(plan_page(row))
-    os.chmod(path, 0o600)  # an older page may have been made with other bits
-    return path
+    return write_private(
+        directory or DFLT_PAGES_DIR, page_file_name(row), plan_page(row)
+    )
 
 
 def _tmux_over_ssh() -> bool | None:
