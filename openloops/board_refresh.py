@@ -604,18 +604,19 @@ def _default_pile_items() -> Mapping[str, Any]:
 
 def _refresh_pile(
     board_dir: Path, *, on: bool, read: Callable[[], Mapping[str, Any]] | None
-) -> int | str:
-    """Write ``pile.json`` (``on``) or empty it (off); the count, or why it failed."""
-    if not on:
-        _board.write_pile(board_dir, {"repo": None, "items": [], "held": 0})
-        return 0
+) -> tuple[int | str, int]:
+    """Write ``pile.json`` (``on``) or empty it (off): ``(count, held)``, or
+    ``("error: ...", 0)``. Never raises: the board's own publish must still go out."""
     try:
+        if not on:
+            _board.write_pile(board_dir, {"repo": None, "items": [], "held": 0})
+            return 0, 0
         got = (read or _default_pile_items)()
         data = _board.pile_records(got["items"], repo=got["repo"])
-    except Exception as exc:  # any read failure: keep the last file, say why
-        return f"error, the last pile.json is kept: {exc}"
-    _board.write_pile(board_dir, data)
-    return len(data["items"])
+        _board.write_pile(board_dir, data)
+    except Exception as exc:  # any read or write failure: keep the last file, say why
+        return f"error: {exc} (the last pile.json is kept)", 0
+    return len(data["items"]), data["held"]
 
 
 def _record_refusal(work: Path, refused: Sequence[str]) -> None:
@@ -956,9 +957,23 @@ def refresh_board(
                 outcome["reason"] = refusal
 
     if (board_dir / "tasks.json").exists() and (
-        scope["pile"] or (board_dir / _board.PILE_FILE).exists()
+        scope["pile"]
+        or (board_dir / _board.PILE_FILE).exists()
+        or load_state(work).get("pile_written")  # deleted by hand: publish it empty
     ):
-        outcome["pile"] = _refresh_pile(board_dir, on=scope["pile"], read=pile_items)
+        before = _sha256(board_dir / _board.PILE_FILE)
+        outcome["pile"], outcome["pile_held"] = _refresh_pile(
+            board_dir, on=scope["pile"], read=pile_items
+        )
+        if scope["pile"] and isinstance(outcome["pile"], int):
+            _save_state(work, {**load_state(work), "pile_written": True})
+        if (
+            _sha256(board_dir / _board.PILE_FILE) != before
+            and store.get("kind", "artifact") == "artifact"
+        ):
+            outcome["needs_republish"] = (
+                True  # an Artifact board gets pile.json only so
+            )
     outcome["published"] = False
     digest = _board_digest(board_dir)
     state = {

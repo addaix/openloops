@@ -437,10 +437,11 @@ def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, 
     """``{repo, items, held}`` for ``pile.json``: per open capture (``pile.items(...)``
     as dicts) its number, title, words (without the hidden key), hint, source, created
     and ``copy`` (:func:`openloops.capture.dispatch_text`), every text through
-    :func:`openloops.egress.scrub`. An item that looks like it holds a credential is
-    left out and counted in ``held``. No link: the copy text names the item."""
-    from openloops.capture import dispatch_text, strip_markers
-    from openloops.egress import CredentialFound, scrub
+    :func:`openloops.egress.scrub`. An item that looks like it holds a credential, or
+    that cannot be read or scrubbed, is left out and counted in ``held``. No link: the
+    copy text names the item."""
+    from openloops.capture import SOURCES, dispatch_text, strip_markers
+    from openloops.egress import scrub
 
     records, held = [], 0
     for item in items:
@@ -450,12 +451,12 @@ def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, 
                 "number": item["number"],
                 "title": scrub(item.get("title") or ""),
                 "words": words,
-                "hint": item.get("hint"),
-                "source": item.get("source"),
+                "hint": scrub(item["hint"]) if item.get("hint") else None,
+                "source": item.get("source") if item.get("source") in SOURCES else None,
                 "created": item.get("created"),
                 "copy": scrub(dispatch_text(item, repo=repo)),
             }
-        except CredentialFound:
+        except Exception:  # a credential, a missing field, egress's own postcondition
             held += 1
             continue
         records.append(record)
@@ -476,6 +477,7 @@ def write_pile(board_dir: str | Path, data: Mapping[str, Any]) -> bool:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(text)
+        os.chmod(temp, 0o644)  # as the board's other files: the publisher keeps modes
         os.replace(temp, path)
     finally:
         if os.path.exists(temp):

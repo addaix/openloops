@@ -199,13 +199,156 @@ const rows = pileRows([
   {number: 1, words: "old\\nsecond line", source: "voice", created: "2026-12-01T10:00:00Z"},
   {number: 2, words: "new", source: null, created: "2026-12-07T07:00:00Z"},
 ], now);
-console.log(JSON.stringify(rows.map(r => [r.number, r.first, r.more, r.meta])));
+console.log(JSON.stringify(rows.map(r => [r.number, r.first, r.rest, r.meta])));
 """
     )
     out = subprocess.run(
         [node, "-e", script], capture_output=True, text=True, check=True
     )
     assert json.loads(out.stdout) == [
-        [2, "new", False, "3 h"],
-        [1, "old", True, "6 d · voice"],
+        [2, "new", "", ["captured 3 h ago"]],
+        [1, "old", "second line", ["captured 6 d ago", "voice"]],
     ]
+
+
+# ------------------------------------------------------------- review findings
+
+
+def test_an_artifact_board_is_told_to_republish_when_the_pile_changes(tmp_path):
+    out = _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    assert out["needs_republish"]
+    out = _refresh(tmp_path, pile_items=_pile(_item(1, "a")))
+    assert out["status"] == "unchanged" and not out["needs_republish"]
+    out = _refresh(tmp_path, pile=False)
+    assert out["needs_republish"]  # the emptied file must reach the Artifact too
+
+
+def test_turning_it_off_publishes_the_empty_file(tmp_path):
+    sent = []
+
+    def pub(d):
+        sent.append(json.loads((d / "pile.json").read_text())["items"])
+
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")), publish=pub)
+    _refresh(tmp_path, pile=False, publish=pub)
+    assert [len(x) for x in sent] == [1, 0]
+
+
+def test_a_pile_file_deleted_by_hand_is_published_empty(tmp_path):
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    _refresh(tmp_path, pile=False)
+    (tmp_path / "board" / "pile.json").unlink()
+    _refresh(tmp_path)
+    assert json.loads((tmp_path / "board" / "pile.json").read_text())["items"] == []
+
+
+def test_one_bad_item_is_held_not_the_whole_pile():
+    from openloops.pile import parse_item
+
+    good = parse_item(_item(1, "a")).as_dict()
+    got = board.pile_records([good, {"title": "no number"}], repo="me/_pile")
+    assert [r["number"] for r in got["items"]] == [1] and got["held"] == 1
+
+
+def test_a_credential_in_the_title_alone_is_held():
+    got = board.pile_records(
+        [{"number": 5, "title": "ghp_" + "A" * 36, "said": "", "created": None}],
+        repo="me/_pile",
+    )
+    assert got["items"] == [] and got["held"] == 1
+
+
+def test_the_hint_is_scrubbed():
+    from pathlib import Path
+
+    home = str(Path.home())
+    got = board.pile_records(
+        [{"number": 5, "title": "t", "said": "w", "hint": f"{home}/x"}], repo="me/_pile"
+    )
+    assert home not in json.dumps(got)
+
+
+def test_a_failed_pile_write_still_publishes_the_board(tmp_path, monkeypatch):
+    sent = []
+
+    def broken(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(board, "write_pile", broken)
+    out = _refresh(
+        tmp_path,
+        pile=True,
+        pile_items=_pile(_item(1, "a")),
+        publish=lambda d: sent.append(1),
+    )
+    assert out["pile"].startswith("error") and sent == [1]
+
+
+def test_the_pile_file_has_the_boards_mode(tmp_path):
+    import os
+    import stat
+
+    if os.name == "nt":
+        pytest.skip("POSIX file modes")
+    board.write_pile(tmp_path, {"items": []})
+    assert stat.S_IMODE(os.stat(tmp_path / "pile.json").st_mode) == 0o644
+
+
+def test_a_remote_publish_sends_the_pile_before_tasks(monkeypatch, tmp_path):
+    ran = []
+    monkeypatch.setattr(
+        board_refresh.subprocess, "run", lambda args, **kw: ran.append(args)
+    )
+    for name in (*board.BOARD_FILES, board.PILE_FILE):
+        (tmp_path / name).write_text("{}")
+    board_refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
+    assert any(a.endswith("/pile.json") for a in ran[1])
+    moves = ran[2][-1]
+    assert moves.index("/pile.json /srv/board/pile.json") < moves.index(
+        "/tasks.json /srv/board/tasks.json"
+    )
+
+
+def test_the_cli_says_when_the_pile_failed_and_exits_1(monkeypatch, capsys):
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    row = {"status": "unchanged", "reason": "r", "rebuilt": False, "withheld": 0,
+           "published": True, "needs_republish": False, "saturated": [],
+           "pile": "error: HTTP 502 (the last pile.json is kept)", "pile_held": 0}  # fmt: skip
+    monkeypatch.setattr(tools, "board_refresh", lambda **kw: row)
+    with pytest.raises(SystemExit) as exit_:
+        cli.board_refresh("w")
+    assert exit_.value.code == 1 and "502" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="on or off"):
+        cli.board_refresh("w", pile="yes")
+
+
+def test_the_page_hides_the_tab_without_items_and_drops_bad_rows():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[
+        page.index("/* ---------- pile view") : page.index(
+            "/* ---------- end pile view"
+        )
+    ]
+    script = (
+        "const el = () => null; const copy = () => null;\n"
+        + block
+        + """
+const d = pileData({items: [null, 3, [], {number: 1, words: "a", created: "nonsense"}], held: 0});
+console.log(JSON.stringify({
+  n: d.items.length, meta: pileRows(d.items)[0].meta,
+  hidden: [pileTabHidden([], 0), pileTabHidden([], 2), pileTabHidden(d.items, 0)],
+  bad: pileData("x").items.length,
+}));
+"""
+    )
+    out = json.loads(
+        subprocess.run(
+            [node, "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+    )
+    assert out == {"n": 1, "meta": [], "hidden": [True, False, False], "bad": 0}

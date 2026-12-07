@@ -926,6 +926,16 @@ def board_refresh(
         )
     if result["withheld"]:
         head += f"\n  {result['withheld']} unseen items kept: the sweep was saturated"
+    if "pile" in result:
+        held = result.get("pile_held")
+        line = f"  pile: {result['pile']}" + (
+            f" (held {held}: they look like they hold a credential; see `ol pile`)"
+            if held
+            else ""
+        )
+        if str(result["pile"]).startswith("error"):
+            print(line.strip(), file=sys.stderr)
+        head += "\n" + line
     if result["published"]:
         head += "\n  published"
     if result["needs_republish"]:
@@ -936,6 +946,9 @@ def board_refresh(
         head += f"\n  {result['needs_enrichment']} new items have only the heuristic record: {result['new_items']}"
     if result["saturated"]:
         head += f"\n  saturated: {', '.join(result['saturated'])}"
+    if str(result.get("pile", "")).startswith("error"):
+        print(head)
+        sys.exit(1)  # the board went out; the pile did not: the timer's log says so
     return head
 
 
