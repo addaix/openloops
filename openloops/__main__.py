@@ -1136,7 +1136,7 @@ def done(
     no check is left for you to close. --dry-run says what would happen to a task and
     writes nothing. `--outcome blocked|needs-owner` reports instead that the task could
     not be finished: one comment (--note says why), no check, nothing closed, so a
-    browser agent or a script can say so on the record; `--by WHO` names who reports. Exit 0 closed, 1 refused, 2 left open, 3 gh failed (retry).
+    browser agent or a script can say so on the record; `--by WHO` names who reports. The same report (same outcome) repeated on the same UTC day posts nothing new; another day, or another outcome, is a new report and posts one comment. The line and `--json` name the issue's title (untrusted text, scrubbed to one line). Exit 0 closed, 1 refused, 2 left open, 3 gh failed (retry).
     `--only-source NAME` touches only a loop set with `--source NAME` (a surface's own).
     """
     if tools.is_task_ref(ref):
@@ -1171,7 +1171,8 @@ def done(
                 if row.get("loops_closed")
                 else ""
             )
-            print(f"{row['ref']}: {would}{act}: {row['reason']}{loops}")
+            named = f" [title: {row['title']}]" if row.get("title") else ""
+            print(f"{row['ref']}: {would}{act}: {row['reason']}{loops}{named}")
             for line in _unblocks_lines(row.get("unblocks")):
                 print(line)
         status = _TASK_EXIT.get(row["action"], _TASK_NOT_CLOSED)
