@@ -233,9 +233,16 @@ False
 * **Return type:**
   [`RefreshPlan`](#openloops.board_refresh.RefreshPlan)
 
-### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None, read_checks=None)
+### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None, read_checks=None, pile=None, pile_items=None)
 
 Rebuild `WORK/board` when the set of open items changed. Returns what happened.
+
+`pile` (a scope setting, saved like the others, off by default) also writes the
+open captures into `WORK/board/pile.json` on every run (#268), so the page’s Pile
+tab can list them; a changed pile alone republishes. Turned off, an existing
+`pile.json` is emptied, never left with old captures. `pile_items` replaces the
+read (default: the pile’s open items); when it fails the last file stays and
+`pile` in the result says why.
 
 The scope keywords (`owners` to `publish_to`) are saved into
 `WORK/refresh.json` when given and read from it when not ([`remember_scope()`](#openloops.board_refresh.remember_scope));

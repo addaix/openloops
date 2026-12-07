@@ -85,7 +85,7 @@ one per pile, found again by this.
 
 The label every untriaged capture carries.
 
-### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple())
+### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple(), source=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -104,6 +104,11 @@ The item as a JSON-ready dict, with `age_days` rounded to a tenth.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### source *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Where a capture made through [`openloops.capture`](openloops.capture.html.md#module-openloops.capture) came from (its hidden
+key’s `source`: typed, turn, voice, notes); `None` for any other item.
 
 ### openloops.pile.RESULT *= '{result}'*
 

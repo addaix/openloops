@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=524f2635"></script>
+    <script src="../../_static/documentation_options.js?v=f637a22c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.158" />
+  <meta name="docsearch:version" content="0.1.159" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1218,11 +1218,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/openloops.capture.html#openloops.capture.dispatch_text">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">dispatch_text</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One capture as text to paste into a session: its words, then the pile item to</span>
-<span class="sd">    report back on. *item* is a :class:`openloops.pile.PileItem`."""</span>
-    <span class="n">words</span> <span class="o">=</span> <span class="n">strip_markers</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="p">)</span>
+<span class="sd">    report back on. *item* is a :class:`openloops.pile.PileItem` or its ``as_dict()``."""</span>
+    <span class="n">get</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="k">lambda</span> <span class="n">k</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">strip_markers</span><span class="p">(</span><span class="n">get</span><span class="p">(</span><span class="s2">"said"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">words</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">"</span>
-        <span class="sa">f</span><span class="s2">"(From my capture pile: </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">number</span><span class="si">}</span><span class="s2">, a private repository: never cite "</span>
+        <span class="sa">f</span><span class="s2">"(From my capture pile: </span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">, a private repository: never cite "</span>
         <span class="s2">"it, its link or these words in a public one. When it is handled, comment there "</span>
         <span class="s2">"saying where it went: `ol pile-sign --text-file NOTE.md` prints the signed "</span>
         <span class="s2">"text.)</span><span class="se">\n</span><span class="s2">"</span>

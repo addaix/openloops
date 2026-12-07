@@ -57,7 +57,7 @@ lock is process-local only, which is right for a single-process server.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### openloops.board_server.mk_app(, board_dir, store_root, role_of, max_bytes=65536, title='openloops board', files=('tasks.json', 'runs.json', 'board.json', 'index.html', 'kit.html'))
+### openloops.board_server.mk_app(, board_dir, store_root, role_of, max_bytes=65536, title='openloops board', files=('tasks.json', 'runs.json', 'board.json', 'index.html', 'kit.html', 'pile.json'))
 
 The board’s FastAPI app. `role_of` is the only authorisation it has.
 

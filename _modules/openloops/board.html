@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=524f2635"></script>
+    <script src="../../_static/documentation_options.js?v=f637a22c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.158" />
+  <meta name="docsearch:version" content="0.1.159" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -763,6 +763,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"BOARD_FILES"</span><span class="p">,</span>
+    <span class="s2">"PILE_FILE"</span><span class="p">,</span>
+    <span class="s2">"pile_records"</span><span class="p">,</span>
+    <span class="s2">"write_pile"</span><span class="p">,</span>
     <span class="s2">"DFLT_TITLE"</span><span class="p">,</span>
     <span class="s2">"as_document"</span><span class="p">,</span>
     <span class="s2">"board_dir"</span><span class="p">,</span>
@@ -879,6 +882,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The page's own files, copied from the package as they are.</span>
 <span class="n">TEMPLATE_FILES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"index.html"</span><span class="p">,</span> <span class="s2">"kit.html"</span><span class="p">)</span>
 <span class="n">BOARD_FILES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"tasks.json"</span><span class="p">,</span> <span class="s2">"runs.json"</span><span class="p">,</span> <span class="s2">"board.json"</span><span class="p">,</span> <span class="o">*</span><span class="n">TEMPLATE_FILES</span><span class="p">)</span>
+<span class="c1">#: The open captures (#268), written beside the board only when the refresh scope asks</span>
+<span class="c1">#: for them (:func:`write_pile`); the page shows its Pile tab only when it has items.</span>
+<span class="n">PILE_FILE</span> <span class="o">=</span> <span class="s2">"pile.json"</span>
 
 <span class="n">_TIER_RANK</span> <span class="o">=</span> <span class="p">{</span><span class="n">tier</span><span class="p">:</span> <span class="n">rank</span> <span class="k">for</span> <span class="n">rank</span><span class="p">,</span> <span class="n">tier</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">TIERS</span><span class="p">)}</span>
 
@@ -1162,6 +1168,64 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"runs"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"key"</span><span class="p">],</span> <span class="s2">"items"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"ids"</span><span class="p">])}</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">],</span>
         <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span>
     <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="pile_records">
+<a class="viewcode-back" href="../../_autosummary/openloops.board.html#openloops.board.pile_records">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_records</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``{repo, items, held}`` for ``pile.json``: per open capture (``pile.items(...)``</span>
+<span class="sd">    as dicts) its number, title, words (without the hidden key), hint, source, created</span>
+<span class="sd">    and ``copy`` (:func:`openloops.capture.dispatch_text`), every text through</span>
+<span class="sd">    :func:`openloops.egress.scrub`. An item that looks like it holds a credential, or</span>
+<span class="sd">    that cannot be read or scrubbed, is left out and counted in ``held``. No link: the</span>
+<span class="sd">    copy text names the item."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">SOURCES</span><span class="p">,</span> <span class="n">dispatch_text</span><span class="p">,</span> <span class="n">strip_markers</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">scrub</span>
+
+    <span class="n">records</span><span class="p">,</span> <span class="n">held</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">words</span> <span class="o">=</span> <span class="n">scrub</span><span class="p">(</span><span class="n">strip_markers</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"said"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"number"</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"number"</span><span class="p">],</span>
+                <span class="s2">"title"</span><span class="p">:</span> <span class="n">scrub</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+                <span class="s2">"words"</span><span class="p">:</span> <span class="n">words</span><span class="p">,</span>
+                <span class="s2">"hint"</span><span class="p">:</span> <span class="n">scrub</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"hint"</span><span class="p">])</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hint"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"source"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">SOURCES</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"created"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">),</span>
+                <span class="s2">"copy"</span><span class="p">:</span> <span class="n">scrub</span><span class="p">(</span><span class="n">dispatch_text</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)),</span>
+            <span class="p">}</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># a credential, a missing field, egress's own postcondition</span>
+            <span class="n">held</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+        <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="n">records</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="write_pile">
+<a class="viewcode-back" href="../../_autosummary/openloops.board.html#openloops.board.write_pile">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_pile</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write ``pile.json`` into *board_dir* (atomically) if it differs; True if it did."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">PILE_FILE</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="o">==</span> <span class="n">text</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">fd</span><span class="p">,</span> <span class="n">temp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".pile-"</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">".json"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="mo">0o644</span><span class="p">)</span>  <span class="c1"># as the board's other files: the publisher keeps modes</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">temp</span><span class="p">):</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">temp</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">True</span></div>
 
 </pre></div>
 

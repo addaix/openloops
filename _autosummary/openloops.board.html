@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=524f2635"></script>
+    <script src="../_static/documentation_options.js?v=f637a22c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.158" />
+  <meta name="docsearch:version" content="0.1.159" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -451,9 +451,24 @@ data anywhere near the repository: where the board lives is the caller’s choic
 <span class="go">[('cleanup', ['a/z#3']), ('api-key', ['a/x#1', 'a/y#2'])]</span>
 </pre></div>
 </div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board.PILE_FILE" title="openloops.board.PILE_FILE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PILE_FILE</span></code></a></p></td>
+<td><p>The open captures (#268), written beside the board only when the refresh scope asks for them (<a class="reference internal" href="#openloops.board.write_pile" title="openloops.board.write_pile"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_pile()</span></code></a>); the page shows its Pile tab only when it has items.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board.pile_records" title="openloops.board.pile_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pile_records</span></code></a>(items, *, repo)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">items,</span> <span class="pre">held}</span></code> for <code class="docutils literal notranslate"><span class="pre">pile.json</span></code>: per open capture (<code class="docutils literal notranslate"><span class="pre">pile.items(...)</span></code> as dicts) its number, title, words (without the hidden key), hint, source, created and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), every text through <a class="reference internal" href="openloops.egress.html#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.egress.scrub()</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.board.write_pile" title="openloops.board.write_pile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_pile</span></code></a>(board_dir, data)</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">pile.json</span></code> into <em>board_dir</em> (atomically) if it differs; True if it did.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board.as_document" title="openloops.board.as_document"><code class="xref py py-obj docutils literal notranslate"><span class="pre">as_document</span></code></a>(fragment)</p></td>
 <td><p>The page as a full HTML document, for hosting outside a claude.ai Artifact.</p></td>
 </tr>
@@ -481,6 +496,13 @@ data anywhere near the repository: where the board lives is the caller’s choic
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.board.PILE_FILE">
+<span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">PILE_FILE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'pile.json'</span></span><a class="headerlink" href="#openloops.board.PILE_FILE" title="Link to this definition">#</a></dt>
+<dd><p>The open captures (#268), written beside the board only when the refresh scope asks
+for them (<a class="reference internal" href="#openloops.board.write_pile" title="openloops.board.write_pile"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_pile()</span></code></a>); the page shows its Pile tab only when it has items.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.board.as_document">
 <span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">as_document</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fragment</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board.html#as_document"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board.as_document" title="Link to this definition">#</a></dt>
@@ -569,6 +591,22 @@ into this one, and those runs disappear: two chores done in one session run.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.board.pile_records">
+<span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">pile_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board.html#pile_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board.pile_records" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">items,</span> <span class="pre">held}</span></code> for <code class="docutils literal notranslate"><span class="pre">pile.json</span></code>: per open capture (<code class="docutils literal notranslate"><span class="pre">pile.items(...)</span></code>
+as dicts) its number, title, words (without the hidden key), hint, source, created
+and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), every text through
+<a class="reference internal" href="openloops.egress.html#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.egress.scrub()</span></code></a>. An item that looks like it holds a credential, or
+that cannot be read or scrubbed, is left out and counted in <code class="docutils literal notranslate"><span class="pre">held</span></code>. No link: the
+copy text names the item.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.board.run_extras">
 <span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">run_extras</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board.html#run_extras"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board.run_extras" title="Link to this definition">#</a></dt>
 <dd><p>The deployment’s run extras (a JSON object keyed by run), or <code class="docutils literal notranslate"><span class="pre">None</span></code> without a path.</p>
@@ -611,6 +649,17 @@ into this one, and those runs disappear: two chores done in one session run.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.board.write_pile">
+<span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">write_pile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board.html#write_pile"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board.write_pile" title="Link to this definition">#</a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">pile.json</span></code> into <em>board_dir</em> (atomically) if it differs; True if it did.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -664,14 +713,17 @@ into this one, and those runs disappear: two chores done in one session run.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.PILE_FILE"><code class="docutils literal notranslate"><span class="pre">PILE_FILE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.as_document"><code class="docutils literal notranslate"><span class="pre">as_document()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.board_dir"><code class="docutils literal notranslate"><span class="pre">board_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.build_board"><code class="docutils literal notranslate"><span class="pre">build_board()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.group_runs"><code class="docutils literal notranslate"><span class="pre">group_runs()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.join_created"><code class="docutils literal notranslate"><span class="pre">join_created()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.pile_records"><code class="docutils literal notranslate"><span class="pre">pile_records()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.run_extras"><code class="docutils literal notranslate"><span class="pre">run_extras()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.run_specs"><code class="docutils literal notranslate"><span class="pre">run_specs()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.sort_tasks"><code class="docutils literal notranslate"><span class="pre">sort_tasks()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board.write_pile"><code class="docutils literal notranslate"><span class="pre">write_pile()</span></code></a></li>
 </ul>
   </nav></div>
 

@@ -25,17 +25,29 @@ data anywhere near the repository: where the board lives is the caller’s choic
 [('cleanup', ['a/z#3']), ('api-key', ['a/x#1', 'a/y#2'])]
 ```
 
+### Module Attributes
+
+| [`PILE_FILE`](#openloops.board.PILE_FILE)   | The open captures (#268), written beside the board only when the refresh scope asks for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.   |
+|--------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`as_document`](#openloops.board.as_document)(fragment)                    | The page as a full HTML document, for hosting outside a claude.ai Artifact.         |
-|-------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`board_dir`](#openloops.board.board_dir)()                              | Where the page template and the default run specs ship, inside the package.         |
-| [`build_board`](#openloops.board.build_board)(records, out_dir, \*[, ...]) | Write the board's five files into `out_dir` and say what went in.                   |
-| [`group_runs`](#openloops.board.group_runs)(tasks, \*[, specs, extras])   | Repeated chores grouped into runs, ordered as the specs are.                        |
-| [`join_created`](#openloops.board.join_created)(tasks, candidates)          | Fill each record's missing `created` from the gathered candidate with its URL.      |
-| [`run_extras`](#openloops.board.run_extras)([path])                       | The deployment's run extras (a JSON object keyed by run), or `None` without a path. |
-| [`run_specs`](#openloops.board.run_specs)([path])                        | The run specs: one per pattern, in display order.                                   |
-| [`sort_tasks`](#openloops.board.sort_tasks)(tasks)                        | Cheapest first: by tier, then by minutes per thing the item unblocks.               |
+| [`pile_records`](#openloops.board.pile_records)(items, \*, repo)            | `{repo, items, held}` for `pile.json`: per open capture (`pile.items(...)` as dicts) its number, title, words (without the hidden key), hint, source, created and `copy` ([`openloops.capture.dispatch_text()`](openloops.capture.html.md#openloops.capture.dispatch_text)), every text through [`openloops.egress.scrub()`](openloops.egress.html.md#openloops.egress.scrub).   |
+|-------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`write_pile`](#openloops.board.write_pile)(board_dir, data)              | Write `pile.json` into *board_dir* (atomically) if it differs; True if it did.                                                                                                                                                                                                                                                                                                                                        |
+| [`as_document`](#openloops.board.as_document)(fragment)                    | The page as a full HTML document, for hosting outside a claude.ai Artifact.                                                                                                                                                                                                                                                                                                                                           |
+| [`board_dir`](#openloops.board.board_dir)()                              | Where the page template and the default run specs ship, inside the package.                                                                                                                                                                                                                                                                                                                                           |
+| [`build_board`](#openloops.board.build_board)(records, out_dir, \*[, ...]) | Write the board's five files into `out_dir` and say what went in.                                                                                                                                                                                                                                                                                                                                                     |
+| [`group_runs`](#openloops.board.group_runs)(tasks, \*[, specs, extras])   | Repeated chores grouped into runs, ordered as the specs are.                                                                                                                                                                                                                                                                                                                                                          |
+| [`join_created`](#openloops.board.join_created)(tasks, candidates)          | Fill each record's missing `created` from the gathered candidate with its URL.                                                                                                                                                                                                                                                                                                                                        |
+| [`run_extras`](#openloops.board.run_extras)([path])                       | The deployment's run extras (a JSON object keyed by run), or `None` without a path.                                                                                                                                                                                                                                                                                                                                   |
+| [`run_specs`](#openloops.board.run_specs)([path])                        | The run specs: one per pattern, in display order.                                                                                                                                                                                                                                                                                                                                                                     |
+| [`sort_tasks`](#openloops.board.sort_tasks)(tasks)                        | Cheapest first: by tier, then by minutes per thing the item unblocks.                                                                                                                                                                                                                                                                                                                                                 |
+
+### openloops.board.PILE_FILE *= 'pile.json'*
+
+The open captures (#268), written beside the board only when the refresh scope asks
+for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.
 
 ### openloops.board.as_document(fragment)
 
@@ -112,6 +124,18 @@ Fill each record’s missing `created` from the gathered candidate with its URL.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### openloops.board.pile_records(items, , repo)
+
+`{repo, items, held}` for `pile.json`: per open capture (`pile.items(...)`
+as dicts) its number, title, words (without the hidden key), hint, source, created
+and `copy` ([`openloops.capture.dispatch_text()`](openloops.capture.html.md#openloops.capture.dispatch_text)), every text through
+[`openloops.egress.scrub()`](openloops.egress.html.md#openloops.egress.scrub). An item that looks like it holds a credential, or
+that cannot be read or scrubbed, is left out and counted in `held`. No link: the
+copy text names the item.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.board.run_extras(path=None)
 
 The deployment’s run extras (a JSON object keyed by run), or `None` without a path.
@@ -150,3 +174,10 @@ Cheapest first: by tier, then by minutes per thing the item unblocks.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.board.write_pile(board_dir, data)
+
+Write `pile.json` into *board_dir* (atomically) if it differs; True if it did.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

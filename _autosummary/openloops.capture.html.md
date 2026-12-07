@@ -139,7 +139,7 @@ Changes nothing: the caller runs it as the skill’s `create_issue` op, with the
 ### openloops.capture.dispatch_text(item, , repo)
 
 One capture as text to paste into a session: its words, then the pile item to
-report back on. *item* is a [`openloops.pile.PileItem`](openloops.pile.html.md#openloops.pile.PileItem).
+report back on. *item* is a [`openloops.pile.PileItem`](openloops.pile.html.md#openloops.pile.PileItem) or its `as_dict()`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

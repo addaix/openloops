@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=524f2635"></script>
+    <script src="../../_static/documentation_options.js?v=f637a22c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.158" />
+  <meta name="docsearch:version" content="0.1.159" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -821,6 +821,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"run_specs"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="s2">"run_extras"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="s2">"publish_to"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="s2">"pile"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="c1">#: Scope values that are local paths, saved absolute so the timer (another cwd) finds them.</span>
 <span class="n">_PATH_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"run_specs"</span><span class="p">,</span> <span class="s2">"run_extras"</span><span class="p">)</span>
@@ -1049,9 +1050,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"tasks.json"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)):</span>
         <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The files a publish sends: the board's, and ``pile.json`` when there is one."""</span>
+    <span class="n">extra</span> <span class="o">=</span> <span class="p">(</span><span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">,)</span> <span class="k">if</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span><span class="o">*</span><span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span><span class="p">,</span> <span class="o">*</span><span class="n">extra</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_str_list</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1075,8 +1082,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_STR_KEYS</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">wrong</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"a string (or null)"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="s2">"review_prs"</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">"review_prs"</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">wrong</span><span class="p">(</span><span class="s2">"review_prs"</span><span class="p">,</span> <span class="s2">"true or false"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"review_prs"</span><span class="p">,</span> <span class="s2">"pile"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">wrong</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"true or false"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="load_state">
@@ -1232,7 +1240,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span><span class="p">]</span>
+        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)]</span>
         <span class="k">if</span> <span class="n">is_remote_destination</span><span class="p">(</span><span class="n">destination</span><span class="p">):</span>
             <span class="n">host</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">folder</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
             <span class="c1"># `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;</span>
@@ -1326,6 +1334,30 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">built</span> <span class="o">/</span> <span class="n">name</span><span class="p">,</span> <span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"kit"</span><span class="p">:</span> <span class="n">kit_state</span><span class="p">,</span> <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">kit_hash</span> <span class="k">if</span> <span class="n">keep_kit</span> <span class="k">else</span> <span class="n">packaged</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_pile_items</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">pile</span> <span class="k">as</span> <span class="n">_pile</span>
+
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">_pile</span><span class="o">.</span><span class="n">pile_repo</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="p">[</span><span class="n">i</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_pile</span><span class="o">.</span><span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)]}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refresh_pile</span><span class="p">(</span>
+    <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Write ``pile.json`` (``on``) or empty it (off): ``(count, held)``, or</span>
+<span class="sd">    ``("error: ...", 0)``. Never raises: the board's own publish must still go out."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">on</span><span class="p">:</span>
+            <span class="n">_board</span><span class="o">.</span><span class="n">write_pile</span><span class="p">(</span><span class="n">board_dir</span><span class="p">,</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"held"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+            <span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="n">got</span> <span class="o">=</span> <span class="p">(</span><span class="n">read</span> <span class="ow">or</span> <span class="n">_default_pile_items</span><span class="p">)()</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">pile_records</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"items"</span><span class="p">],</span> <span class="n">repo</span><span class="o">=</span><span class="n">got</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">])</span>
+        <span class="n">_board</span><span class="o">.</span><span class="n">write_pile</span><span class="p">(</span><span class="n">board_dir</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any read or write failure: keep the last file, say why</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2"> (the last pile.json is kept)"</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"items"</span><span class="p">]),</span> <span class="n">data</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_record_refusal</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">refused</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1454,8 +1486,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">edges</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">read_checks</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">pile</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">pile_items</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.</span>
+
+<span class="sd">    ``pile`` (a scope setting, saved like the others, off by default) also writes the</span>
+<span class="sd">    open captures into ``WORK/board/pile.json`` on every run (#268), so the page's Pile</span>
+<span class="sd">    tab can list them; a changed pile alone republishes. Turned off, an existing</span>
+<span class="sd">    ``pile.json`` is emptied, never left with old captures. ``pile_items`` replaces the</span>
+<span class="sd">    read (default: the pile's open items); when it fails the last file stays and</span>
+<span class="sd">    ``pile`` in the result says why.</span>
 
 <span class="sd">    The scope keywords (``owners`` to ``publish_to``) are saved into</span>
 <span class="sd">    ``WORK/refresh.json`` when given and read from it when not (:func:`remember_scope`);</span>
@@ -1503,6 +1544,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">run_specs</span><span class="o">=</span><span class="n">run_specs</span><span class="p">,</span>
         <span class="n">run_extras</span><span class="o">=</span><span class="n">run_extras</span><span class="p">,</span>
         <span class="n">publish_to</span><span class="o">=</span><span class="n">publish_to</span><span class="p">,</span>
+        <span class="n">pile</span><span class="o">=</span><span class="n">pile</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">pinned</span> <span class="o">=</span> <span class="n">pin_env_scope</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
     <span class="n">scope</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">scope</span><span class="p">,</span> <span class="o">**</span><span class="n">pinned</span><span class="p">}</span>
@@ -1660,6 +1702,24 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">refusal</span><span class="p">:</span>
                 <span class="n">outcome</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">refusal</span>
 
+    <span class="k">if</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"tasks.json"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">]</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+        <span class="ow">or</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pile_written"</span><span class="p">)</span>  <span class="c1"># deleted by hand: publish it empty</span>
+    <span class="p">):</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span>
+        <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile_held"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refresh_pile</span><span class="p">(</span>
+            <span class="n">board_dir</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">read</span><span class="o">=</span><span class="n">pile_items</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"pile_written"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span> <span class="o">!=</span> <span class="n">before</span>
+            <span class="ow">and</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span>
+        <span class="p">):</span>
+            <span class="n">outcome</span><span class="p">[</span><span class="s2">"needs_republish"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="kc">True</span>  <span class="c1"># an Artifact board gets pile.json only so</span>
+            <span class="p">)</span>
     <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">digest</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
     <span class="n">state</span> <span class="o">=</span> <span class="p">{</span>
