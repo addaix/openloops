@@ -28,15 +28,20 @@ raise a level, never lower it (:func:`combine`).
 
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from openloops.predicate_safety import DEPLOY_MARKERS, command_names, write_effect
+from openloops.predicate_safety import DEPLOY_MARKERS, simple_commands, write_effect
 
 __all__ = [
     "LEVELS",
     "RULES",
     "HANDS",
+    "READ_FORMS",
     "READ_PROGRAMS",
+    "ReadForm",
     "risk_floor",
     "interactive_reasons",
     "combine",
@@ -298,6 +303,116 @@ READ_PROGRAMS = frozenset(
 )
 
 
+@dataclass(frozen=True)
+class ReadForm:
+    """One way a program the floor cannot read in general does only read: the words that
+    open it (*verbs*), at most *operands* operands after them, and only the options listed
+    (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``)."""
+
+    verbs: tuple[str, ...]
+    operands: int = 0
+    flags: frozenset[str] = frozenset()
+    values: frozenset[str] = frozenset()
+
+    def matches(self, args: Sequence[str]) -> bool:
+        """Do *args* (the words after the program) use this form and nothing else?
+
+        >>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a.b'])
+        True
+        >>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a', 'b'])
+        False
+        """
+        if tuple(args[: len(self.verbs)]) != self.verbs:
+            return False
+        rest, operands, i = list(args[len(self.verbs) :]), 0, 0
+        while i < len(rest):
+            word = rest[i]
+            if word.startswith("-"):
+                if word.split("=", 1)[0] in self.values:
+                    if "=" not in word and i + 1 >= len(rest):
+                        return False
+                    i += 1 if "=" in word else 2
+                    continue
+                if word not in self.flags:
+                    return False
+            else:
+                operands += 1
+            i += 1
+        return operands <= self.operands
+
+
+_HELP = frozenset({"-h", "--help"})
+#: Programs the floor cannot read in general that read in the forms listed, checked word by
+#: word. ``crowsnest config get KEY`` prints one value of crowsnest's config and writes
+#: nothing (exit 0 set, 1 unset, 2 no such key; crowsnest#526).
+READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
+    "crowsnest": (
+        ReadForm(
+            ("config", "get"),
+            operands=1,
+            flags=_HELP | {"--quiet", "--json"},
+            values=frozenset({"--config"}),
+        ),
+        ReadForm(("--help",)),
+        ReadForm(("-h",)),
+    ),
+}
+#: ``env`` options: those taking a value, and flags. ``-S`` / ``--split-string`` is in
+#: neither: its value is a command line, so an ``env`` using it cannot be read here.
+_ENV_VALUES = frozenset({"-u", "--unset", "-C", "--chdir"})
+_ENV_FLAGS = frozenset(
+    {"-i", "--ignore-environment", "-0", "--null", "-v", "--debug", "-"}
+)
+
+
+def _env_program(args: Sequence[str]) -> int | None:
+    """The index in *args* of the program ``env ARGS`` runs, ``len(args)`` when it runs
+    none (it prints the environment), or ``None`` when that cannot be read.
+
+    >>> _env_program(['A=1', 'python', 'x.py']), _env_program(['-0']), _env_program(['-S', 'x'])
+    (1, 1, None)
+    """
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--":
+            return i + 1
+        if word.startswith("-") and word != "-":
+            if word.split("=", 1)[0] in _ENV_VALUES:
+                attached = "=" in word or (len(word) > 2 and not word.startswith("--"))
+                i += 1 if attached else 2
+                continue
+            if word not in _ENV_FLAGS:
+                return None
+        elif "=" not in word:
+            return i
+        i += 1
+    return len(args)
+
+
+def _unread(words: Sequence[str]) -> set[str]:
+    """The programs one simple command runs that the floor cannot read."""
+    name, args = os.path.basename(words[0]), list(words[1:])
+    if name == "env":
+        at = _env_program(args)
+        if at is None:
+            return {"env"}
+        return _unread(args[at:]) if at < len(args) else set()
+    if name in READ_FORMS and any(form.matches(args) for form in READ_FORMS[name]):
+        return set()
+    return set() if name in READ_PROGRAMS else {name}
+
+
+def _unread_programs(text: str) -> list[str]:
+    """The programs in *text* the floor cannot read: not in :data:`READ_PROGRAMS`, not used
+    only in a form of :data:`READ_FORMS`, and those ``env`` runs.
+
+    >>> _unread_programs('crowsnest config get a.b --quiet && env A=1 python x.py')
+    ['python']
+    """
+    return sorted(set().union(*(_unread(words) for words in simple_commands(text))))
+
+
 def risk_floor(command: str) -> tuple[str, list[str]]:
     """The least cautious level *command* may run at, and why. Deterministic.
 
@@ -331,7 +446,7 @@ def risk_floor(command: str) -> tuple[str, list[str]]:
         level = "show"
         reasons.append(f"writes: {_describe_write(text, effect)}")
     if level == "run":
-        unknown = sorted({n for n in command_names(text) if n not in READ_PROGRAMS})
+        unknown = _unread_programs(text)
         if unknown:
             level = "show"
             reasons.append(f"runs programs the floor cannot read: {', '.join(unknown)}")
