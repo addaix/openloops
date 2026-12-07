@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4d1a5bc0"></script>
+    <script src="../../_static/documentation_options.js?v=7ae2d1aa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.145" />
+  <meta name="docsearch:version" content="0.1.146" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1283,6 +1283,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    check fail, never pass. The check follows on its own line, with no group around it,</span>
 <span class="sd">    so a trailing ``# comment`` or a heredoc reads as it would alone (issue #178) and</span>
 <span class="sd">    nothing in the check can step outside a group to run where the ``cd`` failed.</span>
+<span class="sd">    A wrapped check that runs git in a temporary, download or trash folder is refused</span>
+<span class="sd">    where it is judged whole (``closer.report``): a repository there may have arrived</span>
+<span class="sd">    as files, with a config that runs programs (#234).</span>
 
 <span class="sd">    &gt;&gt;&gt; check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp', check='test -f a'))</span>
 <span class="sd">    'cd -- /tmp || exit 1\ntest -f a'</span>

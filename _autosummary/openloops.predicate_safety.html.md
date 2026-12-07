@@ -25,6 +25,12 @@ are refused. Everything else is denylisted by name (`MUTATORS`,
 refused, never run: the cost of a wrong refusal is one `?` row in `ol owed`; the
 cost of a wrong run is a write nobody asked for.
 
+A git read runs programs its repository’s config names, in any repository. So `git -C
+DIR` and `cd DIR` stay reads (`git -C ~/x log`, a named checkout), and are refused
+only when DIR is a place where a repository arrives as files with its own config: a
+temporary, download or trash folder, or a place the text cannot fix (`REPO_DROP_PLACES`);
+a `cd` there only when git runs after it.
+
 ```pycon
 >>> write_effect('gh workflow run deploy.yml --repo o/r')
 'gh workflow run'
@@ -90,6 +96,8 @@ Why *command* is refused as a predicate, or `""` if it only reads.
 'redirect into err.log'
 >>> write_effect('git -C ~/x log -1')
 ''
+>>> write_effect('git -C /tmp/x log -1')
+'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
 >>> write_effect("echo 'unbalanced")
 'unparseable'
 ```

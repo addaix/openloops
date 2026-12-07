@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4d1a5bc0"></script>
+    <script src="../../_static/documentation_options.js?v=7ae2d1aa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.145" />
+  <meta name="docsearch:version" content="0.1.146" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -737,6 +737,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">refused, never run: the cost of a wrong refusal is one ``?`` row in ``ol owed``; the</span>
 <span class="sd">cost of a wrong run is a write nobody asked for.</span>
 
+<span class="sd">A git read runs programs its repository's config names, in any repository. So ``git -C</span>
+<span class="sd">DIR`` and ``cd DIR`` stay reads (``git -C ~/x log``, a named checkout), and are refused</span>
+<span class="sd">only when DIR is a place where a repository arrives as files with its own config: a</span>
+<span class="sd">temporary, download or trash folder, or a place the text cannot fix (:data:`REPO_DROP_PLACES`);</span>
+<span class="sd">a ``cd`` there only when git runs after it.</span>
+
 <span class="sd">    &gt;&gt;&gt; write_effect('gh workflow run deploy.yml --repo o/r')</span>
 <span class="sd">    'gh workflow run'</span>
 <span class="sd">    &gt;&gt;&gt; write_effect('gh pr view 3 --json state -q .state | grep -q MERGED')</span>
@@ -754,9 +760,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"write_effect"</span><span class="p">,</span> <span class="s2">"command_names"</span><span class="p">,</span> <span class="s2">"simple_commands"</span><span class="p">]</span>
 
@@ -870,6 +878,79 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
+<span class="c1">#: Places where a repository arrives as files (an unpacked archive, a download, a mounted</span>
+<span class="c1">#: disk image) rather than being made by git on this machine, so its ``.git/config`` came</span>
+<span class="c1">#: with it and names programs a git read runs (``gpg.program``, ``core.fsmonitor``,</span>
+<span class="c1">#: ``diff.external``...). ``git -C`` into one, or ``cd`` into one followed by git, is</span>
+<span class="c1">#: refused (#234); any other place stays a read, as a plain ``git log`` in the working</span>
+<span class="c1">#: directory is. Compared ignoring case (macOS file names do). Absolute folders:</span>
+<span class="n">REPO_DROP_PLACES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"/tmp"</span><span class="p">,</span>
+    <span class="s2">"/private/tmp"</span><span class="p">,</span>
+    <span class="s2">"/var/tmp"</span><span class="p">,</span>
+    <span class="s2">"/private/var/tmp"</span><span class="p">,</span>
+    <span class="s2">"/var/folders"</span><span class="p">,</span>
+    <span class="s2">"/private/var/folders"</span><span class="p">,</span>
+    <span class="s2">"/dev/shm"</span><span class="p">,</span>
+    <span class="s2">"/Volumes"</span><span class="p">,</span>
+    <span class="s2">"/media"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Variables that name a temporary folder.</span>
+<span class="n">REPO_DROP_VARIABLES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"TMPDIR"</span><span class="p">,</span> <span class="s2">"TMP"</span><span class="p">,</span> <span class="s2">"TEMP"</span><span class="p">})</span>
+<span class="c1">#: Folders under a home (``~``, ``$HOME`` or an absolute home path) where files arrive.</span>
+<span class="n">REPO_DROP_UNDER_HOME</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Downloads"</span><span class="p">,</span> <span class="s2">".Trash"</span><span class="p">,</span> <span class="s2">".local/share/Trash"</span><span class="p">)</span>
+<span class="c1">#: Commands that change the directory every later command, git included, runs in.</span>
+<span class="n">DIRECTORY_CHANGERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"pushd"</span><span class="p">,</span> <span class="s2">"popd"</span><span class="p">})</span>
+<span class="c1">#: Commands that run the command they carry in another directory, with the options</span>
+<span class="c1">#: naming it: ``env -C DIR git log``, ``sudo -D DIR git log``.</span>
+<span class="n">CARRIED_CHDIR</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"env"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--chdir"</span><span class="p">),</span> <span class="s2">"sudo"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"-D"</span><span class="p">,</span> <span class="s2">"--chdir"</span><span class="p">)}</span>
+<span class="c1">#: Their options that take the next word as a value.</span>
+<span class="n">CARRIED_OPTIONS_WITH_VALUE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"env"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--chdir"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--unset"</span><span class="p">,</span> <span class="s2">"-S"</span><span class="p">,</span> <span class="s2">"--split-string"</span><span class="p">}),</span>
+    <span class="s2">"sudo"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"-D"</span><span class="p">,</span> <span class="s2">"--chdir"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--group"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--close-from"</span><span class="p">}</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--host"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--prompt"</span><span class="p">,</span> <span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"--role"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="s2">"--type"</span><span class="p">}</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"-U"</span><span class="p">,</span> <span class="s2">"--other-user"</span><span class="p">,</span> <span class="s2">"-T"</span><span class="p">,</span> <span class="s2">"--command-timeout"</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"--chroot"</span><span class="p">}</span>
+    <span class="p">),</span>
+<span class="p">}</span>
+<span class="c1">#: Programs that run git without being called git (a ``git-*`` program counts too).</span>
+<span class="n">GIT_RUNNERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"gh"</span><span class="p">,</span>
+        <span class="s2">"hub"</span><span class="p">,</span>
+        <span class="s2">"tig"</span><span class="p">,</span>
+        <span class="s2">"lazygit"</span><span class="p">,</span>
+        <span class="s2">"pre-commit"</span><span class="p">,</span>
+        <span class="s2">"hatch"</span><span class="p">,</span>
+        <span class="s2">"setuptools_scm"</span><span class="p">,</span>
+        <span class="s2">"versioningit"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Home roots spelled in split literals, as in :mod:`openloops.egress`: a home-rooted path</span>
+<span class="c1">#: in a tracked file is what that module's scan refuses.</span>
+<span class="n">_HOME_ROOTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Users/[^/]+"</span><span class="p">,</span> <span class="s2">"home/[^/]+"</span><span class="p">,</span> <span class="s2">"root"</span><span class="p">)</span>
+<span class="n">_HOME_PREFIX</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(~[^/]*|\$HOME|\$\{HOME\}|"</span>
+    <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"/"</span> <span class="o">+</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_HOME_ROOTS</span><span class="p">)</span>
+    <span class="o">+</span> <span class="sa">r</span><span class="s2">")(?=/|$)"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Places only the run knows: positional and special parameters, the previous and the</span>
+<span class="c1">#: current folder (``$1``, ``"$@"``, ``$_``, ``$OLDPWD``, ``~-``, ``~+``).</span>
+<span class="n">_RUN_TIME_PLACE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\$\{?([0-9@*_?#!$-]|OLDPWD\b|PWD\b)|~[-+](/|$))"</span><span class="p">)</span>
+<span class="c1">#: The folder later commands start in, while :func:`_check` judges one command of a</span>
+<span class="c1">#: sequence (``cd / &amp;&amp; sudo git -C tmp/x log``): nested commands start there too.</span>
+<span class="n">_HERE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"_HERE"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+<span class="n">_GIT_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"git(-[\w-]+)?"</span><span class="p">)</span>
+<span class="n">_GIT_IN_SCRIPT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(^|[\s;&amp;|(`]|\$\()(\S*/)?(git(-[\w-]+)?|"</span>
+    <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">GIT_RUNNERS</span><span class="p">)))</span>
+    <span class="o">+</span> <span class="sa">r</span><span class="s2">")(?=\s|$|[;&amp;|)])"</span>
+<span class="p">)</span>
+<span class="n">_VARIABLE_PREFIX</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\$\{?(\w+)"</span><span class="p">)</span>
+<span class="c1">#: The whole command being judged: a place named by a variable the command itself sets</span>
+<span class="c1">#: (``D=/tmp/x; git -C $D log``) cannot be fixed from the text.</span>
+<span class="n">_JUDGED</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"_JUDGED"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
 <span class="c1">#: Options that may sit before the git verb, with the value they take.</span>
 <span class="n">GIT_OPTIONS_WITH_VALUE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--git-dir"</span><span class="p">,</span> <span class="s2">"--work-tree"</span><span class="p">})</span>
 
@@ -1178,10 +1259,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    'redirect into err.log'</span>
 <span class="sd">    &gt;&gt;&gt; write_effect('git -C ~/x log -1')</span>
 <span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; write_effect('git -C /tmp/x log -1')</span>
+<span class="sd">    'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'</span>
 <span class="sd">    &gt;&gt;&gt; write_effect("echo 'unbalanced")</span>
 <span class="sd">    'unparseable'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_check</span><span class="p">(</span><span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">_JUDGED</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_check</span><span class="p">(</span><span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_JUDGED</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span></div>
 
 
 
@@ -1406,9 +1493,23 @@ window.runMermaid = runMermaid;</script>
     <span class="n">commands</span><span class="p">,</span> <span class="n">reason</span> <span class="o">=</span> <span class="n">_simple_commands</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">reason</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">reason</span>
+    <span class="n">here</span><span class="p">,</span> <span class="n">moved</span> <span class="o">=</span> <span class="n">_HERE</span><span class="o">.</span><span class="n">get</span><span class="p">(),</span> <span class="s2">""</span>  <span class="c1"># where `cd` went, and why git must not run there</span>
     <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">commands</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">reason</span>
+        <span class="k">if</span> <span class="n">moved</span> <span class="ow">and</span> <span class="n">_runs_git</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">moved</span>
+        <span class="n">token</span> <span class="o">=</span> <span class="n">_HERE</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">here</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">reason</span>
+            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_carried_directory_effect</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">here</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">reason</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">_HERE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">target</span> <span class="o">:=</span> <span class="n">_directory_target</span><span class="p">(</span><span class="n">words</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">here</span> <span class="o">=</span> <span class="n">_moved</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">target</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="n">reason</span> <span class="o">=</span> <span class="n">_repo_place_effect</span><span class="p">(</span><span class="n">here</span><span class="p">)</span>
+            <span class="n">moved</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> into </span><span class="si">{</span><span class="n">here</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> (git there runs its config)"</span>
+            <span class="n">moved</span> <span class="o">=</span> <span class="n">moved</span> <span class="k">if</span> <span class="n">reason</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="s2">""</span>
 
 
@@ -1562,7 +1663,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">"xargs hands its input over as the command"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"env"</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
-            <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+            <span class="p">):</span>
                 <span class="k">return</span> <span class="sa">f</span><span class="s2">"env </span><span class="si">{</span><span class="n">word</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'='</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> runs a program"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"set"</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
         <span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"a"</span> <span class="ow">in</span> <span class="n">a</span><span class="p">)</span> <span class="ow">or</span> <span class="n">a</span> <span class="o">==</span> <span class="s2">"allexport"</span>
@@ -2067,6 +2172,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_git_effect</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">verb_at</span> <span class="o">=</span> <span class="n">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">GIT_OPTIONS_WITH_VALUE</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">chain</span> <span class="o">:=</span> <span class="n">_git_directories</span><span class="p">([</span><span class="s2">"git"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">]):</span>
+        <span class="n">place</span> <span class="o">=</span> <span class="n">_HERE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">:</span>  <span class="c1"># each -C is taken relative to the one before</span>
+            <span class="n">place</span> <span class="o">=</span> <span class="n">_moved</span><span class="p">(</span><span class="n">place</span><span class="p">,</span> <span class="n">directory</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_repo_place_effect</span><span class="p">(</span><span class="n">place</span><span class="p">):</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"git -C </span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> (its config runs programs)"</span>
     <span class="k">if</span> <span class="n">verb_at</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># `git --version`</span>
     <span class="k">for</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">_git_config_options</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span><span class="n">verb_at</span><span class="p">]):</span>
@@ -2112,6 +2223,168 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">operands</span> <span class="ow">or</span> <span class="n">operands</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">GIT_REMOTE_READS</span><span class="p">:</span>
             <span class="k">return</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"git </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_repo_place_effect</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a repository at *path* may have arrived as files, or ``""`` (#234).</span>
+
+<span class="sd">    Judged as text, so it holds inside ``ssh host '...'`` too, where ``~`` is the</span>
+<span class="sd">    remote home.</span>
+
+<span class="sd">    &gt;&gt;&gt; _repo_place_effect('~/Downloads/x')</span>
+<span class="sd">    'a download or trash folder'</span>
+<span class="sd">    &gt;&gt;&gt; _repo_place_effect('$PP/t/x')</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; _repo_place_effect('//TMP/x')</span>
+<span class="sd">    'a temporary folder or a mounted volume'</span>
+<span class="sd">    &gt;&gt;&gt; _repo_place_effect('../x')</span>
+<span class="sd">    'a place that climbs out of where it starts'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"$"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-/"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">path</span> <span class="ow">or</span> <span class="s2">"$("</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"a place computed at run time"</span>
+    <span class="k">if</span> <span class="n">_RUN_TIME_PLACE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"a place computed at run time"</span>
+    <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\$\{(?!\w+\})"</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"a place computed at run time"</span>  <span class="c1"># `${TMPDIR:-/tmp}`, `${X%/*}`</span>
+    <span class="n">var</span> <span class="o">=</span> <span class="n">_VARIABLE_PREFIX</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">var</span> <span class="ow">and</span> <span class="n">var</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="ow">in</span> <span class="n">REPO_DROP_VARIABLES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"a temporary folder"</span>
+    <span class="n">home_var</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~"</span><span class="p">,</span> <span class="s2">"$HOME"</span><span class="p">,</span> <span class="s2">"$</span><span class="si">{HOME}</span><span class="s2">"</span><span class="p">))</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"HOME"</span> <span class="k">if</span> <span class="n">home_var</span> <span class="k">else</span> <span class="p">(</span><span class="n">var</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">var</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">and</span> <span class="n">_set_by_the_command</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"a place the command itself sets ($</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"/+"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">):</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>  <span class="c1"># `/a/../tmp` is `/tmp`</span>
+    <span class="k">if</span> <span class="n">home</span> <span class="o">:=</span> <span class="n">_HOME_PREFIX</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="n">home</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"."</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">rest</span> <span class="o">==</span> <span class="s2">".."</span> <span class="ow">or</span> <span class="n">rest</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"../"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"a place that climbs out of the home folder"</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_under</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="n">folder</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="n">REPO_DROP_UNDER_HOME</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"a download or trash folder"</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_under</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">folder</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="n">REPO_DROP_PLACES</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"a temporary folder or a mounted volume"</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">normpath</span><span class="p">((</span><span class="n">path</span><span class="p">[</span><span class="n">var</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"}/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">var</span> <span class="k">else</span> <span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rest</span> <span class="o">==</span> <span class="s2">".."</span> <span class="ow">or</span> <span class="n">rest</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"../"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"a place that climbs out of where it starts"</span>
+    <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># under the working directory, or under the owner's own `$PP`</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_under</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">path</span> <span class="o">==</span> <span class="n">folder</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">folder</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_by_the_command</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does the judged command assign the variable *name* (``D=/tmp/x``, ``read D``,</span>
+<span class="sd">    ``export D``, ``for D in ...``)?</span>
+
+<span class="sd">    &gt;&gt;&gt; token = _JUDGED.set('read -r D; git -C ${D} log')</span>
+<span class="sd">    &gt;&gt;&gt; _set_by_the_command('D'), _set_by_the_command('HOME')</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; _JUDGED.reset(token)</span>
+<span class="sd">    """</span>
+    <span class="n">text</span><span class="p">,</span> <span class="n">word</span> <span class="o">=</span> <span class="n">_JUDGED</span><span class="o">.</span><span class="n">get</span><span class="p">(),</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?&lt;![\w$\</span><span class="se">{{</span><span class="s2">])</span><span class="si">{</span><span class="n">word</span><span class="si">}</span><span class="s2">(\[[^\]]*\])?\+?="</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">setter</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\b(?:read|export|declare|typeset|local|readonly|mapfile|readarray|getopts|let|for|printf\s+-v)\b"</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">setter</span><span class="si">}</span><span class="s2">[^;&amp;|\n]*?(?&lt;![\w$\</span><span class="se">{{</span><span class="s2">-])</span><span class="si">{</span><span class="n">word</span><span class="si">}</span><span class="s2">(?!\w)"</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_moved</span><span class="p">(</span><span class="n">here</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where *path* leads from *here* (``""``: where the command started), as text."""</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"/"</span><span class="p">,</span> <span class="s2">"~"</span><span class="p">,</span> <span class="s2">"$"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">path</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">here</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">path</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">here</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_command_words</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*words* without ``VAR=value`` prefixes and ``builtin`` / ``command``."""</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_strip_prefix</span><span class="p">(</span><span class="n">words</span><span class="p">))</span>
+    <span class="k">while</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"builtin"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">):</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">return</span> <span class="n">words</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_directory_target</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``(name, DIR)`` for ``cd DIR`` / ``pushd DIR`` / ``popd``, else ``None``.</span>
+
+<span class="sd">    ``cd`` alone goes home; ``cd -``, ``popd`` and ``pushd`` alone go back to a folder</span>
+<span class="sd">    the text cannot fix (``-``).</span>
+
+<span class="sd">    &gt;&gt;&gt; _directory_target(['builtin', 'cd', '/tmp/x'])</span>
+<span class="sd">    ('cd', '/tmp/x')</span>
+<span class="sd">    &gt;&gt;&gt; _directory_target(['popd'])</span>
+<span class="sd">    ('popd', '-')</span>
+<span class="sd">    """</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_command_words</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DIRECTORY_CHANGERS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">name</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="n">operands</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span> <span class="k">if</span> <span class="n">a</span> <span class="o">==</span> <span class="s2">"-"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"+"</span><span class="p">))]</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="n">operands</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">operands</span> <span class="k">else</span> <span class="s2">"~"</span>
+    <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="n">operands</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"pushd"</span> <span class="ow">and</span> <span class="n">operands</span> <span class="k">else</span> <span class="s2">"-"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_carried_directory_effect</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">here</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``env -C DIR git ...`` / ``sudo -D DIR git ...`` into such a place (#234).</span>
+
+<span class="sd">    Only the options before the carried command are read: in ``env git -C x log`` the</span>
+<span class="sd">    ``-C`` is git's.</span>
+<span class="sd">    """</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_command_words</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span> <span class="o">:=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CARRIED_CHDIR</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">short</span><span class="p">,</span> <span class="n">long</span> <span class="o">=</span> <span class="n">CARRIED_CHDIR</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">with_value</span> <span class="o">=</span> <span class="n">CARRIED_OPTIONS_WITH_VALUE</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">args</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">):</span>
+        <span class="n">arg</span><span class="p">,</span> <span class="n">directory</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="p">(</span><span class="n">short</span><span class="p">,</span> <span class="n">long</span><span class="p">):</span>
+            <span class="n">directory</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">elif</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">long</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
+            <span class="n">directory</span> <span class="o">=</span> <span class="n">arg</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">short</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">short</span><span class="p">):</span>
+            <span class="n">directory</span> <span class="o">=</span> <span class="n">arg</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">short</span><span class="p">)</span> <span class="p">:]</span>
+        <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">with_value</span> <span class="k">else</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">directory</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">place</span> <span class="o">=</span> <span class="n">_moved</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">directory</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">reason</span> <span class="o">:=</span> <span class="n">_repo_place_effect</span><span class="p">(</span><span class="n">place</span><span class="p">))</span> <span class="ow">and</span> <span class="n">_runs_git</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:]):</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">short</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> (git there runs its config)"</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_git_directories</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``-C`` values of a ``git`` command, in order (``[]`` for any other command)."""</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_command_words</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">!=</span> <span class="s2">"git"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="n">verb_at</span> <span class="o">=</span> <span class="n">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">GIT_OPTIONS_WITH_VALUE</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">verb_at</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-C"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_runs_git</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does this simple command run git: by name, as a ``git-*`` program, through a</span>
+<span class="sd">    program that calls git (:data:`GIT_RUNNERS`), or in a script it carries</span>
+<span class="sd">    (``bash -c 'git log'``)? A path or a file name that holds the word is not git.</span>
+
+<span class="sd">    &gt;&gt;&gt; _runs_git(['ls', 'a/git/b']), _runs_git(['sudo', '/usr/bin/git', 'log'])</span>
+<span class="sd">    (False, True)</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isspace</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">word</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">";"</span> <span class="ow">in</span> <span class="n">word</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">_GIT_IN_SCRIPT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">continue</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_GIT_NAME</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">GIT_RUNNERS</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_git_config_options</span><span class="p">(</span><span class="n">before_verb</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
