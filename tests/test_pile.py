@@ -528,8 +528,14 @@ def test_migrate_plans_a_status_step_only_for_labelled_items_without_it():
     assert out["kind"] == "migrate-status" and out["repo"] == REPO
     assert (out["labelled"], out["already"]) == (2, 1)
     assert out["steps"] == [
-        {"op": "labels", "repo": REPO, "number": 1, "add": [], "remove": [],
-         "status": "In progress"}  # fmt: skip
+        {
+            "op": "labels",
+            "repo": REPO,
+            "number": 1,
+            "add": [],
+            "remove": [],
+            "status": "In progress",
+        }  # fmt: skip
     ]
 
 
@@ -542,8 +548,13 @@ def test_migrate_plans_nothing_once_every_labelled_item_has_the_status():
 def test_migrate_changes_nothing_and_refuses_a_public_pile():
     gh = FakeGh([_issue(1, "x", labels=("working",))])
     P.migrate_status_plan(repo=REPO, run_gh=gh)
-    assert not [c for c in gh.calls if c[:2] in (["issue", "edit"], ["issue", "comment"])]
+    assert not [
+        c for c in gh.calls if c[:2] in (["issue", "edit"], ["issue", "comment"])
+    ]
     with pytest.raises(ValueError):
         P.migrate_status_plan(
-            repo=REPO, run_gh=FakeGh([_issue(1, "x", labels=("working",))], pile_visibility="PUBLIC")
+            repo=REPO,
+            run_gh=FakeGh(
+                [_issue(1, "x", labels=("working",))], pile_visibility="PUBLIC"
+            ),
         )

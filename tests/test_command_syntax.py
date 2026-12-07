@@ -112,7 +112,10 @@ def test_save_refuses_a_plan_with_an_unknown_flag_unless_allowed(tmp_path):
 # in the subcommand's help or in the long help, not always in the short top-level one.
 PNPM = {
     ("pnpm",): "Usage: pnpm [command] [flags]\n  --version  print the version",
-    ("pnpm", "run"): "Usage: pnpm run [flags]\n  -F, --filter <selector>  filter\n  --if-present  skip",
+    (
+        "pnpm",
+        "run",
+    ): "Usage: pnpm run [flags]\n  -F, --filter <selector>  filter\n  --if-present  skip",
     ("pnpm", "install"): "Usage: pnpm install\n  --frozen-lockfile  no lockfile writes",
 }
 
@@ -123,10 +126,14 @@ def pnpm_help(argv, cwd=None):
 
 def test_a_global_option_before_the_subcommand_is_looked_up_in_the_subcommands_help():
     # the value after the option (`raster-trace`) must not be read as the subcommand
-    assert unknown_flags("pnpm --filter raster-trace run build", help_of=pnpm_help) == []
+    assert (
+        unknown_flags("pnpm --filter raster-trace run build", help_of=pnpm_help) == []
+    )
     # a flag that takes no value: the subcommand is the next word
     assert unknown_flags("pnpm --if-present run build", help_of=pnpm_help) == []
-    assert unknown_flags("pnpm --filter=raster-trace run build", help_of=pnpm_help) == []
+    assert (
+        unknown_flags("pnpm --filter=raster-trace run build", help_of=pnpm_help) == []
+    )
 
 
 def test_a_flag_that_no_help_lists_is_still_found_before_the_subcommand():

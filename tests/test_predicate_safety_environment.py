@@ -82,7 +82,13 @@ def test_the_other_forms_of_setting_a_name_are_refused_too(command):
 
 
 @pytest.mark.parametrize(
-    "command", ["read -r line < f", "mapfile -t lines < f", "printf -v msg '%s' \"$x\"", "arr[0]=1; echo $arr"]
+    "command",
+    [
+        "read -r line < f",
+        "mapfile -t lines < f",
+        "printf -v msg '%s' \"$x\"",
+        "arr[0]=1; echo $arr",
+    ],
 )
 def test_ordinary_setters_still_read(command):
     assert write_effect(command) == "", command

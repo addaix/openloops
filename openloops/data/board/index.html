@@ -631,7 +631,8 @@ function card(t) {
     open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, "Open") : el("span", { class: "btn" }, "No link"),
     el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, st === "done" ? "Undo" : "Done"),
     el("button", { class: "btn", disabled: !w, onclick: () => st === "skipped" ? undo(t) : act(t, "skip") }, st === "skipped" ? "Unskip" : "Skip"),
-    el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask")));
+    el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask"),
+    el("button", { class: "btn", title: "Copies a short reference (what it is, and its link) to paste into a session", onclick: () => copy(t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n"), "Reference copied: paste it into a session") }, "Copy reference")));
   kids.push(el("div", { class: "sub" },
     el("button", { class: "btn", disabled: !w, onclick: () => act(t, "note") }, "Post note only"),
     isIssue && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn) ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, t.manual_task ? "Close anyway" : "Done & close issue") : null,
@@ -757,6 +758,9 @@ function planRequestsCard() {
         el("div", { class: "sub" },
           pl.page ? el("a", { class: "btn primary", href: pl.page, target: "_blank", rel: "noopener" }, "Open the plan ↗") : null,
           pl.approve ? el("button", { class: "btn", onclick: () => copy(pl.approve, "Copied: paste it into a terminal on the Mac") }, "Copy the command") : null),
+        pl.held?.length ? el("div", { class: "held" },
+          el("p", { class: "small" }, "Needs your yes by name. The command below says yes to " + (pl.held.length === 1 ? "this step" : "these steps") + ":"),
+          el("ul", { class: "small" }, pl.held.map(h => el("li", {}, `${h.id}${h.issue ? " (" + h.issue + ")" : ""}: ${h.why}`)))) : null,
         pl.approve ? el("details", {}, el("summary", { class: "small" }, "Show the command"), el("pre", { class: "prompt cmd" }, pl.approve)) : null)),
       el("details", {}, el("summary", { class: "small" }, "Which tasks"), el("ul", { class: "small" }, names.map(x => el("li", {}, x)))));
   };

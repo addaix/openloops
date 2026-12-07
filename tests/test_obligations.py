@@ -1103,7 +1103,11 @@ def test_lint_lists_a_task_with_no_verify_a_refused_verify_or_labels_that_disagr
           "body": "**Ask:** x\n**Verify:** `test -f x`", "labels": [{"name": "manual-task"}]}  # fmt: skip
     no_verify = {**ok, "number": 2, "body": "**Ask:** x"}
     refused = {**ok, "number": 3, "body": "**Ask:** x\n**Verify:** `rm x`"}
-    wrong = {**ok, "number": 4, "labels": [{"name": "manual-task"}, {"name": "irreversible"}]}
+    wrong = {
+        **ok,
+        "number": 4,
+        "labels": [{"name": "manual-task"}, {"name": "irreversible"}],
+    }
     from openloops.obligations import lint_issues
 
     out = lint_issues(owners=["a"], issues_source=[ok, no_verify, refused, wrong])
@@ -1112,6 +1116,8 @@ def test_lint_lists_a_task_with_no_verify_a_refused_verify_or_labels_that_disagr
     assert by["a/b#2"] == ["no **Verify:** field"]
     assert "refused as a check" in by["a/b#3"][0]
     assert "irreversible" in by["a/b#4"][0]
+
     def broken(**q):
         raise GhUnavailable("no gh")
+
     assert lint_issues(owners=["a"], issues_source=broken)["listed"] is False

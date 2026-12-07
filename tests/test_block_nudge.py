@@ -70,7 +70,7 @@ def test_blocking_tasks_make_one_push_that_counts_and_names_nothing():
         [_task(1, age=4.2), _task(2)],
         loops,
     )
-    (title, kw), = loops.made
+    ((title, kw),) = loops.made
     assert title == "2 tasks block 2 issues, oldest 4d"
     assert "o/r" not in title and kw["daily_cap"] == 1 and kw["reveal"] is True
     assert (report["tasks"], report["blocked"], report["made"]) == (2, 2, "L1")
@@ -153,7 +153,9 @@ def test_a_blocks_line_never_overrides_an_edge_github_has():
         edges=lambda **kw: {"o/r#9": ["o/r#1"]}, owed_rows=lambda **kw: tasks,
         loops_api=Loops(), now=NOW, issue_source=lambda ref: asked.append(ref) or {"state": "open"},
     )  # fmt: skip
-    assert asked == []  # GitHub already has that edge: the line's ref is not asked about
+    assert (
+        asked == []
+    )  # GitHub already has that edge: the line's ref is not asked about
 
 
 def test_a_failed_blocks_line_read_changes_nothing_and_reads_each_ref_once():
@@ -174,4 +176,6 @@ def test_a_failed_blocks_line_read_changes_nothing_and_reads_each_ref_once():
         edges=lambda **kw: {}, owed_rows=lambda **kw: tasks, loops_api=Loops(),
         now=NOW, issue_source=lambda ref: asked.append(ref) or {"state": "open"},
     )  # fmt: skip
-    assert ok["tasks"] == 2 and ok["blocked"] == 1 and len(asked) == 2  # o/r#9 and O/R#9
+    assert (
+        ok["tasks"] == 2 and ok["blocked"] == 1 and len(asked) == 2
+    )  # o/r#9 and O/R#9

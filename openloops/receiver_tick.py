@@ -255,7 +255,7 @@ def plan_receipts(
         rows = [
             {
                 k: p.get(k)
-                for k in ("plan", "title", "state", "page", "approve", "counts")
+                for k in ("plan", "title", "state", "page", "approve", "held", "counts")
             }
             for p in sorted(found, key=lambda p: str(p.get("plan")))
         ]

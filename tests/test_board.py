@@ -724,7 +724,9 @@ def test_a_remote_publish_stages_then_moves_tasks_json_last_in_one_ssh_call(
     monkeypatch.setattr(refresh.subprocess, "run", lambda args, **kw: ran.append(args))
     refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
     assert [a[0] for a in ran] == ["ssh", "scp", "ssh"]
-    assert ran[1][-1].startswith("me@host:/srv/board/.board-incoming-")  # not the target
+    assert ran[1][-1].startswith(
+        "me@host:/srv/board/.board-incoming-"
+    )  # not the target
     assert ran[1][-1].endswith("/")
     assert all("BatchMode=yes" in a for a in ran)
     assert ran[0][:5] == ["ssh", "-o", "BatchMode=yes", "--", "me@host"]
@@ -1354,3 +1356,20 @@ def test_a_remote_home_relative_destination_is_not_quoted_into_a_literal_tilde(
     assert ran[-2][-1].startswith("tw:/.board-incoming-")
     uniq = {a[-1] for a in ran if a[0] == "scp"}
     assert len(uniq) == 3  # each run stages in its own folder
+
+
+def test_every_task_card_has_a_copy_reference_button_and_held_steps_show():
+    page = (board.board_dir() / "index.html").read_text(encoding="utf-8")
+    assert '"Copy reference"' in page and "t.ref" in page
+    assert "Needs your yes by name" in page and "pl.held" in page
+
+
+def test_a_task_carries_a_two_line_reference():
+    from openloops.tasks import Task
+
+    t = Task.from_mapping(
+        {"url": "https://github.com/a/b/issues/3", "title": "Renew\nthe cert " * 40}
+    )
+    what, where = t.ref.split("\n")
+    assert where == "https://github.com/a/b/issues/3" and len(what) <= 120
+    assert Task.from_mapping({"id": "x"}).ref == "x"
