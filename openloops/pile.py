@@ -103,11 +103,13 @@ class PileItem:
     comments: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
 
     def age_days(self, now: datetime | None = None) -> float:
+        """Days since the item was created, as of ``now`` (default: the present moment)."""
         now = now or datetime.now(timezone.utc)
         made = datetime.fromisoformat(self.created.replace("Z", "+00:00"))
         return max(0.0, (now - made).total_seconds() / 86400)
 
     def as_dict(self, *, now: datetime | None = None) -> dict[str, Any]:
+        """The item as a JSON-ready dict, with ``age_days`` rounded to a tenth."""
         d = asdict(self)
         d["labels"] = list(self.labels)
         d["comments"] = [dict(c) for c in self.comments]

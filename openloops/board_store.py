@@ -108,6 +108,7 @@ class BoardStoreError(Exception):
     """A refused request, carrying the HTTP status a server should answer with."""
 
     def __init__(self, status: int, message: str) -> None:
+        """Keep the HTTP ``status`` a server should answer with, and the ``message`` for the client."""
         super().__init__(f"{status}: {message}")
         self.status = status
         self.message = message

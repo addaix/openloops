@@ -113,15 +113,21 @@ def _gh_cli(args: Sequence[str], *, input: str | None = None) -> tuple[int, str]
 class Deliver(Protocol):
     """Where this module's writes go. Each returns ``(ok, detail)``."""
 
-    def comment(self, ref: str, body: str) -> tuple[bool, str]: ...
-    def close(self, ref: str) -> tuple[bool, str]: ...
-    def label(self, ref: str, name: str, *, add: bool) -> tuple[bool, str]: ...
+    def comment(self, ref: str, body: str) -> tuple[bool, str]:
+        """Add a comment to the issue ``ref``; ``(ok, detail)``."""
+
+    def close(self, ref: str) -> tuple[bool, str]:
+        """Close the issue ``ref`` as completed; ``(ok, detail)``."""
+
+    def label(self, ref: str, name: str, *, add: bool) -> tuple[bool, str]:
+        """Add (``add=True``) or remove the label ``name`` on ``ref``; ``(ok, detail)``."""
 
 
 class GhDeliver:
     """The default :class:`Deliver`: the ``gh`` CLI, one call per write."""
 
     def __init__(self, gh: Gh = _gh_cli) -> None:
+        """Use ``gh`` as the command runner: ``gh(args, input=...) -> (status, output)``; tests pass a fake."""
         self.gh = gh
 
     def _repo(self, ref: str) -> tuple[str, str]:
@@ -129,6 +135,7 @@ class GhDeliver:
         return f"{owner}/{repo}", str(number)
 
     def comment(self, ref: str, body: str) -> tuple[bool, str]:
+        """Comment on the issue ``ref`` through ``gh issue comment``."""
         repo, number = self._repo(ref)
         status, out = self.gh(
             ["issue", "comment", number, "-R", repo, "--body-file", "-"], input=body
@@ -136,6 +143,7 @@ class GhDeliver:
         return status == 0, out.strip()[:200]
 
     def close(self, ref: str) -> tuple[bool, str]:
+        """Close the issue ``ref`` as completed through ``gh issue close``."""
         repo, number = self._repo(ref)
         status, out = self.gh(
             ["issue", "close", number, "-R", repo, "--reason", "completed"]
@@ -143,6 +151,7 @@ class GhDeliver:
         return status == 0, out.strip()[:200]
 
     def label(self, ref: str, name: str, *, add: bool) -> tuple[bool, str]:
+        """Add or remove the label ``name`` on ``ref`` through ``gh issue edit``."""
         repo, number = self._repo(ref)
         flag = "--add-label" if add else "--remove-label"
         status, out = self.gh(["issue", "edit", number, "-R", repo, flag, name])

@@ -87,6 +87,7 @@ class Step:
     note: str = ""
 
     def __post_init__(self) -> None:
+        """Normalise the step's issue to one stored form, leaving what cannot be parsed for ``validate`` to report."""
         # One stored form for the issue, whichever of the three a planner wrote.
         try:
             self.issue = normal_ref(self.issue)
@@ -95,6 +96,7 @@ class Step:
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Step:
+        """A step from a record, ignoring keys this version does not know."""
         known = {f.name for f in fields(cls)}
         return cls(**{k: v for k, v in record.items() if k in known})
 
@@ -121,6 +123,7 @@ class Plan:
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Plan:
+        """A plan from a record; a plan written by a newer schema is refused."""
         schema = int(record.get("schema", SCHEMA))
         if schema > SCHEMA:
             raise ValueError(
@@ -132,6 +135,7 @@ class Plan:
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:
+        """The plan as a JSON-ready dict."""
         return asdict(self)
 
 

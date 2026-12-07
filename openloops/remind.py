@@ -109,6 +109,7 @@ class RemindSettings:
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RemindSettings:
+        """Settings from ``OPENLOOPS_REMIND_*`` and ``OPENLOOPS_TZ`` in ``environ`` (default: the process environment); unset ones keep their defaults."""
         env = os.environ if environ is None else environ
         kwargs: dict[str, Any] = {}
         if env.get("OPENLOOPS_REMIND_CHANNEL"):
@@ -125,6 +126,7 @@ class RemindSettings:
 
     @property
     def horizon(self) -> timedelta:
+        """How far ahead a reminder may be scheduled: the configured hours, capped at the loops module's maximum."""
         return min(timedelta(hours=self.horizon_hours), _loops.MAX_HORIZON)
 
     @property
@@ -199,6 +201,7 @@ class NtfyDelivery:
         send: Callable[..., Any] | None = None,
         get_channel: Callable[[str], Any] | None = None,
     ) -> None:
+        """Deliver through the channel named by ``ref``; ``send`` and ``get_channel`` replace correspond's, for tests."""
         self.ref = ref
         self._send = send
         self._get_channel = get_channel
@@ -234,12 +237,15 @@ class NtfyDelivery:
             raise DeliveryError(result.error or "the channel refused the message")
 
     def schedule(self, loop: Loop, *, at: datetime, title: str, text: str) -> None:
+        """Schedule ``title``/``text`` for ``loop`` to be delivered at ``at``."""
         self._publish(loop, title=title, text=text, at=at)
 
     def now(self, loop: Loop, *, title: str, text: str) -> None:
+        """Deliver ``title``/``text`` for ``loop`` immediately."""
         self._publish(loop, title=title, text=text, at=None)
 
     def cancel(self, loop: Loop) -> None:
+        """Cancel the scheduled delivery for ``loop``; ``DeliveryError`` if the channel refuses."""
         send, get_channel = self._correspond()
         channel_name, _, topic = self.ref.partition(":")
         try:
@@ -253,25 +259,31 @@ class LoopsStore(MutableMapping[str, Loop]):
     """``Loop`` records as ``<id>.json`` files, each write atomic."""
 
     def __init__(self, files: MutableMapping[str, str]) -> None:
+        """Keep the ``files`` mapping (file name to JSON text) the loops are stored in."""
         self.files = files
 
     def __getitem__(self, key: str) -> Loop:
+        """The loop stored under ``key``."""
         return Loop.from_dict(json.loads(self.files[f"{key}.json"]))
 
     def __setitem__(self, key: str, loop: Loop) -> None:
+        """Store ``loop`` under ``key``, which must be the loop's own id."""
         if key != loop.id:
             raise KeyError(f"key {key!r} is not the loop's id {loop.id!r}")
         self.files[f"{key}.json"] = json.dumps(loop.to_dict(), indent=1) + "\n"
 
     def __delitem__(self, key: str) -> None:
+        """Delete the loop stored under ``key``."""
         del self.files[f"{key}.json"]
 
     def __iter__(self) -> Iterator[str]:
+        """The ids of the stored loops."""
         for name in self.files:
             if name.endswith(".json") and "/" not in name:
                 yield name[: -len(".json")]
 
     def __len__(self) -> int:
+        """The number of stored loops."""
         return sum(1 for _ in self)
 
 
