@@ -222,16 +222,7 @@ def unknown_flags(
         if not flags:
             continue
         path = subcommand_path(words)
-        text = ""
-        # The deepest path that answers (a positional value read as a subcommand gives
-        # nothing or an error, so fall back to the shorter paths).
-        floor = 1
-        if len(path) > 1 and _is_launcher(path[0]):
-            floor = 3 if path[1] == "-m" else 2
-        for n in range(len(path), floor - 1, -1):
-            text = help_of(path[:n], here)
-            if text:
-                break
+        text = _help_for(path, here, help_of)
         label = " ".join(path)
         if not text:
             findings.append({"command": label, "unknown": [], "no_help": True})
@@ -243,5 +234,56 @@ def unknown_flags(
             if f not in known and not re.search(re.escape(f) + r"(?![\w-])", text)
         ]
         if missing:
+            # A global option written before the subcommand (``pnpm --filter x run build``)
+            # is often missing from the short top-level help and listed in the
+            # subcommand's: look there too, without knowing which words are values.
+            for alt in _without_lead_options(words):
+                alt_text = _help_for(subcommand_path(alt), here, help_of)
+                missing = [
+                    f
+                    for f in missing
+                    if not re.search(re.escape(f) + r"(?![\w-])", alt_text)
+                ]
+        if missing:
             findings.append({"command": label, "unknown": missing})
     return findings
+
+
+def _help_for(path: Sequence[str], cwd: str | None, help_of: HelpOf) -> str:
+    """The help of the deepest prefix of *path* that answers (a positional value read as
+    a subcommand gives nothing or an error, so fall back to the shorter ones)."""
+    floor = 1
+    if len(path) > 1 and _is_launcher(path[0]):
+        floor = 3 if path[1] == "-m" else 2
+    for n in range(len(path), floor - 1, -1):
+        if text := help_of(list(path[:n]), cwd):
+            return text
+    return ""
+
+
+def _without_lead_options(words: Sequence[str], *, limit: int = 3) -> list[list[str]]:
+    """*words* with the options written right after the program removed, as each way of
+    reading them: a flag alone, or an option followed by its value (``--filter x``).
+
+    >>> _without_lead_options(['pnpm', '--filter', 'x', 'run', 'build'])
+    [['pnpm', 'x', 'run', 'build'], ['pnpm', 'run', 'build']]
+    >>> _without_lead_options(['pnpm', 'run', '--x'])
+    []
+    """
+    out: list[list[str]] = []
+
+    def walk(rest: list[str], dropped: int) -> None:
+        if not rest or not rest[0].startswith("-") or dropped >= limit:
+            if dropped and rest:
+                out.append([words[0], *rest])
+            return
+        walk(rest[1:], dropped + 1)
+        if "=" not in rest[0] and len(rest) > 1 and not rest[1].startswith("-"):
+            walk(rest[2:], dropped + 1)
+
+    walk(list(words[1:]), 0)
+    seen: list[list[str]] = []
+    for alt in out:
+        if alt not in seen:
+            seen.append(alt)
+    return seen
