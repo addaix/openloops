@@ -2156,6 +2156,80 @@ def close_issue(
         sys.exit(1)
 
 
+def check_brief(ref: str) -> str:
+    """The fixed brief to hand an agent so it checks owed task REF (owner/repo#N): is it
+    still relevant, still needed, or does it need an edit? Paste it into a session; the
+    agent answers with `ol check-record`. It names the issue and nothing else."""
+    from openloops.checks import check_brief as _brief
+
+    try:
+        return _brief(ref)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+
+
+def check_record(
+    ref: str,
+    verdict: str,
+    *,
+    note: str = "",
+    proposal: str = "",
+    by: str = "",
+    dry_run: bool = False,
+    json_out: bool = False,
+) -> str:
+    """Record a check of owed task REF: VERDICT is still-needed, done, not-needed,
+    needs-edit or unclear. Posts one comment by your own login ending in a hidden
+    `openloops-check` marker (what "last checked" reads), under the same guards as `ol
+    done` (an open manual-task you filed, in a trusted, unshared repository). It never
+    closes or edits: done, not-needed and needs-edit are written as a proposal
+    (--proposal says what). --note says why. The same verdict the same UTC day posts once;
+    --note and --proposal are withheld on a repository that is not private. Exit 1 if
+    refused, 3 if gh failed (retry)."""
+    from openloops.checks import VERDICTS
+    from openloops.closer import record_check
+
+    if verdict not in VERDICTS:
+        raise SystemExit(f"VERDICT is one of {', '.join(VERDICTS)}")
+    try:
+        row = record_check(
+            ref, verdict, note=note, proposal=proposal, by=by, dry_run=dry_run
+        )
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    text = (
+        json.dumps(row, indent=1)
+        if json_out
+        else f"{row['action']}: {row['ref']} {row['verdict']} ({row['reason']})"
+    )
+    if row["action"] in ("refused", "error"):
+        print(text)
+        sys.exit(1 if row["action"] == "refused" else 3)
+    return text
+
+
+def last_check(ref: str, *, json_out: bool = False) -> str:
+    """When owed task REF was last checked, and the verdict ("last checked 2 h ago: still
+    needed"), read from your own `openloops-check` comments on it."""
+    from datetime import datetime, timezone
+
+    from openloops.checks import _gh_read, describe, newest, read_checks
+
+    try:
+        status, login = _gh_read(["api", "user", "--jq", ".login"])
+        found = newest(read_checks(ref, login=login.strip() if status == 0 else ""))
+    except (LookupError, ValueError) as error:
+        raise SystemExit(str(error)) from None
+    if json_out:
+        shown = (
+            {"verdict": found["verdict"], "at": found["at"].isoformat()}
+            if found
+            else {}
+        )
+        return json.dumps({"ref": ref, **shown})
+    return f"{ref}: {describe(found, now=datetime.now(timezone.utc))}"
+
+
 def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     """Issues closed on the owner's spoken word (label `closed-by-voice`) in the last DAYS,
     newest first, each with how to reopen it."""
@@ -2221,6 +2295,9 @@ _commands = [
     pile_nudge,
     blocking_nudge,
     close_issue,
+    check_brief,
+    check_record,
+    last_check,
     voice_log,
     sync,
     ls,

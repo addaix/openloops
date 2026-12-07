@@ -86,7 +86,12 @@ def test_the_console_script_entry_point_resolves():
 WRITERS = frozenset({"closer.py", "word_close.py"})
 #: Surfaces that reach the writer: running an owner-approved run plan (ADR-018). Named
 #: here so a new one is a decision, not an accident. None is named for a write.
-WRITING_SURFACES = frozenset({"close_issue"})  # ADR-020: on the owner's spoken word
+WRITING_SURFACES = frozenset(
+    {
+        "close_issue",  # ADR-020: on the owner's spoken word
+        "check_record",  # ADR-021: one verdict comment through closer, never a close
+    }
+)
 
 
 def test_the_writer_is_imported_by_nothing_in_the_core():
@@ -151,3 +156,36 @@ def test_no_surface_exposes_a_mutating_operation():
     assert not offenders, "a read-only package builds a write call:\n" + "\n".join(
         offenders
     )
+
+
+#: The GitHub-writing entry points a surface can call (closer's and word_close's).
+WRITE_ENTRY_POINTS = frozenset({"task_done", "close_on_word", "record_check"})
+#: Every surface that calls one of them: `ol done` (ADR-015 §2) and WRITING_SURFACES.
+CALLS_A_WRITER = frozenset({"done"}) | WRITING_SURFACES
+
+
+def test_every_surface_that_calls_a_writer_is_named():
+    """A new surface reaching a GitHub write is a decision (ADR-021): found by walking
+    each surface's code for a call to a writer entry point, whatever it is named."""
+    import ast
+    import inspect
+    import textwrap
+
+    from openloops import tools
+    from openloops.__main__ import _commands
+
+    def calls(f):
+        tree = ast.parse(textwrap.dedent(inspect.getsource(f)))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                fn = node.func
+                name = (
+                    fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
+                )
+                if name in WRITE_ENTRY_POINTS:
+                    yield name
+
+    cli = {f.__name__ for f in _commands if any(calls(f))}
+    assert cli == CALLS_A_WRITER
+    dispatched = {f.__name__ for f in tools._dispatch_funcs if any(calls(f))}
+    assert not dispatched, f"a dispatched (MCP/HTTP) surface writes: {dispatched}"

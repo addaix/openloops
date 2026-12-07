@@ -68,6 +68,7 @@ __all__ = [
     "Deliver",
     "GhDeliver",
     "read_issue",
+    "record_check",
     "refusal",
     "report",
     "task_done",
@@ -731,3 +732,157 @@ def task_done(
             "no Verify check, so a report cannot close it: close it yourself if it is done"
         )
     return {**row, "kind": "task"}
+
+
+# --------------------------------------------------------------- 'check it' (#257)
+
+
+def _checker_text(text: str, limit: int) -> str:
+    """A checker's note or proposal as inline code: :func:`_said` (which drops invisible
+    characters first), then any comment opener broken so it can never read as a marker.
+
+    >>> _checker_text("ok <!\u200b-- x", 80)
+    '`ok < !-- x`'
+    """
+    return _said(text, limit).replace("<!--", "< !--")
+
+
+#: What ``--by`` may say: a short name, never a free sentence (it is shown on the issue).
+_BY = re.compile(r"^[\w.@-]{1,40}$")
+
+
+#: The most a check's note or proposal may say in the comment.
+MAX_PROPOSAL = 1000
+
+
+def _check_comment(
+    verdict: str,
+    *,
+    at: datetime,
+    by: str,
+    note: str,
+    proposal: str,
+    shown: bool,
+    ref: str,
+) -> str:
+    from openloops.checks import PROPOSALS, VERDICTS, marker, note_digest
+
+    who_ = f" by `{by}`" if by and shown else ""
+    lines = [f"Checked{who_}: **{VERDICTS[verdict]}**."]
+    withheld = "(withheld: this repository is public)"
+    if note.strip():
+        lines.append(f"Why: {_checker_text(note, MAX_NOTE) if shown else withheld}")
+    if verdict in PROPOSALS:
+        what = {
+            "done": f"close it: `ol done {ref}` closes it when its check passes",
+            "not-needed": "close it as not planned (yourself: a check never closes)",
+            "needs-edit": "edit the task",
+        }[verdict]
+        lines.append(f"Proposed: {what}.")
+        if proposal.strip():
+            lines.append(
+                f"Proposal: {_checker_text(proposal, MAX_PROPOSAL) if shown else withheld}"
+            )
+        lines.append("Nothing was closed or edited: this is a proposal for you.")
+    n = note_digest(verdict, note, proposal)
+    return "\n\n".join(lines) + "\n\n" + marker(verdict, at=at, n=n) + "\n"
+
+
+def record_check(
+    ref: str,
+    verdict: str,
+    *,
+    note: str = "",
+    proposal: str = "",
+    by: str = "",
+    gh: Gh = _gh_cli,
+    deliver: Deliver | None = None,
+    owners: Sequence[str] | None = None,
+    login: str | None = None,
+    shared_repos: Sequence[str] | None = None,
+    now: datetime | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Record a check of owed task *ref* (#257): one comment ending in the
+    ``openloops-check`` marker (:mod:`openloops.checks`), and nothing else.
+
+    It never closes, edits or labels: a ``done``, ``not-needed`` or ``needs-edit`` verdict
+    is written as a proposal. Every condition of :func:`refusal` holds, as for a report.
+    The note and the proposal are scrubbed, capped, put in inline code, and withheld on
+    a repository that is not private (the result row keeps them, for the person). ``by``
+    is a short name (letters, digits, ``.@-``), shown only on a private repository.
+    Posting again when the newest check already says the same verdict, the same note, the
+    same UTC day, posts nothing (only the person's own comments are read, so nobody else
+    can silence or fake one); a different verdict or note in between is a new check.
+
+    Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is
+    ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
+    ``error`` (``gh`` failed: retry).
+    """
+    from openloops.checks import PROPOSALS, VERDICTS, newest, note_digest, read_checks
+
+    if verdict not in VERDICTS:
+        raise ValueError(f"verdict {verdict!r}: one of {', '.join(VERDICTS)}")
+    if by and not _BY.match(by):
+        raise ValueError(f"--by is a short name (letters, digits, .@-), not {by!r}")
+    at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    result: dict[str, Any] = {
+        "ref": ref,
+        "verdict": verdict,
+        "action": "refused",
+        "reason": "",
+        "title": "",
+        "proposal": verdict in PROPOSALS,
+        "commented": False,
+        "note": note,
+    }
+    deliver = deliver or GhDeliver(gh)
+    login = _login(gh) if login is None else login
+    try:
+        issue = read_issue(ref, gh=gh, login=login or None)
+    except ValueError as exc:
+        result["reason"] = str(exc)
+        return result
+    except (LookupError, json.JSONDecodeError) as exc:
+        result.update(action="error", reason=str(exc))
+        return result
+    result["title"] = _title_of(issue)
+    if owners is None or shared_repos is None:
+        settings = close_settings()
+        owners = trusted_owners(gh=gh, settings=settings) if owners is None else owners
+        shared_repos = settings.shared_repos if shared_repos is None else shared_repos
+    if why := refusal(
+        issue, owners=tuple(owners), login=login, shared_repos=tuple(shared_repos)
+    ):
+        result["reason"] = why
+        return result
+    try:
+        last = newest(read_checks(issue["ref"], login=login, gh=gh))
+    except LookupError as exc:  # without the checks a retry could post twice
+        result.update(action="error", reason=str(exc))
+        return result
+    if (
+        last
+        and last["verdict"] == verdict
+        and last["at"].date() == at.date()
+        and last["n"] == note_digest(verdict, note, proposal)
+    ):
+        result.update(
+            action="already-recorded",
+            reason=f"already checked {verdict} today, with this note; nothing new posted",
+        )
+        return result
+    body = _check_comment(
+        verdict, at=at, by=by, note=note, proposal=proposal,
+        shown=bool(issue.get("private")), ref=issue["ref"],
+    )  # fmt: skip
+    if dry_run:
+        result.update(action="would-record", reason="dry run", comment=body)
+        return result
+    ok, detail = deliver.comment(issue["ref"], body)
+    result["commented"] = ok
+    if ok:
+        result.update(action="recorded", reason=f"checked: {verdict}")
+    else:
+        result.update(action="error", reason=f"the comment failed: {detail}")
+    return result
