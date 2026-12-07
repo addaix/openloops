@@ -24,6 +24,7 @@
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
+- [openloops.inline_code](openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
@@ -39,6 +40,7 @@
 - [openloops.runbook](openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
 - [openloops.runbook_issue](openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
+- [openloops.runners](openloops.runners.html.md): Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.

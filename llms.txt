@@ -26,6 +26,7 @@
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](_autosummary/openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
+- [openloops.inline_code](_autosummary/openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](_autosummary/openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](_autosummary/openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
@@ -41,6 +42,7 @@
 - [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
 - [openloops.runbook_issue](_autosummary/openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](_autosummary/openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
+- [openloops.runners](_autosummary/openloops.runners.html.md): Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
 - [openloops.session_page](_autosummary/openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](_autosummary/openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
@@ -53,7 +55,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 13:34 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 14:42 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

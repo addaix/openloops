@@ -87,6 +87,7 @@
    egress
    facets
    gtd
+   inline_code
    job
    loops
    method
@@ -102,6 +103,7 @@
    runbook
    runbook_issue
    runbook_run
+   runners
    session_page
    skills
    store

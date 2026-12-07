@@ -1,0 +1,27 @@
+openloops.inline\_code
+======================
+
+.. automodule:: openloops.inline_code
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      INLINE_FORMS
+      PYTHONS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      python_code
+      python_reads
+      runs_inline
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      InlineForm
+   
