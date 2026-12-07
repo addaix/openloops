@@ -192,7 +192,8 @@ def test_only_items_read_back_from_the_pile_leave_the_file(tmp_path):
     ]
     (backup,) = (tmp_path / "bk").iterdir()
     assert backup.read_text() == NOTES
-    assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
+    if os.name != "nt":  # POSIX modes; Windows keeps the folder's own rules
+        assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
 
 
 def test_nothing_is_removed_when_the_pile_cannot_be_read(tmp_path):
@@ -378,6 +379,7 @@ def test_typing_after_the_new_text_is_written_is_never_lost(tmp_path, monkeypatc
     assert not [p for p in tmp_path.iterdir() if p.name.endswith(".openloops-tmp")]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
 def test_the_new_file_keeps_the_old_files_mode(tmp_path):
     path = tmp_path / "notes.md"
     path.write_text(NOTES)
