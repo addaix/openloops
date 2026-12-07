@@ -128,6 +128,7 @@ GIT_CONFIG_RUNS = (
     "askpass",
     "textconv",
     "proxy",
+    "include",  # `include.path`, `includeIf.*.path`: a config file that sets any of these (#246)
 )
 #: Options that make ``git`` write the named file (``git diff --output=F`` or ``--output F``).
 GIT_WRITES_FILE = ("--output", "--output-directory")
@@ -263,6 +264,7 @@ CURL_LONG_VALUES = frozenset(
 CURL_WRITES_FILE = frozenset(
     {"-o", "--output", "-c", "--cookie-jar", "--output-dir", "-D", "--dump-header"}
     | {"--trace", "--trace-ascii", "--stderr", "--etag-save", "--libcurl"}
+    | {"--hsts", "--alt-svc"}  # caches curl writes back (#247)
 )
 #: Where ``curl`` may "write" without touching a file.
 CURL_HARMLESS_TARGETS = frozenset({"-", "/dev/null", "/dev/stdout", "/dev/stderr"})
@@ -867,6 +869,9 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
+    command, unreadable = _decode_ansi_c(command)
+    if unreadable:
+        return "ANSI-C quoting ($'...') with escapes that cannot be read"
     token = _LEVEL.set(command)
     try:
         return _check_level(command, depth=depth)
@@ -887,8 +892,6 @@ def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
 
 
 def _check_level(command: str, *, depth: int) -> str:
-    if _ansi_c_escapes(command):
-        return "ANSI-C quoting ($'...') with escapes that cannot be read"
     command, bodies = _strip_heredocs(command)
     for body in bodies:  # an unquoted here-document expands $(...) and backticks
         for inner in [*_substitutions(body), *_backtick_bodies(body)]:
@@ -1809,6 +1812,71 @@ def _expanded_by_shell(word: str) -> bool:
     return not seen or any(seen)
 
 
+#: The ANSI-C escapes (``$'...'``) that stand for one known character (#249); any other
+#: (``\x2f``, octal, ``\u``, ``\c``) makes the word unreadable here.
+_ANSI_C_SIMPLE = {
+    "a": "\a",
+    "b": "\b",
+    "e": "\x1b",
+    "E": "\x1b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+    "?": "?",
+}
+
+
+def _decode_ansi_c(text: str) -> tuple[str, bool]:
+    r"""*text* with each ``$'...'`` word written as the single-quoted word bash makes of
+    it, so every rule reads what the program gets (#249); and whether a word holds an
+    escape not decoded here (:data:`_ANSI_C_SIMPLE`), which leaves it unreadable.
+
+    >>> _decode_ansi_c("grep -c $'\\t(x)' f")
+    ("grep -c '\t(x)' f", False)
+    >>> _decode_ansi_c("sed -n $'s/x/y\\x2fw out/' f")[1], _decode_ansi_c("echo $'it\\'s'")[0]
+    (True, "echo 'it'\\''s'")
+    """
+    out, i, n, double = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            out.append(text[i : i + 2])
+            i += 2
+        elif c == '"':
+            double = not double
+            out.append(c)
+            i += 1
+        elif c == "'" and not double:
+            end = text.find("'", i + 1)
+            end = n - 1 if end < 0 else end
+            out.append(text[i : end + 1])
+            i = end + 1
+        elif c == "$" and not double and text[i + 1 : i + 2] == "'":
+            j, value = i + 2, []
+            while j < n and text[j] != "'":
+                if text[j] == "\\":
+                    if (escape := text[j + 1 : j + 2]) not in _ANSI_C_SIMPLE:
+                        return text, True
+                    value.append(_ANSI_C_SIMPLE[escape])
+                    j += 2
+                else:
+                    value.append(text[j])
+                    j += 1
+            if j >= n:
+                return text, True  # unterminated
+            out.append("'" + "".join(value).replace("'", "'\\''") + "'")
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), False
+
+
 def _ansi_c_escapes(text: str) -> bool:
     r"""Does *text* hold an ANSI-C quoted word (``$'...'``) with a backslash in it? bash
     decodes ``\x2f``, ``\n`` and the like there, so the text every rule reads is not
@@ -1981,9 +2049,12 @@ def _sed_effect(args: Sequence[str]) -> str:
         scripts += operands  # BSD reads them as files; GNU may read one as the script
     elif not scripts and operands:
         scripts.append(operands[0])
-    for script in scripts:
+    for k, script in enumerate(scripts):
         if _expanded_by_shell(script):
-            return "sed script expanded by the shell (not single-quoted)"
+            # an arithmetic expansion is a number: it cannot add a command (#250)
+            script = scripts[k] = _ARITHMETIC.sub("1", script)
+            if "$" in script or "`" in script:
+                return "sed script expanded by the shell (not single-quoted)"
         if reason := _sed_script_effect(script, balanced=False):
             return reason
     if (
@@ -1991,6 +2062,11 @@ def _sed_effect(args: Sequence[str]) -> str:
     ):  # GNU joins `-e` scripts with newlines: `-e '/x/{' -e p -e '}'`
         return _sed_script_effect("\n".join(scripts))
     return ""
+
+
+#: An arithmetic expansion ``$((...))`` holding no other expansion (one level of
+#: parentheses inside): what the shell puts there is a number.
+_ARITHMETIC = re.compile(r"\$\(\([^()$`]*(?:\([^()$`]*\)[^()$`]*)*\)\)")
 
 
 def _sed_script_effect(script: str, *, balanced: bool = True) -> str:
@@ -2208,6 +2284,8 @@ def _gh_effect(args: Sequence[str]) -> str:
         return _gh_api_effect(args[noun_at + 1 :])
     if noun not in GH_READS:
         return f"gh {noun}"
+    if any(a in ("-w", "--web") or a.startswith("--web=") for a in args[noun_at:]):
+        return f"gh {noun} --web (opens a browser)"  # as `gh browse` (#248)
     reads = GH_READS[noun]
     if reads is None:
         return ""
@@ -2528,6 +2606,10 @@ def _curl_effect(args: Sequence[str]) -> str:
             writes = writes or f"{option} (a config file can set any option)"
         elif option in CURL_WRITES_FILE and value not in CURL_HARMLESS_TARGETS:
             writes = writes or option
+        elif option in ("-w", "--write-out") and (
+            "%output{" in (value or "") or (value or "").startswith("@")
+        ):  # curl 8.3+ writes the write-out to a file; `@F` reads it from one (#247)
+            writes = writes or f"{option} %output"
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
     if method and method not in READ_METHODS:
