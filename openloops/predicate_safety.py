@@ -172,7 +172,11 @@ RUNS_PROGRAM_ENV = re.compile(
     # a database client's own variables: its host, service and option files, startup
     # scripts (#282)
     r"|(PG|MYSQL|MARIADB|MONGOSH|REDISCLI|SQLCMD|CQLSH|LITECLI|MYCLI|PGCLI|DUCKDB|SQLITE"
-    r"|CLICKHOUSE|USQL|INFLUX)\w*)\+?="
+    r"|CLICKHOUSE|USQL|INFLUX)\w*"
+    # argcomplete's variables make any argcomplete CLI write its completions over a file
+    # (_ARGCOMPLETE_STDOUT_FILENAME); perf support writes a map file on Linux
+    r"|_ARGCOMPLETE\w*|_ARC_\w*|COMP_(LINE|POINT|TYPE|KEY|WORDBREAKS|CWORD)"
+    r"|PYTHONPERFSUPPORT)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")

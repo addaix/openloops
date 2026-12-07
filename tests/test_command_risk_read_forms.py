@@ -45,6 +45,18 @@ SHOW = [
     "env -u X crowsnest spawn x",
     "env -- python x.py",
     "env -S 'python x.py'",
+    # found by the adversarial review: argcomplete's variables make any argcomplete CLI
+    # (crowsnest is one) overwrite a file with its completions
+    "_ARGCOMPLETE=1 _ARGCOMPLETE_STDOUT_FILENAME=~/.zshrc COMP_LINE='crowsnest ' COMP_POINT=10 crowsnest config get a",
+    "env _ARGCOMPLETE=1 _ARGCOMPLETE_STDOUT_FILENAME=f crowsnest -h",
+    "_ARGCOMPLETE=1 crowsnest --help",
+    "PYTHONPERFSUPPORT=1 crowsnest config get a",
+    # a program given by path is whatever file sits there
+    "./crowsnest config get a",
+    "/tmp/evil/crowsnest config get a",
+    "./ls",
+    "./cat x",
+    "env ./ls",
 ]
 
 

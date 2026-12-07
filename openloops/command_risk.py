@@ -391,8 +391,11 @@ def _env_program(args: Sequence[str]) -> int | None:
 
 
 def _unread(words: Sequence[str]) -> set[str]:
-    """The programs one simple command runs that the floor cannot read."""
-    name, args = os.path.basename(words[0]), list(words[1:])
+    """The programs one simple command runs that the floor cannot read. A program given
+    by a path (``./ls``, ``/tmp/x/crowsnest``) is whatever file sits there: never a read."""
+    if "/" in words[0]:
+        return {words[0]}
+    name, args = words[0], list(words[1:])
     if name == "env":
         at = _env_program(args)
         if at is None:
