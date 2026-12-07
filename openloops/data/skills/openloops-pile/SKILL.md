@@ -62,7 +62,7 @@ Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step p
 |---|---|
 | `remind` | `ol remind "$title" [--when "$when"] [--reveal] [--place "$place"] --source "$source"` → the loop id |
 | `idea` | `ideadump add "$words" --title "$title" --summary "$summary" --tags "$tags" --source "$source"` → the idea id |
-| `create_issue` | `gh issue create -R "$repo" --title "$title" --body-file body.md` → the URL |
+| `create_issue` | `gh issue create -R "$repo" --title "$title" --body-file body.md` (plus `--label L` for each of the step's `labels`, when it has them) → the URL |
 | `comment` | `gh issue comment "$number" -R "$repo" --body-file body.md` |
 | `labels` | `gh issue edit "$number" -R "$repo" --add-label … --remove-label …`; when the step has `status`, also `gh api -X PATCH "repos/$repo/issues/$number" -f status="$status"` (best effort: a repository without native statuses refuses it; carry on) |
 | `close` | `gh issue close "$number" -R "$repo" --reason "$reason"` (`rest_reason` is the REST API's spelling) |
@@ -93,5 +93,10 @@ ol pile-sign --text-file draft.md --by <your name> --to-repo <routed repo> > c.m
 `ol pile-nudge` (every six hours once `ol install-pile-nudge-job` is installed) keeps one reminder pending while any item is older than three days: "Pile: 4 waiting, oldest 6d" at 09:00. It never acts on an item, and nothing else runs on capture.
 
 ## Capture, for completeness
+
+**Other ways in** (#268), each a plan you run with the table above:
+- `ol pile-capture "TEXT" --source typed|turn|voice` prints one `create_issue` step for words the owner typed or said (a line he picked out of a session turn is `turn`). Pile only what he asked to pile.
+- `ol pile-import NOTES.md` prints the steps for a notes file's items (separated by lines holding only `—`) that the pile does not hold yet. Run them, then `ol pile-import NOTES.md --remove-captured`: it removes from the file only the items it reads back from the pile, and only if the file did not change meanwhile. Never edit the notes file yourself.
+- `ol pile-copy N` prints an item as paste-ready text for a session (`--clipboard` on macOS); nothing is marked as handed off by copying it.
 
 The Shortcut "Add to My Pile" posts `{title, body, labels: ["pile", <hint>]}` with a token scoped to the pile repo's issues and adds the hint as a last body line (`— pile: <hint>`). Its name is its Siri phrase. A short one ("Pile it") was not recognised by voice (2026-11-20). An agent piles only what the owner said, never its own ideas.

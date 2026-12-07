@@ -144,7 +144,9 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
         (x["name"] if isinstance(x, Mapping) else str(x))
         for x in raw.get("labels") or ()
     )
-    body = raw.get("body") or ""
+    from openloops.capture import strip_markers
+
+    body = strip_markers(raw.get("body") or "")  # a capture's hidden key is not said
     found = _HINT_LINE.search(body)
     said = body[: found.start()].rstrip() if found else body.strip()
     status = {PILE_LABEL, ROUTED, DROPPED, WORKING, NEEDS_OWNER, "manual-task"}

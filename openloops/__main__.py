@@ -1609,6 +1609,67 @@ def pile(*, repo: str = None, label: str = "pile", json_out: bool = False) -> st
     return "\n".join(lines)
 
 
+def pile_capture(
+    text: str = None,
+    *,
+    text_file: str = None,
+    source: str = "typed",
+    repo: str = None,
+) -> str:
+    """The step (JSON) that puts TEXT (or `--text-file`, `-` for stdin) on the pile as one
+    capture. Changes nothing: run it as the openloops-pile skill says. `--source` is
+    typed, turn, voice or notes."""
+    body = _text_arg(text, text_file, "text")
+    if not body:
+        raise ValueError("give TEXT or --text-file")
+    return json.dumps(tools.pile_capture(body, source=source, repo=repo), indent=2)
+
+
+def pile_import(
+    path: str,
+    *,
+    remove_captured: bool = False,
+    repo: str = None,
+    json_out: bool = False,
+) -> str:
+    """Capture a notes file's items into the pile, then empty them out of the file.
+
+    Items are separated by lines holding only `—` (any number) and whitespace. Without
+    flags it changes nothing: it prints the steps for the items the pile lacks (run them
+    as the openloops-pile skill says) and counts those it already holds. Then
+    `--remove-captured` removes from the file only the items it reads back from the pile
+    (open or closed), never what was just sent, and only if the file did not change
+    meanwhile; the old file is kept (0600) under ~/.local/share/openloops/notes-backups/.
+    """
+    from openloops.capture import import_notes
+
+    row = import_notes(path, repo=repo, remove_captured=remove_captured)
+    if json_out:
+        return json.dumps(row, indent=2)
+    lines = [
+        f"{row['file']}: {len(row['capture'])} to capture, "
+        f"{len(row['captured'])} already on {row['repo']}; {row['reason']}"
+    ]
+    if row["capture"]:
+        lines.append("steps (--json-out for the full bodies):")
+        lines += [f"  create_issue {s['repo']}: {s['title']}" for s in row["capture"]]
+    return "\n".join(lines)
+
+
+def pile_copy(number: int, *, clipboard: bool = False, repo: str = None) -> str:
+    """Pile item NUMBER as text to paste into a session (or the crowsnest console): its
+    words, then the item to report back on. `--clipboard` also copies it (macOS)."""
+    text = tools.pile_copy(number, repo=repo)["text"]
+    if clipboard:
+        import shutil
+        import subprocess
+
+        if not shutil.which("pbcopy"):
+            raise SystemExit("--clipboard needs pbcopy (macOS); the text is below")
+        subprocess.run(["pbcopy"], input=text, text=True, check=True)
+    return text
+
+
 def pile_show(number: int, *, repo: str = None) -> str:
     """One pile item with its comments: what was said, who handled it, where it went."""
     return json.dumps(tools.pile_show(number, repo=repo), indent=2)
@@ -2312,6 +2373,9 @@ _commands = [
     cancel,
     page,
     pile,
+    pile_capture,
+    pile_import,
+    pile_copy,
     pile_show,
     pile_propose,
     pile_plan,
