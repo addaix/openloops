@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dc8c65f6"></script>
+    <script src="../../_static/documentation_options.js?v=78f4e1ef"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.160" />
+  <meta name="docsearch:version" content="0.1.161" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1120,6 +1120,119 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"go"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
+<span class="c1">#: Cluster, cloud and hosting CLIs are judged the same way (default-deny, #272): a verb</span>
+<span class="c1">#: (and sub-verb) not listed here is refused, so ``kubectl delete``, ``helm upgrade``,</span>
+<span class="c1">#: ``terraform apply``, ``aws s3 rm`` or ``fly deploy`` never run as a check, and a verb</span>
+<span class="c1">#: the tool adds tomorrow is refused until someone reads it. A sub-verb ending in ``*``</span>
+<span class="c1">#: is a prefix (``describe-*``). The ``"*"`` verb is the rule for every verb not listed</span>
+<span class="c1">#: (``aws SERVICE OPERATION``: the service is any word, the operation must read).</span>
+<span class="n">_AWS_OPERATION_READS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"describe-*"</span><span class="p">,</span> <span class="s2">"list-*"</span><span class="p">,</span> <span class="s2">"get-*"</span><span class="p">,</span> <span class="s2">"head-*"</span><span class="p">,</span> <span class="s2">"batch-get-*"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="n">PACKAGE_READS</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"kubectl"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"describe"</span><span class="p">,</span> <span class="s2">"logs"</span><span class="p">,</span> <span class="s2">"top"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"api-resources"</span><span class="p">)</span>
+                <span class="o">+</span> <span class="p">(</span><span class="s2">"api-versions"</span><span class="p">,</span> <span class="s2">"explain"</span><span class="p">,</span> <span class="s2">"events"</span><span class="p">),</span>
+                <span class="n">_ANY</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="s2">"cluster-info"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>  <span class="c1"># `cluster-info dump` writes a file tree</span>
+            <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"view"</span><span class="p">,</span> <span class="s2">"get-contexts"</span><span class="p">,</span> <span class="s2">"current-context"</span><span class="p">,</span> <span class="s2">"get-clusters"</span><span class="p">,</span> <span class="s2">"get-users"</span><span class="p">}</span>
+            <span class="p">),</span>
+            <span class="s2">"auth"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"can-i"</span><span class="p">,</span> <span class="s2">"whoami"</span><span class="p">}),</span>
+            <span class="s2">"rollout"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">}),</span>
+        <span class="p">},</span>
+        <span class="s2">"helm"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">),</span> <span class="n">_ANY</span>
+            <span class="p">),</span>
+            <span class="s2">"get"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"all"</span><span class="p">,</span> <span class="s2">"values"</span><span class="p">,</span> <span class="s2">"manifest"</span><span class="p">,</span> <span class="s2">"notes"</span><span class="p">,</span> <span class="s2">"hooks"</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">}</span>
+            <span class="p">),</span>
+            <span class="s2">"show"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"all"</span><span class="p">,</span> <span class="s2">"chart"</span><span class="p">,</span> <span class="s2">"values"</span><span class="p">,</span> <span class="s2">"readme"</span><span class="p">,</span> <span class="s2">"crds"</span><span class="p">}),</span>
+            <span class="s2">"search"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"repo"</span><span class="p">,</span> <span class="s2">"hub"</span><span class="p">}),</span>
+            <span class="s2">"repo"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">}),</span>
+            <span class="s2">"dependency"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+            <span class="s2">"dep"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+        <span class="p">},</span>
+        <span class="s2">"terraform"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">"show"</span><span class="p">,</span> <span class="s2">"output"</span><span class="p">,</span> <span class="s2">"plan"</span><span class="p">,</span> <span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"graph"</span><span class="p">),</span>
+                <span class="n">_ANY</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="s2">"providers"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"schema"</span><span class="p">}),</span>  <span class="c1"># `lock` and `mirror` write</span>
+            <span class="s2">"state"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">}),</span>
+            <span class="s2">"workspace"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">}),</span>
+        <span class="p">},</span>
+        <span class="s2">"pulumi"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">"whoami"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"about"</span><span class="p">),</span> <span class="n">_ANY</span>
+            <span class="p">),</span>  <span class="c1"># not `preview`: it runs the program</span>
+            <span class="s2">"stack"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"output"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">}),</span>
+            <span class="s2">"config"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">}),</span>
+        <span class="p">},</span>
+        <span class="s2">"aws"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"*"</span><span class="p">:</span> <span class="n">_AWS_OPERATION_READS</span><span class="p">,</span>
+            <span class="s2">"s3"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+            <span class="c1"># `get-object` and `select-object-content` write a local file.</span>
+            <span class="s2">"s3api"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"list-*"</span><span class="p">,</span> <span class="s2">"head-*"</span><span class="p">,</span> <span class="s2">"get-bucket-*"</span><span class="p">,</span> <span class="s2">"get-object-tagging"</span><span class="p">}</span>
+            <span class="p">),</span>
+            <span class="s2">"configure"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">}),</span>
+        <span class="p">},</span>
+        <span class="s2">"gsutil"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">,</span> <span class="s2">"stat"</span><span class="p">,</span> <span class="s2">"du"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"hash"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"fly"</span><span class="p">,</span> <span class="s2">"flyctl"</span><span class="p">),</span>
+            <span class="p">{</span>
+                <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"logs"</span><span class="p">,</span> <span class="s2">"releases"</span><span class="p">,</span> <span class="s2">"regions"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+                <span class="s2">"version"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>  <span class="c1"># `version upgrade` replaces the binary</span>
+                <span class="s2">"apps"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+                <span class="s2">"secrets"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+                <span class="s2">"ips"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+                <span class="s2">"machines"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">}),</span>
+                <span class="s2">"volumes"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">}),</span>
+                <span class="s2">"orgs"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">}),</span>
+                <span class="s2">"certs"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">}),</span>
+                <span class="s2">"auth"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"whoami"</span><span class="p">}),</span>
+            <span class="p">},</span>
+        <span class="p">),</span>
+        <span class="s2">"firebase"</span><span class="p">:</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"projects:list"</span><span class="p">,</span> <span class="s2">"apps:list"</span><span class="p">,</span> <span class="s2">"hosting:channel:list"</span><span class="p">)</span>
+            <span class="o">+</span> <span class="p">(</span><span class="s2">"hosting:sites:list"</span><span class="p">,</span> <span class="s2">"functions:list"</span><span class="p">,</span> <span class="s2">"functions:log"</span><span class="p">),</span>
+            <span class="n">_ANY</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="s2">"vercel"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"inspect"</span><span class="p">,</span> <span class="s2">"logs"</span><span class="p">,</span> <span class="s2">"whoami"</span><span class="p">),</span> <span class="n">_ANY</span><span class="p">),</span>
+            <span class="s2">"env"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+            <span class="s2">"domains"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"inspect"</span><span class="p">}),</span>
+            <span class="s2">"projects"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+            <span class="s2">"teams"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">}),</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: ``gcloud`` and ``az`` name a command by a path of groups, then a verb, then operands</span>
+<span class="c1">#: (``gcloud compute instances describe x``): they read only when a read verb is there and</span>
+<span class="c1">#: no group or operand before it is a known write verb (:func:`_cloud_path_effect`).</span>
+<span class="n">CLOUD_PATH_READ_VERBS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"describe"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"get-value"</span><span class="p">,</span> <span class="s2">"print-access-token"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="n">CLOUD_PATH_READ_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"list-"</span><span class="p">,</span> <span class="s2">"show-"</span><span class="p">,</span> <span class="s2">"describe-"</span><span class="p">)</span>
+<span class="n">CLOUD_PATH_WRITE_VERBS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"delete"</span><span class="p">,</span> <span class="s2">"remove"</span><span class="p">,</span> <span class="s2">"create"</span><span class="p">,</span> <span class="s2">"update"</span><span class="p">,</span> <span class="s2">"deploy"</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"start"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"stop"</span><span class="p">,</span> <span class="s2">"restart"</span><span class="p">,</span> <span class="s2">"reset"</span><span class="p">,</span> <span class="s2">"resize"</span><span class="p">,</span> <span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"scp"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">,</span> <span class="s2">"invoke"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"import"</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">,</span> <span class="s2">"copy"</span><span class="p">,</span> <span class="s2">"cp"</span><span class="p">,</span> <span class="s2">"move"</span><span class="p">,</span> <span class="s2">"mv"</span><span class="p">,</span> <span class="s2">"rm"</span><span class="p">,</span> <span class="s2">"login"</span><span class="p">,</span> <span class="s2">"logout"</span><span class="p">,</span> <span class="s2">"init"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"revoke"</span><span class="p">,</span> <span class="s2">"attach"</span><span class="p">,</span> <span class="s2">"detach"</span><span class="p">,</span> <span class="s2">"enable"</span><span class="p">,</span> <span class="s2">"disable"</span><span class="p">,</span> <span class="s2">"up"</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">,</span> <span class="s2">"rollback"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"get-credentials"</span><span class="p">,</span> <span class="s2">"cancel"</span><span class="p">,</span> <span class="s2">"submit"</span><span class="p">,</span> <span class="s2">"call"</span><span class="p">,</span> <span class="s2">"publish"</span><span class="p">,</span> <span class="s2">"install"</span><span class="p">,</span> <span class="s2">"upgrade"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: A word starting like these is a write verb too (``add-iam-policy-binding``).</span>
+<span class="n">CLOUD_PATH_WRITE_PREFIXES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"add-"</span><span class="p">,</span> <span class="s2">"remove-"</span><span class="p">,</span> <span class="s2">"set-"</span><span class="p">,</span> <span class="s2">"create-"</span><span class="p">,</span> <span class="s2">"delete-"</span><span class="p">,</span> <span class="s2">"update-"</span><span class="p">,</span> <span class="s2">"enable-"</span><span class="p">,</span> <span class="s2">"disable-"</span><span class="p">,</span>
+    <span class="s2">"start-"</span><span class="p">,</span> <span class="s2">"stop-"</span><span class="p">,</span> <span class="s2">"reset-"</span><span class="p">,</span> <span class="s2">"attach-"</span><span class="p">,</span> <span class="s2">"detach-"</span><span class="p">,</span> <span class="s2">"import-"</span><span class="p">,</span> <span class="s2">"export-"</span><span class="p">,</span> <span class="s2">"patch"</span><span class="p">,</span>
+    <span class="s2">"destroy"</span><span class="p">,</span> <span class="s2">"suspend"</span><span class="p">,</span> <span class="s2">"resume"</span><span class="p">,</span> <span class="s2">"pull"</span><span class="p">,</span> <span class="s2">"push"</span><span class="p">,</span> <span class="s2">"undelete"</span><span class="p">,</span> <span class="s2">"restore"</span><span class="p">,</span> <span class="s2">"migrate"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">CLOUD_PATH_MAX_DEPTH</span> <span class="o">=</span> <span class="mi">6</span>
 <span class="c1">#: The options a package manager takes before its verb or sub-verb: those taking a value</span>
 <span class="c1">#: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option</span>
 <span class="c1">#: followed by a word is refused: its value could be read as the verb, and a write would</span>
@@ -1166,6 +1279,98 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
 <span class="p">}</span>
 <span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarnpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PACKAGE_OPTIONS</span><span class="p">[</span><span class="s2">"yarn"</span><span class="p">]</span>
+<span class="n">_CONTEXT_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--namespace"</span><span class="p">,</span> <span class="s2">"--context"</span><span class="p">,</span> <span class="s2">"--cluster"</span><span class="p">})</span>
+<span class="n">PACKAGE_OPTIONS</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"kubectl"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">_CONTEXT_VALUES</span>
+            <span class="o">|</span> <span class="p">{</span>
+                <span class="s2">"--user"</span><span class="p">,</span>
+                <span class="s2">"--as"</span><span class="p">,</span>
+                <span class="s2">"--as-group"</span><span class="p">,</span>
+                <span class="s2">"--server"</span><span class="p">,</span>
+                <span class="s2">"-s"</span><span class="p">,</span>
+                <span class="s2">"--request-timeout"</span><span class="p">,</span>
+                <span class="s2">"-v"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-A"</span><span class="p">,</span> <span class="s2">"--all-namespaces"</span><span class="p">,</span> <span class="s2">"--insecure-skip-tls-verify"</span><span class="p">}),</span>
+        <span class="p">),</span>
+        <span class="s2">"helm"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">_CONTEXT_VALUES</span>
+            <span class="o">|</span> <span class="p">{</span>
+                <span class="s2">"--kube-context"</span><span class="p">,</span>
+                <span class="s2">"--kube-apiserver"</span><span class="p">,</span>
+                <span class="s2">"--repository-config"</span><span class="p">,</span>
+                <span class="s2">"--burst-limit"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-A"</span><span class="p">,</span> <span class="s2">"--all-namespaces"</span><span class="p">,</span> <span class="s2">"--debug"</span><span class="p">}),</span>
+        <span class="p">),</span>
+        <span class="s2">"terraform"</span><span class="p">:</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(),</span> <span class="nb">frozenset</span><span class="p">()),</span>
+        <span class="s2">"pulumi"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--cwd"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--stack"</span><span class="p">,</span> <span class="s2">"--color"</span><span class="p">}),</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"-j"</span><span class="p">,</span> <span class="s2">"--non-interactive"</span><span class="p">,</span> <span class="s2">"--emoji"</span><span class="p">}),</span>
+        <span class="p">),</span>
+        <span class="s2">"aws"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"--profile"</span><span class="p">,</span> <span class="s2">"--region"</span><span class="p">,</span> <span class="s2">"--output"</span><span class="p">,</span> <span class="s2">"--query"</span><span class="p">,</span> <span class="s2">"--endpoint-url"</span><span class="p">}</span>
+            <span class="p">)</span>
+            <span class="o">|</span> <span class="p">{</span><span class="s2">"--color"</span><span class="p">,</span> <span class="s2">"--cli-read-timeout"</span><span class="p">,</span> <span class="s2">"--cli-connect-timeout"</span><span class="p">,</span> <span class="s2">"--ca-bundle"</span><span class="p">},</span>
+            <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"--debug"</span><span class="p">,</span> <span class="s2">"--no-cli-pager"</span><span class="p">,</span> <span class="s2">"--no-paginate"</span><span class="p">,</span> <span class="s2">"--no-sign-request"</span><span class="p">}</span>
+            <span class="p">)</span>
+            <span class="o">|</span> <span class="p">{</span><span class="s2">"--no-verify-ssl"</span><span class="p">},</span>
+        <span class="p">),</span>
+        <span class="s2">"gsutil"</span><span class="p">:</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"-h"</span><span class="p">}),</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"-D"</span><span class="p">})),</span>
+        <span class="o">**</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"fly"</span><span class="p">,</span> <span class="s2">"flyctl"</span><span class="p">),</span>
+            <span class="p">(</span>
+                <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"--app"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--org"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">}),</span>
+                <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"-j"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">}),</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+        <span class="s2">"firebase"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--project"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">}),</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"--non-interactive"</span><span class="p">}),</span>
+        <span class="p">),</span>
+        <span class="s2">"vercel"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--scope"</span><span class="p">,</span> <span class="s2">"-S"</span><span class="p">,</span> <span class="s2">"--cwd"</span><span class="p">,</span> <span class="s2">"-A"</span><span class="p">,</span> <span class="s2">"--local-config"</span><span class="p">}),</span>
+            <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"--no-color"</span><span class="p">}),</span>
+        <span class="p">),</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Options that write a file, whatever the verb (``terraform plan -out=f``).</span>
+<span class="n">CLOUD_WRITE_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"terraform"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"out"</span><span class="p">,</span> <span class="s2">"state-out"</span><span class="p">,</span> <span class="s2">"backup"</span><span class="p">,</span> <span class="s2">"generate-config-out"</span><span class="p">}),</span>
+    <span class="c1"># A kubeconfig's ``exec`` credential plugin runs any program it names.</span>
+    <span class="s2">"kubectl"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"kubeconfig"</span><span class="p">}),</span>
+    <span class="s2">"helm"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"kubeconfig"</span><span class="p">}),</span>
+<span class="p">}</span>
+<span class="c1">#: ``aws`` operations that ``get-*`` lets through but that write a file named by a</span>
+<span class="c1">#: positional argument, or create something.</span>
+<span class="n">AWS_OPERATION_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"get-export"</span><span class="p">,</span> <span class="s2">"get-job-output"</span><span class="p">,</span> <span class="s2">"get-media"</span><span class="p">,</span> <span class="s2">"get-object"</span><span class="p">,</span> <span class="s2">"get-id"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"get-media-for-fragment-list"</span><span class="p">,</span> <span class="s2">"get-clip"</span><span class="p">,</span> <span class="s2">"select-object-content"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"get-credentials-for-identity"</span><span class="p">,</span> <span class="s2">"get-open-id-token"</span><span class="p">,</span> <span class="s2">"get-sdk"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"get-open-id-token-for-developer-identity"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.</span>
+<span class="n">CLOUD_PATH_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"gcloud"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"--project"</span><span class="p">,</span> <span class="s2">"--format"</span><span class="p">,</span> <span class="s2">"--filter"</span><span class="p">,</span> <span class="s2">"--region"</span><span class="p">,</span> <span class="s2">"--zone"</span><span class="p">,</span> <span class="s2">"--limit"</span><span class="p">}</span>
+        <span class="p">)</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"--sort-by"</span><span class="p">,</span> <span class="s2">"--billing-project"</span><span class="p">,</span> <span class="s2">"--account"</span><span class="p">,</span> <span class="s2">"--configuration"</span><span class="p">}</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"--verbosity"</span><span class="p">,</span> <span class="s2">"--flatten"</span><span class="p">,</span> <span class="s2">"--page-size"</span><span class="p">},</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--no-user-output-enabled"</span><span class="p">,</span> <span class="s2">"--uri"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">}),</span>
+    <span class="p">),</span>
+    <span class="s2">"az"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"--subscription"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--output"</span><span class="p">,</span> <span class="s2">"--query"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--resource-group"</span><span class="p">}</span>
+        <span class="p">)</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--name"</span><span class="p">,</span> <span class="s2">"--location"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">},</span>
+        <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--debug"</span><span class="p">,</span> <span class="s2">"--verbose"</span><span class="p">,</span> <span class="s2">"--only-show-errors"</span><span class="p">,</span> <span class="s2">"--all"</span><span class="p">}),</span>
+    <span class="p">),</span>
+<span class="p">}</span>
 <span class="c1">#: Options of a ``go`` read, compared without their leading dashes (Go takes ``-w`` and</span>
 <span class="c1">#: ``--w`` alike), that write the environment or ``go.mod``, run a program, or compile</span>
 <span class="c1">#: (``go env -w``, ``go list -toolexec=x``, ``-mod=mod``, ``-export``).</span>
@@ -1199,7 +1404,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--config"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="c1">#: Package managers whose bare name installs (``yarn`` alone is ``yarn install``).</span>
-<span class="n">BARE_INSTALLS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"yarn"</span><span class="p">,</span> <span class="s2">"yarnpkg"</span><span class="p">})</span>
+<span class="n">BARE_INSTALLS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"yarn"</span><span class="p">,</span> <span class="s2">"yarnpkg"</span><span class="p">,</span> <span class="s2">"vercel"</span><span class="p">})</span>  <span class="c1"># `vercel` alone deploys</span>
 <span class="c1">#: Programs that fetch a package and run it: never a read.</span>
 <span class="n">PACKAGE_RUNNERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"npx"</span><span class="p">,</span> <span class="s2">"pnpx"</span><span class="p">,</span> <span class="s2">"bunx"</span><span class="p">,</span> <span class="s2">"uvx"</span><span class="p">})</span>
 <span class="c1">#: ``pip3.12``, ``python3.12``: a versioned name is looked up without its version.</span>
@@ -1892,6 +2097,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (fetches and runs a package)"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="ow">or</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_package_effect</span><span class="p">(</span><span class="n">name</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PACKAGE_READS</span> <span class="k">else</span> <span class="n">unversioned</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">CLOUD_PATH_OPTIONS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_cloud_path_effect</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">:</span>
         <span class="n">host_at</span> <span class="o">=</span> <span class="n">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">SSH_OPTIONS_WITH_VALUE</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
@@ -2414,6 +2621,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">PACKAGE_WRITE_OPTIONS</span><span class="p">:</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'='</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">CLOUD_WRITE_OPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">()):</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'='</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (writes a file)"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"go"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="p">[</span><span class="s2">"version"</span><span class="p">]:</span>
         <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
             <span class="k">if</span> <span class="p">(</span>
@@ -2457,17 +2667,77 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (an install)"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">BARE_INSTALLS</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">verb</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">verb_at</span><span class="p">]</span>
     <span class="n">reads</span> <span class="o">=</span> <span class="n">PACKAGE_READS</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">verb</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reads</span><span class="p">:</span>
+    <span class="n">wildcard</span> <span class="o">=</span> <span class="n">verb</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reads</span> <span class="ow">and</span> <span class="s2">"*"</span> <span class="ow">in</span> <span class="n">reads</span>
+    <span class="k">if</span> <span class="n">verb</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reads</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">wildcard</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2">"</span>
-    <span class="n">subs</span> <span class="o">=</span> <span class="n">reads</span><span class="p">[</span><span class="n">verb</span><span class="p">]</span>
+    <span class="n">subs</span> <span class="o">=</span> <span class="n">reads</span><span class="p">[</span><span class="s2">"*"</span><span class="p">]</span> <span class="k">if</span> <span class="n">wildcard</span> <span class="k">else</span> <span class="n">reads</span><span class="p">[</span><span class="n">verb</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">subs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="n">sub_at</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">operand</span><span class="p">(</span><span class="n">verb_at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">why</span>
-    <span class="k">if</span> <span class="n">sub_at</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">subs</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">sub_at</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> (no operation)"</span> <span class="k">if</span> <span class="n">wildcard</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_sub_reads</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">],</span> <span class="n">subs</span><span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"aws"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span> <span class="ow">in</span> <span class="n">AWS_OPERATION_WRITES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"aws </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2"> (writes a file or creates something)"</span>
     <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sub_reads</span><span class="p">(</span><span class="n">sub</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subs</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *sub* is one of *subs*, where an entry ending in ``*`` is a prefix.</span>
+
+<span class="sd">    &gt;&gt;&gt; _sub_reads('describe-instances', frozenset({'describe-*'})), _sub_reads('rm', frozenset({'ls'}))</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">sub</span> <span class="ow">in</span> <span class="n">subs</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sub</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">entry</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">subs</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cloud_path_effect</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``gcloud`` / ``az``: a path of groups, a verb, operands. Reads only when a read verb</span>
+<span class="sd">    (:data:`CLOUD_PATH_READ_VERBS`) is among the first :data:`CLOUD_PATH_MAX_DEPTH`</span>
+<span class="sd">    operands and nothing before it is a write verb (:data:`CLOUD_PATH_WRITE_VERBS`),</span>
+<span class="sd">    through options it knows (:data:`CLOUD_PATH_OPTIONS`); an unknown option followed by</span>
+<span class="sd">    a word is refused, as its value could be read as the verb.</span>
+
+<span class="sd">    &gt;&gt;&gt; _cloud_path_effect('gcloud', ['compute', 'instances', 'list', '--format=json'])</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; _cloud_path_effect('gcloud', ['compute', 'instances', 'delete', 'list'])</span>
+<span class="sd">    'gcloud compute instances delete'</span>
+<span class="sd">    &gt;&gt;&gt; _cloud_path_effect('az', ['group', 'delete', '-n', 'x'])</span>
+<span class="sd">    'az group delete'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">PACKAGE_READ_FLAGS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">values</span><span class="p">,</span> <span class="n">flags</span> <span class="o">=</span> <span class="n">CLOUD_PATH_OPTIONS</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">operands</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="n">arg</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"--"</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">arg</span> <span class="o">!=</span> <span class="s2">"-"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">arg</span> <span class="ow">or</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">elif</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+            <span class="k">elif</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">arg</span><span class="si">}</span><span class="s2"> (an option this guard does not know)"</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+        <span class="n">operands</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
+        <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">operands</span><span class="p">[:</span><span class="mi">3</span><span class="p">]])</span>
+    <span class="k">for</span> <span class="n">depth</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">operands</span><span class="p">[:</span><span class="n">CLOUD_PATH_MAX_DEPTH</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">CLOUD_PATH_WRITE_VERBS</span> <span class="ow">or</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">CLOUD_PATH_WRITE_PREFIXES</span><span class="p">):</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">operands</span><span class="p">[:</span><span class="w"> </span><span class="n">depth</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">CLOUD_PATH_READ_VERBS</span> <span class="ow">or</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">CLOUD_PATH_READ_PREFIXES</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">shown</span> <span class="o">+</span> <span class="s2">" (no read verb)"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_computed</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
