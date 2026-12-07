@@ -406,6 +406,119 @@ PACKAGE_READS: dict[str, dict[str, frozenset[str] | None]] = {
     "go": dict.fromkeys(("version", "env", "list", "help"), _ANY),
 }
 PACKAGE_READS["yarnpkg"] = PACKAGE_READS["yarn"]
+#: Cluster, cloud and hosting CLIs are judged the same way (default-deny, #272): a verb
+#: (and sub-verb) not listed here is refused, so ``kubectl delete``, ``helm upgrade``,
+#: ``terraform apply``, ``aws s3 rm`` or ``fly deploy`` never run as a check, and a verb
+#: the tool adds tomorrow is refused until someone reads it. A sub-verb ending in ``*``
+#: is a prefix (``describe-*``). The ``"*"`` verb is the rule for every verb not listed
+#: (``aws SERVICE OPERATION``: the service is any word, the operation must read).
+_AWS_OPERATION_READS = frozenset(
+    {"describe-*", "list-*", "get-*", "head-*", "batch-get-*"}
+)
+PACKAGE_READS.update(
+    {
+        "kubectl": {
+            **dict.fromkeys(
+                ("get", "describe", "logs", "top", "version", "api-resources")
+                + ("api-versions", "explain", "events"),
+                _ANY,
+            ),
+            "cluster-info": frozenset(),  # `cluster-info dump` writes a file tree
+            "config": frozenset(
+                {"view", "get-contexts", "current-context", "get-clusters", "get-users"}
+            ),
+            "auth": frozenset({"can-i", "whoami"}),
+            "rollout": frozenset({"status", "history"}),
+        },
+        "helm": {
+            **dict.fromkeys(
+                ("list", "ls", "status", "history", "version", "env"), _ANY
+            ),
+            "get": frozenset(
+                {"all", "values", "manifest", "notes", "hooks", "metadata"}
+            ),
+            "show": frozenset({"all", "chart", "values", "readme", "crds"}),
+            "search": frozenset({"repo", "hub"}),
+            "repo": frozenset({"list", "ls"}),
+            "dependency": frozenset({"list"}),
+            "dep": frozenset({"list"}),
+        },
+        "terraform": {
+            **dict.fromkeys(
+                ("show", "output", "plan", "validate", "version", "graph"),
+                _ANY,
+            ),
+            "providers": frozenset({"schema"}),  # `lock` and `mirror` write
+            "state": frozenset({"list", "show"}),
+            "workspace": frozenset({"list", "show"}),
+        },
+        "pulumi": {
+            **dict.fromkeys(
+                ("whoami", "version", "about"), _ANY
+            ),  # not `preview`: it runs the program
+            "stack": frozenset({"ls", "output", "history"}),
+            "config": frozenset({"get"}),
+        },
+        "aws": {
+            "*": _AWS_OPERATION_READS,
+            "s3": frozenset({"ls"}),
+            # `get-object` and `select-object-content` write a local file.
+            "s3api": frozenset(
+                {"list-*", "head-*", "get-bucket-*", "get-object-tagging"}
+            ),
+            "configure": frozenset({"get", "list"}),
+        },
+        "gsutil": dict.fromkeys(("ls", "cat", "stat", "du", "version", "hash"), _ANY),
+        **dict.fromkeys(
+            ("fly", "flyctl"),
+            {
+                **dict.fromkeys(("status", "logs", "releases", "regions"), _ANY),
+                "version": frozenset(),  # `version upgrade` replaces the binary
+                "apps": frozenset({"list"}),
+                "secrets": frozenset({"list"}),
+                "ips": frozenset({"list"}),
+                "machines": frozenset({"list", "status"}),
+                "volumes": frozenset({"list", "show"}),
+                "orgs": frozenset({"list"}),
+                "certs": frozenset({"list", "show"}),
+                "auth": frozenset({"whoami"}),
+            },
+        ),
+        "firebase": dict.fromkeys(
+            ("projects:list", "apps:list", "hosting:channel:list")
+            + ("hosting:sites:list", "functions:list", "functions:log"),
+            _ANY,
+        ),
+        "vercel": {
+            **dict.fromkeys(("ls", "list", "inspect", "logs", "whoami"), _ANY),
+            "env": frozenset({"ls"}),
+            "domains": frozenset({"ls", "inspect"}),
+            "projects": frozenset({"ls"}),
+            "teams": frozenset({"ls"}),
+        },
+    }
+)
+#: ``gcloud`` and ``az`` name a command by a path of groups, then a verb, then operands
+#: (``gcloud compute instances describe x``): they read only when a read verb is there and
+#: no group or operand before it is a known write verb (:func:`_cloud_path_effect`).
+CLOUD_PATH_READ_VERBS = frozenset(
+    {"list", "describe", "show", "get-value", "print-access-token"}
+)
+CLOUD_PATH_READ_PREFIXES = ("list-", "show-", "describe-")
+CLOUD_PATH_WRITE_VERBS = frozenset(
+    {"delete", "remove", "create", "update", "deploy", "apply", "set", "add", "start"}
+    | {"stop", "restart", "reset", "resize", "ssh", "scp", "run", "execute", "invoke"}
+    | {"import", "export", "copy", "cp", "move", "mv", "rm", "login", "logout", "init"}
+    | {"revoke", "attach", "detach", "enable", "disable", "up", "down", "rollback"}
+    | {"get-credentials", "cancel", "submit", "call", "publish", "install", "upgrade"}
+)
+#: A word starting like these is a write verb too (``add-iam-policy-binding``).
+CLOUD_PATH_WRITE_PREFIXES = (
+    "add-", "remove-", "set-", "create-", "delete-", "update-", "enable-", "disable-",
+    "start-", "stop-", "reset-", "attach-", "detach-", "import-", "export-", "patch",
+    "destroy", "suspend", "resume", "pull", "push", "undelete", "restore", "migrate",
+)  # fmt: skip
+CLOUD_PATH_MAX_DEPTH = 6
 #: The options a package manager takes before its verb or sub-verb: those taking a value
 #: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option
 #: followed by a word is refused: its value could be read as the verb, and a write would
@@ -452,6 +565,98 @@ PACKAGE_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     ),
 }
 PACKAGE_OPTIONS["yarnpkg"] = PACKAGE_OPTIONS["yarn"]
+_CONTEXT_VALUES = frozenset({"-n", "--namespace", "--context", "--cluster"})
+PACKAGE_OPTIONS.update(
+    {
+        "kubectl": (
+            _CONTEXT_VALUES
+            | {
+                "--user",
+                "--as",
+                "--as-group",
+                "--server",
+                "-s",
+                "--request-timeout",
+                "-v",
+            },
+            frozenset({"-A", "--all-namespaces", "--insecure-skip-tls-verify"}),
+        ),
+        "helm": (
+            _CONTEXT_VALUES
+            | {
+                "--kube-context",
+                "--kube-apiserver",
+                "--repository-config",
+                "--burst-limit",
+            },
+            frozenset({"-A", "--all-namespaces", "--debug"}),
+        ),
+        "terraform": (frozenset(), frozenset()),
+        "pulumi": (
+            frozenset({"-C", "--cwd", "-s", "--stack", "--color"}),
+            frozenset({"--json", "-j", "--non-interactive", "--emoji"}),
+        ),
+        "aws": (
+            frozenset(
+                {"--profile", "--region", "--output", "--query", "--endpoint-url"}
+            )
+            | {"--color", "--cli-read-timeout", "--cli-connect-timeout", "--ca-bundle"},
+            frozenset(
+                {"--debug", "--no-cli-pager", "--no-paginate", "--no-sign-request"}
+            )
+            | {"--no-verify-ssl"},
+        ),
+        "gsutil": (frozenset({"-o", "-h"}), frozenset({"-m", "-q", "-d", "-D"})),
+        **dict.fromkeys(
+            ("fly", "flyctl"),
+            (
+                frozenset({"-a", "--app", "-o", "--org", "-c", "--config"}),
+                frozenset({"--json", "-j", "--verbose"}),
+            ),
+        ),
+        "firebase": (
+            frozenset({"--project", "-P", "--config"}),
+            frozenset({"--json", "--non-interactive"}),
+        ),
+        "vercel": (
+            frozenset({"--scope", "-S", "--cwd", "-A", "--local-config"}),
+            frozenset({"--json", "--no-color"}),
+        ),
+    }
+)
+#: Options that write a file, whatever the verb (``terraform plan -out=f``).
+CLOUD_WRITE_OPTIONS: dict[str, frozenset[str]] = {
+    "terraform": frozenset({"out", "state-out", "backup", "generate-config-out"}),
+    # A kubeconfig's ``exec`` credential plugin runs any program it names.
+    "kubectl": frozenset({"kubeconfig"}),
+    "helm": frozenset({"kubeconfig"}),
+}
+#: ``aws`` operations that ``get-*`` lets through but that write a file named by a
+#: positional argument, or create something.
+AWS_OPERATION_WRITES = frozenset(
+    {"get-export", "get-job-output", "get-media", "get-object", "get-id"}
+    | {"get-media-for-fragment-list", "get-clip", "select-object-content"}
+    | {"get-credentials-for-identity", "get-open-id-token", "get-sdk"}
+    | {"get-open-id-token-for-developer-identity"}
+)
+#: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.
+CLOUD_PATH_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "gcloud": (
+        frozenset(
+            {"--project", "--format", "--filter", "--region", "--zone", "--limit"}
+        )
+        | {"--sort-by", "--billing-project", "--account", "--configuration"}
+        | {"--verbosity", "--flatten", "--page-size"},
+        frozenset({"--quiet", "-q", "--no-user-output-enabled", "--uri", "--help"}),
+    ),
+    "az": (
+        frozenset(
+            {"--subscription", "-o", "--output", "--query", "-g", "--resource-group"}
+        )
+        | {"-n", "--name", "--location", "-l"},
+        frozenset({"--debug", "--verbose", "--only-show-errors", "--all"}),
+    ),
+}
 #: Options of a ``go`` read, compared without their leading dashes (Go takes ``-w`` and
 #: ``--w`` alike), that write the environment or ``go.mod``, run a program, or compile
 #: (``go env -w``, ``go list -toolexec=x``, ``-mod=mod``, ``-export``).
@@ -485,7 +690,7 @@ BREW_READ_COMMANDS = frozenset(
     | {"--config"}
 )
 #: Package managers whose bare name installs (``yarn`` alone is ``yarn install``).
-BARE_INSTALLS = frozenset({"yarn", "yarnpkg"})
+BARE_INSTALLS = frozenset({"yarn", "yarnpkg", "vercel"})  # `vercel` alone deploys
 #: Programs that fetch a package and run it: never a read.
 PACKAGE_RUNNERS = frozenset({"npx", "pnpx", "bunx", "uvx"})
 #: ``pip3.12``, ``python3.12``: a versioned name is looked up without its version.
@@ -1169,6 +1374,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return f"{name} (fetches and runs a package)"
     if name in PACKAGE_READS or unversioned in PACKAGE_READS:
         return _package_effect(name if name in PACKAGE_READS else unversioned, args)
+    if name in CLOUD_PATH_OPTIONS:
+        return _cloud_path_effect(name, args)
     if name == "ssh":
         host_at = _operand_index(args, 0, SSH_OPTIONS_WITH_VALUE)
         if any(
@@ -1691,6 +1898,9 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
     for arg in args:
         if arg.split("=", 1)[0] in PACKAGE_WRITE_OPTIONS:
             return f"{name} {arg.split('=', 1)[0]}"
+    for arg in args:
+        if arg.split("=", 1)[0].lstrip("-") in CLOUD_WRITE_OPTIONS.get(name, ()):
+            return f"{name} {arg.split('=', 1)[0]} (writes a file)"
     if name == "go" and args[:1] != ["version"]:
         for arg in args:
             if (
@@ -1734,17 +1944,77 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
         return f"{name} (an install)" if name in BARE_INSTALLS else ""
     verb = args[verb_at]
     reads = PACKAGE_READS[name]
-    if verb not in reads:
+    wildcard = verb not in reads and "*" in reads
+    if verb not in reads and not wildcard:
         return f"{name} {verb}"
-    subs = reads[verb]
+    subs = reads["*"] if wildcard else reads[verb]
     if subs is None:
         return ""
     sub_at, why = operand(verb_at + 1)
     if why:
         return why
-    if sub_at < len(args) and args[sub_at] not in subs:
+    if sub_at >= len(args):
+        return f"{name} {verb} (no operation)" if wildcard else ""
+    if not _sub_reads(args[sub_at], subs):
         return f"{name} {verb} {args[sub_at]}"
+    if name == "aws" and args[sub_at] in AWS_OPERATION_WRITES:
+        return f"aws {verb} {args[sub_at]} (writes a file or creates something)"
     return ""
+
+
+def _sub_reads(sub: str, subs: frozenset[str]) -> bool:
+    """Whether *sub* is one of *subs*, where an entry ending in ``*`` is a prefix.
+
+    >>> _sub_reads('describe-instances', frozenset({'describe-*'})), _sub_reads('rm', frozenset({'ls'}))
+    (True, False)
+    """
+    return sub in subs or any(
+        entry.endswith("*") and sub.startswith(entry[:-1]) for entry in subs
+    )
+
+
+def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
+    """``gcloud`` / ``az``: a path of groups, a verb, operands. Reads only when a read verb
+    (:data:`CLOUD_PATH_READ_VERBS`) is among the first :data:`CLOUD_PATH_MAX_DEPTH`
+    operands and nothing before it is a write verb (:data:`CLOUD_PATH_WRITE_VERBS`),
+    through options it knows (:data:`CLOUD_PATH_OPTIONS`); an unknown option followed by
+    a word is refused, as its value could be read as the verb.
+
+    >>> _cloud_path_effect('gcloud', ['compute', 'instances', 'list', '--format=json'])
+    ''
+    >>> _cloud_path_effect('gcloud', ['compute', 'instances', 'delete', 'list'])
+    'gcloud compute instances delete'
+    >>> _cloud_path_effect('az', ['group', 'delete', '-n', 'x'])
+    'az group delete'
+    """
+    if set(args) <= PACKAGE_READ_FLAGS:
+        return ""
+    values, flags = CLOUD_PATH_OPTIONS[name]
+    operands: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            break
+        if arg.startswith("-") and arg != "-":
+            if "=" in arg or arg in flags:
+                i += 1
+            elif arg in values:
+                i += 2
+            elif i + 1 < len(args) and not args[i + 1].startswith("-"):
+                return f"{name} {arg} (an option this guard does not know)"
+            else:
+                i += 1
+            continue
+        operands.append(arg)
+        i += 1
+    shown = " ".join([name, *operands[:3]])
+    for depth, word in enumerate(operands[:CLOUD_PATH_MAX_DEPTH]):
+        if word in CLOUD_PATH_WRITE_VERBS or word.startswith(CLOUD_PATH_WRITE_PREFIXES):
+            return f"{name} {' '.join(operands[: depth + 1])}"
+        if word in CLOUD_PATH_READ_VERBS or word.startswith(CLOUD_PATH_READ_PREFIXES):
+            return ""
+    return shown + " (no read verb)"
 
 
 def _computed(word: str) -> str:
