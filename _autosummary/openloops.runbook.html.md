@@ -26,13 +26,14 @@ no network, no model.
 
 ### Functions
 
-| [`parse_ref`](#openloops.runbook.parse_ref)(ref)                         | `(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL.                           |
-|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                            |
-| [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.            |
-| [`placeholders`](#openloops.runbook.placeholders)(plan)                     | Each step whose note or command still holds a value to fill in (`<public-url>`).         |
-| [`counts`](#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items. |
-| [`split`](#openloops.runbook.split)(plan)                            | The plan as two: what runs without the owner, then what needs him at the terminal.       |
+| [`visible`](#openloops.runbook.visible)(text)                          | *text* with every control and format character shown as `⟨U+XXXX⟩`, newlines and tabs kept: what a person reads before saying yes is what runs.   |
+|-----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`parse_ref`](#openloops.runbook.parse_ref)(ref)                         | `(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL.                                                                                    |
+| [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                                                                                     |
+| [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.                                                                     |
+| [`placeholders`](#openloops.runbook.placeholders)(plan)                     | Each step whose note or command still holds a value to fill in (`<public-url>`).                                                                  |
+| [`counts`](#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items.                                                          |
+| [`split`](#openloops.runbook.split)(plan)                            | The plan as two: what runs without the owner, then what needs him at the terminal.                                                                |
 
 ### Classes
 
@@ -199,3 +200,20 @@ s1: runs after s9, which is not an earlier step
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.runbook.visible(text)
+
+*text* with every control and format character shown as `⟨U+XXXX⟩`, newlines and
+tabs kept: what a person reads before saying yes is what runs. A bidi override
+(Trojan Source) or a terminal escape would otherwise reorder or hide part of a
+command on the screen while the shell runs all of it (#254).
+
+```pycon
+>>> visible("echo ok \u202e;x\x1b[8m")
+'echo ok ⟨U+202E⟩;x⟨U+001B⟩[8m'
+>>> visible("a\tb\nc")
+'a\tb\nc'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

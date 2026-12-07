@@ -90,6 +90,7 @@
    method
    obligations
    pile
+   plan_page
    predicate_safety
    provenance
    publications

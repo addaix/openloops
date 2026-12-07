@@ -1,0 +1,15 @@
+openloops.plan\_page
+====================
+
+.. automodule:: openloops.plan_page
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      plan_page
+      write_plan_page
+      can_open_browser
+      show_plan_page
+   

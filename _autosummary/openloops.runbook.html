@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=71dc153a"></script>
+    <script src="../_static/documentation_options.js?v=d5a49123"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.150" />
+  <meta name="docsearch:version" content="0.1.151" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -341,6 +341,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.plan_page.html">openloops.plan_page</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.predicate_safety.html">openloops.predicate_safety</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
@@ -451,22 +452,25 @@ no network, no model.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.parse_ref" title="openloops.runbook.parse_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ref</span></code></a>(ref)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.visible" title="openloops.runbook.visible"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visible</span></code></a>(text)</p></td>
+<td><p><em>text</em> with every control and format character shown as <code class="docutils literal notranslate"><span class="pre">⟨U+XXXX⟩</span></code>, newlines and tabs kept: what a person reads before saying yes is what runs.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.parse_ref" title="openloops.runbook.parse_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ref</span></code></a>(ref)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(owner,</span> <span class="pre">repo,</span> <span class="pre">number)</span></code> from <code class="docutils literal notranslate"><span class="pre">o/r#3</span></code>, <code class="docutils literal notranslate"><span class="pre">o/r/3</span></code> or an issue URL.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.plan_hash" title="openloops.runbook.plan_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_hash</span></code></a>(plan)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.plan_hash" title="openloops.runbook.plan_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_hash</span></code></a>(plan)</p></td>
 <td><p>sha256 over what runs: each step's <code class="xref py py-data docutils literal notranslate"><span class="pre">HASHED_FIELDS</span></code>, in order.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.validate" title="openloops.runbook.validate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code></a>(plan, *[, discussed, check])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.validate" title="openloops.runbook.validate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code></a>(plan, *[, discussed, check])</p></td>
 <td><p>What is wrong with <em>plan</em>, as messages; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when it may be approved and run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.placeholders" title="openloops.runbook.placeholders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholders</span></code></a>(plan)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.placeholders" title="openloops.runbook.placeholders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholders</span></code></a>(plan)</p></td>
 <td><p>Each step whose note or command still holds a value to fill in (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
 <td><p>The one-line summary: steps that run unattended, need hands, wait for a yes; held items.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
 <td><p>The plan as two: what runs without the owner, then what needs him at the terminal.</p></td>
 </tr>
 </tbody>
@@ -675,6 +679,26 @@ claims <code class="docutils literal notranslate"><span class="pre">run</span></
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook.visible">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook.</span></span><span class="sig-name descname"><span class="pre">visible</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook.html#visible"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook.visible" title="Link to this definition">#</a></dt>
+<dd><p><em>text</em> with every control and format character shown as <code class="docutils literal notranslate"><span class="pre">⟨U+XXXX⟩</span></code>, newlines and
+tabs kept: what a person reads before saying yes is what runs. A bidi override
+(Trojan Source) or a terminal escape would otherwise reorder or hide part of a
+command on the screen while the shell runs all of it (#254).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">visible</span><span class="p">(</span><span class="s2">"echo ok </span><span class="se">\u202e</span><span class="s2">;x</span><span class="se">\x1b</span><span class="s2">[8m"</span><span class="p">)</span>
+<span class="go">'echo ok ⟨U+202E⟩;x⟨U+001B⟩[8m'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">visible</span><span class="p">(</span><span class="s2">"a</span><span class="se">\t</span><span class="s2">b</span><span class="se">\n</span><span class="s2">c"</span><span class="p">)</span>
+<span class="go">'a\tb\nc'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -739,6 +763,7 @@ claims <code class="docutils literal notranslate"><span class="pre">run</span></
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.plan_hash"><code class="docutils literal notranslate"><span class="pre">plan_hash()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.split"><code class="docutils literal notranslate"><span class="pre">split()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.validate"><code class="docutils literal notranslate"><span class="pre">validate()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.visible"><code class="docutils literal notranslate"><span class="pre">visible()</span></code></a></li>
 </ul>
   </nav></div>
 

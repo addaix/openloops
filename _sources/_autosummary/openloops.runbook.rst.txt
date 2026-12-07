@@ -8,6 +8,7 @@ openloops.runbook
 
    .. autosummary::
    
+      visible
       parse_ref
       plan_hash
       validate
