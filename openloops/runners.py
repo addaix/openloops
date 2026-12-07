@@ -195,6 +195,14 @@ RUNNERS.update(
     }
 )
 RUNNERS["django-admin"] = RUNNERS["manage.py"]
+#: Programs that run the command lines they are given through a shell (#289): what they
+#: run is built from quoted text and input, so only their version and help read.
+RUNNERS.update(
+    dict.fromkeys(
+        ("parallel", "sem", "env_parallel", "parset", "hyperfine"),
+        Runner(refusal="runs the command lines it is given through a shell"),
+    )
+)
 #: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the
 #: program they are judged as.
 MODULE_PROGRAMS = {

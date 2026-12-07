@@ -95,7 +95,8 @@ READS = [
     "helm version",
     "terraform show",
     "terraform output -json",
-    "terraform plan",
+    # `terraform plan` runs `data "external"` programs and takes the state lock (#289)
+    "terraform validate",
     "terraform validate",
     "terraform version",
     "terraform state list",

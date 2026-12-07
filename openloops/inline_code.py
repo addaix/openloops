@@ -269,7 +269,8 @@ SAFE_BUILTINS = frozenset(
     "print len sorted reversed any all sum min max abs round divmod pow int float str "
     "bool bytes list dict set frozenset tuple isinstance enumerate zip range map filter "
     "repr ord chr format next iter open SystemExit exit quit Exception ValueError "
-    "KeyError IndexError LookupError TypeError OSError FileNotFoundError".split()
+    "KeyError IndexError LookupError TypeError OSError FileNotFoundError "
+    "type".split()  # `type(e).__name__` (#290); what it makes still meets these rules
 )
 #: Every builtin name: a program may not bind one, even where the binding never runs
 #: (``[0 for exec in ()]; exec(...)`` calls the real ``exec``).
@@ -315,6 +316,13 @@ MODULE_ATTRS: dict[str, frozenset[str]] = {
 #: read (of str, dict, list, set, re matches, files open for reading, paths, stat results,
 #: dates). ``open`` is allowed only when called, with a read mode; ``replace`` is left out
 #: (``Path.replace`` moves a file), as is every writer (``write``, ``unlink``, ``touch``...).
+#: Dunder attributes that only name or describe (``type(e).__name__``, #290).
+READ_DUNDERS = frozenset(
+    {"__name__", "__qualname__", "__doc__", "__version__", "__module__"}
+)
+#: Safe methods that write when given an argument: ``Path.copy(target)`` (3.14), where
+#: ``dict.copy()`` and ``list.copy()`` take none (#289).
+ARGLESS_METHODS = frozenset({"copy"})
 SAFE_METHODS = frozenset(
     # str
     "split rsplit splitlines strip lstrip rstrip lower upper casefold title capitalize "
@@ -607,7 +615,9 @@ class _Reader:
         raise _Refused(f"uses {name}")
 
     def _attribute(self, e: ast.Attribute, *, called: bool, owner: bool) -> None:
-        if e.attr.startswith("_"):
+        if e.attr in ARGLESS_METHODS and not called:
+            raise _Refused(f"passes .{e.attr} around (Path.{e.attr} writes)")
+        if e.attr.startswith("_") and e.attr not in READ_DUNDERS:
             raise _Refused(f"uses .{e.attr}")
         if (module := self._module(e.value)) is not None:
             if e.attr not in MODULE_ATTRS[module]:
@@ -619,6 +629,7 @@ class _Reader:
             raise _Refused("passes .open around")
         if (
             e.attr not in SAFE_METHODS
+            and e.attr not in READ_DUNDERS
             and e.attr != "open"
             and not e.attr.startswith("st_")
         ):
@@ -635,6 +646,16 @@ class _Reader:
             self._open_mode(e, mode_at=1)
         elif isinstance(func, ast.Attribute) and func.attr == "open":
             self._open_mode(e, mode_at=0)
+        if isinstance(func, ast.Name) and func.id == "type" and len(e.args) != 1:
+            raise _Refused("type(...) with other than one argument (makes a class)")
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr in ARGLESS_METHODS
+            and (e.args or e.keywords)
+        ):
+            raise _Refused(
+                f".{func.attr}(...) with an argument (Path.{func.attr} writes)"
+            )
         if _string_replace(e):
             self._expr(
                 func.value, owner=True
