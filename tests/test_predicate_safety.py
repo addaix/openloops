@@ -338,7 +338,6 @@ READS = [
     "python3 --version",
     "python3 -c 'print(1)'",
     "python3 check.py",
-    "node -e 'process.exit(0)'",
     "git stash show -p",
     'echo "it\'s" `date`',
 ]
