@@ -10,6 +10,7 @@ openloops.runners
    
       RUNNERS
       DB_CLIENTS
+      DB_TOOLS
       MODULE_PROGRAMS
    
    .. rubric:: Functions

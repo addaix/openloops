@@ -742,7 +742,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"DB_CLIENTS"</span><span class="p">,</span> <span class="s2">"MODULE_PROGRAMS"</span><span class="p">,</span> <span class="s2">"RUNNERS"</span><span class="p">,</span> <span class="s2">"Runner"</span><span class="p">,</span> <span class="s2">"judge"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"DB_CLIENTS"</span><span class="p">,</span> <span class="s2">"DB_TOOLS"</span><span class="p">,</span> <span class="s2">"MODULE_PROGRAMS"</span><span class="p">,</span> <span class="s2">"RUNNERS"</span><span class="p">,</span> <span class="s2">"Runner"</span><span class="p">,</span> <span class="s2">"judge"</span><span class="p">]</span>
 
 <span class="c1">#: Version and help: reads only as the whole argument list.</span>
 <span class="n">_SOLE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
@@ -768,7 +768,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">run_values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">run_flags</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-    <span class="n">refusal</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+    <span class="n">refusal</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">every</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># it runs every task it is given: each word must be a read</span></div>
 
 
 
@@ -864,6 +865,53 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">client</span> <span class="ow">in</span> <span class="n">DB_CLIENTS</span>
     <span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: Tools that do other things too, with database subcommands among them (#286): default-deny,</span>
+<span class="c1">#: only the listed subcommands read (``bq ls``, ``heroku logs``); the rest may drop, reset,</span>
+<span class="c1">#: migrate or open a SQL shell (``bq rm``, ``supabase db reset``, ``rails db:drop``).</span>
+<span class="n">DB_TOOLS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"cockroach"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"version"</span><span class="p">}),</span>
+    <span class="s2">"bq"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"head"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">}),</span>
+    <span class="s2">"supabase"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"projects list"</span><span class="p">,</span> <span class="s2">"functions list"</span><span class="p">,</span> <span class="s2">"migration list"</span><span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"prisma"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"migrate status"</span><span class="p">}),</span>
+    <span class="s2">"sqlx"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"migrate info"</span><span class="p">}),</span>
+    <span class="s2">"dbmate"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"status"</span><span class="p">}),</span>
+    <span class="s2">"flyway"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">}),</span>
+    <span class="s2">"liquibase"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">,</span> <span class="s2">"validate"</span><span class="p">}),</span>
+    <span class="s2">"alembic"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"current"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">,</span> <span class="s2">"heads"</span><span class="p">,</span> <span class="s2">"branches"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">}),</span>
+    <span class="s2">"manage.py"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"check"</span><span class="p">,</span> <span class="s2">"showmigrations"</span><span class="p">,</span> <span class="s2">"diffsettings"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"rails"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"routes"</span><span class="p">,</span> <span class="s2">"about"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">,</span> <span class="s2">"stats"</span><span class="p">,</span> <span class="s2">"notes"</span><span class="p">,</span> <span class="s2">"db:version"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">}</span>
+    <span class="p">)</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"db:migrate:status"</span><span class="p">},</span>
+    <span class="s2">"rake"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"-T"</span><span class="p">,</span> <span class="s2">"--tasks"</span><span class="p">,</span> <span class="s2">"-W"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">,</span> <span class="s2">"-A"</span><span class="p">,</span> <span class="s2">"--all"</span><span class="p">,</span> <span class="s2">"about"</span><span class="p">,</span> <span class="s2">"db:version"</span><span class="p">}</span>
+    <span class="p">)</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"db:migrate:status"</span><span class="p">},</span>
+    <span class="s2">"turso"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"db list"</span><span class="p">,</span> <span class="s2">"db show"</span><span class="p">,</span> <span class="s2">"db locations"</span><span class="p">,</span> <span class="s2">"auth whoami"</span><span class="p">,</span> <span class="s2">"org list"</span><span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"pscale"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"database list"</span><span class="p">,</span> <span class="s2">"branch list"</span><span class="p">,</span> <span class="s2">"org list"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">}),</span>
+    <span class="s2">"neonctl"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"projects list"</span><span class="p">,</span> <span class="s2">"branches list"</span><span class="p">,</span> <span class="s2">"databases list"</span><span class="p">,</span> <span class="s2">"me"</span><span class="p">})</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"roles list"</span><span class="p">},</span>
+    <span class="s2">"heroku"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"logs"</span><span class="p">,</span> <span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"apps"</span><span class="p">,</span> <span class="s2">"apps:info"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"releases"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">}</span>
+    <span class="p">)</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"addons"</span><span class="p">,</span> <span class="s2">"pg:info"</span><span class="p">,</span> <span class="s2">"whoami"</span><span class="p">,</span> <span class="s2">"domains"</span><span class="p">,</span> <span class="s2">"access"</span><span class="p">,</span> <span class="s2">"config"</span><span class="p">,</span> <span class="s2">"config:get"</span><span class="p">},</span>
+<span class="p">}</span>
+<span class="c1">#: Of these, the ones that run every task or command they are given: every word must be</span>
+<span class="c1">#: a read, options included.</span>
+<span class="n">_RUNS_EVERY</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"rake"</span><span class="p">,</span> <span class="s2">"rails"</span><span class="p">,</span> <span class="s2">"flyway"</span><span class="p">,</span> <span class="s2">"liquibase"</span><span class="p">})</span>
+<span class="n">RUNNERS</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="n">tool</span><span class="p">:</span> <span class="n">Runner</span><span class="p">(</span><span class="n">reads</span><span class="o">=</span><span class="n">reads</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="n">tool</span> <span class="ow">in</span> <span class="n">_RUNS_EVERY</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">tool</span><span class="p">,</span> <span class="n">reads</span> <span class="ow">in</span> <span class="n">DB_TOOLS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="n">RUNNERS</span><span class="p">[</span><span class="s2">"django-admin"</span><span class="p">]</span> <span class="o">=</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="s2">"manage.py"</span><span class="p">]</span>
 <span class="c1">#: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the</span>
 <span class="c1">#: program they are judged as.</span>
 <span class="n">MODULE_PROGRAMS</span> <span class="o">=</span> <span class="p">{</span>
@@ -872,6 +920,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pgcli"</span><span class="p">:</span> <span class="s2">"pgcli"</span><span class="p">,</span>
     <span class="s2">"mycli"</span><span class="p">:</span> <span class="s2">"mycli"</span><span class="p">,</span>
     <span class="s2">"litecli"</span><span class="p">:</span> <span class="s2">"litecli"</span><span class="p">,</span>
+    <span class="s2">"django"</span><span class="p">:</span> <span class="s2">"manage.py"</span><span class="p">,</span>  <span class="c1"># `python -m django flush` (#286)</span>
 <span class="p">}</span>
 <span class="c1">#: Subcommands that run a project's task or code: named in the refusal.</span>
 <span class="n">_RUNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"develop"</span><span class="p">,</span> <span class="s2">"activate"</span><span class="p">,</span> <span class="s2">"up"</span><span class="p">})</span>
@@ -898,6 +947,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="n">runner</span><span class="o">.</span><span class="n">refusal</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">runner</span><span class="o">.</span><span class="n">refusal</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="k">if</span> <span class="n">runner</span><span class="o">.</span><span class="n">every</span><span class="p">:</span>  <span class="c1"># `rake about db:drop` runs both; `rake -e` is Ruby</span>
+        <span class="k">if</span> <span class="n">bad</span> <span class="o">:=</span> <span class="p">[</span><span class="n">word</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">word</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">reads</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">bad</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (it runs every task it is given; not known to read)"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">words</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> with no task (runs the default task)"</span>
     <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">run</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_handed_over</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">runner</span><span class="p">,</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
     <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
