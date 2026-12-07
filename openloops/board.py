@@ -49,6 +49,9 @@ from openloops.tasks import TIERS, Task
 
 __all__ = [
     "BOARD_FILES",
+    "PILE_FILE",
+    "pile_records",
+    "write_pile",
     "DFLT_TITLE",
     "as_document",
     "board_dir",
@@ -165,6 +168,9 @@ DFLT_MINUTES = 5
 #: The page's own files, copied from the package as they are.
 TEMPLATE_FILES = ("index.html", "kit.html")
 BOARD_FILES = ("tasks.json", "runs.json", "board.json", *TEMPLATE_FILES)
+#: The open captures (#268), written beside the board only when the refresh scope asks
+#: for them (:func:`write_pile`); the page shows its Pile tab only when it has items.
+PILE_FILE = "pile.json"
 
 _TIER_RANK = {tier: rank for rank, tier in enumerate(TIERS)}
 
@@ -425,3 +431,53 @@ def build_board(
         "runs": [{"key": r["key"], "items": len(r["ids"])} for r in runs],
         "counts": counts,
     }
+
+
+def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, Any]:
+    """``{repo, items, held}`` for ``pile.json``: per open capture (``pile.items(...)``
+    as dicts) its number, title, words (without the hidden key), hint, source, created
+    and ``copy`` (:func:`openloops.capture.dispatch_text`), every text through
+    :func:`openloops.egress.scrub`. An item that looks like it holds a credential is
+    left out and counted in ``held``. No link: the copy text names the item."""
+    from openloops.capture import dispatch_text, strip_markers
+    from openloops.egress import CredentialFound, scrub
+
+    records, held = [], 0
+    for item in items:
+        try:
+            words = scrub(strip_markers(item.get("said") or item.get("title") or ""))
+            record = {
+                "number": item["number"],
+                "title": scrub(item.get("title") or ""),
+                "words": words,
+                "hint": item.get("hint"),
+                "source": item.get("source"),
+                "created": item.get("created"),
+                "copy": scrub(dispatch_text(item, repo=repo)),
+            }
+        except CredentialFound:
+            held += 1
+            continue
+        records.append(record)
+    return {"repo": repo, "items": records, "held": held}
+
+
+def write_pile(board_dir: str | Path, data: Mapping[str, Any]) -> bool:
+    """Write ``pile.json`` into *board_dir* (atomically) if it differs; True if it did."""
+    import os
+    import tempfile
+
+    folder = Path(board_dir)
+    path = folder / PILE_FILE
+    text = json.dumps(data, ensure_ascii=False, indent=1)
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        return False
+    fd, temp = tempfile.mkstemp(dir=folder, prefix=".pile-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+    return True

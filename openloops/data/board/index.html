@@ -170,7 +170,7 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
     <div class="sync" id="sync" role="status" aria-live="polite">Starting…</div>
     <div id="navpanel" hidden>
       <nav class="views">
-        <a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a>
+        <a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="#pile" id="v-pile" hidden>Pile</a>
       </nav>
       <div class="filters" id="filters" aria-label="Filters"></div>
     </div>
@@ -1100,6 +1100,26 @@ function viewRuns(m) {
   m.replaceChildren(...(kids.length ? kids : [el("p", { class: "empty" }, "No repeated patterns.")]));
 }
 
+/* ---------- pile view (#268): the open captures, read-only. Copy is its one action: no event, no write. ---------- */
+let PILE = [];
+function pileAge(ms) { const h = ms / 3600e3; return h < 1 ? "just now" : h < 24 ? Math.floor(h) + " h" : Math.floor(h / 24) + " d" }
+function pileRows(items, now = Date.now()) {
+  return [...items].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0)).map(x => {
+    const lines = String(x.words || x.title || "").split("\n");
+    return { number: x.number, first: lines[0], more: lines.length > 1, words: x.words, copy: x.copy,
+      meta: [x.created ? pileAge(now - Date.parse(x.created)) : null, x.source].filter(Boolean).join(" · ") };
+  });
+}
+function viewPile(m) {
+  const rows = pileRows(PILE);
+  if (!rows.length) { m.replaceChildren(el("p", { class: "empty" }, "The pile is empty.")); return }
+  m.replaceChildren(...rows.map(r => el("section", { class: "card pile" },
+    el("div", { class: "meta" }, el("span", {}, "#" + r.number), r.meta ? el("span", {}, r.meta) : null),
+    r.more ? el("details", {}, el("summary", {}, r.first), el("p", { class: "small", style: "white-space:pre-wrap" }, r.words)) : el("p", {}, r.first),
+    el("div", { class: "sub" }, el("button", { class: "btn", onclick: () => copy(r.copy, "Copied: paste it into a session") }, "Copy")))));
+}
+/* ---------- end pile view ---------- */
+
 function viewKit(m) { const d = el("section", { class: "card kit" }); d.innerHTML = KIT; m.replaceChildren(d) }
 
 function render() {
@@ -1108,15 +1128,15 @@ function render() {
   needsRender = false; lastRender = Date.now();
   const v = (location.hash || "#tasks").slice(1).split("?")[0];
   if (v === "run") runFromUrl();
-  for (const k of ["tasks", "run", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
+  for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   $("#filters").hidden = v !== "tasks";
-  const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
+  const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
   const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0) + (ui.bulk ? 1 : 0);
   $("#navlabel").textContent = v === "tasks" ? `${VIEW} · ${SHOWS.find(x => x.k === ui.show)?.label || ""}${nf ? ` · ${nf} filter${nf > 1 ? "s" : ""}` : ""}` : VIEW;
   $("#tally").textContent = `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine(); filtersBar();
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else viewTasks(m);
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else viewTasks(m);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
@@ -1155,6 +1175,9 @@ async function boot() {
     }
     if (c && /^https:\/\//.test(c.moved_to || "")) MOVED_TO = c.moved_to;
     if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
+    const p = await fetch("pile.json").then(x => x.ok ? x.json() : null).catch(() => null);
+    PILE = Array.isArray(p?.items) ? p.items : [];
+    $("#v-pile").hidden = !PILE.length;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   render();
   const store = c?.store;

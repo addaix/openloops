@@ -107,6 +107,7 @@ DFLT_SCOPE: dict[str, Any] = {
     "run_specs": None,
     "run_extras": None,
     "publish_to": None,
+    "pile": False,
 }
 #: Scope values that are local paths, saved absolute so the timer (another cwd) finds them.
 _PATH_KEYS = ("run_specs", "run_extras")
@@ -323,9 +324,15 @@ def _board_digest(board_dir: Path) -> str | None:
     if not (board_dir / "tasks.json").exists():
         return None
     h = hashlib.sha256()
-    for name in sorted(_board.BOARD_FILES):
+    for name in sorted(_published(board_dir)):
         h.update(f"{name}\0{_sha256(board_dir / name) or ''}\n".encode())
     return h.hexdigest()
+
+
+def _published(board_dir: Path) -> tuple[str, ...]:
+    """The files a publish sends: the board's, and ``pile.json`` when there is one."""
+    extra = (_board.PILE_FILE,) if (board_dir / _board.PILE_FILE).exists() else ()
+    return (*_board.BOARD_FILES, *extra)
 
 
 def _is_str_list(value: Any) -> bool:
@@ -349,8 +356,9 @@ def _check_state(path: Path, state: Mapping[str, Any]) -> None:
     for key in _STR_KEYS:
         if state.get(key) is not None and not isinstance(state[key], str):
             raise wrong(key, "a string (or null)")
-    if "review_prs" in state and not isinstance(state["review_prs"], bool):
-        raise wrong("review_prs", "true or false")
+    for key in ("review_prs", "pile"):
+        if key in state and not isinstance(state[key], bool):
+            raise wrong(key, "true or false")
 
 
 def load_state(work_dir: str | Path) -> dict[str, Any]:
@@ -492,7 +500,7 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
     """
 
     def publish(board_dir: Path) -> None:
-        files = [board_dir / name for name in _board.BOARD_FILES]
+        files = [board_dir / name for name in _published(board_dir)]
         if is_remote_destination(destination):
             host, _, folder = destination.partition(":")
             # `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;
@@ -585,6 +593,29 @@ def _install_board(
             continue
         os.replace(built / name, board_dir / name)
     return {"kit": kit_state, "kit_hash": kit_hash if keep_kit else packaged}
+
+
+def _default_pile_items() -> Mapping[str, Any]:
+    from openloops import pile as _pile
+
+    repo = _pile.pile_repo()
+    return {"repo": repo, "items": [i.as_dict() for i in _pile.items(repo=repo)]}
+
+
+def _refresh_pile(
+    board_dir: Path, *, on: bool, read: Callable[[], Mapping[str, Any]] | None
+) -> int | str:
+    """Write ``pile.json`` (``on``) or empty it (off); the count, or why it failed."""
+    if not on:
+        _board.write_pile(board_dir, {"repo": None, "items": [], "held": 0})
+        return 0
+    try:
+        got = (read or _default_pile_items)()
+        data = _board.pile_records(got["items"], repo=got["repo"])
+    except Exception as exc:  # any read failure: keep the last file, say why
+        return f"error, the last pile.json is kept: {exc}"
+    _board.write_pile(board_dir, data)
+    return len(data["items"])
 
 
 def _record_refusal(work: Path, refused: Sequence[str]) -> None:
@@ -708,8 +739,17 @@ def refresh_board(
     settings: Mapping[str, Any] | None = None,
     edges: Callable[..., Mapping[str, Any] | None] | None = None,
     read_checks: Callable[..., Mapping[str, Any]] | None = None,
+    pile: bool | None = None,
+    pile_items: Callable[[], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.
+
+    ``pile`` (a scope setting, saved like the others, off by default) also writes the
+    open captures into ``WORK/board/pile.json`` on every run (#268), so the page's Pile
+    tab can list them; a changed pile alone republishes. Turned off, an existing
+    ``pile.json`` is emptied, never left with old captures. ``pile_items`` replaces the
+    read (default: the pile's open items); when it fails the last file stays and
+    ``pile`` in the result says why.
 
     The scope keywords (``owners`` to ``publish_to``) are saved into
     ``WORK/refresh.json`` when given and read from it when not (:func:`remember_scope`);
@@ -757,6 +797,7 @@ def refresh_board(
         run_specs=run_specs,
         run_extras=run_extras,
         publish_to=publish_to,
+        pile=pile,
     )
     pinned = pin_env_scope(work)
     scope = {**scope, **pinned}
@@ -914,6 +955,10 @@ def refresh_board(
             if refusal:
                 outcome["reason"] = refusal
 
+    if (board_dir / "tasks.json").exists() and (
+        scope["pile"] or (board_dir / _board.PILE_FILE).exists()
+    ):
+        outcome["pile"] = _refresh_pile(board_dir, on=scope["pile"], read=pile_items)
     outcome["published"] = False
     digest = _board_digest(board_dir)
     state = {

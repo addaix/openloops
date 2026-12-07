@@ -36,7 +36,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from openloops.board import BOARD_FILES
+from openloops.board import BOARD_FILES, PILE_FILE
 from openloops.board_store import (
     COLLECTIONS,
     DFLT_MAX_BYTES,
@@ -101,7 +101,7 @@ def mk_app(
     role_of: Callable[[Any], str | None],
     max_bytes: int = DFLT_MAX_BYTES,
     title: str = "openloops board",
-    files: Iterable[str] = BOARD_FILES,
+    files: Iterable[str] = (*BOARD_FILES, PILE_FILE),
 ) -> "FastAPI":
     """The board's FastAPI app. ``role_of`` is the only authorisation it has.
 
