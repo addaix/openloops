@@ -137,7 +137,7 @@ RUNS_PROGRAM_ENV = re.compile(
     r"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"
     r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
     r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
-    r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)="
+    r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -385,6 +385,16 @@ WRAPPERS = frozenset(
     {"sudo", "xargs", "env", "nohup", "nice", "time", "timeout", "watch"}
     | {"command", "exec", "builtin"}
 )
+#: Shell builtins that set variables for the commands after them: ``export CC=./x; go env``
+#: is as unsafe as ``CC=./x go env`` (:data:`RUNS_PROGRAM_ENV`).
+ENV_SETTERS = frozenset({"export", "declare", "typeset", "readonly", "local"})
+#: What an argument of those builtins may look like: ``NAME``, ``NAME=value`` or
+#: ``NAME+=value``. Anything else (braces, ``$``, a backtick in the name) is computed.
+_SETTER_ARG = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\+?=.*)?$", re.S)
+#: Stands for the operand a pipe will hand ``xargs``, so an allowlisted tool whose verb
+#: comes from that input (``xargs git``, ``xargs gh``) is judged with a verb it cannot
+#: show: unknown, hence not a read.
+XARGS_INPUT = "XARGS_INPUT_"
 #: Programs that only read: where a wrapper's operands reach one of these, the rest are
 #: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).
 #: Options that give an interpreter its code inline.
@@ -810,6 +820,19 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if any(marker in word for word in words):
             return f"deploy ({marker})"
     name, args = os.path.basename(words[0]), list(words[1:])
+    if words[0] == XARGS_INPUT:
+        return "xargs hands its input over as the command"
+    if name in ENV_SETTERS:
+        for word in args:
+            if word.startswith("-"):
+                if name in ("declare", "typeset") and "n" in word.lstrip("-"):
+                    return f"{name} -n (a name reference)"
+                continue
+            if not _SETTER_ARG.match(word):
+                return f"{name} with a name or value computed at run time"
+            if RUNS_PROGRAM_ENV.match(word if "=" in word else word + "="):
+                return f"{name} {word.partition('=')[0]} runs a program"
+        return ""
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
@@ -817,11 +840,18 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
             if split == "\x00":
                 return "env -S with escapes that cannot be read"
             return _check(split, depth=depth + 1)  # `env -S "npm install x"`
+        if name == "xargs":
+            args = _xargs_operands(args)
         for i, word in enumerate(args):
             if word.startswith("-"):
                 continue
             if reason := _command_effect(args[i:], depth=depth):
                 return reason
+            if name == "xargs" and (
+                # Twice: an option of the tool that takes a value (`git -C`) eats one.
+                reason := _command_effect([*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth)
+            ):
+                return reason  # the verb, or the program itself, may come from its input
             # A reader ends the scan only as the first word, never as the value of an
             # option (`sudo -u test rm x`: `test` is a user name there).
             if os.path.basename(word) in READERS and not (
@@ -890,6 +920,34 @@ def _strip_prefix(words: Sequence[str]) -> Sequence[str]:
     while i < len(words) and (words[i] in KEYWORDS or _ASSIGNMENT.match(words[i])):
         i += 1
     return words[i:]
+
+
+def _xargs_operands(args: Sequence[str]) -> list[str]:
+    """``xargs``'s arguments with a replacement option (``-I{}``, ``-I %``, ``-i``, ``-J %``)
+    removed and its token replaced, in the command that follows, by :data:`XARGS_INPUT`.
+
+    >>> _xargs_operands(['-I{}', 'sh', '-c', '{}'])
+    ['sh', '-c', 'XARGS_INPUT_']
+    >>> _xargs_operands(['-n1', 'grep', 'x'])
+    ['-n1', 'grep', 'x']
+    """
+    out, token, skip = [], "", False
+    for i, word in enumerate(args):
+        if skip:
+            skip = False
+        elif word in ("-I", "-J"):
+            token, skip = (args[i + 1] if i + 1 < len(args) else ""), True
+        elif word[:2] in ("-I", "-J") and len(word) > 2:
+            token = word[2:]
+        elif word in ("-i", "--replace"):
+            token = "{}"
+        elif word.startswith(("-i", "--replace=")) and len(word) > 2:
+            token = word.partition("=")[2] or word[2:]
+        else:
+            out.append(word)
+    if not token:
+        return out
+    return [w.replace(token, XARGS_INPUT) for w in out]
 
 
 def _env_split_command(args: Sequence[str]) -> str:
