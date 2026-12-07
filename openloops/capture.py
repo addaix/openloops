@@ -2,23 +2,31 @@
 
 The pile (:mod:`openloops.pile`, GitHub issues in a private repo) is the capture inbox:
 one place, the single source of truth once a capture is in it. This module adds the
-ways in and the way out to a session, and nothing else writes:
+ways in and the way out to a session, and nothing here writes to GitHub:
 
 - :func:`capture_step`: the ``create_issue`` step that puts one capture on the pile, its
-  body ending in a hidden marker with the capture's :func:`capture_key` (its normalised
-  text) and its source. The caller runs the step (ADR-014: openloops plans, the caller
-  writes).
-- :func:`split_notes` / :func:`import_plan` / :func:`without`: a notes file's items, split
-  on lines holding only dashes (``—``, ``–``) and whitespace; the steps for the items the
-  pile does not have yet; the file without the items it does have.
-- :func:`import_notes`: the one I/O path for a notes file. By default it changes nothing
-  and returns the plan. With ``remove_captured=True`` it removes from the file only the
-  items whose key it **read back from the pile** (open or closed), never what a plan just
-  sent, and only if the file is unchanged since it was read; the old file is kept, 0600,
-  under ``~/.local/share/openloops/notes-backups/``. Run it, run the steps, run it again
-  with ``remove_captured``: an item leaves its source only once it is stored.
-- :func:`dispatch_text`: a capture as paste-ready text for a session (its words and the
-  pile item to sign back on).
+  body ending in a hidden marker with the capture's :func:`capture_key` (its words, with
+  whitespace runs collapsed) and its source. The caller runs the step (ADR-014: openloops
+  plans, the caller writes). A capture is the owner's own words, so like the capture
+  Shortcut's it is not signed; a signature or an edit after the marker does not hide the
+  key (:func:`keys_in` reads the last marker anywhere in the body).
+- :func:`split_notes` / :func:`import_plan` / :func:`without`: a notes file's items,
+  split on lines holding only dashes (``—``, ``–``, ``―``, ``⸺``) and whitespace; the
+  steps for the items no **open** pile issue holds (words that match only a closed issue are
+  captured again: a note written again is a new commitment); the file
+  without the items an open pile issue holds. A leading YAML front matter block is never
+  an item, nor, with ``keep_head``, the text above the first separator.
+- :func:`import_notes`: the one I/O path for a notes source (``source=``, a
+  :class:`FileNotes` for a path by default). By default it changes nothing and returns
+  the plan. With ``remove_captured=True`` it removes from the source only the items whose
+  key it **read back from an open pile issue**, never what a plan just sent, and only if
+  the source still holds what was read; a file's old text is kept, 0600, under
+  ``~/.local/share/openloops/notes-backups/``. Run it, run the steps, run it again with
+  ``remove_captured``: an item leaves its source only once it is stored.
+- :func:`dispatch_text`: a capture as paste-ready text for a session.
+
+An item that looks like it holds a credential is never planned: it is reported as
+``held`` (its line and the pattern's name, never the text) and stays in the file.
 
 >>> [n.text for n in split_notes("a\\n—\\nb\\n  ——  \\nc")]
 ['a', 'b', 'c']
@@ -30,11 +38,12 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 __all__ = [
     "SOURCES",
@@ -43,6 +52,8 @@ __all__ = [
     "MAX_TITLE",
     "DFLT_BACKUPS_DIR",
     "Note",
+    "NotesSource",
+    "FileNotes",
     "capture_key",
     "split_notes",
     "capture_marker",
@@ -59,9 +70,11 @@ __all__ = [
 
 #: Where a capture came from (the marker's ``source``).
 SOURCES = ("typed", "turn", "voice", "notes")
-#: A line holding only em or en dashes and whitespace separates two items. Hyphens do
+_INVISIBLE = "​‌‍⁠﻿"
+#: A line holding only dashes (em, en, horizontal bar, two- and three-em) and whitespace
+#: (no-break spaces and invisible characters included) separates two items. Hyphens do
 #: not: ``---`` is a Markdown rule or front matter, ``-`` a list item.
-SEPARATOR = re.compile(r"^[ \t]*[—–]+[ \t]*$")
+SEPARATOR = re.compile(rf"^[\s{_INVISIBLE}]*[—–―⸺⸻]+[\s{_INVISIBLE}]*$")
 MARKER = "openloops-capture"
 MARKER_VERSION = 1
 #: Longest issue title made from a capture's first line.
@@ -69,14 +82,18 @@ MAX_TITLE = 80
 DFLT_BACKUPS_DIR = Path("~/.local/share/openloops/notes-backups")
 _KEY = re.compile(r"^[0-9a-f]{16}$")
 _MARK = re.compile(r"^\s*<!--\s*" + MARKER + r"\s+(\{[^{}]*\})\s*-->\s*$")
+#: YAML front matter at the very start: ``---`` ... ``---`` (the newline after it is not
+#: part of the match).
+_FRONT_MATTER = re.compile(r"\A﻿?---[ \t]*\r?\n.*?\n---[ \t]*\r?(?=\n|\Z)", re.S)
 _PILE_LABEL = "pile"
 
-#: Every issue of the pile, any state: the repository's own connection (no search-index
-#: lag, so an item filed seconds ago is read back at once).
-_ALL_QUERY = """
+#: The pile's open issues: the repository's own connection (no search-index lag, so an
+#: item filed seconds ago is read back at once). Open only: the pile is emptied, so this
+#: stays small, and a closed capture never stops the same words being captured again.
+_OPEN_QUERY = """
 query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
-    issues(first: 100, after: $endCursor, states: [OPEN, CLOSED]) {
+    issues(first: 100, after: $endCursor, states: [OPEN]) {
       nodes { body url state }
       pageInfo { hasNextPage endCursor }
     }
@@ -94,6 +111,22 @@ class Note:
     line: int
 
 
+@dataclass
+class _Part:
+    """A run of a file's lines: an item or a kept head, and the separator line after it
+    (``None`` for the last part)."""
+
+    lines: list[str]
+    start: int
+    after: str | None = None
+    head: bool = False
+    text: str = field(init=False, default="")
+
+    def __post_init__(self) -> None:
+        joined = "\n".join(x.rstrip("\r") for x in self.lines)
+        self.text = joined.strip().strip(_INVISIBLE).strip()
+
+
 def capture_key(text: str) -> str:
     """Sixteen hex characters naming a capture's words: whitespace runs count as one
     space, so re-wrapping a note does not make it new.
@@ -101,33 +134,47 @@ def capture_key(text: str) -> str:
     >>> capture_key("a  b\\n c") == capture_key("a b c")
     True
     """
-    words = " ".join(text.split())
+    words = " ".join(text.replace("﻿", "").split())
     return hashlib.sha256(words.encode("utf-8")).hexdigest()[:16]
 
 
-def _segments(text: str, separator: re.Pattern) -> list[tuple[int, list[str]]]:
-    """The file as items: (first line, lines), separator lines dropped."""
-    found: list[tuple[int, list[str]]] = []
-    current: list[str] = []
-    start = 1
-    for number, line in enumerate(text.splitlines(), 1):
-        if separator.match(line):
-            found.append((start, current))
-            current, start = [], number + 1
-        else:
-            current.append(line)
-    found.append((start, current))
-    return found
+def _parts(text: str, separator: re.Pattern, *, keep_head: bool) -> list[_Part]:
+    """The file as parts, split on ``\\n`` alone (each line keeps any ``\\r``), so that
+    joining every part's lines and separator lines with ``\\n`` gives the file back."""
+    parts: list[_Part] = []
+    front = _FRONT_MATTER.match(text)
+    first_line = 1
+    if front:
+        parts.append(_Part(front.group(0).split("\n"), 1, head=True))
+        first_line = front.group(0).count("\n") + 2
+        text = text[front.end() + 1 :] if front.end() < len(text) else None
+    if text is not None:
+        current, start = [], first_line
+        for number, line in enumerate(text.split("\n"), first_line):
+            if separator.match(line):
+                parts.append(_Part(current, start, after=line))
+                current, start = [], number + 1
+            else:
+                current.append(line)
+        parts.append(_Part(current, start))
+    if keep_head:
+        first = next((p for p in parts if not p.head), None)
+        if first is not None and first.after is not None:
+            first.head = True
+    return parts
 
 
-def split_notes(text: str, *, separator: re.Pattern = SEPARATOR) -> list[Note]:
-    """The non-empty items of a notes file, in order."""
+def split_notes(
+    text: str, *, separator: re.Pattern = SEPARATOR, keep_head: bool = False
+) -> list[Note]:
+    """The non-empty items of a notes file, in order (front matter and, with
+    *keep_head*, the text above the first separator are not items)."""
     notes = []
-    for start, lines in _segments(text, separator):
-        body = "\n".join(lines).strip()
-        if body:
-            lead = next(i for i, x in enumerate(lines) if x.strip())
-            notes.append(Note(body, capture_key(body), start + lead))
+    blank = _INVISIBLE + " \t\r "
+    for part in _parts(text, separator, keep_head=keep_head):
+        if part.text and not part.head:
+            lead = next(i for i, x in enumerate(part.lines) if x.strip(blank))
+            notes.append(Note(part.text, capture_key(part.text), part.start + lead))
     return notes
 
 
@@ -167,14 +214,14 @@ def strip_markers(body: str) -> str:
 
 
 def keys_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, str]:
-    """``{key: url}`` from ``(body, url, state)`` of pile issues: the marker on a body's
-    last line counts, nowhere else (a capture quoting another one is not that one)."""
+    """``{key: url}`` from ``(body, url, state)`` of pile issues: each body's last valid
+    marker line counts, wherever it is (a signature or an edit after it does not hide
+    it)."""
     found: dict[str, str] = {}
     for body, url, _state in issues:
-        lines = (body or "").rstrip("\n").splitlines()
-        marked = parse_capture_marker(lines[-1]) if lines else None
-        if marked:
-            found.setdefault(marked["key"], url)
+        marks = [m for m in map(parse_capture_marker, (body or "").splitlines()) if m]
+        if marks:
+            found.setdefault(marks[-1]["key"], url)
     return found
 
 
@@ -205,6 +252,12 @@ def capture_step(
     }
 
 
+def _credentials(text: str) -> list[str]:
+    from openloops.egress import find_credentials
+
+    return sorted({name for name, _ in find_credentials(text)})
+
+
 def import_plan(
     notes: Sequence[Note],
     *,
@@ -212,51 +265,126 @@ def import_plan(
     repo: str,
     source: str = "notes",
 ) -> dict[str, Any]:
-    """``{capture: [steps], captured: [{key, url, line}]}``: a step for each note whose
-    key the pile lacks (once per key), and the notes the pile already holds."""
-    steps, held, seen = [], [], set()
+    """``{steps, captured, held}``: a step for each note whose key no open pile issue
+    holds (once per key), the notes an open issue already holds (``captured``: ``{key,
+    url, line}``), and the notes never planned because they look like they hold a
+    credential (``held``: line and pattern names, never the text)."""
+    steps, on_pile, held, seen = [], [], [], set()
     for note in notes:
         if note.key in captured:
-            held.append({"key": note.key, "url": captured[note.key], "line": note.line})
-        elif note.key not in seen:
+            on_pile.append(
+                {"key": note.key, "url": captured[note.key], "line": note.line}
+            )
+        elif note.key in seen:
+            pass
+        elif found := _credentials(note.text):
+            held.append({"line": note.line, "looks_like": found})
+        else:
             steps.append(
                 capture_step(note.text, repo=repo, source=source, key=note.key)
             )
         seen.add(note.key)
-    return {"capture": steps, "captured": held}
+    return {"steps": steps, "captured": on_pile, "held": held}
 
 
 def without(
-    text: str, keys: Iterable[str], *, separator: re.Pattern = SEPARATOR
+    text: str,
+    keys: Iterable[str],
+    *,
+    separator: re.Pattern = SEPARATOR,
+    keep_head: bool = False,
 ) -> tuple[str, int]:
-    """*text* without the items whose key is in *keys*, and how many went. The other
-    items keep their exact lines; one ``—`` line separates what is left."""
+    """*text* without the items whose key is in *keys*, and how many went. Everything
+    else (kept items, separator lines, line endings, front matter) is left as it was;
+    each removed item takes its own separator line with it (the last one, the line
+    before it)."""
     keys = set(keys)
-    kept, removed = [], 0
-    for _start, lines in _segments(text, separator):
-        body = "\n".join(lines).strip()
-        if body and capture_key(body) in keys:
+    parts = _parts(text, separator, keep_head=keep_head)
+    out: list[tuple[str, str]] = []  # (kind, text): kind "part" or "sep"
+    removed = 0
+    for part in parts:
+        if not part.head and part.text and capture_key(part.text) in keys:
             removed += 1
-        elif body:
-            kept.append("\n".join(lines).strip("\n"))
-    return ("\n\n—\n\n".join(kept) + "\n" if kept else ""), removed
+            if part.after is None and out and out[-1][0] == "sep":
+                out.pop()
+            continue
+        out.append(("part", "\n".join(part.lines)))
+        if part.after is not None:
+            out.append(("sep", part.after))
+    kept = "\n".join(x for _, x in out)
+    if kept and not kept.endswith("\n"):  # the last item went with the file's end
+        kept += "\r\n" if text.endswith("\r\n") else "\n" if text.endswith("\n") else ""
+    return kept, removed
 
 
 # ------------------------------------------------------------------------ I/O
 
 
+class NotesSource(Protocol):
+    """Where notes come from: read its text, and replace it only if it still holds what
+    was read (the seam an Apple Notes source fills in)."""
+
+    name: str
+
+    def read(self) -> str: ...
+
+    def replace(self, expected: str, text: str) -> bool: ...
+
+
+class FileNotes:
+    """A local notes file. ``replace`` keeps the old text (0600) in *backups_dir*, writes
+    a fresh temp file beside it with the file's own mode, and swaps it in only if the
+    file still holds *expected*. A link is refused."""
+
+    def __init__(self, path: Path | str, *, backups_dir: Path | str | None = None):
+        self.path = Path(path).expanduser()
+        self.name = self.path.name
+        self.backups_dir = Path(backups_dir or DFLT_BACKUPS_DIR).expanduser()
+
+    def read(self) -> str:
+        if self.path.is_symlink():
+            raise ValueError(f"{self.name} is a link: give the file itself")
+        with open(self.path, encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def replace(self, expected: str, text: str) -> bool:
+        from openloops.plan_page import write_private
+
+        if self.read() != expected:
+            return False
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        write_private(
+            self.backups_dir, f"{self.path.stem}-{stamp}{self.path.suffix}", expected
+        )
+        mode = self.path.stat().st_mode & 0o777
+        fd, temp = tempfile.mkstemp(
+            dir=self.path.parent, prefix=f".{self.name}.", suffix=".openloops-tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as out:
+                out.write(text)
+            os.chmod(temp, mode)
+            if self.read() != expected:  # typed into meanwhile: keep his text
+                return False
+            os.replace(temp, self.path)
+            return True
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
+
+
 def captured_keys(
     *, repo: str | None = None, run_gh: Callable[..., str] | None = None
 ) -> dict[str, str]:
-    """``{key: url}`` of every capture on the pile, open or closed. Raises on any read
-    failure (an empty answer is never assumed)."""
+    """``{key: url}`` of every capture on an open pile issue. Raises on any read failure
+    (an empty answer is never assumed)."""
     from openloops.pile import _run, pile_repo
 
     repo = pile_repo(repo, run_gh=run_gh)
     owner, name = repo.split("/", 1)
     out = _run(
         run_gh,
-        ["api", "graphql", "--paginate", "-f", f"query={_ALL_QUERY}",
+        ["api", "graphql", "--paginate", "-f", f"query={_OPEN_QUERY}",
          "-F", f"owner={owner}", "-F", f"name={name}"],
     )  # fmt: skip
     issues = []
@@ -281,71 +409,46 @@ def _pages(out: str) -> list[dict[str, Any]]:
     return pages
 
 
-def _read(path: Path) -> str:
-    if path.is_symlink():
-        raise ValueError(f"{path.name} is a link: give the file itself")
-    return path.read_text(encoding="utf-8")
-
-
-def _replace(path: Path, text: str, *, expected: str, backups_dir: Path) -> bool:
-    """Write *text* to *path* only if it still holds *expected*, keeping the old text in
-    *backups_dir* (0600) first. Returns False, writing nothing, if it changed."""
-    from openloops.plan_page import write_private
-
-    if _read(path) != expected:
-        return False
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    write_private(backups_dir, f"{path.stem}-{stamp}{path.suffix}", expected)
-    temp = path.with_name(f".{path.name}.openloops-tmp")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-    mode = path.stat().st_mode & 0o777
-    fd = os.open(temp, flags, mode)
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
-        out.write(text)
-    if _read(path) != expected:  # typed into between our two reads: keep his text
-        os.unlink(temp)
-        return False
-    os.replace(temp, path)
-    return True
-
-
 def import_notes(
-    path: Path | str,
+    path: Path | str | None = None,
     *,
+    source: NotesSource | None = None,
     repo: str | None = None,
     run_gh: Callable[..., str] | None = None,
     remove_captured: bool = False,
+    keep_head: bool = False,
     backups_dir: Path | str | None = None,
     separator: re.Pattern = SEPARATOR,
 ) -> dict[str, Any]:
-    """Plan the capture of a notes file's items into the pile; with *remove_captured*,
-    remove from the file the items read back from the pile. See the module docstring.
+    """Plan the capture of a notes source's items into the pile; with *remove_captured*,
+    remove from it the items read back from an open pile issue. See the module docstring.
 
-    Returns ``{file, repo, capture, captured, removed, reason}`` (``file`` is the name
-    alone; ``capture`` the steps to run; ``captured`` the items already on the pile)."""
+    *source* defaults to ``FileNotes(path)``. Returns ``{file, repo, steps, captured,
+    held, removed, reason}`` (``file`` is the name alone)."""
     from openloops.pile import _private_pile, pile_repo
 
-    path = Path(path).expanduser()
-    text = _read(path)
+    if source is None:
+        if path is None:
+            raise ValueError("give a notes file path or a source")
+        source = FileNotes(path, backups_dir=backups_dir)
+    text = source.read()
     repo = pile_repo(repo, run_gh=run_gh)
     _private_pile(repo, run_gh=run_gh)
     captured = captured_keys(repo=repo, run_gh=run_gh)
-    plan = import_plan(
-        split_notes(text, separator=separator), captured=captured, repo=repo
-    )
-    row = {"file": path.name, "repo": repo, **plan, "removed": 0, "reason": ""}
+    notes = split_notes(text, separator=separator, keep_head=keep_head)
+    plan = import_plan(notes, captured=captured, repo=repo)
+    row = {"file": source.name, "repo": repo, **plan, "removed": 0, "reason": ""}
     if not remove_captured:
         row["reason"] = "nothing changed (remove_captured not set)"
         return row
     keys = {c["key"] for c in plan["captured"]}
-    kept, removed = without(text, keys, separator=separator)
+    kept, removed = without(text, keys, separator=separator, keep_head=keep_head)
     if not removed:
         row["reason"] = "no item of the file is on the pile yet"
         return row
-    folder = Path(backups_dir or DFLT_BACKUPS_DIR).expanduser()
-    if not _replace(path, kept, expected=text, backups_dir=folder):
+    if not source.replace(text, kept):
         row["reason"] = (
-            f"{path.name} changed since it was read: nothing removed, run again"
+            f"{source.name} changed since it was read: nothing removed, run again"
         )
         return row
     row.update(removed=removed, reason=f"removed {removed} item(s) stored on the pile")
@@ -358,6 +461,8 @@ def dispatch_text(item: Any, *, repo: str) -> str:
     words = strip_markers(item.said or item.title)
     return (
         f"{words}\n\n"
-        f"(From my capture pile: {repo}#{item.number}. When it is handled, comment there "
-        f'saying where it went: `ol pile-sign "..."` prints the signed text.)\n'
+        f"(From my capture pile: {repo}#{item.number}, a private repository: never cite "
+        "it, its link or these words in a public one. When it is handled, comment there "
+        "saying where it went: `ol pile-sign --text-file NOTE.md` prints the signed "
+        "text.)\n"
     )

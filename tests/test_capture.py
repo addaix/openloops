@@ -31,8 +31,9 @@ third — with a dash inside
 """
 
 
-def _gh(issues=(), *, visibility="PRIVATE", outside=0):
-    """A fake gh: the pile's issues (any state) for the read-back, its visibility."""
+def _gh(issues=(), *, visibility="PRIVATE", outside=0, pages=1):
+    """A fake gh: the pile's open issues for the read-back (over *pages* pages, printed
+    back to back as gh does), its visibility."""
     calls = []
 
     def run(args, *, timeout=None):
@@ -42,18 +43,13 @@ def _gh(issues=(), *, visibility="PRIVATE", outside=0):
         if args[0] == "api" and "collaborators" in " ".join(args):
             return f"{outside}\n"
         if args[:2] == ["api", "graphql"]:
+            assert "states: [OPEN]" in " ".join(args)
             nodes = [{"body": b, "url": u, "state": s} for b, u, s in issues]
-            return json.dumps(
-                {
-                    "data": {
-                        "repository": {
-                            "issues": {
-                                "nodes": nodes,
-                                "pageInfo": {"hasNextPage": False, "endCursor": None},
-                            }
-                        }
-                    }
-                }
+            size = max(1, -(-len(nodes) // pages))
+            chunks = [nodes[i : i + size] for i in range(0, len(nodes), size)] or [[]]
+            return "".join(
+                json.dumps({"data": {"repository": {"issues": {"nodes": chunk}}}})
+                for chunk in chunks
             )
         raise AssertionError(f"unexpected gh call {args}")
 
@@ -131,9 +127,9 @@ def test_a_long_first_line_makes_a_short_title():
 
 def test_the_import_plan_captures_only_what_the_pile_lacks():
     notes = capture.split_notes(NOTES)
-    on_pile = capture.keys_in([_on_pile("first idea: a pile app", 7, "CLOSED")])
+    on_pile = capture.keys_in([_on_pile("first idea: a pile app", 7)])
     got = capture.import_plan(notes, captured=on_pile, repo="me/_pile")
-    assert [s["title"] for s in got["capture"]] == [
+    assert [s["title"] for s in got["steps"]] == [
         "second, on",
         "third — with a dash inside",
     ]
@@ -145,7 +141,7 @@ def test_the_import_plan_captures_only_what_the_pile_lacks():
 def test_the_same_item_twice_in_a_file_is_captured_once():
     notes = capture.split_notes("same\n—\nsame\n—\nother")
     got = capture.import_plan(notes, captured={}, repo="me/_pile")
-    assert [s["title"] for s in got["capture"]] == ["same", "other"]
+    assert [s["title"] for s in got["steps"]] == ["same", "other"]
 
 
 # -------------------------------------------------------- removing from the file
@@ -179,7 +175,7 @@ def test_by_default_the_import_changes_nothing(tmp_path):
     path.write_text(NOTES)
     row = _import(path, _gh([_on_pile("first idea: a pile app", 7)]))
     assert path.read_text() == NOTES
-    assert len(row["capture"]) == 2 and len(row["captured"]) == 1
+    assert len(row["steps"]) == 2 and len(row["captured"]) == 1
     assert row["removed"] == 0
 
 
@@ -293,6 +289,139 @@ def test_the_dispatched_surfaces_only_plan_and_read():
 
     from openloops import tools
 
-    for f in (tools.pile_capture, tools.pile_import, tools.pile_copy):
+    for f in (tools.pile_capture, tools.pile_copy):
         assert f in tools._dispatch_funcs
-        assert "remove_captured" not in inspect.signature(f).parameters
+    assert tools.pile_import not in tools._dispatch_funcs  # it reads a local file
+    assert "remove_captured" not in inspect.signature(tools.pile_import).parameters
+
+
+# ------------------------------------------------------------- review findings
+
+
+def test_words_on_a_closed_issue_only_are_captured_again_and_stay_until_then(tmp_path):
+    """A note written again (\"call mom\") is a new commitment: the read-back is of
+    open issues only, so a closed capture neither stops nor removes it."""
+    path = tmp_path / "notes.md"
+    path.write_text("call mom\n")
+    row = _import(path, _gh([]), remove_captured=True)  # its old issue is closed
+    assert [s["title"] for s in row["steps"]] == ["call mom"]
+    assert row["removed"] == 0 and path.read_text() == "call mom\n"
+
+
+def test_a_signature_or_edit_after_the_marker_does_not_hide_the_key():
+    body, url, state = _on_pile("call Bob", 3)
+    signed = body + "\n\nAgent: x\nClaude-Session: https://claude.ai/code/s\n"
+    assert capture.keys_in([(signed, url, state)]) == {
+        capture.capture_key("call Bob"): url
+    }
+
+
+def test_front_matter_is_never_an_item_and_a_head_can_be_kept(tmp_path):
+    text = "---\ntitle: Inbox\n---\n# My inbox\n—\ncall mom\n"
+    assert [n.text for n in capture.split_notes(text)] == ["# My inbox", "call mom"]
+    assert [n.text for n in capture.split_notes(text, keep_head=True)] == ["call mom"]
+    keys = {capture.capture_key("call mom"), capture.capture_key("# My inbox")}
+    kept, removed = capture.without(text, keys, keep_head=True)
+    assert removed == 1 and kept.startswith("---\ntitle: Inbox\n---\n# My inbox\n")
+
+
+def test_kept_items_keep_their_exact_bytes():
+    text = "a\r\nb\u2028c\r\n——\r\ngone\r\n —— \r\nlast\r\n"
+    kept, removed = capture.without(text, {capture.capture_key("gone")})
+    assert removed == 1
+    assert kept == "a\r\nb\u2028c\r\n——\r\nlast\r\n"
+
+
+def test_removing_the_last_item_takes_the_separator_before_it():
+    kept, _ = capture.without("a\n—\nb", {capture.capture_key("b")})
+    assert kept == "a"
+
+
+@pytest.mark.parametrize("line", ["\u00a0—", "―", "⸺", "\u200b——", "–\u00a0"])
+def test_dash_lines_of_every_kind_separate(line):
+    assert len(capture.split_notes(f"a\n{line}\nb")) == 2
+
+
+def test_an_item_that_looks_like_a_credential_is_held_never_planned():
+    secret = "token " + "ghp_" + "A" * 36
+    notes = capture.split_notes(f"call Bob\n—\n{secret}")
+    got = capture.import_plan(notes, captured={}, repo="me/_pile")
+    assert [s["title"] for s in got["steps"]] == ["call Bob"]
+    (held,) = got["held"]
+    assert held["line"] == 3 and "ghp_" not in json.dumps(got["held"])
+
+
+def test_a_key_on_the_second_page_is_read(tmp_path):
+    path = tmp_path / "notes.md"
+    path.write_text(NOTES)
+    issues = [_on_pile(f"other {i}", i) for i in range(5)]
+    issues.append(_on_pile("first idea: a pile app", 7))
+    row = _import(path, _gh(issues, pages=3), remove_captured=True)
+    assert row["removed"] == 1
+
+
+def test_typing_after_the_new_text_is_written_is_never_lost(tmp_path, monkeypatch):
+    path = tmp_path / "notes.md"
+    path.write_text(NOTES)
+    real_chmod = os.chmod
+
+    def typed_meanwhile(target, mode):
+        real_chmod(target, mode)
+        if str(target).endswith(".openloops-tmp"):
+            path.write_text(NOTES + "typed now\n")
+
+    monkeypatch.setattr(capture.os, "chmod", typed_meanwhile)
+    row = _import(
+        path, _gh([_on_pile("first idea: a pile app", 7)]), remove_captured=True
+    )
+    assert row["removed"] == 0 and path.read_text().endswith("typed now\n")
+    assert not [p for p in tmp_path.iterdir() if p.name.endswith(".openloops-tmp")]
+
+
+def test_the_new_file_keeps_the_old_files_mode(tmp_path):
+    path = tmp_path / "notes.md"
+    path.write_text(NOTES)
+    os.chmod(path, 0o600)
+    _import(path, _gh([_on_pile("first idea: a pile app", 7)]), remove_captured=True)
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+def test_a_source_other_than_a_file_fills_the_seam():
+    class Memory:
+        name = "a note"
+
+        def __init__(self, text):
+            self.text = text
+
+        def read(self):
+            return self.text
+
+        def replace(self, expected, text):
+            if self.text != expected:
+                return False
+            self.text = text
+            return True
+
+    notes = Memory(NOTES)
+    row = capture.import_notes(
+        source=notes, repo="me/_pile", run_gh=_gh([_on_pile("first idea: a pile app", 7)]),
+        remove_captured=True,
+    )  # fmt: skip
+    assert row["removed"] == 1 and "first idea" not in notes.text
+
+
+def test_the_copy_text_says_the_pile_is_private_and_keeps_words_off_the_command_line():
+    from openloops.pile import parse_item
+
+    item = parse_item(
+        {
+            "number": 2,
+            "title": "t",
+            "body": "words",
+            "labels": [],
+            "createdAt": "2026-12-05T10:00:00Z",
+            "url": "u",
+        }  # fmt: skip
+    )
+    text = capture.dispatch_text(item, repo="me/_pile")
+    assert "public" in text and "--text-file" in text

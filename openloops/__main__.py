@@ -1629,30 +1629,41 @@ def pile_import(
     path: str,
     *,
     remove_captured: bool = False,
+    keep_head: bool = False,
     repo: str = None,
     json_out: bool = False,
 ) -> str:
     """Capture a notes file's items into the pile, then empty them out of the file.
 
     Items are separated by lines holding only `—` (any number) and whitespace. Without
-    flags it changes nothing: it prints the steps for the items the pile lacks (run them
-    as the openloops-pile skill says) and counts those it already holds. Then
-    `--remove-captured` removes from the file only the items it reads back from the pile
-    (open or closed), never what was just sent, and only if the file did not change
-    meanwhile; the old file is kept (0600) under ~/.local/share/openloops/notes-backups/.
+    flags it changes nothing: it prints the steps for the items no open pile issue holds
+    (`--json-out | jq -c '.steps[]'`, run as the openloops-pile skill says) and counts
+    those one already holds. Then `--remove-captured` removes from the file only the items
+    it reads back from an open pile issue, never what was just sent, and only if the file
+    did not change meanwhile; the old file is kept (0600) under
+    ~/.local/share/openloops/notes-backups/. Front matter is never an item;
+    `--keep-head` keeps the text above the first separator too (a title). An item that
+    looks like it holds a credential is held: never planned, left in the file.
     """
     from openloops.capture import import_notes
 
-    row = import_notes(path, repo=repo, remove_captured=remove_captured)
+    row = import_notes(
+        path, repo=repo, remove_captured=remove_captured, keep_head=keep_head
+    )
     if json_out:
         return json.dumps(row, indent=2)
     lines = [
-        f"{row['file']}: {len(row['capture'])} to capture, "
+        f"{row['file']}: {len(row['steps'])} to capture, "
         f"{len(row['captured'])} already on {row['repo']}; {row['reason']}"
     ]
-    if row["capture"]:
+    lines += [
+        f"  held (line {h['line']}: looks like {', '.join(h['looks_like'])}): "
+        "not planned, left in the file"
+        for h in row["held"]
+    ]
+    if row["steps"]:
         lines.append("steps (--json-out for the full bodies):")
-        lines += [f"  create_issue {s['repo']}: {s['title']}" for s in row["capture"]]
+        lines += [f"  create_issue {s['repo']}: {s['title']}" for s in row["steps"]]
     return "\n".join(lines)
 
 

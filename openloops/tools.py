@@ -1343,16 +1343,20 @@ def pile_capture(
     return {"repo": repo, "steps": [capture_step(text, repo=repo, source=source)]}
 
 
-def pile_import(path: str, *, repo: str | None = None) -> dict[str, Any]:
+def pile_import(
+    path: str, *, keep_head: bool = False, repo: str | None = None
+) -> dict[str, Any]:
     """What a notes file would add to the pile (#268). Changes nothing.
 
-    Items are separated by lines holding only ``—`` and whitespace. ``capture`` is the
-    steps for the items the pile lacks; ``captured`` the items it already holds (open or
-    closed), which ``ol pile-import PATH --remove-captured`` (the CLI only) removes from
-    the file."""
+    Items are separated by lines holding only ``—`` and whitespace. ``steps`` is the
+    steps for the items no open pile issue holds; ``captured`` the items one already
+    holds, which ``ol pile-import PATH --remove-captured`` removes from the file; ``held``
+    the items that look like they hold a credential, never planned. Not in the dispatch
+    list: it reads a local file, so only the ``ol`` CLI at the person's own terminal
+    reaches it (ADR-022)."""
     from openloops.capture import import_notes
 
-    return import_notes(path, repo=repo)
+    return import_notes(path, repo=repo, keep_head=keep_head)
 
 
 def pile_copy(number: int, *, repo: str | None = None) -> dict[str, Any]:
@@ -2226,7 +2230,6 @@ _dispatch_funcs = [
     cancel,
     pile,
     pile_capture,
-    pile_import,
     pile_copy,
     pile_show,
     pile_propose,

@@ -95,8 +95,8 @@ ol pile-sign --text-file draft.md --by <your name> --to-repo <routed repo> > c.m
 ## Capture, for completeness
 
 **Other ways in** (#268), each a plan you run with the table above:
-- `ol pile-capture "TEXT" --source typed|turn|voice` prints one `create_issue` step for words the owner typed or said (a line he picked out of a session turn is `turn`). Pile only what he asked to pile.
-- `ol pile-import NOTES.md` prints the steps for a notes file's items (separated by lines holding only `—`) that the pile does not hold yet. Run them, then `ol pile-import NOTES.md --remove-captured`: it removes from the file only the items it reads back from the pile, and only if the file did not change meanwhile. Never edit the notes file yourself.
+- `ol pile-capture --text-file words.md --source typed|turn|voice > plan.json` gives one `create_issue` step for words the owner typed or said (a line he picked out of a session turn is `turn`); the words go in a file, never inline in the command. Pile only what he asked to pile.
+- `ol pile-import NOTES.md --json-out > plan.json` gives the steps (`jq -c '.steps[]' plan.json`) for a notes file's items (separated by lines holding only `—`) that no open pile issue holds; `held` lists items that look like they hold a credential (never planned: tell the owner). Run the steps, then `ol pile-import NOTES.md --remove-captured`: it removes from the file only the items it reads back from an open pile issue, and only if the file did not change meanwhile. `--keep-head` keeps a title above the first separator. Never edit the notes file yourself.
 - `ol pile-copy N` prints an item as paste-ready text for a session (`--clipboard` on macOS); nothing is marked as handed off by copying it.
 
 The Shortcut "Add to My Pile" posts `{title, body, labels: ["pile", <hint>]}` with a token scoped to the pile repo's issues and adds the hint as a last body line (`— pile: <hint>`). Its name is its Siri phrase. A short one ("Pile it") was not recognised by voice (2026-11-20). An agent piles only what the owner said, never its own ideas.
