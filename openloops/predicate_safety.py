@@ -167,7 +167,11 @@ RUNS_PROGRAM_ENV = re.compile(
     # an environment runner's own variables: where it finds versions, plugins, its config
     # and the program it wraps (#283)
     r"|(PYENV|RBENV|NODENV|GOENV|JENV|ASDF|MISE|RTX|PIXI|HATCH|PIPENV|RYE|DIRENV|NIX"
-    r"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*)\+?="
+    r"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*"
+    # a database client's own variables: its host, service and option files, startup
+    # scripts (#282)
+    r"|(PG|MYSQL|MARIADB|MONGOSH|REDISCLI|SQLCMD|CQLSH|LITECLI|MYCLI|PGCLI|DUCKDB|SQLITE"
+    r"|CLICKHOUSE|USQL|INFLUX)\w*)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -2303,6 +2307,8 @@ def _module_run(args: Sequence[str]) -> list[str]:
                     if not rest:
                         return []
                     module, rest = rest[0], rest[1:]
+                if program := runners.MODULE_PROGRAMS.get(module.split(".", 1)[0]):
+                    return [program, *rest]  # `python -m sqlite3 DB SQL` (#282)
                 top = _VERSION_SUFFIX.sub("", module.split(".", 1)[0])
                 return [top, *rest] if top in PACKAGE_READS else []
     return []

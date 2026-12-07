@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-__all__ = ["DB_CLIENTS", "RUNNERS", "Runner", "judge"]
+__all__ = ["DB_CLIENTS", "MODULE_PROGRAMS", "RUNNERS", "Runner", "judge"]
 
 #: Version and help: reads only as the whole argument list.
 _SOLE = frozenset(
@@ -116,17 +116,46 @@ DB_CLIENTS = (
     "psql pg_dump pg_dumpall pg_restore pgcli mysql mariadb mysqldump mariadb-dump mycli "
     "duckdb sqlite3 sqlite litecli sqlite-utils mongosh mongo mongodump mongorestore "
     "mongoexport mongoimport redis-cli valkey-cli clickhouse clickhouse-client sqlcmd "
-    "cqlsh snowsql usql influx"
+    "cqlsh snowsql usql influx "
+    # single-purpose database tools: create, drop, vacuum, start or stop, back up, restore
+    "dropdb createdb dropuser createuser vacuumdb reindexdb clusterdb pg_ctl pg_ctlcluster "
+    "pg_dropcluster pg_createcluster initdb postgres pg_basebackup pgbench pg_upgrade "
+    "pg_receivewal pg_recvlogical mysqladmin mariadb-admin mysqlsh mysqlimport mysqlcheck "
+    "mysqlpump mysqlbinlog mariadb-backup mongofiles mongod redis-server keydb-cli ysqlsh "
+    "ycqlsh sqlcipher spatialite sqlite3_rsync isql sqlplus db2 hdbsql trino presto "
+    "beeline hive spark-sql impala-shell cypher-shell arangosh mssql-cli csvsql sql2csv "
+    "datasette harlequin"
 ).split()
+#: What reads, alone, for a database client: only the long version and help. A short form
+#: is a read only where it is that client's own flag: to psql ``-version`` is ``-v ersion``
+#: (set a variable, then run SQL from the input) and ``-help`` is ``-h elp`` (a host).
+_DB_SOLE = frozenset({"--version", "--help"})
+_DB_SHORT = {
+    **dict.fromkeys(("sqlite3", "sqlite", "duckdb"), frozenset({"-version", "-help"})),
+    "psql": frozenset({"-V", "-?"}),
+    **dict.fromkeys(
+        ("pg_dump", "pg_dumpall", "pg_restore", "mysql", "mariadb", "mysqldump"),
+        frozenset({"-V"}),
+    ),
+}
 RUNNERS.update(
-    dict.fromkeys(
-        DB_CLIENTS,
-        Runner(
-            sole=_SOLE | {"-version", "-help"},
+    {
+        client: Runner(
+            sole=_DB_SOLE | _DB_SHORT.get(client, frozenset()),
             refusal="a database client: it runs SQL or client commands the guard cannot read",
-        ),
-    )
+        )
+        for client in DB_CLIENTS
+    }
 )
+#: Python modules that are one of the runners (``python -m sqlite3 DB SQL``), by the
+#: program they are judged as.
+MODULE_PROGRAMS = {
+    "sqlite3": "sqlite3",
+    "sqlite_utils": "sqlite-utils",
+    "pgcli": "pgcli",
+    "mycli": "mycli",
+    "litecli": "litecli",
+}
 #: Subcommands that run a project's task or code: named in the refusal.
 _RUNS = frozenset({"run", "exec", "x", "shell", "develop", "activate", "up"})
 
