@@ -831,6 +831,7 @@ def board_refresh(
     run_extras: str | None = None,
     publish_to: str | None = None,
     force: bool = False,
+    checks: bool = False,
 ) -> dict[str, Any]:
     """Rebuild the phone board in ``work_dir/board`` if any item opened or closed.
 
@@ -854,7 +855,20 @@ def board_refresh(
         run_extras=run_extras,
         publish_to=publish_to,
         force=force,
+        read_checks=_owner_checks_reader() if checks else None,
     )
+
+
+def _owner_checks_reader() -> Any:
+    """``owners -> {ref: check}`` over your own check comments (the signed-in login's)."""
+    from openloops import checks as _checks
+    from openloops.obligations import _gh
+
+    def read(owners: list[str]) -> Any:
+        login = _gh(["api", "user", "--jq", ".login"], timeout=60.0).strip()
+        return _checks.read_owner_checks(owners, login=login)
+
+    return read
 
 
 def refresh_status(*, work_dir: str) -> dict[str, Any]:
