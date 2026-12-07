@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=eb74ef9c"></script>
+    <script src="../../_static/documentation_options.js?v=20fd7f51"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.163" />
+  <meta name="docsearch:version" content="0.1.164" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -741,6 +741,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
@@ -802,6 +803,16 @@ window.runMermaid = runMermaid;</script>
             <span class="p">(</span><span class="s2">"local"</span><span class="p">,</span> <span class="s2">"Local only"</span><span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"checked"</span><span class="p">,</span>
+        <span class="s2">"Last checked"</span><span class="p">,</span>
+        <span class="s2">"When an agent last looked at whether the task is still needed (the Check it action)."</span><span class="p">,</span>
+        <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"never"</span><span class="p">,</span> <span class="s2">"Never checked"</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"old"</span><span class="p">,</span> <span class="s2">"Older than a week"</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"recent"</span><span class="p">,</span> <span class="s2">"This week"</span><span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="p">(</span><span class="s2">"org"</span><span class="p">,</span> <span class="s2">"Org"</span><span class="p">,</span> <span class="s2">"Whose repository the task is in."</span><span class="p">,</span> <span class="p">()),</span>
     <span class="p">(</span>
         <span class="s2">"time"</span><span class="p">,</span>
@@ -810,6 +821,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">((</span><span class="s2">"short"</span><span class="p">,</span> <span class="s2">"Under 5 min"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"5 to 15 min"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"long"</span><span class="p">,</span> <span class="s2">"Over 15 min"</span><span class="p">)),</span>
     <span class="p">),</span>
 <span class="p">)</span>
+
+<span class="c1">#: A check younger than this is "this week".</span>
+<span class="n">CHECKED_RECENT</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
 
 <span class="c1">#: A risk reason's prefix (``command_risk``'s wording) to the ``touches`` value it means.</span>
 <span class="n">_TOUCHES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
@@ -854,9 +868,27 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="s2">"short"</span> <span class="k">if</span> <span class="n">minutes</span> <span class="o">&lt;</span> <span class="mi">5</span> <span class="k">else</span> <span class="s2">"medium"</span> <span class="k">if</span> <span class="n">minutes</span> <span class="o">&lt;=</span> <span class="mi">15</span> <span class="k">else</span> <span class="s2">"long"</span><span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">checked_at</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``never`` / ``old`` / ``recent`` from a task's ``checked_at`` (ISO time, or none).</span>
+
+<span class="sd">    &gt;&gt;&gt; now = datetime(2026, 12, 8, tzinfo=timezone.utc)</span>
+<span class="sd">    &gt;&gt;&gt; [_checked(x, now) for x in (None, '2026-12-07T00:00:00+00:00', '2026-11-01T00:00:00+00:00')]</span>
+<span class="sd">    [['never'], ['recent'], ['old']]</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">checked_at</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"never"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"never"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="s2">"recent"</span> <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">CHECKED_RECENT</span> <span class="k">else</span> <span class="s2">"old"</span><span class="p">]</span>
+
+
 <div class="viewcode-block" id="task_facets">
 <a class="viewcode-back" href="../../_autosummary/openloops.facets.html#openloops.facets.task_facets">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">task_facets</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">task_facets</span><span class="p">(</span>
+    <span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Each family's values for one task record (lists: a task can run on two machines).</span>
 
 <span class="sd">    &gt;&gt;&gt; f = task_facets({'command': "ssh tw 'python3 x.py --apply'", 'org': 'acme',</span>
@@ -878,6 +910,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
         <span class="s2">"org"</span><span class="p">:</span> <span class="p">[</span><span class="n">task</span><span class="p">[</span><span class="s2">"org"</span><span class="p">]]</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"org"</span><span class="p">)</span> <span class="k">else</span> <span class="p">[],</span>
         <span class="s2">"time"</span><span class="p">:</span> <span class="n">_time</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"minutes"</span><span class="p">)),</span>
+        <span class="s2">"checked"</span><span class="p">:</span> <span class="n">_checked</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"checked_at"</span><span class="p">),</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)),</span>
     <span class="p">}</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">"presence"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"by-hand"</span><span class="p">],</span> <span class="o">**</span><span class="n">out</span><span class="p">}</span>
