@@ -374,6 +374,7 @@ def owed(
     snoozed: Mapping[str, str] | None = None,
     checks: bool = False,
     checks_source: Any = None,
+    stale_source: Any = None,
 ) -> dict[str, Any]:
     """What you still owe your agents, with each obligation re-checked against the world.
 
@@ -382,6 +383,9 @@ def owed(
     ``checks_error`` to the envelope when they could not be read, read from your own
     ``openloops-check`` comments (ADR-021; :func:`openloops.checks.read_owner_checks`).
     ``checks_source=`` (``(owners) -> {ref: check}``) is the seam for tests.
+    ``checks=True`` also adds ``newer_command`` to each row: the current command when a
+    comment by your own login alone corrected it and the body kept the old one (#276; a
+    comment by anyone else is never shown), ``stale_source=`` its seam.
 
     Lists the open `manual-task` issues across ``owners`` and evaluates the
     ``**Verify:**`` predicate each one carries, reporting three states: ``open``,
@@ -420,10 +424,12 @@ def owed(
     if snoozed is None:
         snoozed = _remind_module().snoozed_tasks()
     report = set_aside_snoozed(report, snoozed)
-    return _with_checks(report, checks_source) if checks else report
+    return _with_checks(report, checks_source, stale_source) if checks else report
 
 
-def _with_checks(report: dict[str, Any], source: Any) -> dict[str, Any]:
+def _with_checks(
+    report: dict[str, Any], source: Any, stale_source: Any = None
+) -> dict[str, Any]:
     """*report* with each row's ``checked_at`` and ``verdict`` (a read that fails leaves
     them empty and says so in ``checks_error``: never a verdict from a failed read)."""
     from openloops import checks as _checks
@@ -443,12 +449,20 @@ def _with_checks(report: dict[str, Any], source: Any) -> dict[str, Any]:
         found, error = {}, str(exc)
     except Exception as exc:  # gh unavailable and friends: a failed read, not a crash
         found, error = {}, str(exc)
+    try:
+        stale = (stale_source or _owner_stale_reader())(
+            list(report.get("owners") or [])
+        )
+    except Exception:  # a failed read shows no command: never a guess
+        stale = {}
     rows = []
     for row in report.get("rows", []):
-        latest = found.get(f"{row['repo']}#{row['number']}".lower())
+        ref = f"{row['repo']}#{row['number']}".lower()
+        latest = found.get(ref)
         rows.append(
             {
                 **row,
+                "newer_command": stale.get(ref, ""),
                 "checked_at": latest["at"].isoformat() if latest else "",
                 "verdict": latest["verdict"] if latest else "",
             }
@@ -858,8 +872,21 @@ def board_refresh(
         publish_to=publish_to,
         force=force,
         read_checks=_owner_checks_reader() if checks else None,
+        read_stale=_owner_stale_reader() if checks else None,
         pile=pile,
     )
+
+
+def _owner_stale_reader() -> Any:
+    """``owners -> {ref: current command}`` over comments by the signed-in login alone."""
+    from openloops import runbook_issue as ri
+    from openloops.obligations import _gh
+
+    def read(owners: list[str]) -> Any:
+        login = _gh(["api", "user", "--jq", ".login"], timeout=60.0).strip()
+        return ri.read_stale_commands(owners, login=login)
+
+    return read
 
 
 def _owner_checks_reader() -> Any:

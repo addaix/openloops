@@ -742,6 +742,7 @@ def refresh_board(
     settings: Mapping[str, Any] | None = None,
     edges: Callable[..., Mapping[str, Any] | None] | None = None,
     read_checks: Callable[..., Mapping[str, Any]] | None = None,
+    read_stale: Callable[..., Mapping[str, Any]] | None = None,
     pile: bool | None = None,
     pile_items: Callable[[], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -837,6 +838,13 @@ def refresh_board(
             # the timer, which lacks the shell's environment, sweeps the same owners.
             _save_state(work, {**load_state(work), "owners": list(report["owners"])})
         candidates = list(report["candidates"])
+        if read_stale is not None:
+            # #276: the current command when a comment by the person corrected the body's.
+            candidates = _tasks.with_stale_commands(
+                candidates,
+                owners=report.get("owners") or scope["owners"] or (),
+                read=read_stale,
+            )
         if read_checks is not None:
             # ADR-021: each manual task's last check, from the person's own comments.
             candidates = _tasks.with_checks(

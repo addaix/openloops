@@ -55,6 +55,8 @@ __all__ = [
     "DFLT_REVIEW_MODEL",
     "DFLT_REVIEW_TIMEOUT",
     "newer_commands",
+    "trusted_newer_command",
+    "read_stale_commands",
     "comment_bodies",
     "comments_since_edit",
     "foreign_editors",
@@ -205,6 +207,81 @@ def newer_commands(body: str, comments: Sequence[str]) -> list[str]:
     for comment in comments:
         out.extend(b for b in command_blocks(comment) if norm(b) not in known)
     return out
+
+
+def trusted_newer_command(issue: Mapping[str, Any], login: str) -> str | None:
+    r"""The newest shell block that a comment of *login* alone gives and the body does not,
+    or ``None`` (#276). Same provenance rule as a plan: a comment another account wrote or
+    edited is theirs, never shown; only comments posted after the body's last edit count.
+
+    >>> node = {'body': '```bash\nold\n```', 'createdAt': '2026-01-01T00:00:00Z',
+    ...   'comments': {'nodes': [{'createdAt': '2026-01-02T00:00:00Z', 'author': {'login': 'me'},
+    ...     'body': '```bash\nnew\n```', 'userContentEdits': {'totalCount': 0, 'nodes': []}}]}}
+    >>> trusted_newer_command(node, 'me'), trusted_newer_command(node, 'someone')
+    ('new', None)
+    """
+    comments = comments_since_edit("o/r#1", history=issue)
+    mine = [c["body"] for c in comments if {c["author"], *c["editors"]} <= {login}]
+    newer = newer_commands(issue.get("body") or "", mine)
+    return newer[-1] if newer else None
+
+
+_STALE_QUERY = """
+query($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
+    nodes { ... on Issue {
+      number body createdAt lastEditedAt repository { nameWithOwner }
+      comments(last: 30) { nodes { createdAt body author { login }
+        userContentEdits(last: 20) { totalCount nodes { editor { login } } } } }
+    } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"""
+
+
+def read_stale_commands(
+    owners: Sequence[str],
+    *,
+    login: str,
+    label: str = "manual-task",
+    run_gh: Callable[..., str] | None = None,
+) -> dict[str, str]:
+    """``{"owner/repo#N" (lower case): the current command}`` for each open *label* issue
+    of *owners* whose command was corrected in a comment by *login* alone (one GraphQL
+    search per owner). Raises ``LookupError`` with no login or when no owner could be read."""
+    from openloops.obligations import GhUnavailable, _gh
+
+    if not login:
+        raise LookupError(
+            "no GitHub login: a command is trusted only from your own comments"
+        )
+    run = run_gh or (lambda args, timeout: _gh(args, timeout=timeout))
+    found: dict[str, str] = {}
+    read_any, errors = False, []
+    for owner in owners:
+        q = f'user:{owner} is:issue is:open label:"{label}"'
+        try:
+            out = run(
+                ["api", "graphql", "--paginate", "-f", f"query={_STALE_QUERY}",
+                 "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
+                timeout=120.0,
+            )  # fmt: skip
+        except GhUnavailable as error:
+            errors.append(f"{owner}: {error}")
+            continue
+        read_any = True
+        for line in (out or "").splitlines():
+            try:
+                node = json.loads(line)
+                ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()
+            except (ValueError, KeyError, TypeError):
+                continue
+            if command := trusted_newer_command(node, login):
+                found[ref] = command
+    if not read_any and errors:
+        raise LookupError("; ".join(errors))
+    return found
 
 
 #: The issue's body, its author, its creation and last body edit, who edited the body (the
