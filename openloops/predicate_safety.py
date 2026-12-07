@@ -143,7 +143,16 @@ RUNS_PROGRAM_ENV = re.compile(
     r"|GH_(PAGER|BROWSER|CONFIG_DIR)"
     # more ways to run a planted program or config, or to make a read write a file (#232)
     r"|SSH_ASKPASS\w*|ZDOTDIR|LESSKEY\w*|MANPAGER|SYSTEMD_PAGER|JAVA_TOOL_OPTIONS"
-    r"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX)\+?="
+    r"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX"
+    # a rule, not a list (#234): by its name a variable says it is a search path, a
+    # library or option list, a home, a preload or a warning filter (which imports a
+    # module), and those decide what the next command loads; and the other loaders
+    r"|\w*(PATH|LIB|LIBS|LIBRARY|OPT|OPTS|OPTIONS|HOME|PRELOAD|WARNINGS)|PERL5\w*"
+    r"|PROMPT_COMMAND|PS[0-4]|BASH_FUNC_\S*"
+    # the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module
+    # list, a config file that can name a program to run, a tool's option variables
+    r"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"
+    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -828,6 +837,15 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     name, args = os.path.basename(words[0]), list(words[1:])
     if words[0] == XARGS_INPUT:
         return "xargs hands its input over as the command"
+    if name == "env":
+        for word in args:
+            if "=" in word and not word.startswith("-") and RUNS_PROGRAM_ENV.match(word):
+                return f"env {word.partition('=')[0]} runs a program"
+    if name == "set" and any(
+        (a.startswith("-") and not a.startswith("--") and "a" in a) or a == "allexport"
+        for a in args
+    ):
+        return "set -a exports every variable assigned after it"
     if name in ENV_SETTERS:
         for word in args:
             if word.startswith("-"):

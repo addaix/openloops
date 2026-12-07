@@ -86,3 +86,63 @@ def test_the_other_forms_of_setting_a_name_are_refused_too(command):
 )
 def test_ordinary_setters_still_read(command):
     assert write_effect(command) == "", command
+
+
+# #234: one rule for loader-style names, not a list. A name that ends in PATH, LIB, LIBS,
+# LIBRARY, OPT, OPTS, OPTIONS, HOME, PRELOAD or WARNINGS, starts with PERL5, or is
+# PROMPT_COMMAND decides what a later command loads or runs.
+LOADER_REFUSED = [
+    "GCONV_PATH=/tmp/x iconv -l",
+    "PERL5OPT=-Mevil perl x.pl",
+    "PERL5LIB=/tmp/x perl x.pl",
+    "PERL5DB='BEGIN{system(1)}' perl x.pl",
+    "PYTHONWARNINGS=error::evil.Warning python3 --version",
+    "CURL_HOME=/tmp/x curl -s https://example.com",
+    "PROMPT_COMMAND='touch x' bash -c true",
+    "export PROMPT_COMMAND='touch x'; bash -c true",
+    "export GCONV_PATH=/tmp/x; iconv -l",
+    "FOOLIB=/tmp/x ruby x.rb",
+    "TERMINFO_PATH=/tmp/x ls",
+    "MYLIB=/tmp/x ls",
+    "ANY_OPTIONS=x ls",
+    "SOMEPRELOAD=x ls",
+    "env 'BASH_FUNC_ls%%=() { /tmp/x; }' bash -c ls",
+    "set -a; for LD_PRELOAD in /tmp/x.so; do ls; done",
+    "set -o allexport; ls",
+    "PS4='$(sh /tmp/x.sh)'; set -x; git log -1",
+    "UV_PYTHON=/fake/python uv pip list",
+    "GIT_ALLOW_PROTOCOL=ext git ls-remote x",
+    "PIP_LOG=/tmp/x pip list",
+    "XZ_DEFAULTS=--files=L tar -tJf a.tar.xz",
+    "KUBECONFIG=/tmp/x kubectl get pods",
+    "AWS_CONFIG_FILE=/tmp/x aws sts get-caller-identity",
+    "OPENSSL_CONF=/tmp/x openssl version",
+    "PSQLRC=/tmp/x psql -c 'select 1'",
+    "BUNDLE_GEMFILE=/tmp/x bundle list",
+    "SUDO_ASKPASS=x sudo -A ls",
+    "DOTNET_STARTUP_HOOKS=x dotnet --info",
+    "FOO_HOME=/tmp/x ls",
+    "PERL5LIB+=/tmp/x perl x.pl",
+]
+
+LOADER_READS = [
+    "LANG=C ls",
+    "TZ=UTC date",
+    "NO_COLOR=1 git log",
+    "export LANG=C; git log -1",
+    "FOO_OPTION=x ls",
+    "HOMEWORK=x ls",
+    "set -e; ls",
+    "set -euo pipefail; ls",
+    "env LANG=C ls",
+]
+
+
+@pytest.mark.parametrize("command", LOADER_REFUSED)
+def test_a_loader_style_name_is_refused_by_the_rule(command):
+    assert write_effect(command) != "", command
+
+
+@pytest.mark.parametrize("command", LOADER_READS)
+def test_other_names_still_read(command):
+    assert write_effect(command) == "", command
