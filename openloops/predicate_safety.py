@@ -869,9 +869,6 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
-    command, unreadable = _decode_ansi_c(command)
-    if unreadable:
-        return "ANSI-C quoting ($'...') with escapes that cannot be read"
     token = _LEVEL.set(command)
     try:
         return _check_level(command, depth=depth)
@@ -897,6 +894,18 @@ def _check_level(command: str, *, depth: int) -> str:
         for inner in [*_substitutions(body), *_backtick_bodies(body)]:
             if reason := _check(inner, depth=depth + 1):
                 return reason
+    # comments, then `$'...'`, read as the shell reads them, once the bodies are out
+    command, unreadable = _decode_ansi_c(_strip_comments(command))
+    if unreadable:
+        return "ANSI-C quoting ($'...') with escapes that cannot be read"
+    token = _LEVEL.set(command)
+    try:
+        return _check_words(command, depth=depth)
+    finally:
+        _LEVEL.reset(token)
+
+
+def _check_words(command: str, *, depth: int) -> str:
     try:
         tokens = _tokens(command)
     except ValueError:
@@ -1838,8 +1847,10 @@ def _decode_ansi_c(text: str) -> tuple[str, bool]:
 
     >>> _decode_ansi_c("grep -c $'\\t(x)' f")
     ("grep -c '\t(x)' f", False)
-    >>> _decode_ansi_c("sed -n $'s/x/y\\x2fw out/' f")[1], _decode_ansi_c("echo $'it\\'s'")[0]
-    (True, "echo 'it'\\''s'")
+    >>> _decode_ansi_c("sed -n $'s/x/y\\x2fw out/' f")[1], _decode_ansi_c("echo $'it\\'s'")[1]
+    (True, True)
+    >>> _decode_ansi_c("echo $$'a'")[1]
+    True
     """
     out, i, n, double = [], 0, len(text), False
     while i < n:
@@ -1857,10 +1868,15 @@ def _decode_ansi_c(text: str) -> tuple[str, bool]:
             out.append(text[i : end + 1])
             i = end + 1
         elif c == "$" and not double and text[i + 1 : i + 2] == "'":
+            if i and text[i - 1] == "$":
+                return text, True  # `$$'`: the shell may read `$$` first (#251 review)
             j, value = i + 2, []
             while j < n and text[j] != "'":
                 if text[j] == "\\":
-                    if (escape := text[j + 1 : j + 2]) not in _ANSI_C_SIMPLE:
+                    # `\'` ends the word in an older dash: no reading fits every shell
+                    if (
+                        escape := text[j + 1 : j + 2]
+                    ) not in _ANSI_C_SIMPLE or escape == "'":
                         return text, True
                     value.append(_ANSI_C_SIMPLE[escape])
                     j += 2
@@ -1875,6 +1891,43 @@ def _decode_ansi_c(text: str) -> tuple[str, bool]:
             out.append(c)
             i += 1
     return "".join(out), False
+
+
+def _strip_comments(text: str) -> str:
+    r"""*text* without its comments: a ``#`` that starts a word outside quotes, to the end
+    of its line (#252). The tokenizer reads ``#`` as a character, so without this an
+    apostrophe in a comment (``# don't``) opens a quote that hides the lines after it.
+
+    >>> _strip_comments("true # don't\ntouch x"), _strip_comments("echo 'a #b' c#d $#")
+    ('true \ntouch x', "echo 'a #b' c#d $#")
+    """
+    out, i, n, single, double = [], 0, len(text), False, False
+    while i < n:
+        c = text[i]
+        if single:
+            single = c != "'"
+        elif c == "\\":
+            out.append(text[i : i + 2])
+            i += 2
+            continue
+        elif c == '"':
+            double = not double
+        elif c == "'" and not double:
+            single = True
+            if i and text[i - 1] == "$":  # `$'...'`: a backslash escapes in it
+                j = i + 1
+                while j < n and text[j] != "'":
+                    j += 2 if text[j] == "\\" else 1
+                out.append(text[i : j + 1])
+                i, single = j + 1, False
+                continue
+        elif c == "#" and not double and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def _ansi_c_escapes(text: str) -> bool:
@@ -2066,7 +2119,10 @@ def _sed_effect(args: Sequence[str]) -> str:
 
 #: An arithmetic expansion ``$((...))`` holding no other expansion (one level of
 #: parentheses inside): what the shell puts there is a number.
-_ARITHMETIC = re.compile(r"\$\(\([^()$`]*(?:\([^()$`]*\)[^()$`]*)*\)\)")
+_ARITH_CHARS = r"[A-Za-z0-9_ +\-*/%<>=!&|^~?:,]*"
+_ARITHMETIC = re.compile(
+    rf"\$\(\({_ARITH_CHARS}(?:\({_ARITH_CHARS}\){_ARITH_CHARS})*\)\)"
+)
 
 
 def _sed_script_effect(script: str, *, balanced: bool = True) -> str:
@@ -2284,7 +2340,7 @@ def _gh_effect(args: Sequence[str]) -> str:
         return _gh_api_effect(args[noun_at + 1 :])
     if noun not in GH_READS:
         return f"gh {noun}"
-    if any(a in ("-w", "--web") or a.startswith("--web=") for a in args[noun_at:]):
+    if _gh_opens_browser(noun, args[noun_at + 1 :]):
         return f"gh {noun} --web (opens a browser)"  # as `gh browse` (#248)
     reads = GH_READS[noun]
     if reads is None:
@@ -2292,6 +2348,40 @@ def _gh_effect(args: Sequence[str]) -> str:
     verb_at = _operand_index(args, noun_at + 1, GH_OPTIONS_WITH_VALUE)
     verb = args[verb_at] if verb_at < len(args) else ""
     return "" if verb in reads else f"gh {noun} {verb}".rstrip()
+
+
+#: gh read options that take the next word as their value (``--search '-w'``).
+GH_READ_VALUES = frozenset(
+    {"--search", "-S", "--jq", "-q", "--template", "-t", "--json", "--label", "-l"}
+    | {"--author", "-A", "--assignee", "-a", "--state", "-s", "--limit", "-L"}
+    | {"--base", "-B", "--head", "-H", "--milestone", "-m", "--repo", "-R"}
+    | {"--workflow", "--branch", "-b", "--user", "-u", "--event", "-e", "--commit"}
+)
+#: The ``noun verb`` pairs where ``-w`` is not ``--web`` (``gh run list -w ci.yml``).
+GH_W_NOT_WEB = frozenset({("run", "list")})
+
+
+def _gh_opens_browser(noun: str, args: Sequence[str]) -> bool:
+    """Does a gh read open a browser: ``--web``, or ``-w`` alone or in a group (``-cw``)?
+
+    >>> _gh_opens_browser('issue', ['view', '1', '-cw']), _gh_opens_browser('run', ['list', '-w', 'x'])
+    (True, False)
+    >>> _gh_opens_browser('pr', ['list', '--search', '-w'])
+    False
+    """
+    verb = next((a for a in args if not a.startswith("-")), "")
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+            continue
+        if arg == "--web" or arg.startswith("--web="):
+            return True
+        if arg.startswith("-") and not arg.startswith("--") and "w" in arg[1:]:
+            if (noun, verb) not in GH_W_NOT_WEB:
+                return True
+        skip = arg in GH_READ_VALUES
+    return False
 
 
 def _gh_api_effect(args: Sequence[str]) -> str:

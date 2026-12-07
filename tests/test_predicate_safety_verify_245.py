@@ -21,6 +21,15 @@ REFUSED = [
     "sed -n $'1w out' f",
     "sed -n $'s/x/y\\x2fw out/' f",
     "echo $'a\\'b'; touch x",
+    # the review of #251: each made a file in sh, bash or dash
+    "true $$'\\'\ntouch pwn2\necho '\\'",
+    "echo $'\\'\ntouch pwn3\necho '\\'",
+    "cat <<'E'\n$'\nE\necho \\\\\ntouch pwn6\necho \"'\"",
+    "sed -n \"$((1))p\"'\n#$((\nw pwn7\n#))' f",
+    "gh issue view 1 -cw",
+    # #252: an apostrophe in a comment
+    "true # don't\ntouch made\ntrue # don't",
+    "true # it's\nrm -rf x",
     "cat $'\\'<<EOF '\\'\ntouch made\nEOF",
     # #250: only an arithmetic expansion is a number
     'x="1w made"; sed -n "$x" f',
@@ -37,6 +46,10 @@ READS = [
     "curl -sS -w '%{http_code}' -o /dev/null https://example.com",
     "gh pr view 1 --json state -q .state",
     "git -c core.quotepath=false log -1",
+    "gh run list -w ci.yml",
+    "gh pr list --search '-w'",
+    "git log -1 # don't worry\ngit status",
+    "echo 'a #b' c#d",
 ]
 
 
