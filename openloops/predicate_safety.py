@@ -180,6 +180,8 @@ REPO_DROP_PLACES = (
     "/dev/shm",
     "/Volumes",
     "/media",
+    "/run/media",  # where Linux mounts a removable disk (`/mnt` is a server's own disk)
+    "/run/user",  # a per-user tmpfs, as /dev/shm
 )
 #: Variables that name a temporary folder.
 REPO_DROP_VARIABLES = frozenset({"TMPDIR", "TMP", "TEMP"})
@@ -272,7 +274,20 @@ MUTATORS = frozenset(
     {"rm", "mv", "rmdir", "kill", "pkill", "killall", "tee", "chmod", "chown"}
     | {"truncate", "cp", "touch", "mkdir", "ln", "unlink", "shred", "dd"}
     | {"rsync", "scp", "make", "just", "wget"}
+    # each writes a file whatever its options (#241): `gzip x` replaces x by x.gz,
+    # `script` records into a file, `sqlite3` creates its database
+    | {"gzip", "gunzip", "bzip2", "bunzip2", "xz", "unxz", "zstd", "unzstd", "compress"}
+    | {"split", "csplit", "install", "script", "sqlite3", "patch", "mkfifo", "mknod"}
 )
+#: Options that make an otherwise reading program write a file (#241), compared with
+#: ``=VALUE`` and an attached short value removed (``sort -oout``).
+OUTPUT_OPTIONS: dict[str, frozenset[str]] = {
+    "sort": frozenset({"-o", "--output"}),
+    "base64": frozenset({"-o", "--output"}),
+    "openssl": frozenset({"-out", "-keyout"}),
+    "yq": frozenset({"-i", "--inplace"}),
+    "diff": frozenset({"--output"}),
+}
 #: Package managers, judged like ``gh``: ``{verb: None}`` reads whatever follows,
 #: ``{verb: {sub-verbs}}`` reads only with one of those sub-verbs (or none). Any other verb
 #: installs, publishes, changes a registry or runs code (``uv run gh workflow run`` is a
@@ -653,7 +668,7 @@ def _data_reader_line(line: str) -> bool:
     >>> _data_reader_line("cat <<EOF && ssh h"), _data_reader_line("echo $((1<<2))")
     (False, False)
     """
-    if "((" in line or "`" in line or "$(" in line:
+    if "((" in line or "`" in line or "$(" in line or "${" in line or "$[" in line:
         return False
     segments = [seg.strip() for seg in re.split(r"[|;&]+", line) if seg.strip()]
     return bool(segments) and all(
@@ -1005,6 +1020,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return f"{name} runs code that cannot be read (no -c, no script file)"
     if name in SOURCERS:
         return f"{name} runs code that cannot be read"
+    if reason := _rebinds_a_name(name, args):
+        return reason
     if name in INTERPRETERS and _interpreter_reads_stdin(args):
         return f"{name} runs code from its input"
     unversioned = _VERSION_SUFFIX.sub("", name)
@@ -1032,6 +1049,9 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     if name == "eval":
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
+        # the folder an eval'd `cd` moves to is not followed to the commands after it
+        if any(_directory_target(w) for w in _eval_commands(args)):
+            return "eval of a folder change (the folder is not followed after it)"
         return _check(" ".join(args), depth=depth + 1)
     if name in MUTATORS:
         return name
@@ -1042,6 +1062,12 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "sed -i"
     if name == "perl" and any(a.startswith("-") and "i" in a.lstrip("-") for a in args):
         return "perl -i"
+    if writes := _output_option(name, args):
+        return f"{name} {writes} (writes a file)"
+    if name == "uniq" and len([a for a in args if not a.startswith("-")]) > 1:
+        return "uniq IN OUT (writes a file)"
+    if name in ("tar", "bsdtar", "gtar") and not _tar_lists(args):
+        return f"{name} (creates or extracts files)"
     if name == "gh":
         return _gh_effect(args)
     if name == "git":
@@ -1142,6 +1168,69 @@ def _xargs_operands(args: Sequence[str]) -> list[str]:
     return [w.replace(token, XARGS_INPUT) for w in out]
 
 
+#: ``env`` options (GNU and BSD) that take a value: a short one takes the rest of its group
+#: or the next word, a long one the next word unless given with ``=``.
+ENV_LETTERS_WITH_VALUE = frozenset("uCSPLU")
+ENV_LONG_WITH_VALUE = frozenset({"--unset", "--chdir"})
+
+
+def _output_option(name: str, args: Sequence[str]) -> str:
+    """The :data:`OUTPUT_OPTIONS` option *args* give *name*, or ``""`` (a short one is
+    found in a group even where it would be another option's value: refused, not run).
+
+    >>> _output_option('sort', ['-r', '-oout', 'in']), _output_option('sort', ['-r', 'in'])
+    ('-o', '')
+    """
+    options = OUTPUT_OPTIONS.get(name, ())
+    for arg in args:
+        bare = arg.split("=", 1)[0]
+        group = arg[1:] if arg.startswith("-") and not arg.startswith("--") else ""
+        for option in options:  # a short option may sit anywhere in a group: `-ro F`
+            if bare == option or (len(option) == 2 and option[1] in group):
+                return option
+    return ""
+
+
+def _tar_lists(args: Sequence[str]) -> bool:
+    """Whether a ``tar`` command only lists an archive (``tar -tf a.tar``, ``tar tzf a``).
+
+    >>> _tar_lists(['-tzf', 'a.tgz']), _tar_lists(['xf', 'a.tar']), _tar_lists(['--list', '-f', 'a'])
+    (True, False, True)
+    """
+    first = args[0] if args else ""
+    modes = first.lstrip("-") if first and not first.startswith("--") else ""
+    long_list = "--list" in args
+    other = {"c", "x", "r", "u", "A", "d"} & set(modes)
+    return (
+        (long_list or "t" in modes)
+        and not other
+        and not any(
+            a in ("--create", "--extract", "--get", "--append", "--update", "--delete")
+            for a in args
+        )
+        and not any(a.startswith("--to-command") for a in args)
+    )
+
+
+def _rebinds_a_name(name: str, args: Sequence[str]) -> str:
+    """Why a builtin makes a later command name run something else, or ``""`` (#239):
+    ``hash -p PROG git`` and ``alias git=PROG`` (a script's aliases expand under
+    ``sh``), and ``enable -f LIB`` loads a library into the shell.
+
+    >>> _rebinds_a_name('hash', ['-p', '/usr/bin/touch', 'git']), _rebinds_a_name('hash', ['-r'])
+    ('hash -p (a command name runs another program)', '')
+    >>> _rebinds_a_name('alias', ['git=touch']), _rebinds_a_name('alias', ['ll'])
+    ('alias git (a command name runs another program)', '')
+    """
+    if name == "hash" and any(a.startswith("-") and "p" in a for a in args):
+        return "hash -p (a command name runs another program)"
+    if name == "alias" and (defined := [a for a in args if "=" in a]):
+        return f"alias {defined[0].partition('=')[0]} (a command name runs another program)"
+    if name == "enable" and any(a.startswith("-") and "f" in a for a in args):
+        return "enable -f (loads a library into the shell)"
+    return ""
+
+
 def _env_split_command(args: Sequence[str]) -> str:
     """The command ``env -S STRING`` / ``--split-string=STRING`` runs (STRING, then any
     words after it), or ``""`` when *args* has no such option.
@@ -1150,27 +1239,39 @@ def _env_split_command(args: Sequence[str]) -> str:
     ('npm install x', 'npm i y')
     >>> _env_split_command(['--split-string=a b']), _env_split_command(['A=1', 'ls'])
     ('a b', '')
+
+    Only env's own options are read, as getopt reads them: a letter that takes a value
+    (``-uSHELL``) takes the rest of its group, and the carried command's ``-S`` is its own
+    (#237):
+
+    >>> _env_split_command(['-uSHELL', 'touch', 'x']), _env_split_command(['cp', '-S', 'b'])
+    ('', '')
     """
-    for i, word in enumerate(args):
-        if word.startswith("--"):
-            if word == "--split-string":
-                value, rest = (
-                    (args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", [])
-                )
-            elif word.startswith("--split-string="):
-                value, rest = word.partition("=")[2], args[i + 1 :]
-            else:
-                continue
-        elif word.startswith("-") and len(word) > 1 and "S" in word:
-            # short options group like getopt: `-iS STR`, `-vSSTR`; S takes the rest or the next
-            tail = word.split("S", 1)[1]
-            value, rest = (
-                (tail, args[i + 1 :])
-                if tail
-                else ((args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", []))
-            )
-        else:
+    i = 0
+    while i < len(args):
+        word, value = args[i], None
+        if word in ("-", "--") or not word.startswith("-"):
+            return ""  # the end of env's options: an assignment or the command
+        nxt = (args[i + 1], args[i + 2 :]) if i + 1 < len(args) else ("", [])
+        if word == "--split-string":
+            value, rest = nxt
+        elif word.startswith("--split-string="):
+            value, rest = word.partition("=")[2], args[i + 1 :]
+        elif word.startswith("--"):
+            i += 2 if word in ENV_LONG_WITH_VALUE else 1
             continue
+        else:
+            skip = 0
+            for j, letter in enumerate(word[1:], start=1):
+                if letter in ENV_LETTERS_WITH_VALUE:
+                    tail = word[j + 1 :]
+                    if letter == "S":
+                        value, rest = (tail, args[i + 1 :]) if tail else nxt
+                    skip = 0 if tail else 1
+                    break
+            if value is None:
+                i += 1 + skip
+                continue
         if "\\" in value:
             return "\x00"  # env's own escapes (`\_` splits a word): not readable
         return " ".join([value, *map(shlex.quote, rest)]).strip()
@@ -1500,6 +1601,14 @@ def _git_effect(args: Sequence[str]) -> str:
         if not operands or operands[0] in GIT_REMOTE_READS:
             return ""
     return f"git {verb}"
+
+
+def _eval_commands(args: Sequence[str]) -> list[list[str]]:
+    """The simple commands ``eval ARGS`` runs (``[]`` when they cannot be read)."""
+    try:
+        return _simple_commands(_tokens(" ".join(args)))[0]
+    except ValueError:
+        return []
 
 
 def _repo_place_effect(path: str) -> str:
