@@ -239,6 +239,12 @@ _VARIABLE_PREFIX = re.compile(r"\$\{?(\w+)")
 #: The whole command being judged: a place named by a variable the command itself sets
 #: (``D=/tmp/x; git -C $D log``) cannot be fixed from the text.
 _JUDGED: ContextVar[str] = ContextVar("_JUDGED", default="")
+#: The raw text of the level :func:`_check` is reading, so a word's quoting can be told
+#: (shell words lose their quotes), and whether that text was itself expanded by an
+#: outer shell before it is parsed again (``bash -c "sed -n '$p' f"``: the outer double
+#: quotes expand ``$p`` first, whatever the inner single quotes say).
+_LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
+_EXPANDED_ABOVE: ContextVar[bool] = ContextVar("_EXPANDED_ABOVE", default=False)
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
 
@@ -861,6 +867,26 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
+    token = _LEVEL.set(command)
+    try:
+        return _check_level(command, depth=depth)
+    finally:
+        _LEVEL.reset(token)
+
+
+def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
+    """:func:`_check` of *text*, a string a carrier parses again (``bash -c``, ``ssh``,
+    ``eval``, ``env -S``, a trap's action), made of *words* of the current level. When
+    the shell expanded any of them first, nothing quoted inside is protected."""
+    above = _EXPANDED_ABOVE.get() or any(_expanded_by_shell(w) for w in words)
+    token = _EXPANDED_ABOVE.set(above)
+    try:
+        return _check(text, depth=depth + 1)
+    finally:
+        _EXPANDED_ABOVE.reset(token)
+
+
+def _check_level(command: str, *, depth: int) -> str:
     command, bodies = _strip_heredocs(command)
     for body in bodies:  # an unquoted here-document expands $(...) and backticks
         for inner in [*_substitutions(body), *_backtick_bodies(body)]:
@@ -1085,7 +1111,7 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if name == "env" and (split := _env_split_command(args)):
             if split == "\x00":
                 return "env -S with escapes that cannot be read"
-            return _check(split, depth=depth + 1)  # `env -S "npm install x"`
+            return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
         if name == "xargs":
             args = _xargs_operands(args)
         for i, word in enumerate(args):
@@ -1112,7 +1138,7 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     if name in SHELLS:
         script = _shell_script(args)
         if script:
-            return _computed(script) or _check(script, depth=depth + 1)
+            return _computed(script) or _reparsed(script, [script], depth=depth)
         if _shell_reads_only(args) or _shell_runs_a_file(args):
             return ""
         return f"{name} runs code that cannot be read (no -c, no script file)"
@@ -1143,7 +1169,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         remote = rest[start:]
         if remote[:1] == ["--"]:
             remote = remote[1:]
-        return _computed(" ".join(remote)) or _check(" ".join(remote), depth=depth + 1)
+        text = " ".join(remote)
+        return _computed(text) or _reparsed(text, remote, depth=depth)
     if name in SHELL_BUILTINS and name not in BUILTIN_READS | BUILTIN_JUDGED:
         return f"{name} (a shell builtin not known to only read)"
     if name == "trap":
@@ -1158,7 +1185,7 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         # the folder an eval'd `cd` moves to is not followed to the commands after it
         if any(_directory_target(w) for w in _eval_commands(args)):
             return "eval of a folder change (the folder is not followed after it)"
-        return _check(" ".join(args), depth=depth + 1)
+        return _reparsed(" ".join(args), args, depth=depth)
     if name in MUTATORS:
         return name
     for word in args:
@@ -1747,25 +1774,95 @@ def _trap_effect(args: Sequence[str], *, depth: int) -> str:
     action = operands[0]
     if action in ("-", "") or action.isdigit():
         return ""
-    if ("$" in action or "`" in action) and not _single_quoted(action):
+    if _expanded_by_shell(action):
         return "trap with an action expanded when it is set (not single-quoted)"
     if any(_directory_target(w) for w in _eval_commands([action])):
         return "trap with a folder change (a DEBUG trap runs it before every command)"
-    if reason := _computed(action) or _check(action, depth=depth + 1):
+    if reason := _computed(action) or _reparsed(action, [action], depth=depth):
         return f"trap: {reason}"
     return ""
 
 
-def _single_quoted(word: str) -> bool:
-    """Was *word* written inside single quotes in the command being judged, so that
-    nothing in it expanded? (shell words lose their quotes; the raw text keeps them).
+def _expanded_by_shell(word: str) -> bool:
+    r"""Did the shell expand a ``$`` or a backtick in *word* (a word of the level being
+    read), so that its text is not what was written? Read from the level's quoting
+    (:func:`_quoted_words`): single quotes and a backslash protect, double quotes and no
+    quotes do not. A word not found, written twice with different quoting, or inside text
+    an outer shell expanded (:data:`_EXPANDED_ABOVE`) counts as expanded.
 
-    >>> token = _JUDGED.set("sed -n '$p' f")
-    >>> _single_quoted('$p'), _single_quoted('$q')
-    (True, False)
-    >>> _JUDGED.reset(token)
+    >>> token = _LEVEL.set("sed -n '$p' f # x")
+    >>> _expanded_by_shell('$p'), _expanded_by_shell('p')
+    (False, False)
+    >>> _LEVEL.reset(token)
+    >>> token = _LEVEL.set('sed -n "$p" f # \'$p\'')
+    >>> _expanded_by_shell('$p')
+    True
+    >>> _LEVEL.reset(token)
     """
-    return f"'{word}'" in _JUDGED.get()
+    if "$" not in word and "`" not in word:
+        return False
+    if _EXPANDED_ABOVE.get():
+        return True
+    seen = [expands for value, expands in _quoted_words(_LEVEL.get()) if value == word]
+    return not seen or any(seen)
+
+
+def _quoted_words(text: str) -> list[tuple[str, bool]]:
+    r"""Each shell word of *text* without its quotes, and whether a ``$`` or a backtick in
+    it is left to the shell to expand (outside single quotes, not escaped). Comments are
+    dropped. Words are cut at blanks and at ``;&|()<>``, as the shell cuts them.
+
+    >>> _quoted_words("a '$x' \"$y\" \\$z $'q' # '$c'")
+    [('a', False), ('$x', False), ('$y', True), ('$z', False), ('$q', False)]
+    """
+    words: list[tuple[str, bool]] = []
+    value: list[str] = []
+    expands, started, i, n = False, False, 0, len(text)
+
+    def cut() -> None:
+        nonlocal value, expands, started
+        if started:
+            words.append(("".join(value), expands))
+        value, expands, started = [], False, False
+
+    while i < n:
+        c = text[i]
+        if c == "'":
+            end = text.find("'", i + 1)
+            end = n if end < 0 else end
+            value.append(text[i + 1 : end])
+            started, i = True, end + 1
+        elif c == '"':
+            i, started = i + 1, True
+            while i < n and text[i] != '"':
+                if text[i] == "\\" and text[i + 1 : i + 2] in ('"', "\\"):
+                    value.append(text[i + 1])
+                    i += 2
+                    continue
+                if text[i] == "\\" and text[i + 1 : i + 2] in ("$", "`"):
+                    value.append(text[i : i + 2])  # escaped; shlex keeps the backslash
+                    i += 2
+                    continue
+                expands |= text[i] in "$`"
+                value.append(text[i])
+                i += 1
+            i += 1
+        elif c == "\\":
+            value.append(text[i + 1 : i + 2])
+            started, i = True, i + 2
+        elif c in " \t\n;&|()<>":
+            cut()
+            i += 1
+        elif c == "#" and not started:
+            while i < n and text[i] != "\n":
+                i += 1
+        else:
+            if c == "`" or (c == "$" and text[i + 1 : i + 2] not in ("'", "")):
+                expands = True
+            value.append(c)
+            started, i = True, i + 1
+    cut()
+    return words
 
 
 def _shopt_effect(args: Sequence[str]) -> str:
@@ -1793,7 +1890,8 @@ def _sed_effect(args: Sequence[str]) -> str:
     option or a command not known to read is refused (#243).
 
     BSD sed (macOS) stops reading options at the first operand and takes no value for
-    ``-l``, so an operand before an option is judged as a script too, and ``-l`` reads
+    ``-l``, so an operand before an option is judged as a script too (a trailing GNU-style
+    option after a file name is then refused, on the cautious side), and ``-l`` reads
     only with a number.
 
     >>> _sed_effect(['-n', '1p', 'f']), _sed_effect(['-i', 's/a/b/', 'f'])
@@ -1852,7 +1950,7 @@ def _sed_effect(args: Sequence[str]) -> str:
     elif not scripts and operands:
         scripts.append(operands[0])
     for script in scripts:
-        if ("$" in script or "`" in script) and not _single_quoted(script):
+        if _expanded_by_shell(script):
             return "sed script expanded by the shell (not single-quoted)"
         if reason := _sed_script_effect(script, balanced=False):
             return reason

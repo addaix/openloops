@@ -165,6 +165,8 @@ READS = [
     "trap 'echo $x' EXIT",
     "jobs -l",
     "chdir ~/x && git log",
+    "x=$(sed -n '$p' f); echo $x",
+    "bash -c 'sed -n 1p in'",
 ]
 
 
@@ -184,6 +186,14 @@ REVIEW_245 = {
     "trap 'cd /tmp/x' DEBUG; git status": "folder change",
     "jobs -x touch made": "jobs -x",
     "chdir /tmp/x && git status": "temporary folder",
+    # its second look: quoting read from the text, not searched for in it
+    """p='w out'; sed -n "$p" in # '$p'""": "not single-quoted",
+    """p=';touch made'; trap "echo $p" EXIT # 'echo $p'""": "not single-quoted",
+    """echo '$p'; sed -n "$p" in""": "not single-quoted",
+    'p=\'w out\'; bash -c "sed -n \'$p\' in"': "not single-quoted",
+    'p=\'w out\'; sh -c "sed -n \'$p\' in"': "not single-quoted",
+    'p=\'w out\'; ssh h "sed -n \'$p\' in"': "not single-quoted",
+    'p=\';touch made\'; bash -c "trap \'echo $p\' EXIT"': "not single-quoted",
 }
 
 #: The reason each #243 case must give, so a refusal for another reason does not pass.
