@@ -150,6 +150,8 @@ def test_the_dispatch_list_is_the_public_surface():
         "capture",
         "cancel",
         "pile",
+        "pile_capture",
+        "pile_copy",
         "pile_show",
         "pile_propose",
         "pile_plan",

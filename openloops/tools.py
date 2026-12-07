@@ -1327,6 +1327,49 @@ def pile(*, repo: str | None = None, label: str = "pile") -> dict[str, Any]:
     }
 
 
+def pile_capture(
+    text: str, *, source: str = "typed", repo: str | None = None
+) -> dict[str, Any]:
+    """The step that puts TEXT on the pile as one capture (#268). Changes nothing.
+
+    ``source`` is typed, turn, voice or notes. The step's body ends in a hidden key, so
+    the same words are never captured twice by ``ol pile-import``. Run it as the
+    openloops-pile skill's ``create_issue`` op (with ``--label pile``)."""
+    from openloops.capture import capture_step
+
+    p = _pile_module()
+    repo = p.pile_repo(repo)
+    p._private_pile(repo, run_gh=None)
+    return {"repo": repo, "steps": [capture_step(text, repo=repo, source=source)]}
+
+
+def pile_import(
+    path: str, *, keep_head: bool = False, repo: str | None = None
+) -> dict[str, Any]:
+    """What a notes file would add to the pile (#268). Changes nothing.
+
+    Items are separated by lines holding only ``—`` and whitespace. ``steps`` is the
+    steps for the items no open pile issue holds; ``captured`` the items one already
+    holds, which ``ol pile-import PATH --remove-captured`` removes from the file; ``held``
+    the items that look like they hold a credential, never planned. Not in the dispatch
+    list: it reads a local file, so only the ``ol`` CLI at the person's own terminal
+    reaches it (ADR-022)."""
+    from openloops.capture import import_notes
+
+    return import_notes(path, repo=repo, keep_head=keep_head)
+
+
+def pile_copy(number: int, *, repo: str | None = None) -> dict[str, Any]:
+    """One pile item as paste-ready text for a session: its words and where to report
+    back (#268). Read-only."""
+    from openloops.capture import dispatch_text
+
+    p = _pile_module()
+    repo = p.pile_repo(repo)
+    item = p.show(number, repo=repo)
+    return {"repo": repo, "number": number, "text": dispatch_text(item, repo=repo)}
+
+
 def pile_show(number: int, *, repo: str | None = None) -> dict[str, Any]:
     """One pile item, any state, with its comments (who handled it, and where it went)."""
     return _pile_module().show(number, repo=repo).as_dict()
@@ -2186,6 +2229,8 @@ _dispatch_funcs = [
     capture,
     cancel,
     pile,
+    pile_capture,
+    pile_copy,
     pile_show,
     pile_propose,
     pile_plan,
