@@ -1230,11 +1230,21 @@ def write_effect(command: str) -> str:
     >>> write_effect("echo 'unbalanced")
     'unparseable'
     """
-    token = _JUDGED.set(command or "")
-    try:
-        return _check(command or "", depth=0) or _runtime_arithmetic(command or "")
-    finally:
-        _JUDGED.reset(token)
+    command = command or ""
+    # The shell drops a backslash-newline before it splits words (``tou\<newline>ch``
+    # is ``touch``), so the command is also judged with every one joined. Naively, on
+    # purpose: either reading refusing refuses, so a join the shell would not make (in
+    # single quotes, after a comment) can only add a refusal, never hide a line.
+    joined = command.replace("\\\n", "")
+    for text in dict.fromkeys((command, joined)):
+        token = _JUDGED.set(text)
+        try:
+            why = _check(text, depth=0) or _runtime_arithmetic(text)
+        finally:
+            _JUDGED.reset(token)
+        if why:
+            return why
+    return ""
 
 
 def command_names(command: str) -> list[str]:
