@@ -52,7 +52,7 @@ import shlex
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
-from openloops import inline_code
+from openloops import inline_code, runners
 
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
@@ -163,7 +163,11 @@ RUNS_PROGRAM_ENV = re.compile(
     # the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module
     # list, a config file that can name a program to run, a tool's option variables
     r"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"
-    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*)\+?="
+    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*"
+    # an environment runner's own variables: where it finds versions, plugins, its config
+    # and the program it wraps (#283)
+    r"|(PYENV|RBENV|NODENV|GOENV|JENV|ASDF|MISE|RTX|PIXI|HATCH|PIPENV|RYE|DIRENV|NIX"
+    r"|BUNDLE|RUSTUP|VOLTA|FNM|SDKMAN|DEVBOX|FLOX|SPACK|TOX|NOX)_\w*|CONDA\w*|MAMBA\w*)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -1754,6 +1758,11 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return _command_effect(module, depth=depth)  # `python -m pip install x`
     if reason := _inline_code_effect(name, unversioned, args):
         return reason  # `python -c CODE`, `node -e CODE`... (#281)
+    if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
+        judged = runners.judge(name, args)
+        if isinstance(judged, list):
+            return _command_effect(judged, depth=depth) if judged else ""
+        return judged
     if unversioned in PACKAGE_RUNNERS:
         return f"{name} (fetches and runs a package)"
     if name in PACKAGE_READS or unversioned in PACKAGE_READS:
