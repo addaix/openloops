@@ -972,7 +972,11 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
             a == "-C" or a.startswith("-C") for a in args
         ):
             return "a callback (-C)"
-        names = [a.lstrip("-")[1:] if a.startswith("-a") and len(a) > 2 else a for a in args if not a.startswith("-") or a.startswith("-a")]
+        names = [
+            a.lstrip("-")[1:] if a.startswith("-a") and len(a) > 2 else a
+            for a in args
+            if not a.startswith("-") or a.startswith("-a")
+        ]
         computed = any("$" in a or "`" in a for a in args)
     if computed or any("$" in v or "`" in v for v in names):
         return "a computed name"
