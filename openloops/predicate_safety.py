@@ -887,6 +887,8 @@ def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
 
 
 def _check_level(command: str, *, depth: int) -> str:
+    if _ansi_c_escapes(command):
+        return "ANSI-C quoting ($'...') with escapes that cannot be read"
     command, bodies = _strip_heredocs(command)
     for body in bodies:  # an unquoted here-document expands $(...) and backticks
         for inner in [*_substitutions(body), *_backtick_bodies(body)]:
@@ -1805,6 +1807,36 @@ def _expanded_by_shell(word: str) -> bool:
         return True
     seen = [expands for value, expands in _quoted_words(_LEVEL.get()) if value == word]
     return not seen or any(seen)
+
+
+def _ansi_c_escapes(text: str) -> bool:
+    r"""Does *text* hold an ANSI-C quoted word (``$'...'``) with a backslash in it? bash
+    decodes ``\x2f``, ``\n`` and the like there, so the text every rule reads is not
+    what the program gets (``sed -n $'s/x/y\x2f\x0aw out\x0a\x23/'`` writes ``out``).
+
+    >>> _ansi_c_escapes("sed -n $'s/x/y\\x2fw out/' f"), _ansi_c_escapes("echo $'a' 'b\\c'")
+    (True, False)
+    """
+    i, n, double = 0, len(text), False
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif c == '"':
+            double, i = not double, i + 1
+        elif c == "'" and not double:
+            end = text.find("'", i + 1)
+            i = n if end < 0 else end + 1
+        elif c == "$" and not double and text[i + 1 : i + 2] == "'":
+            j = i + 2
+            while j < n and text[j] != "'":
+                if text[j] == "\\":
+                    return True
+                j += 1
+            i = j + 1
+        else:
+            i += 1
+    return False
 
 
 def _quoted_words(text: str) -> list[tuple[str, bool]]:

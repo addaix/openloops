@@ -167,6 +167,8 @@ READS = [
     "chdir ~/x && git log",
     "x=$(sed -n '$p' f); echo $x",
     "bash -c 'sed -n 1p in'",
+    "echo $'plain'",
+    "echo 'a$' 'b\\c'",
 ]
 
 
@@ -194,6 +196,10 @@ REVIEW_245 = {
     'p=\'w out\'; sh -c "sed -n \'$p\' in"': "not single-quoted",
     'p=\'w out\'; ssh h "sed -n \'$p\' in"': "not single-quoted",
     'p=\';touch made\'; bash -c "trap \'echo $p\' EXIT"': "not single-quoted",
+    # its last look: bash decodes escapes in $'...', no rule reads them decoded
+    "sed -n $'s/x/y\\x2f\\x0aw out\\x0a\\x23/' in": "ANSI-C quoting",
+    "trap 'echo hi'$'\\x3b''touch made' EXIT": "ANSI-C quoting",
+    "git log $'--output\\x3dx'": "ANSI-C quoting",
 }
 
 #: The reason each #243 case must give, so a refusal for another reason does not pass.
