@@ -615,6 +615,8 @@ class _Reader:
         raise _Refused(f"uses {name}")
 
     def _attribute(self, e: ast.Attribute, *, called: bool, owner: bool) -> None:
+        if e.attr in ARGLESS_METHODS and not called:
+            raise _Refused(f"passes .{e.attr} around (Path.{e.attr} writes)")
         if e.attr.startswith("_") and e.attr not in READ_DUNDERS:
             raise _Refused(f"uses .{e.attr}")
         if (module := self._module(e.value)) is not None:
@@ -644,6 +646,8 @@ class _Reader:
             self._open_mode(e, mode_at=1)
         elif isinstance(func, ast.Attribute) and func.attr == "open":
             self._open_mode(e, mode_at=0)
+        if isinstance(func, ast.Name) and func.id == "type" and len(e.args) != 1:
+            raise _Refused("type(...) with other than one argument (makes a class)")
         if (
             isinstance(func, ast.Attribute)
             and func.attr in ARGLESS_METHODS

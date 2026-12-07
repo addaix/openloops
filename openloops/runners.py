@@ -199,7 +199,7 @@ RUNNERS["django-admin"] = RUNNERS["manage.py"]
 #: run is built from quoted text and input, so only their version and help read.
 RUNNERS.update(
     dict.fromkeys(
-        ("parallel", "hyperfine"),
+        ("parallel", "sem", "env_parallel", "parset", "hyperfine"),
         Runner(refusal="runs the command lines it is given through a shell"),
     )
 )

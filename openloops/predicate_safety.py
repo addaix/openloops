@@ -340,7 +340,7 @@ OUTPUT_VALUE_LETTERS["rg"] = "efgmABCEjMrtT"  # `rg -e --pre`: a pattern
 GNU_PREFIXED = frozenset(
     "sed awk find sort date tar cp mv rm ln install mkdir touch chmod chown tee dd split "
     "csplit shred truncate mktemp rmdir unlink patch uniq shuf base64 xargs env nohup "
-    "timeout nice stdbuf chroot".split()
+    "timeout nice stdbuf chroot make mkfifo mknod".split()
 )
 #: Programs that write their last operand when given two (``uniq IN OUT``, ``xxd IN OUT``),
 #: with their short options that take a value.
@@ -452,15 +452,15 @@ PACKAGE_READS.update(
             "apps": frozenset({"list", "get", "logs"}),
         },
         "eksctl": dict.fromkeys(("get", "info", "version"), _ANY),
-        "cdk": dict.fromkeys(
-            ("ls", "list", "diff", "doctor", "docs", "acknowledge"), _ANY
-        ),
+        # `ls`, `list` and `diff` synthesise: they run `--app` and write cdk.out
+        "cdk": dict.fromkeys(("doctor", "docs", "acknowledge"), _ANY),
         "wrangler": {
             **dict.fromkeys(("whoami", "tail", "docs"), _ANY),
             "deployments": frozenset({"list", "status"}),
         },
         "vault": {
-            **dict.fromkeys(("status", "version", "read", "list"), _ANY),
+            # `vault read database/creds/R` issues a credential
+            **dict.fromkeys(("status", "version", "list"), _ANY),
             "kv": frozenset({"get", "list", "metadata"}),
         },
     }
@@ -977,7 +977,27 @@ _AWK_REGEX = re.compile(r"(^|[(,~!{;&|=\n])\s*/(?:[^/\\\n]|\\.)+/")
 _AWK_PRINT = re.compile(r"\bprintf?\b")
 
 
-def _awk_code(program: str) -> str:
+def _awk_slash(before: str) -> str:
+    """What a ``/`` is, from the awk text *before* it: ``"regex"``, ``"divide"``, or
+    ``"either"`` where awk's grammar does not settle it from here (after ``)``, ``++``,
+    ``--`` or a keyword such as ``print``).
+
+    >>> _awk_slash('$1 ~ '), _awk_slash('n'), _awk_slash('print '), _awk_slash('n++ ')
+    ('regex', 'divide', 'either', 'either')
+    """
+    text = before.rstrip(" \t")
+    if not text or text[-1] in "(,~!{};&|=\n?:<>*%^[":
+        return "regex"
+    if text.endswith(("++", "--")) or text[-1] == ")":
+        return "either"
+    if text[-1] in "+-":
+        return "regex"
+    if re.search(r"(?<![\w$])(?:print|printf|return|else|in|do|getline)$", text):
+        return "either"
+    return "divide"
+
+
+def _awk_code(program: str, *, slash_starts_regex: bool = False) -> str:
     """*program* with its strings, regex literals and comments blanked, read left to right
     as awk reads them, so a ``"`` inside a regex (``/"/``) or a comment cannot hide code
     (#289).
@@ -987,7 +1007,7 @@ def _awk_code(program: str) -> str:
     >>> _awk_code('$1 ~ /a\\/b/ && n/2 > 1')
     '$1 ~ // && n/2 > 1'
     """
-    out, i, n, operand = [], 0, len(program), True
+    out, i, n = [], 0, len(program)
     while i < n:
         c = program[i]
         if c == '"':
@@ -995,26 +1015,35 @@ def _awk_code(program: str) -> str:
             while j < n and program[j] != '"':
                 j += 2 if program[j] == "\\" else 1
             out.append('""')
-            i, operand = j + 1, False
+            i = j + 1
         elif c == "#":
             j = program.find("\n", i)
             i = n if j < 0 else j
-        elif c == "/" and operand:
+        elif c == "/" and (
+            (kind := _awk_slash("".join(out))) == "regex"
+            or (kind == "either" and slash_starts_regex)
+        ):
             j, klass = i + 1, False
             while j < n and (klass or program[j] != "/"):
                 if program[j] == "\\":
                     j += 1
-                elif program[j] == "[":
+                elif program[j] == "[" and not klass:
                     klass = True
+                    j += 1 + (program[j + 1 : j + 2] == "^")
+                    if program[j : j + 1] == "]":
+                        j += 1  # a leading `]` is a member of the class (gawk)
+                    continue
+                elif klass and program[j : j + 2] in ("[:", "[.", "[="):
+                    end = program.find(program[j + 1] + "]", j + 2)
+                    j = end + 2 if end >= 0 else n
+                    continue
                 elif program[j] == "]":
                     klass = False
                 j += 1
             out.append("//")
-            i, operand = j + 1, False
+            i = j + 1
         else:
             out.append(c)
-            if not c.isspace():
-                operand = c in "(,~!{};&|=\n?:<>+-*%^"
             i += 1
     return "".join(out)
 
@@ -1112,7 +1141,17 @@ def _awk_effect(args: Sequence[str]) -> str:
         return "awk program expanded by the shell (not single-quoted, #289)"
     if "/inet" in program:
         return "awk /inet special file (opens a network connection, #289)"
-    text = _awk_code(program.replace("\\\n", " "))
+    joined = program.replace("\\\n", " ")
+    # a `/` after `)`, `++` or a keyword may start a regex or divide: read it both ways
+    for text in (_awk_code(joined), _awk_code(joined, slash_starts_regex=True)):
+        if reason := _awk_text_effect(text):
+            return reason
+    return ""
+
+
+def _awk_text_effect(text: str) -> str:
+    """Why an awk program (its strings, regexes and comments blanked) writes or runs, or
+    ``""``."""
     if re.search(r"\bsystem\s*\(", text) or "|&" in text:
         return "awk system() or a coprocess"
     if "|" in text.replace("||", ""):
@@ -1228,6 +1267,8 @@ def _carrier_effect(name: str, args: Sequence[str]) -> str:
                 i += 1
         if i >= len(args) or args[i] in TMUX_READS:
             return ""
+        if any("#(" in a for a in args[i + 1 :]):
+            return "tmux format with #(...) (runs a shell command)"
         if args[i] in ("display-message", "display", "capture-pane", "capturep") and (
             "-p" in args[i + 1 :]
         ):  # `display` is display-message's alias (#290)
@@ -1242,7 +1283,12 @@ def _carrier_effect(name: str, args: Sequence[str]) -> str:
 
 _NUMBER = re.compile(r"""^["']?-?\d+["']?$""")
 _PRINTF_V = re.compile(r"\bprintf\s+-v\s+([A-Za-z_]\w*)")
-_READ_INTO = re.compile(r"\b(?:read|mapfile|readarray)\b([^;&|\n<]*)")
+#: ``read`` where it is a command (``x; read y``, ``while read l``, ``$(read y)``), not a
+#: word of prose in an argument (``echo 'please read docs'``, #290).
+_READ_INTO = re.compile(
+    r"(?:^|[;&|(\n{!`]|\b(?:if|then|elif|else|while|until|do|time|command|builtin|eval)\s)"
+    r"\s*(?:[<>]\S*\s+|\w+=\S*\s+)*\b(?:read|mapfile|readarray)\b([^;&|\n<]*)"
+)
 _ASSIGN = re.compile(
     r"(?:^|(?<=[\s;&|(\n{!])|\b(?:declare|typeset|local|export|readonly)\b)\s*(?:-\S+\s+)*([A-Za-z_]\w*)="
     r"((?:\\.|\"(?:[^\"\\]|\\.)*\"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|[^\s;&|)])*)"
@@ -1256,9 +1302,9 @@ _ARITH_OPEN = re.compile(r"\$\(\(|(?<![\w$])\(\(|\$\[")
 _ARITH_FLAT = re.compile(
     r"\blet\s+([^;&|\n]*)"
     r"|\[\[((?:(?!\]\])[^\n])*?\s-(?:eq|ne|lt|gt|le|ge)\s(?:(?!\]\])[^\n])*?)\]\]"
-    r"|\$\{[A-Za-z_]\w*\[([^\]]*)\]"
+    r"|\$\{#?[A-Za-z_]\w*\[([^\]]*)\]"
     r"|\$\{[A-Za-z_]\w*:([^}]*)\}"
-    r"|\$\{(?:[@*]|[A-Za-z_]\w*\[[@*]\]):([^}]*)\}"  # `${@:x}`, `${a[@]:x}` (#289)
+    r"|\$\{(?:[@*]|\d+|[A-Za-z_]\w*\[[@*]\]):([^}]*)\}"  # `${@:x}`, `${a[@]:x}` (#289)
     r"|(?<![\w$])[A-Za-z_]\w*\[([^\]]*)\]="
     r"|\b(?:declare|typeset|local)\s+-\w*i\w*\s+([^;&|\n]*)"
 )
@@ -1289,14 +1335,6 @@ def _arith_regions(command: str) -> list[str]:
     return out
 
 
-#: Words after which a single-quoted text may be read as code again (a shell, ``eval``, a
-#: carrier): there the arithmetic scan keeps it.
-_REREAD = re.compile(
-    r"\b(?:sh|bash|zsh|dash|ksh|mksh|yash|eval|source|ssh|su|sudo|doas|xargs|env|exec"
-    r"|watch|parallel|tmux|screen|nohup|timeout|nice|setsid|script|expect|busybox)\b|(?:^|[;&|\s])\.\s"
-)
-
-
 def _runtime_arithmetic(command: str) -> str:
     """A refusal when an arithmetic context (:func:`_arith_regions`) uses a name that the
     command itself sets at run time (``printf -v``, ``read``, ``mapfile``, a value with a
@@ -1311,9 +1349,6 @@ def _runtime_arithmetic(command: str) -> str:
     >>> _runtime_arithmetic('n=$(wc -l < f); echo $((n-1))')
     ''
     """
-    original = command  # an assignment's quoted value still counts (`x='a[b]'`)
-    if not _REREAD.search(command):  # single-quoted text is literal (#290)
-        command = re.sub(r"'[^']*'", "''", command)
     if not re.search(
         r"\(\(|\$\[|\blet\b|\[\[|\$\{|\[[^\]]*\]=|\bdeclare\b|\btypeset\b|\blocal\b",
         command,
@@ -1322,7 +1357,7 @@ def _runtime_arithmetic(command: str) -> str:
     risky = set(_PRINTF_V.findall(command))
     for m in _READ_INTO.finditer(command):
         risky |= {w for w in m.group(1).split() if re.fullmatch(r"[A-Za-z_]\w*", w)}
-    assigns = [(m.group(1), m.group(2)) for m in _ASSIGN.finditer(original)]
+    assigns = [(m.group(1), m.group(2)) for m in _ASSIGN.finditer(command)]
     for name, value in assigns:
         if _NUMBER.match(value):
             continue
@@ -1971,10 +2006,14 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
 
     if unversioned in INTERPRETERS and (module := _module_run(args)):
         if module[0].startswith("python -m "):
-            if unversioned in ("python", "python3", "pypy"):
+            if unversioned in ("python", "python3", "pypy", "ipython"):
                 return f"{module[0]} (a module not known to only read, #289)"
         else:
             return _command_effect(module, depth=depth)  # `python -m pip install x`
+    if name == "deno" and any(
+        a == "-" or a.startswith(("npm:", "jsr:", "http:", "https:")) for a in args
+    ):
+        return "deno runs code from its input or a fetched package"
     if name == "R" and "CMD" in args:
         return "R CMD (builds, installs or checks a package)"
     if reason := _inline_code_effect(name, unversioned, args):
@@ -2545,7 +2584,7 @@ def _script_at(args: Sequence[str]) -> int | None:
 #: ``compileall``, ``pydoc -w``). A module outside the standard library is a project's own
 #: code, accepted as a script is.
 PY_MODULE_READS = frozenset(
-    "json.tool platform sysconfig site this tokenize dis ast calendar uuid tabnanny "
+    "json.tool platform site this tokenize dis ast calendar uuid tabnanny "
     "pyclbr".split()
 )
 #: ``python -m`` tools that run the project's tests or checks: the project's code, as a
@@ -2553,6 +2592,27 @@ PY_MODULE_READS = frozenset(
 PY_MODULE_TOOLS = frozenset(
     "pytest unittest doctest mypy pyflakes pylint flake8 pyright coverage".split()
 )
+
+
+def _py_module_reads(module: str, rest: Sequence[str]) -> bool:
+    """Does ``python -m MODULE REST`` only read? Listed modules; ``json.tool`` with at most
+    one operand (a second is its output file); ``zipfile``/``tarfile`` listing or testing;
+    ``pickletools`` without ``-o``.
+
+    >>> _py_module_reads('json.tool', ['in.json']), _py_module_reads('json.tool', ['in', 'out'])
+    (True, False)
+    >>> _py_module_reads('zipfile', ['-l', 'a.zip']), _py_module_reads('zipfile', ['-e', 'a', 'o'])
+    (True, False)
+    """
+    operands = [a for a in rest if not a.startswith("-")]
+    if module == "json.tool":
+        return len(operands) <= 1
+    if module in ("zipfile", "tarfile"):
+        return bool(rest) and rest[0] in ("-l", "--list", "-t", "--test")
+    if module == "pickletools":
+        return not any(a.startswith(("-o", "--output")) for a in rest)
+    top = module.split(".", 1)[0]
+    return module in PY_MODULE_READS or top in PY_MODULE_TOOLS
 
 
 def _module_run(args: Sequence[str]) -> list[str]:
@@ -2598,10 +2658,10 @@ def _module_run(args: Sequence[str]) -> list[str]:
                 top = _VERSION_SUFFIX.sub("", module.split(".", 1)[0])
                 if top in PACKAGE_READS:
                     return [top, *rest]
-                if (
-                    module in PY_MODULE_READS
-                    or top in PY_MODULE_TOOLS
-                    or top not in sys.stdlib_module_names
+                raw = module.split(".", 1)[0]
+                if _py_module_reads(module, rest) or (
+                    raw not in sys.stdlib_module_names
+                    and top not in sys.stdlib_module_names
                 ):
                     return []  # a project's own package runs its code, as a script does
                 return [f"python -m {module}", *rest]  # refused: not known to read

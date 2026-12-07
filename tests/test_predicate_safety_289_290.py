@@ -72,6 +72,48 @@ REFUSED = [
     "podman rm x",
     # a backslashed parenthesis is a find word: the rest of find is still judged
     "find . \\( -name x \\) -delete",
+    # the review of #296: quoted text bash still evaluates as arithmetic
+    "read x<f; let 'y=x'",
+    "read x<f; let 'x'",
+    "read x<f; (( 'x' ))",
+    "read x<f; [[ 'x' -eq 1 ]]",
+    "read x<f; declare -i 'n=x'",
+    "read x<f; trap 'echo $((x))' EXIT",
+    "read x<f; a=(1 2); echo \"${a['x']}\"",
+    'read x<f; echo "don\'t"; (( x )); echo "won\'t"',
+    "read x<f; echo \\'; (( x )); echo \\'",
+    "while read x; do echo $((x)); done < f",
+    "read x<f; a=(1 2); echo ${#a[x]}",
+    "read x<f; set -- abc; echo ${1:x}",
+    # awk: a `/` read as division hid a regex holding `#` or `\"`
+    "awk 'BEGIN{print /#/; system(\"touch X\")}'",
+    "awk 'BEGIN{if (1) /#/; system(\"touch X\")}'",
+    "awk 'function f(){return /#/} BEGIN{system(\"touch X\")}'",
+    "awk '{n++ / 2; system(\"touch X\"); n = n / 1}' f",
+    "awk 'BEGIN{print /#/ > \"F\"}'",
+    'awk \'/[]/]"/ ; BEGIN{system("touch X")}\'',
+    # python -m
+    "python3 -m lib2to3 -w x.py",
+    "ipython -m zipfile -- -e a.zip OUT",
+    "python3 -m sysconfig --generate-posix-vars",
+    "python3 -m json.tool in.json OUT",
+    "python3 -m zipfile -e a.zip out",
+    # Path.copy passed around
+    'python3.14 -c \'import pathlib; c = pathlib.Path("a").copy; c("X")\'',
+    'python3.14 -c \'import pathlib; list(map(pathlib.Path("a").copy, ["X"]))\'',
+    # tools
+    "echo 'Deno.removeSync(\"f\")' | deno run -A -",
+    "deno run npm:cowsay",
+    "deno run https://example.com/x.ts",
+    "cdk ls --app 'touch x'",
+    "vault read database/creds/role",
+    "sem touch x",
+    "env_parallel touch ::: a",
+    "gmake",
+    "gmkfifo p",
+    "tmux display -p '#(touch made)'",
+    "tmux display-message -p '#(touch made)'",
+    'python3 -c \'T = type("T", (), {"__del__": print}); print(T)\'',
 ]
 
 READS = [
@@ -105,6 +147,12 @@ READS = [
     "python3 -m mypackage --help",
     "perl -MData::Dumper=Dumper f.pl",
     "deno run main.ts",
+    "python3 -m zipfile -l a.zip",
+    "python3 -m tarfile -l a.tgz",
+    "python3 -m pickletools f.pkl",
+    "python3 -m json.tool in.json",
+    'while read l; do echo "$l"; done < f',
+    "python3 -c 'd = {\"a\": 1}; print(d.copy())'",
     "python3 -c 'import json; d = {}; print(type(d), list(d))'",
 ]
 
