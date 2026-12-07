@@ -153,6 +153,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "pile_show",
         "pile_propose",
         "pile_plan",
+        "pile_migrate_status",
         "pile_sign",
         "pile_nudge",
         "blocking_nudge",

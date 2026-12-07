@@ -59,6 +59,7 @@ __all__ = [
     "RESULT",
     "signed",
     "plan",
+    "migrate_status_plan",
     "is_own_private",
     "nudge",
 ]
@@ -639,6 +640,49 @@ def plan(
                       "rest_reason": _REST_REASON[close]})  # fmt: skip
     return {"repo": repo, "number": number, "kind": kind, "item": item.url,
             "steps": steps, **who}  # fmt: skip
+
+
+def migrate_status_plan(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
+) -> dict[str, Any]:
+    """The steps that give items handed off before the native status the status too. Changes nothing.
+
+    The migrate step of expand, migrate, contract (#95): an open item carrying the
+    :data:`WORKING` label but not the native status :data:`IN_PROGRESS` gets one
+    ``labels`` step that adds and removes no label and sets that status, in the shape
+    :func:`plan` already uses, so the caller runs it as it runs any other (a repository
+    without statuses is skipped by the caller, as there). Nothing is removed: the label
+    stays until the contract step. Items already in the status are counted, not planned,
+    so running it again once the steps ran plans nothing.
+
+    Returns ``{repo, kind: "migrate-status", labelled, already, steps}``.
+    """
+    repo = pile_repo(repo, run_gh=run_gh)
+    _private_pile(repo, run_gh=run_gh)
+    labelled = items(repo=repo, label=WORKING, run_gh=run_gh)
+    have = _numbers_in_status(repo, run_gh=run_gh)
+    steps = [
+        {"op": "labels", "repo": repo, "number": i.number, "add": [], "remove": [],
+         "status": IN_PROGRESS}
+        for i in labelled
+        if i.number not in have
+    ]  # fmt: skip
+    return {"repo": repo, "kind": "migrate-status", "labelled": len(labelled),
+            "already": len(labelled) - len(steps), "steps": steps}  # fmt: skip
+
+
+def _numbers_in_status(
+    repo: str, *, run_gh: Callable[..., str] | None = None
+) -> set[int]:
+    """The numbers of the open items of ``repo`` whose native status is :data:`IN_PROGRESS`."""
+    q = f'repo:{repo} is:issue is:open status:"{IN_PROGRESS}"'
+    out = _run(
+        run_gh,
+        ["api", "graphql", "--paginate", "-f", f"query={_STATUS_QUERY}",
+         "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
+    )  # fmt: skip
+    rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
+    return {int(r["number"]) for r in rows if r.get("number")}
 
 
 # --------------------------------------------------------------------------------

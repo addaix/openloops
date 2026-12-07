@@ -47,7 +47,7 @@ the records.
 - `remind.py` — the reminder runner, imported by nothing in the core: `remind`/`done`/`snooze`/`until_done`/`tick` (a `repeat` loop re-arms after each push until done or its `done_when` issue closes); another channel by `module:factory` (`OPENLOOPS_REMIND_DELIVER` or `remind.deliver` in the settings file), and its `replies()` (Done/Snooze/Drop tapped on a push) applied first in each tick over three seams (`store=` JSON files under `~/.local/share/openloops/loops/`, `deliver=` correspond's ntfy with scheduled delivery and cancel, `settings=` from env). The `openloops[remind]` extra.
 - `pile.py` — the capture pile (GTD In list as issues in a private repo): `items`/`show`
   (read), `propose` (heuristic, `proposer=` seam), `plan` (the signed steps for one
-  decision, as data: the caller writes, ADR-014), `signed`, `nudge` (one pending reminder
+  decision, as data: the caller writes, ADR-014), `signed`, `migrate_status_plan` (the steps that give items handed off before #169 the native `In progress` status, #224; the caller writes), `nudge` (one pending reminder
   loop while items are stale; never touches an item).
 - `task_body.py` — a `manual-task` body as a record (`parse_task_body`: Ask, Verify, Options, Recommendation, Confidence, Impact, Command, Risk, Browser prompt ...) and `labels_of` (ADR-015 §7: `do/decide`, `do/run`, `do/hands`, `do/browse`, `needs/secret`, `needs/money`, `irreversible`). Pure; the caller applies labels.
 - `block_nudge.py` — `nudge()`: one count-only daily reminder loop while an open manual task blocks an open issue (ADR-015 §5; `ol blocking-nudge`), the pile nudge's pattern over `blockers.blocked_edges` and `owed()`. Imported by nothing in the core.
