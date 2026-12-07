@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ff1f56f9"></script>
+    <script src="../_static/documentation_options.js?v=5b67d2e0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.168" />
+  <meta name="docsearch:version" content="0.1.169" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.predicate_safety</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
@@ -476,7 +477,7 @@ a <code class="docutils literal notranslate"><span class="pre">cd</span></code> 
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.predicate_safety.write_effect" title="openloops.predicate_safety.write_effect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_effect</span></code></a>(command)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.predicate_safety.write_effect" title="openloops.predicate_safety.write_effect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_effect</span></code></a>(command, *[, unknown_program])</p></td>
 <td><p>Why <em>command</em> is refused as a predicate, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if it only reads.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.predicate_safety.command_names" title="openloops.predicate_safety.command_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_names</span></code></a>(command)</p></td>
@@ -525,8 +526,11 @@ shell keywords and <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.predicate_safety.write_effect">
-<span class="sig-prename descclassname"><span class="pre">openloops.predicate_safety.</span></span><span class="sig-name descname"><span class="pre">write_effect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/predicate_safety.html#write_effect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.predicate_safety.write_effect" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.predicate_safety.</span></span><span class="sig-name descname"><span class="pre">write_effect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">unknown_program</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/predicate_safety.html#write_effect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.predicate_safety.write_effect" title="Link to this definition">#</a></dt>
 <dd><p>Why <em>command</em> is refused as a predicate, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if it only reads.</p>
+<p><em>unknown_program</em> says what a program no rule here names counts as: <code class="docutils literal notranslate"><span class="pre">&quot;read&quot;</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">&quot;allowlist&quot;</span></code> (refused unless <a class="reference internal" href="openloops.read_allowlist.html#module-openloops.read_allowlist" title="openloops.read_allowlist"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.read_allowlist</span></code></a> knows it); by default
+<code class="xref py py-data docutils literal notranslate"><span class="pre">UNKNOWN_PROGRAM</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s1">'gh pr -R o/r merge 3'</span><span class="p">)</span>
 <span class="go">'gh pr merge'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s1">'gh api repos/o/r/pulls/3 --jq "length &gt; 0"'</span><span class="p">)</span>
@@ -539,6 +543,10 @@ shell keywords and <code class="docutils literal notranslate"><span class="pre">
 <span class="go">'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s2">"echo 'unbalanced"</span><span class="p">)</span>
 <span class="go">'unparseable'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s1">'ffmpeg -i a.mp4 b.mp3'</span><span class="p">),</span> <span class="n">write_effect</span><span class="p">(</span><span class="s1">'seq 3'</span><span class="p">,</span> <span class="n">unknown_program</span><span class="o">=</span><span class="s1">'allowlist'</span><span class="p">)</span>
+<span class="go">('', '')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">write_effect</span><span class="p">(</span><span class="s1">'ffmpeg -i a.mp4 b.mp3'</span><span class="p">,</span> <span class="n">unknown_program</span><span class="o">=</span><span class="s1">'allowlist'</span><span class="p">)</span>
+<span class="go">'ffmpeg is not known to only read (#289)'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

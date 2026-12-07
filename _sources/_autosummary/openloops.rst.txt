@@ -98,6 +98,7 @@
    predicate_safety
    provenance
    publications
+   read_allowlist
    receiver_tick
    remind
    runbook

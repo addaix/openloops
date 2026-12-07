@@ -35,6 +35,7 @@
 - [openloops.predicate_safety](openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
 - [openloops.provenance](openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by &#96;ol sync&#96;.
 - [openloops.publications](openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
+- [openloops.read_allowlist](openloops.read_allowlist.html.md): The programs known to only read, and the forms in which they do: the one allowlist both
 - [openloops.receiver_tick](openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
 - [openloops.runbook](openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.

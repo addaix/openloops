@@ -1,0 +1,27 @@
+openloops.read\_allowlist
+=========================
+
+.. automodule:: openloops.read_allowlist
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      READ_PROGRAMS
+      SYSTEM_READS
+      PROJECT_CHECKS
+      READ_FORMS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      reads_by_allowlist
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ReadForm
+   

@@ -48,10 +48,10 @@ a `cd` there only when git runs after it.
 
 ### Functions
 
-| [`write_effect`](#openloops.predicate_safety.write_effect)(command)    | Why *command* is refused as a predicate, or `""` if it only reads.                                                              |
-|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| [`command_names`](#openloops.predicate_safety.command_names)(command)   | The program name of every simple command in *command*, `$(...)` included.                                                       |
-| [`simple_commands`](#openloops.predicate_safety.simple_commands)(command) | The words of every simple command in *command*, `$(...)` bodies included, with shell keywords and `VAR=value` prefixes dropped. |
+| [`write_effect`](#openloops.predicate_safety.write_effect)(command, \*[, unknown_program])   | Why *command* is refused as a predicate, or `""` if it only reads.                                                              |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| [`command_names`](#openloops.predicate_safety.command_names)(command)                         | The program name of every simple command in *command*, `$(...)` included.                                                       |
+| [`simple_commands`](#openloops.predicate_safety.simple_commands)(command)                       | The words of every simple command in *command*, `$(...)` bodies included, with shell keywords and `VAR=value` prefixes dropped. |
 
 ### openloops.predicate_safety.command_names(command)
 
@@ -83,9 +83,13 @@ shell keywords and `VAR=value` prefixes dropped. Text that does not parse gives 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.predicate_safety.write_effect(command)
+### openloops.predicate_safety.write_effect(command, , unknown_program=None)
 
 Why *command* is refused as a predicate, or `""` if it only reads.
+
+*unknown_program* says what a program no rule here names counts as: `"read"`, or
+`"allowlist"` (refused unless [`openloops.read_allowlist`](openloops.read_allowlist.html.md#module-openloops.read_allowlist) knows it); by default
+`UNKNOWN_PROGRAM`.
 
 ```pycon
 >>> write_effect('gh pr -R o/r merge 3')
@@ -100,6 +104,10 @@ Why *command* is refused as a predicate, or `""` if it only reads.
 'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
 >>> write_effect("echo 'unbalanced")
 'unparseable'
+>>> write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')
+('', '')
+>>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')
+'ffmpeg is not known to only read (#289)'
 ```
 
 * **Return type:**

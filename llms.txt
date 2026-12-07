@@ -37,6 +37,7 @@
 - [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
 - [openloops.provenance](_autosummary/openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by &#96;ol sync&#96;.
 - [openloops.publications](_autosummary/openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
+- [openloops.read_allowlist](_autosummary/openloops.read_allowlist.html.md): The programs known to only read, and the forms in which they do: the one allowlist both
 - [openloops.receiver_tick](_autosummary/openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](_autosummary/openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
 - [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
@@ -55,7 +56,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 16:25 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 17:15 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

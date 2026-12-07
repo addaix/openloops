@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=ff1f56f9"></script>
+    <script src="../../_static/documentation_options.js?v=5b67d2e0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.168" />
+  <meta name="docsearch:version" content="0.1.169" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -759,6 +759,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
@@ -769,6 +770,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">openloops.inline_code</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">inline_code</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">openloops.runners</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">runners</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.read_allowlist</span><span class="w"> </span><span class="kn">import</span> <span class="n">reads_by_allowlist</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"write_effect"</span><span class="p">,</span> <span class="s2">"command_names"</span><span class="p">,</span> <span class="s2">"simple_commands"</span><span class="p">]</span>
 
@@ -975,6 +977,13 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: outer shell before it is parsed again (``bash -c "sed -n '$p' f"``: the outer double</span>
 <span class="c1">#: quotes expand ``$p`` first, whatever the inner single quotes say).</span>
 <span class="n">_LEVEL</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"_LEVEL"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+<span class="c1">#: What a program no rule of this module names counts as (#289): ``"read"`` (the open</span>
+<span class="c1">#: world, today's default) or ``"allowlist"`` (a read only if</span>
+<span class="c1">#: :mod:`openloops.read_allowlist` knows it, the list the run plans' floor reads too).</span>
+<span class="c1">#: Turning it on is this one line, once the owner has seen what it refuses.</span>
+<span class="n">UNKNOWN_PROGRAM</span> <span class="o">=</span> <span class="s2">"read"</span>
+<span class="n">UNKNOWN_PROGRAM_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"allowlist"</span><span class="p">)</span>
+<span class="n">_UNKNOWN</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"_UNKNOWN"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">"read"</span><span class="p">)</span>
 <span class="n">_EXPANDED_ABOVE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"_EXPANDED_ABOVE"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="c1">#: Options that may sit before the git verb, with the value they take.</span>
 <span class="n">GIT_OPTIONS_WITH_VALUE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--git-dir"</span><span class="p">,</span> <span class="s2">"--work-tree"</span><span class="p">})</span>
@@ -2098,8 +2107,12 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="write_effect">
 <a class="viewcode-back" href="../../_autosummary/openloops.predicate_safety.html#openloops.predicate_safety.write_effect">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">unknown_program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Why *command* is refused as a predicate, or ``""`` if it only reads.</span>
+
+<span class="sd">    *unknown_program* says what a program no rule here names counts as: ``"read"``, or</span>
+<span class="sd">    ``"allowlist"`` (refused unless :mod:`openloops.read_allowlist` knows it); by default</span>
+<span class="sd">    :data:`UNKNOWN_PROGRAM`.</span>
 
 <span class="sd">    &gt;&gt;&gt; write_effect('gh pr -R o/r merge 3')</span>
 <span class="sd">    'gh pr merge'</span>
@@ -2113,7 +2126,25 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'</span>
 <span class="sd">    &gt;&gt;&gt; write_effect("echo 'unbalanced")</span>
 <span class="sd">    'unparseable'</span>
+<span class="sd">    &gt;&gt;&gt; write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')</span>
+<span class="sd">    ('', '')</span>
+<span class="sd">    &gt;&gt;&gt; write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')</span>
+<span class="sd">    'ffmpeg is not known to only read (#289)'</span>
 <span class="sd">    """</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">UNKNOWN_PROGRAM</span> <span class="k">if</span> <span class="n">unknown_program</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">unknown_program</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">UNKNOWN_PROGRAM_MODES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"unknown_program=</span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">: expected one of </span><span class="si">{</span><span class="n">UNKNOWN_PROGRAM_MODES</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">mode_token</span> <span class="o">=</span> <span class="n">_UNKNOWN</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_UNKNOWN</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">mode_token</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">command</span> <span class="o">=</span> <span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="c1"># The shell drops a backslash-newline before it splits words (``tou\&lt;newline&gt;ch``</span>
     <span class="c1"># is ``touch``): every level joins them as the shell does (:func:`_joined_lines`).</span>
@@ -2128,8 +2159,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_JUDGED</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">why</span>
-    <span class="k">return</span> <span class="s2">""</span></div>
-
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <div class="viewcode-block" id="command_names">
@@ -2591,11 +2621,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">others</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()}</span> <span class="o">-</span> <span class="p">{</span><span class="n">name</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"g"</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[</span><span class="mi">1</span><span class="p">:]</span> <span class="ow">in</span> <span class="n">GNU_PREFIXED</span><span class="p">:</span>
         <span class="n">others</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[</span><span class="mi">1</span><span class="p">:])</span>  <span class="c1"># `gsed -i` is `sed -i` (#289)</span>
+    <span class="n">unknown</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">others</span><span class="p">):</span>
         <span class="n">alias</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">words</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">stripped</span><span class="p">)],</span> <span class="n">other</span><span class="p">,</span> <span class="o">*</span><span class="n">stripped</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span>
         <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_judge_command</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">reason</span>
-    <span class="k">return</span> <span class="n">_judge_command</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_names_only_unknown</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">reason</span>
+            <span class="n">unknown</span> <span class="o">=</span> <span class="n">unknown</span> <span class="ow">or</span> <span class="n">reason</span>  <span class="c1"># a rule may still refuse the name as written</span>
+    <span class="k">return</span> <span class="n">_judge_command</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span> <span class="ow">or</span> <span class="n">unknown</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_judge_command</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2614,6 +2647,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> with an environment prefix"</span>
     <span class="k">if</span> <span class="n">computed</span> <span class="o">:=</span> <span class="n">_computed</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="k">return</span> <span class="n">computed</span>
+    <span class="k">if</span> <span class="n">_BUILT_WORD</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\s;()'</span><span class="se">\"</span><span class="s2">]"</span><span class="p">,</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">: a command word the shell builds (a brace expansion)"</span>
     <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">DEPLOY_MARKERS</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">marker</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">):</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"deploy (</span><span class="si">{</span><span class="n">marker</span><span class="si">}</span><span class="s2">)"</span>
@@ -2678,6 +2713,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">rest</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_reparsed</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>  <span class="c1"># watch runs it with sh -c</span>
         <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"strace"</span><span class="p">,</span> <span class="s2">"ltrace"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_output_option</span><span class="p">(</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--output"</span><span class="p">})</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> -o (writes a file)"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">WRAPPERS</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"command"</span> <span class="ow">and</span> <span class="n">_lookup_only</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># `command -v rm` looks a name up; it runs nothing</span>
@@ -2687,15 +2726,40 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_reparsed</span><span class="p">(</span><span class="n">split</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>  <span class="c1"># `env -S "npm install x"`</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span><span class="p">:</span>
             <span class="n">args</span> <span class="o">=</span> <span class="n">_xargs_operands</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
+        <span class="c1"># In the allowlist mode a word tried as the command that is not the wrapped</span>
+        <span class="c1"># program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_wrapped_at</span><span class="p">(</span>
+                <span class="n">args</span><span class="p">,</span>
+                <span class="n">values</span><span class="o">=</span><span class="n">WRAPPER_VALUE_OPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">()),</span>
+                <span class="n">leading</span><span class="o">=</span><span class="n">WRAPPER_LEADING_OPERANDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">_UNKNOWN</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"allowlist"</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_known_program</span><span class="p">(</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">]),</span> <span class="n">args</span><span class="p">[</span><span class="n">at</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+        <span class="p">):</span>
+            <span class="c1"># Its command is unknown or the project's own code: every word tried as</span>
+            <span class="c1"># the command keeps its refusal (#298 review).</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
                 <span class="k">continue</span>
-            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+                <span class="n">at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">!=</span> <span class="n">at</span> <span class="ow">and</span> <span class="n">_names_only_unknown</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
+            <span class="p">):</span>
                 <span class="k">return</span> <span class="n">reason</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span> <span class="ow">and</span> <span class="p">(</span>
-                <span class="c1"># Twice: an option of the tool that takes a value (`git -C`) eats one.</span>
-                <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span>
-                    <span class="p">[</span><span class="o">*</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">XARGS_INPUT</span><span class="p">,</span> <span class="n">XARGS_INPUT</span><span class="p">],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span>
+                <span class="ow">and</span> <span class="p">(</span>
+                    <span class="c1"># Twice: an option of the tool that takes a value (`git -C`) eats one.</span>
+                    <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span>
+                        <span class="p">[</span><span class="o">*</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">XARGS_INPUT</span><span class="p">,</span> <span class="n">XARGS_INPUT</span><span class="p">],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+                    <span class="n">at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">!=</span> <span class="n">at</span> <span class="ow">and</span> <span class="n">_names_only_unknown</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
                 <span class="p">)</span>
             <span class="p">):</span>
                 <span class="k">return</span> <span class="p">(</span>
@@ -2825,7 +2889,146 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_git_effect</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"curl"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_curl_effect</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
-    <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">_unknown_effect</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">args</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unknown_effect</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a program that reached the end of :func:`_judge_command` unrefused counts as:</span>
+<span class="sd">    a read, unless the allowlist mode is on and neither a rule here nor</span>
+<span class="sd">    :mod:`openloops.read_allowlist` names it (#289). A relative path (``./x.sh``,</span>
+<span class="sd">    ``scripts/x``, ``.venv/bin/pytest``) is the project's own code, accepted as</span>
+<span class="sd">    ``bash x.sh`` and ``python x.py`` are."""</span>
+    <span class="k">if</span> <span class="n">_UNKNOWN</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"allowlist"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">_project_code</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">word</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>  <span class="c1"># `ff\mpeg` runs ffmpeg</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_PROGRAM_NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_NUMBER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="c1"># `-R`, `..`, `]*`: not a program's name, a word this module's reading of the</span>
+        <span class="c1"># line took for a command (after a substitution, in a case pattern)</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">_known_program</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not known to only read (#289)"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_project_code</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is *word* a relative path to the project's own code (``./x.sh``, ``scripts/x``)?</span>
+<span class="sd">    A tool installed into the project (``.venv/bin/ruff``, ``node_modules/.bin/x``) is</span>
+<span class="sd">    not: it is judged by its name (#298 review)."""</span>
+    <span class="k">if</span> <span class="s2">"/"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">or</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"/"</span><span class="p">,</span> <span class="s2">"~"</span><span class="p">,</span> <span class="s2">"$"</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bin"</span><span class="p">,</span> <span class="s2">".bin"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">folder</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">"/bin"</span><span class="p">,</span> <span class="s2">"/.bin"</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_known_program</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does a rule here judge *name*, or :mod:`openloops.read_allowlist` know it with</span>
+<span class="sd">    *args* (under its name as written, lowercased, unversioned or without a ``g``)?"""</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">,</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">_unversioned</span><span class="p">(</span><span class="n">name</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"g"</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[</span><span class="mi">1</span><span class="p">:]</span> <span class="ow">in</span> <span class="n">GNU_PREFIXED</span><span class="p">:</span>
+        <span class="n">names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[</span><span class="mi">1</span><span class="p">:])</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">names</span> <span class="o">&amp;</span> <span class="n">_judged_by_rule</span><span class="p">())</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">reads_by_allowlist</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span>
+    <span class="p">)</span>
+
+
+<span class="c1">#: A brace expansion in a command word: the shell makes the program's name and its</span>
+<span class="c1">#: arguments (`{rm,-rf,x}`). A glob there matches only files in the folder.</span>
+<span class="n">_BUILT_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{[^}$]*,[^}$]*\}"</span><span class="p">)</span>
+<span class="c1">#: A word that can name a program (`7z`, `2to3`, `ffmpeg@7` included); others (`-R`,</span>
+<span class="c1">#: `..`, a case pattern) are words this module's reading of a line took for a command.</span>
+<span class="n">_PROGRAM_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[\w@][\w.+@-]*$"</span><span class="p">)</span>
+<span class="n">_NUMBER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
+<span class="c1">#: A wrapper's value that is not its command: a number, a duration (`5s`, `.5m`), a hex</span>
+<span class="c1">#: mask (`0x10`), a CPU list (`0-3,5`).</span>
+<span class="n">_WRAPPER_VALUE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[smhd]?|0x[0-9a-f]+|[\d,-]+)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span>
+<span class="p">)</span>
+<span class="c1">#: Wrapper options that take the next word as their value, for finding the command.</span>
+<span class="n">WRAPPER_VALUE_OPTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="o">**</span><span class="n">CARRIED_OPTIONS_WITH_VALUE</span><span class="p">,</span>
+    <span class="s2">"timeout"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--signal"</span><span class="p">,</span> <span class="s2">"-k"</span><span class="p">,</span> <span class="s2">"--kill-after"</span><span class="p">}),</span>
+    <span class="s2">"gtimeout"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--signal"</span><span class="p">,</span> <span class="s2">"-k"</span><span class="p">,</span> <span class="s2">"--kill-after"</span><span class="p">}),</span>
+    <span class="s2">"taskset"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--cpu-list"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--pid"</span><span class="p">}),</span>
+    <span class="s2">"strace"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"-b"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">,</span> <span class="s2">"-I"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">}),</span>
+    <span class="s2">"ltrace"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"-x"</span><span class="p">,</span> <span class="s2">"-L"</span><span class="p">}),</span>
+    <span class="s2">"xargs"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-I"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"-L"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">})</span>
+    <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--arg-file"</span><span class="p">,</span> <span class="s2">"--delimiter"</span><span class="p">,</span> <span class="s2">"--max-args"</span><span class="p">,</span> <span class="s2">"--max-procs"</span><span class="p">}),</span>
+    <span class="s2">"gxargs"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-I"</span><span class="p">,</span> <span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"-L"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">}),</span>
+    <span class="s2">"sandbox-exec"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-f"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"-D"</span><span class="p">}),</span>
+    <span class="s2">"exec"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-a"</span><span class="p">}),</span>
+    <span class="s2">"nice"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--adjustment"</span><span class="p">}),</span>
+    <span class="s2">"gnice"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--adjustment"</span><span class="p">}),</span>
+    <span class="s2">"ionice"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">}),</span>
+    <span class="s2">"runuser"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"-G"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">,</span> <span class="s2">"--group"</span><span class="p">}),</span>
+    <span class="s2">"systemd-run"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--unit"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--property"</span><span class="p">,</span> <span class="s2">"-M"</span><span class="p">,</span> <span class="s2">"--machine"</span><span class="p">}),</span>
+<span class="p">}</span>
+<span class="c1">#: Wrappers whose first operands come before the command (`chroot ROOT cmd`).</span>
+<span class="n">WRAPPER_LEADING_OPERANDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"chroot"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"gchroot"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"sg"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"chrt"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_wrapped_at</span><span class="p">(</span>
+    <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(),</span> <span class="n">leading</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where a wrapper's command is, for the allowlist mode: its first word that is not</span>
+<span class="sd">    an option, the value of one of *values*, a number or duration (``timeout 60``,</span>
+<span class="sd">    ``nice -n 5``) or an assignment.</span>
+
+<span class="sd">    &gt;&gt;&gt; _wrapped_at(['-k', '5', '60', 'ffmpeg', '-i', 'x']), _wrapped_at(['-n1'])</span>
+<span class="sd">    (3, None)</span>
+<span class="sd">    &gt;&gt;&gt; _wrapped_at(['-u', 'KEY', 'ls'], values=frozenset({'-u'}))</span>
+<span class="sd">    2</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_WRAPPER_VALUE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="o">==</span> <span class="n">XARGS_INPUT</span> <span class="ow">or</span> <span class="p">(</span><span class="n">i</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">values</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">leading</span><span class="p">:</span>
+            <span class="n">leading</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+        <span class="k">return</span> <span class="n">i</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_names_only_unknown</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is *reason* only that *word* itself is an unknown program (not a refusal found in</span>
+<span class="sd">    what follows it)?"""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">reason</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="o">==</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">word</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not known to only read (#289)"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@functools</span><span class="o">.</span><span class="n">lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_judged_by_rule</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The programs a rule of this module judges by their arguments (so one that reached</span>
+<span class="sd">    the end unrefused was read by a rule, not by the open world)."""</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"git"</span><span class="p">,</span> <span class="s2">"curl"</span><span class="p">,</span> <span class="s2">"sed"</span><span class="p">,</span> <span class="s2">"perl"</span><span class="p">,</span> <span class="s2">"date"</span><span class="p">,</span> <span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"fd"</span><span class="p">,</span> <span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"su"</span><span class="p">,</span> <span class="s2">"watch"</span><span class="p">}</span>
+        <span class="o">|</span> <span class="p">{</span><span class="s2">"tar"</span><span class="p">,</span> <span class="s2">"bsdtar"</span><span class="p">,</span> <span class="s2">"gtar"</span><span class="p">,</span> <span class="s2">"find"</span><span class="p">,</span> <span class="s2">"gfind"</span><span class="p">,</span> <span class="s2">"bfs"</span><span class="p">,</span> <span class="s2">"manage.py"</span><span class="p">,</span> <span class="s2">"django-admin"</span><span class="p">}</span>
+        <span class="o">|</span> <span class="n">AWKS</span>
+        <span class="o">|</span> <span class="n">WRAPPERS</span>
+        <span class="o">|</span> <span class="n">SHELLS</span>
+        <span class="o">|</span> <span class="n">INTERPRETERS</span>
+        <span class="o">|</span> <span class="n">READERS</span>
+        <span class="o">|</span> <span class="n">HEREDOC_DATA_READERS</span>
+        <span class="o">|</span> <span class="n">ENV_SETTERS</span>
+        <span class="o">|</span> <span class="n">NAME_SETTERS</span>
+        <span class="o">|</span> <span class="n">BUILTIN_READS</span>
+        <span class="o">|</span> <span class="n">BUILTIN_JUDGED</span>
+        <span class="o">|</span> <span class="n">DIRECTORY_CHANGERS</span>
+        <span class="o">|</span> <span class="n">COMPRESSORS</span>
+        <span class="o">|</span> <span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">OUTPUT_OPTIONS</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"openssl"</span><span class="p">})</span>  <span class="c1"># many subcommands, only -out judged</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">ACTING_OPTIONS</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">OUT_OPERAND</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">LISTING_LETTERS</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">CARRIER_READS</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">PACKAGE_READS</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">CLOUD_PATH_OPTIONS</span><span class="p">)</span>
+        <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">runners</span><span class="o">.</span><span class="n">RUNNERS</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <span class="c1">#: Builtins that set a variable by name without an assignment word (``read PATH``).</span>
@@ -3278,6 +3481,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">inline</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">a</span> <span class="ow">in</span> <span class="n">INLINE_CODE_OPTIONS</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="p">(</span><span class="n">at</span> <span class="o">:=</span> <span class="n">_script_at</span><span class="p">(</span><span class="n">args</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># `python3 - ARG &lt;&lt;EOF`: the script `-` is the input (#289)</span>
     <span class="n">has_script</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">return</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_script</span>
 

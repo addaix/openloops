@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=ff1f56f9"></script>
+    <script src="../../_static/documentation_options.js?v=5b67d2e0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.168" />
+  <meta name="docsearch:version" content="0.1.169" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -748,6 +748,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEPLOY_MARKERS</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">,</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.read_allowlist</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">READ_FORMS</span><span class="p">,</span>
+    <span class="n">READ_PROGRAMS</span><span class="p">,</span>
+    <span class="n">ReadForm</span><span class="p">,</span>
+    <span class="n">reads_by_allowlist</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"LEVELS"</span><span class="p">,</span>
@@ -994,89 +1000,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
-<span class="c1">#: Programs the floor knows to only read when :func:`write_effect` finds no write in</span>
-<span class="c1">#: them. ``gh``, ``git``, ``curl``, ``find``, ``sed`` and the package managers are judged</span>
-<span class="c1">#: by their arguments there. Any other program is one the floor cannot read: ``show``.</span>
-<span class="n">READ_PROGRAMS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"pwd"</span><span class="p">,</span> <span class="s2">"echo"</span><span class="p">,</span> <span class="s2">"printf"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"["</span><span class="p">,</span> <span class="s2">"[["</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">,</span> <span class="s2">"false"</span><span class="p">,</span> <span class="s2">"exit"</span><span class="p">,</span> <span class="s2">"sleep"</span><span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span><span class="s2">"grep"</span><span class="p">,</span> <span class="s2">"egrep"</span><span class="p">,</span> <span class="s2">"fgrep"</span><span class="p">,</span> <span class="s2">"rg"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">,</span> <span class="s2">"head"</span><span class="p">,</span> <span class="s2">"tail"</span><span class="p">,</span> <span class="s2">"wc"</span><span class="p">,</span> <span class="s2">"jq"</span><span class="p">,</span> <span class="s2">"sort"</span><span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span>
-        <span class="s2">"uniq"</span><span class="p">,</span>
-        <span class="s2">"tr"</span><span class="p">,</span>
-        <span class="s2">"cut"</span><span class="p">,</span>
-        <span class="s2">"awk"</span><span class="p">,</span>
-        <span class="s2">"sed"</span><span class="p">,</span>
-        <span class="s2">"date"</span><span class="p">,</span>
-        <span class="s2">"which"</span><span class="p">,</span>
-        <span class="s2">"type"</span><span class="p">,</span>
-        <span class="s2">"basename"</span><span class="p">,</span>
-        <span class="s2">"dirname"</span><span class="p">,</span>
-    <span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span><span class="s2">"stat"</span><span class="p">,</span> <span class="s2">"file"</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"cmp"</span><span class="p">,</span> <span class="s2">"shasum"</span><span class="p">,</span> <span class="s2">"sha256sum"</span><span class="p">,</span> <span class="s2">"md5"</span><span class="p">,</span> <span class="s2">"realpath"</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"git"</span><span class="p">,</span> <span class="s2">"curl"</span><span class="p">,</span> <span class="s2">"find"</span><span class="p">,</span> <span class="s2">"npm"</span><span class="p">,</span> <span class="s2">"pnpm"</span><span class="p">,</span> <span class="s2">"uv"</span><span class="p">,</span> <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip3"</span><span class="p">,</span> <span class="s2">"brew"</span><span class="p">}</span>
-<span class="p">)</span>
-
-
-<div class="viewcode-block" id="ReadForm">
-<a class="viewcode-back" href="../../_autosummary/openloops.command_risk.html#openloops.command_risk.ReadForm">[docs]</a>
-<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ReadForm</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One way a program the floor cannot read in general does only read: the words that</span>
-<span class="sd">    open it (*verbs*), at most *operands* operands after them, and only the options listed</span>
-<span class="sd">    (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``)."""</span>
-
-    <span class="n">verbs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
-    <span class="n">operands</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-    <span class="n">flags</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-    <span class="n">values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-
-<div class="viewcode-block" id="ReadForm.matches">
-<a class="viewcode-back" href="../../_autosummary/openloops.command_risk.html#openloops.command_risk.ReadForm.matches">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">matches</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Do *args* (the words after the program) use this form and nothing else?</span>
-
-<span class="sd">        &gt;&gt;&gt; ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a.b'])</span>
-<span class="sd">        True</span>
-<span class="sd">        &gt;&gt;&gt; ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a', 'b'])</span>
-<span class="sd">        False</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)])</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">rest</span><span class="p">,</span> <span class="n">operands</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)</span> <span class="p">:]),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
-        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
-            <span class="n">word</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
-                        <span class="k">return</span> <span class="kc">False</span>
-                    <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span> <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">else</span> <span class="mi">2</span>
-                    <span class="k">continue</span>
-                <span class="k">if</span> <span class="n">word</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">flags</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="kc">False</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">operands</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
-        <span class="k">return</span> <span class="n">operands</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">operands</span></div>
-</div>
-
-
-
-<span class="n">_HELP</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">})</span>
-<span class="c1">#: Programs the floor cannot read in general that read in the forms listed, checked word by</span>
-<span class="c1">#: word. ``crowsnest config get KEY`` prints one value of crowsnest's config and writes</span>
-<span class="c1">#: nothing (exit 0 set, 1 unset, 2 no such key; crowsnest#526).</span>
-<span class="n">READ_FORMS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ReadForm</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"crowsnest"</span><span class="p">:</span> <span class="p">(</span>
-        <span class="n">ReadForm</span><span class="p">(</span>
-            <span class="p">(</span><span class="s2">"config"</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">),</span>
-            <span class="n">operands</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-            <span class="n">flags</span><span class="o">=</span><span class="n">_HELP</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">},</span>
-            <span class="n">values</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--config"</span><span class="p">}),</span>
-        <span class="p">),</span>
-        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--help"</span><span class="p">,)),</span>
-        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-h"</span><span class="p">,)),</span>
-    <span class="p">),</span>
-<span class="p">}</span>
+<span class="c1"># The allowlist is shared with the predicate guard's allowlist mode (#289).</span>
 <span class="c1">#: ``env`` options: those taking a value, and flags. ``-S`` / ``--split-string`` is in</span>
 <span class="c1">#: neither: its value is a command line, so an ``env`` using it cannot be read here.</span>
 <span class="n">_ENV_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--unset"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--chdir"</span><span class="p">})</span>
@@ -1121,9 +1045,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">{</span><span class="s2">"env"</span><span class="p">}</span>
         <span class="k">return</span> <span class="n">_unread</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">:])</span> <span class="k">if</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">READ_FORMS</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">for</span> <span class="n">form</span> <span class="ow">in</span> <span class="n">READ_FORMS</span><span class="p">[</span><span class="n">name</span><span class="p">]):</span>
-        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">return</span> <span class="nb">set</span><span class="p">()</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">READ_PROGRAMS</span> <span class="k">else</span> <span class="p">{</span><span class="n">name</span><span class="p">}</span>
+    <span class="k">return</span> <span class="nb">set</span><span class="p">()</span> <span class="k">if</span> <span class="n">reads_by_allowlist</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="p">{</span><span class="n">name</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unread_programs</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
