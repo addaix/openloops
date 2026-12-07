@@ -48,6 +48,7 @@ from __future__ import annotations
 import os
 import posixpath
 import re
+import sys
 import shlex
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
@@ -66,7 +67,7 @@ __all__ = ["write_effect", "command_names", "simple_commands"]
 GH_READS: dict[str, frozenset[str] | None] = {
     "pr": frozenset({"view", "list", "status", "checks", "diff"}),
     "issue": frozenset({"view", "list", "status"}),
-    "run": frozenset({"view", "list"}),
+    "run": frozenset({"view", "list", "watch"}),  # `watch` waits and prints
     "workflow": frozenset({"view", "list"}),
     "release": frozenset({"view", "list"}),
     "repo": frozenset({"view", "list"}),
@@ -335,6 +336,12 @@ ACTING_OPTIONS: dict[str, tuple[frozenset[str], str]] = {
 OUTPUT_VALUE_LETTERS = {"sort": "kStTo", "base64": "bio", "shuf": "ino", "iconv": "fto"}
 OUTPUT_VALUE_LETTERS |= {"file": "mfFeP", "date": "dfrvtIz", "fd": "dEetSjc"}
 OUTPUT_VALUE_LETTERS["rg"] = "efgmABCEjMrtT"  # `rg -e --pre`: a pattern
+#: Homebrew's names for the GNU tools (``gsed``, ``gfind``): each is judged as the tool too.
+GNU_PREFIXED = frozenset(
+    "sed awk find sort date tar cp mv rm ln install mkdir touch chmod chown tee dd split "
+    "csplit shred truncate mktemp rmdir unlink patch uniq shuf base64 xargs env nohup "
+    "timeout nice stdbuf chroot".split()
+)
 #: Programs that write their last operand when given two (``uniq IN OUT``, ``xxd IN OUT``),
 #: with their short options that take a value.
 OUT_OPERAND = {"uniq": "fsw", "xxd": "cglosC"}
@@ -431,6 +438,33 @@ PACKAGE_READS: dict[str, dict[str, frozenset[str] | None]] = {
     "go": dict.fromkeys(("version", "env", "list", "help"), _ANY),
 }
 PACKAGE_READS["yarnpkg"] = PACKAGE_READS["yarn"]
+#: Tools whose verbs build, format, publish or run tasks (#289): only these read.
+PACKAGE_READS.update(
+    {
+        # `deno run FILE` runs a script, as `python FILE` does (by design)
+        "deno": dict.fromkeys(("run", "info", "doc", "types", "check", "help"), _ANY),
+        "swift": {
+            "package": frozenset({"describe", "dump-package", "show-dependencies"})
+        },
+        "ghc": {},
+        "doctl": {
+            "account": frozenset({"get"}),
+            "apps": frozenset({"list", "get", "logs"}),
+        },
+        "eksctl": dict.fromkeys(("get", "info", "version"), _ANY),
+        "cdk": dict.fromkeys(
+            ("ls", "list", "diff", "doctor", "docs", "acknowledge"), _ANY
+        ),
+        "wrangler": {
+            **dict.fromkeys(("whoami", "tail", "docs"), _ANY),
+            "deployments": frozenset({"list", "status"}),
+        },
+        "vault": {
+            **dict.fromkeys(("status", "version", "read", "list"), _ANY),
+            "kv": frozenset({"get", "list", "metadata"}),
+        },
+    }
+)
 #: Cluster, cloud and hosting CLIs are judged the same way (default-deny, #272): a verb
 #: (and sub-verb) not listed here is refused, so ``kubectl delete``, ``helm upgrade``,
 #: ``terraform apply``, ``aws s3 rm`` or ``fly deploy`` never run as a check, and a verb
@@ -469,8 +503,9 @@ PACKAGE_READS.update(
             "dep": frozenset({"list"}),
         },
         "terraform": {
+            # `plan` runs `data "external"` programs and takes the state lock (#289)
             **dict.fromkeys(
-                ("show", "output", "plan", "validate", "version", "graph"),
+                ("show", "output", "validate", "version", "graph"),
                 _ANY,
             ),
             "providers": frozenset({"schema"}),  # `lock` and `mirror` write
@@ -715,6 +750,8 @@ BREW_READ_COMMANDS = frozenset(
     | {"--config"}
 )
 #: Package managers whose bare name installs (``yarn`` alone is ``yarn install``).
+PACKAGE_READS["oc"] = PACKAGE_READS["kubectl"]  # OpenShift's kubectl (#289)
+PACKAGE_OPTIONS["oc"] = PACKAGE_OPTIONS["kubectl"]
 BARE_INSTALLS = frozenset({"yarn", "yarnpkg", "vercel"})  # `vercel` alone deploys
 #: Programs that fetch a package and run it: never a read.
 PACKAGE_RUNNERS = frozenset({"npx", "pnpx", "bunx", "uvx"})
@@ -777,9 +814,11 @@ WRAPPERS = frozenset(
     {"sudo", "xargs", "env", "nohup", "nice", "time", "timeout", "watch"}
     | {"setsid", "chroot", "stdbuf", "ionice", "taskset", "caffeinate", "unbuffer"}
     | {"fakeroot", "strace", "nsenter", "unshare", "doas", "pkexec", "runuser"}
-    | {"systemd-run", "parallel", "ssh-agent", "sg"}
+    | {"systemd-run", "ssh-agent", "sg"}
     | {"arch", "valgrind", "ltrace", "torsocks", "chrt", "sandbox-exec"}  # (#286)
     | {"proxychains", "proxychains4", "firejail"}
+    | {"chronic", "watchexec", "aws-vault", "busybox", "toybox"}  # (#289)
+    | {"gtimeout", "gnohup", "gnice", "genv", "gxargs", "gstdbuf", "gchroot"}
     | {"command", "exec", "builtin"}
 )
 #: Every bash builtin and keyword (``compgen -b; compgen -k``): a closed set, so the guard
@@ -874,6 +913,18 @@ INTERPRETERS = frozenset(
         "bun",
         "lua",
         "Rscript",
+        # read their code from the input when given no script (#289)
+        "R",
+        "dc",
+        "gnuplot",
+        "pypy",
+        "pypy3",
+        "nodejs",
+        "irb",
+        "ghci",
+        "ipython",
+        "ts-node",
+        "tsx",
         # read their code from the input when given no script (#281)
         "tclsh",
         "wish",
@@ -890,6 +941,8 @@ READERS = frozenset(
     {"grep", "egrep", "fgrep", "rg", "cat", "ls", "head", "tail", "wc", "echo"}
     | {"printf", "test", "[", "true", "false", "sort", "uniq", "cut", "tr", "stat"}
 )
+#: Shells whose language is not POSIX sh: their ``-c`` text is refused, not read (#289).
+OTHER_LANGUAGE_SHELLS = frozenset({"zsh", "fish", "csh", "tcsh"})
 #: Shells whose ``-c`` argument is a command to read; their options taking a value.
 SHELLS = frozenset(
     {"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "mksh", "yash"}
@@ -922,6 +975,48 @@ _AWK_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 # a regex literal starts only where an operand may: after one of these (or the start)
 _AWK_REGEX = re.compile(r"(^|[(,~!{;&|=\n])\s*/(?:[^/\\\n]|\\.)+/")
 _AWK_PRINT = re.compile(r"\bprintf?\b")
+
+
+def _awk_code(program: str) -> str:
+    """*program* with its strings, regex literals and comments blanked, read left to right
+    as awk reads them, so a ``"`` inside a regex (``/"/``) or a comment cannot hide code
+    (#289).
+
+    >>> _awk_code('/"/{system("x")}#"'), _awk_code('{print "a|b" > "f"} # a "quote')
+    ('//{system("")}', '{print "" > ""} ')
+    >>> _awk_code('$1 ~ /a\\/b/ && n/2 > 1')
+    '$1 ~ // && n/2 > 1'
+    """
+    out, i, n, operand = [], 0, len(program), True
+    while i < n:
+        c = program[i]
+        if c == '"':
+            j = i + 1
+            while j < n and program[j] != '"':
+                j += 2 if program[j] == "\\" else 1
+            out.append('""')
+            i, operand = j + 1, False
+        elif c == "#":
+            j = program.find("\n", i)
+            i = n if j < 0 else j
+        elif c == "/" and operand:
+            j, klass = i + 1, False
+            while j < n and (klass or program[j] != "/"):
+                if program[j] == "\\":
+                    j += 1
+                elif program[j] == "[":
+                    klass = True
+                elif program[j] == "]":
+                    klass = False
+                j += 1
+            out.append("//")
+            i, operand = j + 1, False
+        else:
+            out.append(c)
+            if not c.isspace():
+                operand = c in "(,~!{};&|=\n?:<>+-*%^"
+            i += 1
+    return "".join(out)
 
 
 def _su_script(args: Sequence[str]) -> str | None:
@@ -1013,8 +1108,11 @@ def _awk_effect(args: Sequence[str]) -> str:
         return ""
     if "@" in program:
         return "awk with an @ directive (load or include)"
-    text = _AWK_STRING.sub('""', program).replace("\\\n", " ")
-    text = _AWK_REGEX.sub(lambda m: m.group(1) + " ", text)
+    if _LEVEL.get() and _expanded_by_shell(program):
+        return "awk program expanded by the shell (not single-quoted, #289)"
+    if "/inet" in program:
+        return "awk /inet special file (opens a network connection, #289)"
+    text = _awk_code(program.replace("\\\n", " "))
     if re.search(r"\bsystem\s*\(", text) or "|&" in text:
         return "awk system() or a coprocess"
     if "|" in text.replace("||", ""):
@@ -1130,7 +1228,9 @@ def _carrier_effect(name: str, args: Sequence[str]) -> str:
                 i += 1
         if i >= len(args) or args[i] in TMUX_READS:
             return ""
-        if args[i] in ("display-message", "capture-pane") and "-p" in args[i + 1 :]:
+        if args[i] in ("display-message", "display", "capture-pane", "capturep") and (
+            "-p" in args[i + 1 :]
+        ):  # `display` is display-message's alias (#290)
             return ""
         return f"tmux {args[i]} (runs or changes something)"
     if args and all(a in CARRIER_READS[name] or a.isdigit() for a in args):
@@ -1144,7 +1244,7 @@ _NUMBER = re.compile(r"""^["']?-?\d+["']?$""")
 _PRINTF_V = re.compile(r"\bprintf\s+-v\s+([A-Za-z_]\w*)")
 _READ_INTO = re.compile(r"\b(?:read|mapfile|readarray)\b([^;&|\n<]*)")
 _ASSIGN = re.compile(
-    r"(?:^|[;&|(\n]|\b(?:declare|typeset|local|export|readonly)\b)\s*(?:-\S+\s+)*([A-Za-z_]\w*)="
+    r"(?:^|(?<=[\s;&|(\n{!])|\b(?:declare|typeset|local|export|readonly)\b)\s*(?:-\S+\s+)*([A-Za-z_]\w*)="
     r"((?:\\.|\"(?:[^\"\\]|\\.)*\"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|[^\s;&|)])*)"
 )
 #: A command substitution that yields a count or a time, not text: not an expression.
@@ -1155,9 +1255,10 @@ _NAME_REF = re.compile(r"^[\"']?\$?\{?([A-Za-z_]\w*)\}?[\"']?$")
 _ARITH_OPEN = re.compile(r"\$\(\(|(?<![\w$])\(\(|\$\[")
 _ARITH_FLAT = re.compile(
     r"\blet\s+([^;&|\n]*)"
-    r"|\[\[([^\]\n]*?\s-(?:eq|ne|lt|gt|le|ge)\s[^\]\n]*?)\]\]"
+    r"|\[\[((?:(?!\]\])[^\n])*?\s-(?:eq|ne|lt|gt|le|ge)\s(?:(?!\]\])[^\n])*?)\]\]"
     r"|\$\{[A-Za-z_]\w*\[([^\]]*)\]"
     r"|\$\{[A-Za-z_]\w*:([^}]*)\}"
+    r"|\$\{(?:[@*]|[A-Za-z_]\w*\[[@*]\]):([^}]*)\}"  # `${@:x}`, `${a[@]:x}` (#289)
     r"|(?<![\w$])[A-Za-z_]\w*\[([^\]]*)\]="
     r"|\b(?:declare|typeset|local)\s+-\w*i\w*\s+([^;&|\n]*)"
 )
@@ -1188,6 +1289,14 @@ def _arith_regions(command: str) -> list[str]:
     return out
 
 
+#: Words after which a single-quoted text may be read as code again (a shell, ``eval``, a
+#: carrier): there the arithmetic scan keeps it.
+_REREAD = re.compile(
+    r"\b(?:sh|bash|zsh|dash|ksh|mksh|yash|eval|source|ssh|su|sudo|doas|xargs|env|exec"
+    r"|watch|parallel|tmux|screen|nohup|timeout|nice|setsid|script|expect|busybox)\b|(?:^|[;&|\s])\.\s"
+)
+
+
 def _runtime_arithmetic(command: str) -> str:
     """A refusal when an arithmetic context (:func:`_arith_regions`) uses a name that the
     command itself sets at run time (``printf -v``, ``read``, ``mapfile``, a value with a
@@ -1202,6 +1311,9 @@ def _runtime_arithmetic(command: str) -> str:
     >>> _runtime_arithmetic('n=$(wc -l < f); echo $((n-1))')
     ''
     """
+    original = command  # an assignment's quoted value still counts (`x='a[b]'`)
+    if not _REREAD.search(command):  # single-quoted text is literal (#290)
+        command = re.sub(r"'[^']*'", "''", command)
     if not re.search(
         r"\(\(|\$\[|\blet\b|\[\[|\$\{|\[[^\]]*\]=|\bdeclare\b|\btypeset\b|\blocal\b",
         command,
@@ -1210,7 +1322,7 @@ def _runtime_arithmetic(command: str) -> str:
     risky = set(_PRINTF_V.findall(command))
     for m in _READ_INTO.finditer(command):
         risky |= {w for w in m.group(1).split() if re.fullmatch(r"[A-Za-z_]\w*", w)}
-    assigns = [(m.group(1), m.group(2)) for m in _ASSIGN.finditer(command)]
+    assigns = [(m.group(1), m.group(2)) for m in _ASSIGN.finditer(original)]
     for name, value in assigns:
         if _NUMBER.match(value):
             continue
@@ -1584,6 +1696,8 @@ def _check_words(command: str, *, depth: int) -> str:
 
 
 _LITERAL_ANGLES = {">": "\ue000", "<": "\ue001"}
+# `find \( -name a -o -name b \)`: a backslashed parenthesis is a word, not a subshell (#290)
+_LITERAL_ANGLES |= {"(": "\ue002", ")": "\ue003"}
 
 
 def _unescaped_redirects(command: str) -> str:
@@ -1715,9 +1829,13 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     case-insensitive file system (a Mac's default) ``Rm`` runs ``rm``.
     """
     stripped = _strip_prefix(words)
-    if stripped and (name := os.path.basename(stripped[0])) != name.lower():
-        lowered = [*words[: len(words) - len(stripped)], name.lower(), *stripped[1:]]
-        if reason := _judge_command(lowered, depth=depth):
+    name = os.path.basename(stripped[0]) if stripped else ""
+    others = {name.lower()} - {name}
+    if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
+        others.add(name.lower()[1:])  # `gsed -i` is `sed -i` (#289)
+    for other in sorted(others):
+        alias = [*words[: len(words) - len(stripped)], other, *stripped[1:]]
+        if reason := _judge_command(alias, depth=depth):
             return reason
     return _judge_command(words, depth=depth)
 
@@ -1834,6 +1952,10 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return ""
     if name in SHELLS:
         script = _shell_script(args)
+        if script and name in OTHER_LANGUAGE_SHELLS:
+            # `repeat 1 cmd`, `- cmd`, glob qualifiers `*(e:...:)`: not the language read
+            # here (#289)
+            return f"{name} -c (its language is not the one this guard reads)"
         if script:
             return _computed(script) or _reparsed(script, [script], depth=depth)
         if _shell_reads_only(args) or _shell_runs_a_file(args):
@@ -1848,7 +1970,13 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return f"{name} runs code from its input"
 
     if unversioned in INTERPRETERS and (module := _module_run(args)):
-        return _command_effect(module, depth=depth)  # `python -m pip install x`
+        if module[0].startswith("python -m "):
+            if unversioned in ("python", "python3", "pypy"):
+                return f"{module[0]} (a module not known to only read, #289)"
+        else:
+            return _command_effect(module, depth=depth)  # `python -m pip install x`
+    if name == "R" and "CMD" in args:
+        return "R CMD (builds, installs or checks a package)"
     if reason := _inline_code_effect(name, unversioned, args):
         return reason  # `python -c CODE`, `node -e CODE`... (#281)
     if (unversioned in INTERPRETERS or unversioned == "pypy") and (
@@ -2412,6 +2540,21 @@ def _script_at(args: Sequence[str]) -> int | None:
     return None
 
 
+#: Standard-library ``python -m`` modules that only read or report (#289); any other
+#: standard one may write or serve (``zipfile -e``, ``venv``, ``http.server``,
+#: ``compileall``, ``pydoc -w``). A module outside the standard library is a project's own
+#: code, accepted as a script is.
+PY_MODULE_READS = frozenset(
+    "json.tool platform sysconfig site this tokenize dis ast calendar uuid tabnanny "
+    "pyclbr".split()
+)
+#: ``python -m`` tools that run the project's tests or checks: the project's code, as a
+#: script is (by design).
+PY_MODULE_TOOLS = frozenset(
+    "pytest unittest doctest mypy pyflakes pylint flake8 pyright coverage".split()
+)
+
+
 def _module_run(args: Sequence[str]) -> list[str]:
     """``python -m MODULE ARGS``: ``[MODULE, *ARGS]`` when MODULE is a package manager
     (``pip``, ``uv``, ``twine``...), whose verbs are then judged; else ``[]``. Flags are
@@ -2420,6 +2563,9 @@ def _module_run(args: Sequence[str]) -> list[str]:
 
     >>> _module_run(['-m', 'pip', 'install', 'x']), _module_run(['-m', 'json.tool'])
     (['pip', 'install', 'x'], [])
+    >>> _module_run(['-m', 'zipfile', '-e', 'a.zip', 'out'])[0]
+    'python -m zipfile'
+
     >>> _module_run(['-Im', 'pip', 'install']), _module_run(['-Impip.__main__', 'install'])
     (['pip', 'install'], ['pip', 'install'])
     >>> _module_run(['-X', 'importtime', '-W', 'ignore', '-m', 'pip', 'install'])
@@ -2450,7 +2596,15 @@ def _module_run(args: Sequence[str]) -> list[str]:
                 if program := runners.MODULE_PROGRAMS.get(module.split(".", 1)[0]):
                     return [program, *rest]  # `python -m sqlite3 DB SQL` (#282)
                 top = _VERSION_SUFFIX.sub("", module.split(".", 1)[0])
-                return [top, *rest] if top in PACKAGE_READS else []
+                if top in PACKAGE_READS:
+                    return [top, *rest]
+                if (
+                    module in PY_MODULE_READS
+                    or top in PY_MODULE_TOOLS
+                    or top not in sys.stdlib_module_names
+                ):
+                    return []  # a project's own package runs its code, as a script does
+                return [f"python -m {module}", *rest]  # refused: not known to read
     return []
 
 
