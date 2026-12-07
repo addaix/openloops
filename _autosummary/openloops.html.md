@@ -1201,6 +1201,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`board_refresh`](openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
 | [`board_server`](openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
 | [`board_store`](openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`capture`](openloops.capture.html.md#module-openloops.capture)                   | Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).   |
 | [`checks`](openloops.checks.html.md#module-openloops.checks)                     | 'Check it' on an owed task (#257): a dated verdict, kept as a marker on a comment.        |
 | [`claims`](openloops.claims.html.md#module-openloops.claims)                     | Who holds an issue: the claim comments sessions leave, read, and the issues in flight.    |
 | [`closer`](openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |

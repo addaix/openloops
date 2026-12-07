@@ -1,4 +1,4 @@
-> built 2026-12-07 10:00 UTC from 76fb3cb (main) · openloops 0.1.157. Details: build_info.json
+> built 2026-12-07 10:32 UTC from aa098cc (main) · openloops 0.1.158. Details: build_info.json
 
 # index.html.md
 
@@ -2233,6 +2233,217 @@ write that loses to a newer one is a 412, so a caller who pinned learns it lost.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/openloops.capture.html.md
+
+# openloops.capture
+
+Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).
+
+The pile ([`openloops.pile`](_autosummary/openloops.pile.html.md#module-openloops.pile), GitHub issues in a private repo) is the capture inbox:
+one place, the single source of truth once a capture is in it. This module adds the
+ways in and the way out to a session, and nothing here writes to GitHub:
+
+- [`capture_step()`](_autosummary/openloops.capture.html.md#openloops.capture.capture_step): the `create_issue` step that puts one capture on the pile, its
+  body ending in a hidden marker with the capture’s [`capture_key()`](_autosummary/openloops.capture.html.md#openloops.capture.capture_key) (its words, with
+  whitespace runs collapsed) and its source. The caller runs the step (ADR-014: openloops
+  plans, the caller writes). A capture is the owner’s own words, so like the capture
+  Shortcut’s it is not signed; a signature or an edit after the marker does not hide the
+  key ([`keys_in()`](_autosummary/openloops.capture.html.md#openloops.capture.keys_in) reads the last marker anywhere in the body).
+- [`split_notes()`](_autosummary/openloops.capture.html.md#openloops.capture.split_notes) / [`import_plan()`](_autosummary/openloops.capture.html.md#openloops.capture.import_plan) / [`without()`](_autosummary/openloops.capture.html.md#openloops.capture.without): a notes file’s items,
+  split on lines holding only dashes (`—`, `–`, `―`, `⸺`) and whitespace; the
+  steps for the items no **open** pile issue holds (words that match only a closed issue are
+  captured again: a note written again is a new commitment); the file
+  without the items an open pile issue holds. A leading YAML front matter block is never
+  an item, nor, with `keep_head`, the text above the first separator.
+- [`import_notes()`](_autosummary/openloops.capture.html.md#openloops.capture.import_notes): the one I/O path for a notes source (`source=`, a
+  [`FileNotes`](_autosummary/openloops.capture.html.md#openloops.capture.FileNotes) for a path by default). By default it changes nothing and returns
+  > the plan. With `remove_captured=True` it removes from the source only the items whose
+  > key it **read back from an open pile issue**, never what a plan just sent, and only if
+  > the source still holds what was read; a file’s old text is kept, 0600, under
+  > `~/.local/share/openloops/notes-backups/`. Run it, run the steps, run it again with
+  > `remove_captured`: an item leaves its source only once it is stored.
+- [`dispatch_text()`](_autosummary/openloops.capture.html.md#openloops.capture.dispatch_text): a capture as paste-ready text for a session.
+
+An item that looks like it holds a credential is never planned: it is reported as
+`held` (its line and the pattern’s name, never the text) and stays in the file.
+
+```pycon
+>>> [n.text for n in split_notes("a\n—\nb\n  ——  \nc")]
+['a', 'b', 'c']
+```
+
+### Module Attributes
+
+| [`SOURCES`](_autosummary/openloops.capture.html.md#openloops.capture.SOURCES)   | Where a capture came from (the marker's `source`).                                                                                                             |
+|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`SEPARATOR`](_autosummary/openloops.capture.html.md#openloops.capture.SEPARATOR) | A line holding only dashes (em, en, horizontal bar, two- and three-em) and whitespace (no-break spaces and invisible characters included) separates two items. |
+| [`MAX_TITLE`](_autosummary/openloops.capture.html.md#openloops.capture.MAX_TITLE) | Longest issue title made from a capture's first line.                                                                                                          |
+
+### Functions
+
+| [`capture_key`](_autosummary/openloops.capture.html.md#openloops.capture.capture_key)(text)                                | Sixteen hex characters naming a capture's words: whitespace runs count as one space, so re-wrapping a note does not make it new.                                                                                                                                                                       |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`split_notes`](_autosummary/openloops.capture.html.md#openloops.capture.split_notes)(text, \*[, separator, keep_head])    | The non-empty items of a notes file, in order (front matter and, with *keep_head*, the text above the first separator are not items).                                                                                                                                                                  |
+| [`capture_marker`](_autosummary/openloops.capture.html.md#openloops.capture.capture_marker)(key, \*, source)                  | The hidden last line of a capture's pile body.                                                                                                                                                                                                                                                         |
+| [`parse_capture_marker`](_autosummary/openloops.capture.html.md#openloops.capture.parse_capture_marker)(line)                       | `{key, source}` from a marker line, or `None` for anything else.                                                                                                                                                                                                                                       |
+| [`strip_markers`](_autosummary/openloops.capture.html.md#openloops.capture.strip_markers)(body)                              | *body* without its capture marker lines (what a person reads).                                                                                                                                                                                                                                         |
+| [`keys_in`](_autosummary/openloops.capture.html.md#openloops.capture.keys_in)(issues)                                  | `{key: url}` from `(body, url, state)` of pile issues: each body's last valid marker line counts, wherever it is (a signature or an edit after it does not hide it).                                                                                                                                   |
+| [`capture_step`](_autosummary/openloops.capture.html.md#openloops.capture.capture_step)(text, \*, repo, source[, key])      | The step that puts *text* on the pile *repo* as one issue labelled `pile`.                                                                                                                                                                                                                             |
+| [`import_plan`](_autosummary/openloops.capture.html.md#openloops.capture.import_plan)(notes, \*, captured, repo[, source]) | `{steps, captured, held}`: a step for each note whose key no open pile issue holds (once per key), the notes an open issue already holds (`captured`: `{key, url, line}`), and the notes never planned because they look like they hold a credential (`held`: line and pattern names, never the text). |
+| [`without`](_autosummary/openloops.capture.html.md#openloops.capture.without)(text, keys, \*[, separator, keep_head])  | *text* without the items whose key is in *keys*, and how many went.                                                                                                                                                                                                                                    |
+| [`captured_keys`](_autosummary/openloops.capture.html.md#openloops.capture.captured_keys)(\*[, repo, run_gh])                | `{key: url}` of every capture on an open pile issue.                                                                                                                                                                                                                                                   |
+| [`import_notes`](_autosummary/openloops.capture.html.md#openloops.capture.import_notes)([path, source, repo, run_gh, ...])  | Plan the capture of a notes source's items into the pile; with *remove_captured*, remove from it the items read back from an open pile issue.                                                                                                                                                          |
+| [`dispatch_text`](_autosummary/openloops.capture.html.md#openloops.capture.dispatch_text)(item, \*, repo)                    | One capture as text to paste into a session: its words, then the pile item to report back on.                                                                                                                                                                                                          |
+
+### Classes
+
+| [`Note`](_autosummary/openloops.capture.html.md#openloops.capture.Note)(text, key, line)              | One item of a notes file: its text (stripped), key and first line (1-based).                                                         |
+|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| [`NotesSource`](_autosummary/openloops.capture.html.md#openloops.capture.NotesSource)(\*args, \*\*kwargs)    | Where notes come from: read its text, and replace it only if it still holds what was read (the seam an Apple Notes source fills in). |
+| [`FileNotes`](_autosummary/openloops.capture.html.md#openloops.capture.FileNotes)(path, \*[, backups_dir]) | A local notes file.                                                                                                                  |
+
+### *class* openloops.capture.FileNotes(path, , backups_dir=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A local notes file. `replace` keeps the old text (0600) in *backups_dir*, writes
+a fresh temp file beside it with the file’s own mode, and swaps it in only if the
+file still holds *expected*. A link is refused.
+
+### openloops.capture.MAX_TITLE *= 80*
+
+Longest issue title made from a capture’s first line.
+
+### *class* openloops.capture.Note(text, key, line)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One item of a notes file: its text (stripped), key and first line (1-based).
+
+### *class* openloops.capture.NotesSource(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+Where notes come from: read its text, and replace it only if it still holds what
+was read (the seam an Apple Notes source fills in).
+
+### openloops.capture.SEPARATOR *= re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$')*
+
+A line holding only dashes (em, en, horizontal bar, two- and three-em) and whitespace
+(no-break spaces and invisible characters included) separates two items. Hyphens do
+not: `---` is a Markdown rule or front matter, `-` a list item.
+
+### openloops.capture.SOURCES *= ('typed', 'turn', 'voice', 'notes')*
+
+Where a capture came from (the marker’s `source`).
+
+### openloops.capture.capture_key(text)
+
+Sixteen hex characters naming a capture’s words: whitespace runs count as one
+space, so re-wrapping a note does not make it new.
+
+```pycon
+>>> capture_key("a  b\n c") == capture_key("a b c")
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.capture.capture_marker(key, , source)
+
+The hidden last line of a capture’s pile body.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.capture.capture_step(text, , repo, source, key=None)
+
+The step that puts *text* on the pile *repo* as one issue labelled `pile`.
+Changes nothing: the caller runs it as the skill’s `create_issue` op, with the label.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.capture.captured_keys(, repo=None, run_gh=None)
+
+`{key: url}` of every capture on an open pile issue. Raises on any read failure
+(an empty answer is never assumed).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.capture.dispatch_text(item, , repo)
+
+One capture as text to paste into a session: its words, then the pile item to
+report back on. *item* is a [`openloops.pile.PileItem`](_autosummary/openloops.pile.html.md#openloops.pile.PileItem).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.capture.import_notes(path=None, , source=None, repo=None, run_gh=None, remove_captured=False, keep_head=False, backups_dir=None, separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'))
+
+Plan the capture of a notes source’s items into the pile; with *remove_captured*,
+remove from it the items read back from an open pile issue. See the module docstring.
+
+*source* defaults to `FileNotes(path)`. Returns `{file, repo, steps, captured,
+held, removed, reason}` (`file` is the name alone).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.capture.import_plan(notes, , captured, repo, source='notes')
+
+`{steps, captured, held}`: a step for each note whose key no open pile issue
+holds (once per key), the notes an open issue already holds (`captured`: `{key,
+url, line}`), and the notes never planned because they look like they hold a
+credential (`held`: line and pattern names, never the text).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.capture.keys_in(issues)
+
+`{key: url}` from `(body, url, state)` of pile issues: each body’s last valid
+marker line counts, wherever it is (a signature or an edit after it does not hide
+it).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.capture.parse_capture_marker(line)
+
+`{key, source}` from a marker line, or `None` for anything else.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.capture.split_notes(text, , separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
+
+The non-empty items of a notes file, in order (front matter and, with
+*keep_head*, the text above the first separator are not items).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Note`](_autosummary/openloops.capture.html.md#openloops.capture.Note)]
+
+### openloops.capture.strip_markers(body)
+
+*body* without its capture marker lines (what a person reads).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.capture.without(text, keys, , separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
+
+*text* without the items whose key is in *keys*, and how many went. Everything
+else (kept items, separator lines, line endings, front matter) is left as it was;
+each removed item takes its own separator line with it (the last one, the line
+before it).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+
 # _autosummary/openloops.checks.html.md
 
 # openloops.checks
@@ -2628,7 +2839,7 @@ Add or remove the label `name` on `ref` through `gh issue edit`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.closer.close_settings(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '655', 'RUNNER_NAME': 'GitHub Actions 1000011808', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1965', 'GITHUB_SHA': '76fb3cb04b91c703c65bca90461659bbffb1e8ab', 'GITHUB_WORKFLOW_REF': 'addaix/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_24680401-63b5-48ea-b4d6-f9ea37c6bf2f', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_924af571-202d-48d9-933b-d060d1b50580', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '9d27a22b87e44fadaffbe00c7a1d94b9', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47795254020', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_924af571-202d-48d9-933b-d060d1b50580', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '42c35626-2058-89ef-9efa-6570a2efdaec.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_WORKFLOW_SHA': '76fb3cb04b91c703c65bca90461659bbffb1e8ab', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12212', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_924af571-202d-48d9-933b-d060d1b50580', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T10:00:23Z", "package": {"name": "openloops", "version": "0.1.157", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "76fb3cb04b91c703c65bca90461659bbffb1e8ab", "short_commit": "76fb3cb", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/openloops", "commit_url": "https://github.com/addaix/openloops/commit/76fb3cb04b91c703c65bca90461659bbffb1e8ab", "error": null}, "ci": {"provider": "github", "repository": "addaix/openloops", "sha": "76fb3cb04b91c703c65bca90461659bbffb1e8ab", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47795254020", "run_url": "https://github.com/addaix/openloops/actions/runs/47795254020", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.157", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\\\\ngit checkout 76fb3cb04b91c703c65bca90461659bbffb1e8ab\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), path=None)
+### openloops.closer.close_settings(, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '662', 'RUNNER_NAME': 'GitHub Actions 1000011890', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2159', 'GITHUB_SHA': 'aa098cc34ef97eec97258228007f0da934a24766', 'GITHUB_WORKFLOW_REF': 'addaix/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_c28126d2-fdfa-4a81-a24a-e1e00bbd02bd', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_0bf0c202-8045-4c01-af0f-ab7b82596855', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '984040690bbe4245894569df0df461ed', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47800727883', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_0bf0c202-8045-4c01-af0f-ab7b82596855', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '212f7f3a-25af-8221-9bc0-080e4599cee4.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_WORKFLOW_SHA': 'aa098cc34ef97eec97258228007f0da934a24766', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12968', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_0bf0c202-8045-4c01-af0f-ab7b82596855', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T10:32:52Z", "package": {"name": "openloops", "version": "0.1.158", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "aa098cc34ef97eec97258228007f0da934a24766", "short_commit": "aa098cc", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/openloops", "commit_url": "https://github.com/addaix/openloops/commit/aa098cc34ef97eec97258228007f0da934a24766", "error": null}, "ci": {"provider": "github", "repository": "addaix/openloops", "sha": "aa098cc34ef97eec97258228007f0da934a24766", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47800727883", "run_url": "https://github.com/addaix/openloops/actions/runs/47800727883", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.159", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\\\\ngit checkout aa098cc34ef97eec97258228007f0da934a24766\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): \`pip install openloops\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), path=None)
 
 The closer’s settings: the `closer` section of [`config_path()`](_autosummary/openloops.closer.html.md#openloops.closer.config_path), e.g.
 `{"closer": {"owners": ["me", "my-org"], "shared_repos": ["my-org/a-shared-repo"]}}`.
@@ -2770,7 +2981,7 @@ Returns [`report()`](_autosummary/openloops.closer.html.md#openloops.closer.repo
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '655', 'RUNNER_NAME': 'GitHub Actions 1000011808', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1965', 'GITHUB_SHA': '76fb3cb04b91c703c65bca90461659bbffb1e8ab', 'GITHUB_WORKFLOW_REF': 'addaix/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_24680401-63b5-48ea-b4d6-f9ea37c6bf2f', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_924af571-202d-48d9-933b-d060d1b50580', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '9d27a22b87e44fadaffbe00c7a1d94b9', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47795254020', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_924af571-202d-48d9-933b-d060d1b50580', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '42c35626-2058-89ef-9efa-6570a2efdaec.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_924af571-202d-48d9-933b-d060d1b50580', 'GITHUB_WORKFLOW_SHA': '76fb3cb04b91c703c65bca90461659bbffb1e8ab', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12212', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_924af571-202d-48d9-933b-d060d1b50580', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T10:00:23Z", "package": {"name": "openloops", "version": "0.1.157", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "76fb3cb04b91c703c65bca90461659bbffb1e8ab", "short_commit": "76fb3cb", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/openloops", "commit_url": "https://github.com/addaix/openloops/commit/76fb3cb04b91c703c65bca90461659bbffb1e8ab", "error": null}, "ci": {"provider": "github", "repository": "addaix/openloops", "sha": "76fb3cb04b91c703c65bca90461659bbffb1e8ab", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47795254020", "run_url": "https://github.com/addaix/openloops/actions/runs/47795254020", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.157", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\\\\ngit checkout 76fb3cb04b91c703c65bca90461659bbffb1e8ab\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), settings=None)
+### openloops.closer.trusted_owners(\*, gh=<function \_gh_cli>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/openloops/openloops', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'openloops', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '662', 'RUNNER_NAME': 'GitHub Actions 1000011890', 'GRADLE_HOME': '/usr/share/gradle-9.9.3', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/openloops/openloops', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_REPOSITORY_ID': '1346350581', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2159', 'GITHUB_SHA': 'aa098cc34ef97eec97258228007f0da934a24766', 'GITHUB_WORKFLOW_REF': 'addaix/openloops/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.4/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_c28126d2-fdfa-4a81-a24a-e1e00bbd02bd', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_0bf0c202-8045-4c01-af0f-ab7b82596855', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '984040690bbe4245894569df0df461ed', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '47800727883', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_0bf0c202-8045-4c01-af0f-ab7b82596855', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '212f7f3a-25af-8221-9bc0-080e4599cee4.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261129.15.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_0bf0c202-8045-4c01-af0f-ab7b82596855', 'GITHUB_WORKFLOW_SHA': 'aa098cc34ef97eec97258228007f0da934a24766', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.11/x64', 'GITHUB_REPOSITORY': 'addaix/openloops', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:12968', 'RUNNER_WORKSPACE': '/home/runner/work/openloops', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_0bf0c202-8045-4c01-af0f-ab7b82596855', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/openloops/openloops', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-07T10:32:52Z", "package": {"name": "openloops", "version": "0.1.158", "display_name": "openloops", "source": "pyproject.toml"}, "git": {"available": true, "commit": "aa098cc34ef97eec97258228007f0da934a24766", "short_commit": "aa098cc", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/openloops", "commit_url": "https://github.com/addaix/openloops/commit/aa098cc34ef97eec97258228007f0da934a24766", "error": null}, "ci": {"provider": "github", "repository": "addaix/openloops", "sha": "aa098cc34ef97eec97258228007f0da934a24766", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "47800727883", "run_url": "https://github.com/addaix/openloops/actions/runs/47800727883", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "pydata_sphinx_theme", "accent": "#006d67", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.1.159", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\\\\ngit checkout aa098cc34ef97eec97258228007f0da934a24766\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): \`pip install openloops\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/openloops/openloops/docsrc/docutils.conf'}), settings=None)
 
 Whose trackers this module may write to: the configured owners, else the login.
 
@@ -5070,6 +5281,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`board_refresh`](_autosummary/openloops.board_refresh.html.md#module-openloops.board_refresh)       | Keep the phone board within a day of GitHub, without a session remembering to.            |
 | [`board_server`](_autosummary/openloops.board_server.html.md#module-openloops.board_server)         | An optional web app for a self-hosted phone board: the page, its files, its store API.    |
 | [`board_store`](_autosummary/openloops.board_store.html.md#module-openloops.board_store)           | The board store's rules, for a self-hosted phone board: who may write what, and how.      |
+| [`capture`](_autosummary/openloops.capture.html.md#module-openloops.capture)                   | Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).   |
 | [`checks`](_autosummary/openloops.checks.html.md#module-openloops.checks)                     | 'Check it' on an owed task (#257): a dated verdict, kept as a marker on a comment.        |
 | [`claims`](_autosummary/openloops.claims.html.md#module-openloops.claims)                     | Who holds an issue: the claim comments sessions leave, read, and the issues in flight.    |
 | [`closer`](_autosummary/openloops.closer.html.md#module-openloops.closer)                     | The one module that writes to GitHub: a manual task closes on its passing check.          |
@@ -10434,16 +10646,18 @@ Each row: `{ref, title, closedAt, url, undo}` (`undo`: the command that reopens 
 
 # About this build
 
-This documentation was built on **2026-12-07 10:00 UTC** from commit <a href="https://github.com/addaix/openloops/commit/76fb3cb04b91c703c65bca90461659bbffb1e8ab"><code>76fb3cb</code></a> on branch <code>main</code>, for **openloops 0.1.157** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 10:32 UTC** from commit <a href="https://github.com/addaix/openloops/commit/aa098cc34ef97eec97258228007f0da934a24766"><code>aa098cc</code></a> on branch <code>main</code>, for **openloops 0.1.158** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): `pip install openloops` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                         |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/openloops/commit/76fb3cb04b91c703c65bca90461659bbffb1e8ab"><code>76fb3cb04b91c703c65bca90461659bbffb1e8ab</code></a> |
+| Commit              | <a href="https://github.com/addaix/openloops/commit/aa098cc34ef97eec97258228007f0da934a24766"><code>aa098cc34ef97eec97258228007f0da934a24766</code></a> |
 | Branch              | <code>main</code>                                                                                                                                       |
 | Tags at this commit | none                                                                                                                                                    |
 | Working tree        | clean                                                                                                                                                   |
@@ -10454,9 +10668,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/openloops</code>                                                              |
-| Run          | <a href="https://github.com/addaix/openloops/actions/runs/47795254020">47795254020</a>     |
+| Run          | <a href="https://github.com/addaix/openloops/actions/runs/47800727883">47800727883</a>     |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>76fb3cb04b91c703c65bca90461659bbffb1e8ab</code> (in the history of the built commit) |
+| Event commit | <code>aa098cc34ef97eec97258228007f0da934a24766</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10481,13 +10695,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.157/">0.1.157</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.159/">0.1.159</a>, newer than the documented version (0.1.158).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/openloops && cd openloops
-git checkout 76fb3cb04b91c703c65bca90461659bbffb1e8ab
+git checkout aa098cc34ef97eec97258228007f0da934a24766
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

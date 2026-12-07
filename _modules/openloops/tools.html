@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=ba5585f7"></script>
+    <script src="../../_static/documentation_options.js?v=524f2635"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.157" />
+  <meta name="docsearch:version" content="0.1.158" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2122,6 +2122,49 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_capture</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"typed"</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The step that puts TEXT on the pile as one capture (#268). Changes nothing.</span>
+
+<span class="sd">    ``source`` is typed, turn, voice or notes. The step's body ends in a hidden key, so</span>
+<span class="sd">    the same words are never captured twice by ``ol pile-import``. Run it as the</span>
+<span class="sd">    openloops-pile skill's ``create_issue`` op (with ``--label pile``)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_step</span>
+
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_pile_module</span><span class="p">()</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+    <span class="n">p</span><span class="o">.</span><span class="n">_private_pile</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span><span class="n">capture_step</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">)]}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_import</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">keep_head</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What a notes file would add to the pile (#268). Changes nothing.</span>
+
+<span class="sd">    Items are separated by lines holding only ``—`` and whitespace. ``steps`` is the</span>
+<span class="sd">    steps for the items no open pile issue holds; ``captured`` the items one already</span>
+<span class="sd">    holds, which ``ol pile-import PATH --remove-captured`` removes from the file; ``held``</span>
+<span class="sd">    the items that look like they hold a credential, never planned. Not in the dispatch</span>
+<span class="sd">    list: it reads a local file, so only the ``ol`` CLI at the person's own terminal</span>
+<span class="sd">    reaches it (ADR-022)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">import_notes</span>
+
+    <span class="k">return</span> <span class="n">import_notes</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">keep_head</span><span class="o">=</span><span class="n">keep_head</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_copy</span><span class="p">(</span><span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One pile item as paste-ready text for a session: its words and where to report</span>
+<span class="sd">    back (#268). Read-only."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">dispatch_text</span>
+
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_pile_module</span><span class="p">()</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+    <span class="n">item</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">dispatch_text</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)}</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">pile_show</span><span class="p">(</span><span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""One pile item, any state, with its comments (who handled it, and where it went)."""</span>
     <span class="k">return</span> <span class="n">_pile_module</span><span class="p">()</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
@@ -2981,6 +3024,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">capture</span><span class="p">,</span>
     <span class="n">cancel</span><span class="p">,</span>
     <span class="n">pile</span><span class="p">,</span>
+    <span class="n">pile_capture</span><span class="p">,</span>
+    <span class="n">pile_copy</span><span class="p">,</span>
     <span class="n">pile_show</span><span class="p">,</span>
     <span class="n">pile_propose</span><span class="p">,</span>
     <span class="n">pile_plan</span><span class="p">,</span>

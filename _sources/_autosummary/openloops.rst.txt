@@ -76,6 +76,7 @@
    board_refresh
    board_server
    board_store
+   capture
    checks
    claims
    closer

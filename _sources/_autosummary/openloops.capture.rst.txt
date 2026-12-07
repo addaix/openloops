@@ -1,0 +1,39 @@
+openloops.capture
+=================
+
+.. automodule:: openloops.capture
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SOURCES
+      SEPARATOR
+      MAX_TITLE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      capture_key
+      split_notes
+      capture_marker
+      parse_capture_marker
+      strip_markers
+      keys_in
+      capture_step
+      import_plan
+      without
+      captured_keys
+      import_notes
+      dispatch_text
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Note
+      NotesSource
+      FileNotes
+   

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ba5585f7"></script>
+    <script src="../_static/documentation_options.js?v=524f2635"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.157" />
+  <meta name="docsearch:version" content="0.1.158" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -327,6 +327,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.board_refresh.html">openloops.board_refresh</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.board_server.html">openloops.board_server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.board_store.html">openloops.board_store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.capture.html">openloops.capture</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.checks.html">openloops.checks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.claims.html">openloops.claims</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.closer.html">openloops.closer</a></li>
@@ -1842,112 +1843,115 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="openloops.board_store.html#module-openloops.board_store" title="openloops.board_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">board_store</span></code></a></p></td>
 <td><p>The board store's rules, for a self-hosted phone board: who may write what, and how.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.checks.html#module-openloops.checks" title="openloops.checks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checks</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.capture.html#module-openloops.capture" title="openloops.capture"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture</span></code></a></p></td>
+<td><p>Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.checks.html#module-openloops.checks" title="openloops.checks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checks</span></code></a></p></td>
 <td><p>'Check it' on an owed task (#257): a dated verdict, kept as a marker on a comment.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.claims.html#module-openloops.claims" title="openloops.claims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claims</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.claims.html#module-openloops.claims" title="openloops.claims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claims</span></code></a></p></td>
 <td><p>Who holds an issue: the claim comments sessions leave, read, and the issues in flight.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.closer.html#module-openloops.closer" title="openloops.closer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">closer</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.closer.html#module-openloops.closer" title="openloops.closer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">closer</span></code></a></p></td>
 <td><p>The one module that writes to GitHub: a manual task closes on its passing check.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.command_risk.html#module-openloops.command_risk" title="openloops.command_risk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_risk</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.command_risk.html#module-openloops.command_risk" title="openloops.command_risk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_risk</span></code></a></p></td>
 <td><p>Is a shell command risky to run? A deterministic reading of its text.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.command_syntax.html#module-openloops.command_syntax" title="openloops.command_syntax"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_syntax</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.command_syntax.html#module-openloops.command_syntax" title="openloops.command_syntax"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_syntax</span></code></a></p></td>
 <td><p>Does each command of a run plan use only flags its program knows? (ADR-018)</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.dashboard.html#module-openloops.dashboard" title="openloops.dashboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dashboard</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.dashboard.html#module-openloops.dashboard" title="openloops.dashboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dashboard</span></code></a></p></td>
 <td><p>One page you can look at instead of reading three command outputs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.digest.html#module-openloops.digest" title="openloops.digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digest</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.digest.html#module-openloops.digest" title="openloops.digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digest</span></code></a></p></td>
 <td><p>Rendering one session into one dated markdown digest.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.egress.html#module-openloops.egress" title="openloops.egress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">egress</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.egress.html#module-openloops.egress" title="openloops.egress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">egress</span></code></a></p></td>
 <td><p>The egress choke point: nothing leaves openloops carrying a home path or a secret.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.facets.html#module-openloops.facets" title="openloops.facets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facets</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.facets.html#module-openloops.facets" title="openloops.facets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facets</span></code></a></p></td>
 <td><p>The board's facet families: how a task is categorised, computed from what it is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.gtd.html#module-openloops.gtd" title="openloops.gtd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gtd</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.gtd.html#module-openloops.gtd" title="openloops.gtd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gtd</span></code></a></p></td>
 <td><p>Getting Things Done (David Allen) as an organising method: the default, and the only one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.job.html#module-openloops.job" title="openloops.job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.job.html#module-openloops.job" title="openloops.job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job</span></code></a></p></td>
 <td><p>The periodic job: launchd runs <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">sync</span></code>, writes, and exits.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.loops.html#module-openloops.loops" title="openloops.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.loops.html#module-openloops.loops" title="openloops.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a></p></td>
 <td><p>Loops: the one record of a commitment, and the pure function that says what is due.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.method.html#module-openloops.method" title="openloops.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.method.html#module-openloops.method" title="openloops.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a></p></td>
 <td><p>The organising method: the seam between the loop record and the system that organises it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.obligations.html#module-openloops.obligations" title="openloops.obligations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">obligations</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.obligations.html#module-openloops.obligations" title="openloops.obligations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">obligations</span></code></a></p></td>
 <td><p>What you still owe your agents — re-checked against the world before it is shown.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.pile.html#module-openloops.pile" title="openloops.pile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.pile.html#module-openloops.pile" title="openloops.pile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pile</span></code></a></p></td>
 <td><p>The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.plan_approval.html#module-openloops.plan_approval" title="openloops.plan_approval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_approval</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.plan_approval.html#module-openloops.plan_approval" title="openloops.plan_approval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_approval</span></code></a></p></td>
 <td><p>Approve or decline a run plan from its page (#254, option C): a one-shot loopback server.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.plan_page.html#module-openloops.plan_page" title="openloops.plan_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_page</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.plan_page.html#module-openloops.plan_page" title="openloops.plan_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_page</span></code></a></p></td>
 <td><p>A run plan as a readable page: <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span> <span class="pre">--page</span></code> (#254).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.predicate_safety.html#module-openloops.predicate_safety" title="openloops.predicate_safety"><code class="xref py py-obj docutils literal notranslate"><span class="pre">predicate_safety</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.predicate_safety.html#module-openloops.predicate_safety" title="openloops.predicate_safety"><code class="xref py py-obj docutils literal notranslate"><span class="pre">predicate_safety</span></code></a></p></td>
 <td><p>Is a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> verify predicate a pure read?</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.provenance.html#module-openloops.provenance" title="openloops.provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">provenance</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.provenance.html#module-openloops.provenance" title="openloops.provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">provenance</span></code></a></p></td>
 <td><p>Which session made this pull request or branch? A reverse index, kept by <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">sync</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.publications.html#module-openloops.publications" title="openloops.publications"><code class="xref py py-obj docutils literal notranslate"><span class="pre">publications</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.publications.html#module-openloops.publications" title="openloops.publications"><code class="xref py py-obj docutils literal notranslate"><span class="pre">publications</span></code></a></p></td>
 <td><p>What your agents handed you lately: recently published annals documents, per session.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.receiver_tick.html#module-openloops.receiver_tick" title="openloops.receiver_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">receiver_tick</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.receiver_tick.html#module-openloops.receiver_tick" title="openloops.receiver_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">receiver_tick</span></code></a></p></td>
 <td><p>One tick of the board-receiver job: check for work without a model, then hand over.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.remind.html#module-openloops.remind" title="openloops.remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.remind.html#module-openloops.remind" title="openloops.remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind</span></code></a></p></td>
 <td><p>Reminders: loops kept in a store and delivered through a channel that holds the time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.runbook.html#module-openloops.runbook" title="openloops.runbook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.runbook.html#module-openloops.runbook" title="openloops.runbook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook</span></code></a></p></td>
 <td><p>Run plans: the owner's command-line manual tasks, planned by an agent, run without one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.runbook_issue.html#module-openloops.runbook_issue" title="openloops.runbook_issue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook_issue</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.runbook_issue.html#module-openloops.runbook_issue" title="openloops.runbook_issue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook_issue</span></code></a></p></td>
 <td><p>One manual-task issue, from its number to a reviewed run plan, with no agent in between.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.runbook_run.html#module-openloops.runbook_run" title="openloops.runbook_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook_run</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.runbook_run.html#module-openloops.runbook_run" title="openloops.runbook_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runbook_run</span></code></a></p></td>
 <td><p>Run an approved run plan: exactly the approved commands, no model, close on the check.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.session_page.html#module-openloops.session_page" title="openloops.session_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_page</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.session_page.html#module-openloops.session_page" title="openloops.session_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_page</span></code></a></p></td>
 <td><p>A session, rendered as one page a person can read: pure, script-free, private by rule.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.skills.html#module-openloops.skills" title="openloops.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.skills.html#module-openloops.skills" title="openloops.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The agent-facing surface: two skills, one subagent, and the command that installs them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.store.html#module-openloops.store" title="openloops.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.store.html#module-openloops.store" title="openloops.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Where digests live, and where the change-detection cache lives — two different things.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.task_body.html#module-openloops.task_body" title="openloops.task_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_body</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.task_body.html#module-openloops.task_body" title="openloops.task_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_body</span></code></a></p></td>
 <td><p>The body of a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> issue as a record, and the labels that index it (ADR-015 §7).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.task_do.html#module-openloops.task_do" title="openloops.task_do"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_do</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.task_do.html#module-openloops.task_do" title="openloops.task_do"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_do</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span> <span class="pre">&lt;task&gt;</span> <span class="pre">--</span> <span class="pre">&lt;command&gt;</span></code>: run a manual task's command and report it (ADR-015 §2-3).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.tasks.html#module-openloops.tasks" title="openloops.tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tasks</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.tasks.html#module-openloops.tasks" title="openloops.tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tasks</span></code></a></p></td>
 <td><p>Everything you could act on, as one list of task records: gather, classify, merge.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.tools.html#module-openloops.tools" title="openloops.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.tools.html#module-openloops.tools" title="openloops.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The package's single list of operations: plain functions, JSON-ready dicts.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.transcripts.html#module-openloops.transcripts" title="openloops.transcripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcripts</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.transcripts.html#module-openloops.transcripts" title="openloops.transcripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcripts</span></code></a></p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">transcript_source</span></code>: a direct reader of Claude Code's on-disk state.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.unblocks.html#module-openloops.unblocks" title="openloops.unblocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unblocks</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.unblocks.html#module-openloops.unblocks" title="openloops.unblocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unblocks</span></code></a></p></td>
 <td><p>What a manual task's closing frees up, as data (ADR-015 §5).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
 <td><p>Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
 <td><p>Close one issue on the owner's own word, relayed by an assistant (voice, a chat).</p></td>
 </tr>
 </tbody>
