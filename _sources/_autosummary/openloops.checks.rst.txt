@@ -19,6 +19,7 @@ openloops.checks
       parse_marker
       newest
       read_checks
+      read_owner_checks
       note_digest
       describe
       check_brief

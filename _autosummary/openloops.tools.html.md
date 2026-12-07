@@ -260,9 +260,15 @@ is logged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None, snoozed=None)
+### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None, snoozed=None, checks=False, checks_source=None)
 
 What you still owe your agents, with each obligation re-checked against the world.
+
+`checks=True` (off by default: nothing changes without it) adds `checked_at` (ISO
+time, `""` when never checked) and `verdict` (`""`) to each row, and
+`checks_error` to the envelope when they could not be read, read from your own
+`openloops-check` comments (ADR-021; [`openloops.checks.read_owner_checks()`](openloops.checks.html.md#openloops.checks.read_owner_checks)).
+`checks_source=` (`(owners) -> {ref: check}`) is the seam for tests.
 
 Lists the open `manual-task` issues across `owners` and evaluates the
 `**Verify:**` predicate each one carries, reporting three states: `open`,

@@ -40,14 +40,15 @@ GitHub’s `created_at` (a marker dated later than its comment is refused). The 
 
 ### Functions
 
-| [`marker`](#openloops.checks.marker)(verdict, \*, at[, n])           | The hidden last line of a verdict comment (*n*: [`note_digest()`](#openloops.checks.note_digest)).                                     |
-|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`parse_marker`](#openloops.checks.parse_marker)(line)                     | `{verdict, at, n}` from a marker line, or `None` for anything else (another version, an unknown verdict, a time that does not parse or has no zone). |
-| [`newest`](#openloops.checks.newest)(checks)                         | The newest of *checks* (as [`read_checks()`](#openloops.checks.read_checks) returns them, oldest first).                               |
-| [`read_checks`](#openloops.checks.read_checks)(ref, \*, login[, gh])      | The checks of issue *ref* in *login*'s own comments, oldest first, each `{verdict, at, marked_at, n}` (`at`: the comment's `created_at`).            |
-| [`note_digest`](#openloops.checks.note_digest)(verdict[, note, proposal]) | Eight hex characters naming what a check said (same verdict, new note: new check).                                                                   |
-| [`describe`](#openloops.checks.describe)(check, \*, now)               | `last checked 2 h ago: still needed`, or `never checked`.                                                                                            |
-| [`check_brief`](#openloops.checks.check_brief)(ref)                       | The fixed text an agent is handed to check owed task *ref* (`owner/repo#N`).                                                                         |
+| [`marker`](#openloops.checks.marker)(verdict, \*, at[, n])                       | The hidden last line of a verdict comment (*n*: [`note_digest()`](#openloops.checks.note_digest)).                                                                                                                                                                                        |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`parse_marker`](#openloops.checks.parse_marker)(line)                                 | `{verdict, at, n}` from a marker line, or `None` for anything else (another version, an unknown verdict, a time that does not parse or has no zone).                                                                                                                                                    |
+| [`newest`](#openloops.checks.newest)(checks)                                     | The newest of *checks* (as [`read_checks()`](#openloops.checks.read_checks) returns them, oldest first).                                                                                                                                                                                  |
+| [`read_checks`](#openloops.checks.read_checks)(ref, \*, login[, gh])                  | The checks of issue *ref* in *login*'s own comments, oldest first, each `{verdict, at, marked_at, n}` (`at`: the comment's `created_at`).                                                                                                                                                               |
+| [`read_owner_checks`](#openloops.checks.read_owner_checks)(owners, \*, login[, label, ...]) | The newest check of every open *label* issue of *owners*, `{"owner/repo#N" (lower case): {verdict, at, marked_at, n}}`, read in bulk (one GraphQL search with comments per owner), from *login*'s own comments only, as [`read_checks()`](#openloops.checks.read_checks) reads one issue. |
+| [`note_digest`](#openloops.checks.note_digest)(verdict[, note, proposal])             | Eight hex characters naming what a check said (same verdict, new note: new check).                                                                                                                                                                                                                      |
+| [`describe`](#openloops.checks.describe)(check, \*, now)                           | `last checked 2 h ago: still needed`, or `never checked`.                                                                                                                                                                                                                                               |
+| [`check_brief`](#openloops.checks.check_brief)(ref)                                   | The fixed text an agent is handed to check owed task *ref* (`owner/repo#N`).                                                                                                                                                                                                                            |
 
 ### openloops.checks.PROPOSALS *= frozenset({'done', 'needs-edit', 'not-needed'})*
 
@@ -123,3 +124,16 @@ anyone can post a marker) or `gh` cannot read the comments.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.checks.read_owner_checks(owners, , login, label='manual-task', run_gh=None)
+
+The newest check of every open *label* issue of *owners*, `{"owner/repo#N" (lower
+case): {verdict, at, marked_at, n}}`, read in bulk (one GraphQL search with comments
+per owner), from *login*’s own comments only, as [`read_checks()`](#openloops.checks.read_checks) reads one issue.
+
+An issue with no check is absent. Raises `LookupError` when *login* is empty or no
+owner could be read at all (a partial read is returned: an owner that failed adds
+nothing, never a verdict).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

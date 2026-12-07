@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=29d58b84"></script>
+    <script src="../../_static/documentation_options.js?v=1e2d01ee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.155" />
+  <meta name="docsearch:version" content="0.1.156" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1103,8 +1103,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">issues_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run_predicate</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">snoozed</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">checks_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What you still owe your agents, with each obligation re-checked against the world.</span>
+
+<span class="sd">    ``checks=True`` (off by default: nothing changes without it) adds ``checked_at`` (ISO</span>
+<span class="sd">    time, ``""`` when never checked) and ``verdict`` (``""``) to each row, and</span>
+<span class="sd">    ``checks_error`` to the envelope when they could not be read, read from your own</span>
+<span class="sd">    ``openloops-check`` comments (ADR-021; :func:`openloops.checks.read_owner_checks`).</span>
+<span class="sd">    ``checks_source=`` (``(owners) -&gt; {ref: check}``) is the seam for tests.</span>
 
 <span class="sd">    Lists the open `manual-task` issues across ``owners`` and evaluates the</span>
 <span class="sd">    ``**Verify:**`` predicate each one carries, reporting three states: ``open``,</span>
@@ -1142,8 +1150,42 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">snoozed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">snoozed</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">snoozed_tasks</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">set_aside_snoozed</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">snoozed</span><span class="p">)</span></div>
+    <span class="n">report</span> <span class="o">=</span> <span class="n">set_aside_snoozed</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">snoozed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_with_checks</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">checks_source</span><span class="p">)</span> <span class="k">if</span> <span class="n">checks</span> <span class="k">else</span> <span class="n">report</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_checks</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*report* with each row's ``checked_at`` and ``verdict`` (a read that fails leaves</span>
+<span class="sd">    them empty and says so in ``checks_error``: never a verdict from a failed read)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">checks</span> <span class="k">as</span> <span class="n">_checks</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">owners</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">source</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh</span>
+
+        <span class="n">login</span> <span class="o">=</span> <span class="n">_gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">60.0</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">_checks</span><span class="o">.</span><span class="n">read_owner_checks</span><span class="p">(</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]))</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">found</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="p">{},</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># gh unavailable and friends: a failed read, not a crash</span>
+        <span class="n">found</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="p">{},</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="o">**</span><span class="n">row</span><span class="p">,</span>
+                <span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span> <span class="k">if</span> <span class="n">latest</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="k">if</span> <span class="n">latest</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"checks_error"</span><span class="p">:</span> <span class="n">error</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="page">
