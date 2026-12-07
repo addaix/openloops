@@ -1924,6 +1924,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return f"{os.path.basename(words[0])} with an environment prefix"
     if computed := _computed(words[0]):
         return computed
+    if _BUILT_WORD.search(words[0]) and not re.search(r"[\s;()'\"]", words[0]):
+        return f"{words[0]}: a command word the shell builds (a brace expansion)"
     for marker in DEPLOY_MARKERS:
         if any(marker in word for word in words):
             return f"deploy ({marker})"
@@ -1988,6 +1990,10 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         if rest:
             return _reparsed(rest, args, depth=depth)  # watch runs it with sh -c
         return ""
+    if name in ("strace", "ltrace") and _output_option(
+        name, args, options=frozenset({"-o", "--output"})
+    ):
+        return f"{name} -o (writes a file)"
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
@@ -2000,10 +2006,20 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         # In the allowlist mode a word tried as the command that is not the wrapped
         # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
         at = (
-            _wrapped_at(args, values=CARRIED_OPTIONS_WITH_VALUE.get(name, frozenset()))
+            _wrapped_at(
+                args,
+                values=WRAPPER_VALUE_OPTIONS.get(name, frozenset()),
+                leading=WRAPPER_LEADING_OPERANDS.get(name, 0),
+            )
             if _UNKNOWN.get() == "allowlist"
             else None
         )
+        if at is not None and not _known_program(
+            os.path.basename(args[at]), args[at + 1 :]
+        ):
+            # Its command is unknown or the project's own code: every word tried as
+            # the command keeps its refusal (#298 review).
+            at = None
         for i, word in enumerate(args):
             if word.startswith("-"):
                 continue
@@ -2161,27 +2177,76 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
     ``bash x.sh`` and ``python x.py`` are."""
     if _UNKNOWN.get() != "allowlist":
         return ""
-    if "/" in word and not word.startswith(("/", "~", "$")):
+    if _project_code(word):
         return ""
-    name = os.path.basename(word)
-    if not _PROGRAM_NAME.match(name):
+    name = os.path.basename(word).replace("\\", "")  # `ff\mpeg` runs ffmpeg
+    if not _PROGRAM_NAME.match(name) or _NUMBER.match(name):
         # `-R`, `..`, `]*`: not a program's name, a word this module's reading of the
         # line took for a command (after a substitution, in a case pattern)
         return ""
-    names = {name, name.lower(), _unversioned(name)}
-    if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
-        names.add(name.lower()[1:])
-    if names & _judged_by_rule() or any(reads_by_allowlist(n, args) for n in names):
+    if _known_program(name, args):
         return ""
     return f"{name} is not known to only read (#289)"
 
 
-_PROGRAM_NAME = re.compile(r"^[A-Za-z_][\w.+-]*$")
-_WRAPPER_VALUE = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
+def _project_code(word: str) -> bool:
+    """Is *word* a relative path to the project's own code (``./x.sh``, ``scripts/x``)?
+    A tool installed into the project (``.venv/bin/ruff``, ``node_modules/.bin/x``) is
+    not: it is judged by its name (#298 review)."""
+    if "/" not in word or word.startswith(("/", "~", "$")):
+        return False
+    folder = os.path.dirname(word)
+    return not (folder in ("bin", ".bin") or folder.endswith(("/bin", "/.bin")))
+
+
+def _known_program(name: str, args: Sequence[str]) -> bool:
+    """Does a rule here judge *name*, or :mod:`openloops.read_allowlist` know it with
+    *args* (under its name as written, lowercased, unversioned or without a ``g``)?"""
+    names = {name, name.lower(), _unversioned(name)}
+    if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
+        names.add(name.lower()[1:])
+    return bool(names & _judged_by_rule()) or any(
+        reads_by_allowlist(n, args) for n in names
+    )
+
+
+#: A brace expansion in a command word: the shell makes the program's name and its
+#: arguments (`{rm,-rf,x}`). A glob there matches only files in the folder.
+_BUILT_WORD = re.compile(r"\{[^}$]*,[^}$]*\}")
+#: A word that can name a program (`7z`, `2to3`, `ffmpeg@7` included); others (`-R`,
+#: `..`, a case pattern) are words this module's reading of a line took for a command.
+_PROGRAM_NAME = re.compile(r"^[\w@][\w.+@-]*$")
+_NUMBER = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$", re.I)
+#: A wrapper's value that is not its command: a number, a duration (`5s`, `.5m`), a hex
+#: mask (`0x10`), a CPU list (`0-3,5`).
+_WRAPPER_VALUE = re.compile(
+    r"^(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[smhd]?|0x[0-9a-f]+|[\d,-]+)$", re.I
+)
+#: Wrapper options that take the next word as their value, for finding the command.
+WRAPPER_VALUE_OPTIONS = {
+    **CARRIED_OPTIONS_WITH_VALUE,
+    "timeout": frozenset({"-s", "--signal", "-k", "--kill-after"}),
+    "gtimeout": frozenset({"-s", "--signal", "-k", "--kill-after"}),
+    "taskset": frozenset({"-c", "--cpu-list", "-p", "--pid"}),
+    "strace": frozenset({"-o", "-e", "-p", "-s", "-u", "-a", "-b", "-E", "-I", "-P"}),
+    "ltrace": frozenset({"-o", "-e", "-p", "-s", "-u", "-a", "-n", "-x", "-L"}),
+    "xargs": frozenset({"-a", "-d", "-E", "-e", "-I", "-i", "-L", "-l", "-n", "-P"})
+    | frozenset({"-s", "--arg-file", "--delimiter", "--max-args", "--max-procs"}),
+    "gxargs": frozenset({"-a", "-d", "-E", "-e", "-I", "-i", "-L", "-l", "-n", "-P"}),
+    "sandbox-exec": frozenset({"-f", "-p", "-n", "-D"}),
+    "exec": frozenset({"-a"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+    "gnice": frozenset({"-n", "--adjustment"}),
+    "ionice": frozenset({"-c", "-n", "-p", "-P", "-u"}),
+    "runuser": frozenset({"-u", "-g", "-G", "--user", "--group"}),
+    "systemd-run": frozenset({"-u", "--unit", "-p", "--property", "-M", "--machine"}),
+}
+#: Wrappers whose first operands come before the command (`chroot ROOT cmd`).
+WRAPPER_LEADING_OPERANDS = {"chroot": 1, "gchroot": 1, "sg": 1, "chrt": 1}
 
 
 def _wrapped_at(
-    args: Sequence[str], *, values: frozenset[str] = frozenset()
+    args: Sequence[str], *, values: frozenset[str] = frozenset(), leading: int = 0
 ) -> int | None:
     """Where a wrapper's command is, for the allowlist mode: its first word that is not
     an option, the value of one of *values*, a number or duration (``timeout 60``,
@@ -2196,6 +2261,9 @@ def _wrapped_at(
         if word.startswith("-") or _WRAPPER_VALUE.match(word) or "=" in word:
             continue
         if word == XARGS_INPUT or (i and args[i - 1] in values):
+            continue
+        if leading:
+            leading -= 1
             continue
         return i
     return None
@@ -2229,7 +2297,7 @@ def _judged_by_rule() -> frozenset[str]:
         | BUILTIN_JUDGED
         | DIRECTORY_CHANGERS
         | COMPRESSORS
-        | set(OUTPUT_OPTIONS)
+        | (set(OUTPUT_OPTIONS) - {"openssl"})  # many subcommands, only -out judged
         | set(ACTING_OPTIONS)
         | set(OUT_OPERAND)
         | set(LISTING_LETTERS)

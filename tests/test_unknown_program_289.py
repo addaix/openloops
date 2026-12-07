@@ -66,8 +66,16 @@ def test_the_floor_reads_the_same_list():
     assert command_risk.READ_PROGRAMS is read_allowlist.READ_PROGRAMS
     assert command_risk.READ_FORMS is read_allowlist.READ_FORMS
     assert command_risk.risk_floor("seq 3") == ("run", [])
-    assert command_risk.risk_floor("annals ls")[0] == "run"
-    assert command_risk.risk_floor("annals publish x.md")[0] == "show"
+    assert command_risk.risk_floor("crowsnest ledger x")[0] == "run"
+    assert command_risk.risk_floor("crowsnest ledger --push")[0] == "show"
+    # writers the review found among the first seed stay `show` (#298)
+    for writer in (
+        "sysctl -w a=1",
+        "hostname x",
+        "plutil -convert xml1 f",
+        "annals ls",
+    ):
+        assert command_risk.risk_floor(writer)[0] == "show", writer
 
 
 @pytest.mark.parametrize(
