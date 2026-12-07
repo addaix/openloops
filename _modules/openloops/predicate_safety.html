@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=b16b4167"></script>
+    <script src="../../_static/documentation_options.js?v=8693cb0d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.141" />
+  <meta name="docsearch:version" content="0.1.142" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -851,7 +851,7 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"</span>
     <span class="sa">r</span><span class="s2">"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"</span>
     <span class="sa">r</span><span class="s2">"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"</span>
-    <span class="sa">r</span><span class="s2">"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)="</span>
+    <span class="sa">r</span><span class="s2">"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV)\+?="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>
@@ -1099,6 +1099,16 @@ window.runMermaid = runMermaid;</script>
     <span class="p">{</span><span class="s2">"sudo"</span><span class="p">,</span> <span class="s2">"xargs"</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">,</span> <span class="s2">"nohup"</span><span class="p">,</span> <span class="s2">"nice"</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"watch"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="s2">"builtin"</span><span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: Shell builtins that set variables for the commands after them: ``export CC=./x; go env``</span>
+<span class="c1">#: is as unsafe as ``CC=./x go env`` (:data:`RUNS_PROGRAM_ENV`).</span>
+<span class="n">ENV_SETTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"export"</span><span class="p">,</span> <span class="s2">"declare"</span><span class="p">,</span> <span class="s2">"typeset"</span><span class="p">,</span> <span class="s2">"readonly"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">})</span>
+<span class="c1">#: What an argument of those builtins may look like: ``NAME``, ``NAME=value`` or</span>
+<span class="c1">#: ``NAME+=value``. Anything else (braces, ``$``, a backtick in the name) is computed.</span>
+<span class="n">_SETTER_ARG</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z_][A-Za-z0-9_]*(\+?=.*)?$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span><span class="p">)</span>
+<span class="c1">#: Stands for the operand a pipe will hand ``xargs``, so an allowlisted tool whose verb</span>
+<span class="c1">#: comes from that input (``xargs git``, ``xargs gh``) is judged with a verb it cannot</span>
+<span class="c1">#: show: unknown, hence not a read.</span>
+<span class="n">XARGS_INPUT</span> <span class="o">=</span> <span class="s2">"XARGS_INPUT_"</span>
 <span class="c1">#: Programs that only read: where a wrapper's operands reach one of these, the rest are</span>
 <span class="c1">#: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).</span>
 <span class="c1">#: Options that give an interpreter its code inline.</span>
@@ -1533,6 +1543,19 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">marker</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">):</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"deploy (</span><span class="si">{</span><span class="n">marker</span><span class="si">}</span><span class="s2">)"</span>
     <span class="n">name</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">list</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+    <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">XARGS_INPUT</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"xargs hands its input over as the command"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">ENV_SETTERS</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"declare"</span><span class="p">,</span> <span class="s2">"typeset"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"n"</span> <span class="ow">in</span> <span class="n">word</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> -n (a name reference)"</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_SETTER_ARG</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> with a name or value computed at run time"</span>
+            <span class="k">if</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span> <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">else</span> <span class="n">word</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">word</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'='</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> runs a program"</span>
+        <span class="k">return</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">WRAPPERS</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"command"</span> <span class="ow">and</span> <span class="n">_lookup_only</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># `command -v rm` looks a name up; it runs nothing</span>
@@ -1540,11 +1563,18 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">split</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">:</span>
                 <span class="k">return</span> <span class="s2">"env -S with escapes that cannot be read"</span>
             <span class="k">return</span> <span class="n">_check</span><span class="p">(</span><span class="n">split</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># `env -S "npm install x"`</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span><span class="p">:</span>
+            <span class="n">args</span> <span class="o">=</span> <span class="n">_xargs_operands</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">reason</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="c1"># Twice: an option of the tool that takes a value (`git -C`) eats one.</span>
+                <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">([</span><span class="o">*</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">:],</span> <span class="n">XARGS_INPUT</span><span class="p">,</span> <span class="n">XARGS_INPUT</span><span class="p">],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">return</span> <span class="n">reason</span>  <span class="c1"># the verb, or the program itself, may come from its input</span>
             <span class="c1"># A reader ends the scan only as the first word, never as the value of an</span>
             <span class="c1"># option (`sudo -u test rm x`: `test` is a user name there).</span>
             <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="ow">in</span> <span class="n">READERS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
@@ -1613,6 +1643,34 @@ window.runMermaid = runMermaid;</script>
     <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">in</span> <span class="n">KEYWORDS</span> <span class="ow">or</span> <span class="n">_ASSIGNMENT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">])):</span>
         <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">return</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_xargs_operands</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``xargs``'s arguments with a replacement option (``-I{}``, ``-I %``, ``-i``, ``-J %``)</span>
+<span class="sd">    removed and its token replaced, in the command that follows, by :data:`XARGS_INPUT`.</span>
+
+<span class="sd">    &gt;&gt;&gt; _xargs_operands(['-I{}', 'sh', '-c', '{}'])</span>
+<span class="sd">    ['sh', '-c', 'XARGS_INPUT_']</span>
+<span class="sd">    &gt;&gt;&gt; _xargs_operands(['-n1', 'grep', 'x'])</span>
+<span class="sd">    ['-n1', 'grep', 'x']</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">token</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">elif</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-I"</span><span class="p">,</span> <span class="s2">"-J"</span><span class="p">):</span>
+            <span class="n">token</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span> <span class="kc">True</span>
+        <span class="k">elif</span> <span class="n">word</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-I"</span><span class="p">,</span> <span class="s2">"-J"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="n">word</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span>
+        <span class="k">elif</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"--replace"</span><span class="p">):</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span>
+        <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"-i"</span><span class="p">,</span> <span class="s2">"--replace="</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">or</span> <span class="n">word</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">w</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">XARGS_INPUT</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">out</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_env_split_command</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
