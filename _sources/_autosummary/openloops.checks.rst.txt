@@ -1,0 +1,25 @@
+openloops.checks
+================
+
+.. automodule:: openloops.checks
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      VERDICTS
+      PROPOSALS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      marker
+      parse_marker
+      newest
+      read_checks
+      note_digest
+      describe
+      check_brief
+   
