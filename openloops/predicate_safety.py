@@ -23,6 +23,12 @@ are refused. Everything else is denylisted by name (:data:`MUTATORS`,
 refused, never run: the cost of a wrong refusal is one ``?`` row in ``ol owed``; the
 cost of a wrong run is a write nobody asked for.
 
+A git read runs programs its repository's config names, in any repository. So ``git -C
+DIR`` and ``cd DIR`` stay reads (``git -C ~/x log``, a named checkout), and are refused
+only when DIR is a place where a repository arrives as files with its own config: a
+temporary, download or trash folder, or a place the text cannot fix (:data:`REPO_DROP_PLACES`);
+a ``cd`` there only when git runs after it.
+
     >>> write_effect('gh workflow run deploy.yml --repo o/r')
     'gh workflow run'
     >>> write_effect('gh pr view 3 --json state -q .state | grep -q MERGED')
@@ -40,9 +46,11 @@ cost of a wrong run is a write nobody asked for.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shlex
 from collections.abc import Iterator, Sequence
+from contextvars import ContextVar
 
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
@@ -156,6 +164,79 @@ RUNS_PROGRAM_ENV = re.compile(
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
+#: Places where a repository arrives as files (an unpacked archive, a download, a mounted
+#: disk image) rather than being made by git on this machine, so its ``.git/config`` came
+#: with it and names programs a git read runs (``gpg.program``, ``core.fsmonitor``,
+#: ``diff.external``...). ``git -C`` into one, or ``cd`` into one followed by git, is
+#: refused (#234); any other place stays a read, as a plain ``git log`` in the working
+#: directory is. Compared ignoring case (macOS file names do). Absolute folders:
+REPO_DROP_PLACES = (
+    "/tmp",
+    "/private/tmp",
+    "/var/tmp",
+    "/private/var/tmp",
+    "/var/folders",
+    "/private/var/folders",
+    "/dev/shm",
+    "/Volumes",
+    "/media",
+)
+#: Variables that name a temporary folder.
+REPO_DROP_VARIABLES = frozenset({"TMPDIR", "TMP", "TEMP"})
+#: Folders under a home (``~``, ``$HOME`` or an absolute home path) where files arrive.
+REPO_DROP_UNDER_HOME = ("Downloads", ".Trash", ".local/share/Trash")
+#: Commands that change the directory every later command, git included, runs in.
+DIRECTORY_CHANGERS = frozenset({"cd", "pushd", "popd"})
+#: Commands that run the command they carry in another directory, with the options
+#: naming it: ``env -C DIR git log``, ``sudo -D DIR git log``.
+CARRIED_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
+#: Their options that take the next word as a value.
+CARRIED_OPTIONS_WITH_VALUE = {
+    "env": frozenset({"-C", "--chdir", "-u", "--unset", "-S", "--split-string"}),
+    "sudo": frozenset(
+        {"-D", "--chdir", "-u", "--user", "-g", "--group", "-C", "--close-from"}
+        | {"-h", "--host", "-p", "--prompt", "-r", "--role", "-t", "--type"}
+        | {"-U", "--other-user", "-T", "--command-timeout", "-R", "--chroot"}
+    ),
+}
+#: Programs that run git without being called git (a ``git-*`` program counts too).
+GIT_RUNNERS = frozenset(
+    {
+        "gh",
+        "hub",
+        "tig",
+        "lazygit",
+        "pre-commit",
+        "hatch",
+        "setuptools_scm",
+        "versioningit",
+    }
+)
+#: Home roots spelled in split literals, as in :mod:`openloops.egress`: a home-rooted path
+#: in a tracked file is what that module's scan refuses.
+_HOME_ROOTS = ("Users/[^/]+", "home/[^/]+", "root")
+_HOME_PREFIX = re.compile(
+    r"(~[^/]*|\$HOME|\$\{HOME\}|"
+    + "|".join("/" + r for r in _HOME_ROOTS)
+    + r")(?=/|$)",
+    re.IGNORECASE,
+)
+#: Places only the run knows: positional and special parameters, the previous and the
+#: current folder (``$1``, ``"$@"``, ``$_``, ``$OLDPWD``, ``~-``, ``~+``).
+_RUN_TIME_PLACE = re.compile(r"(\$\{?([0-9@*_?#!$-]|OLDPWD\b|PWD\b)|~[-+](/|$))")
+#: The folder later commands start in, while :func:`_check` judges one command of a
+#: sequence (``cd / && sudo git -C tmp/x log``): nested commands start there too.
+_HERE: ContextVar[str] = ContextVar("_HERE", default="")
+_GIT_NAME = re.compile(r"git(-[\w-]+)?")
+_GIT_IN_SCRIPT = re.compile(
+    r"(^|[\s;&|(`]|\$\()(\S*/)?(git(-[\w-]+)?|"
+    + "|".join(map(re.escape, sorted(GIT_RUNNERS)))
+    + r")(?=\s|$|[;&|)])"
+)
+_VARIABLE_PREFIX = re.compile(r"\$\{?(\w+)")
+#: The whole command being judged: a place named by a variable the command itself sets
+#: (``D=/tmp/x; git -C $D log``) cannot be fixed from the text.
+_JUDGED: ContextVar[str] = ContextVar("_JUDGED", default="")
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
 
@@ -462,10 +543,16 @@ def write_effect(command: str) -> str:
     'redirect into err.log'
     >>> write_effect('git -C ~/x log -1')
     ''
+    >>> write_effect('git -C /tmp/x log -1')
+    'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
     >>> write_effect("echo 'unbalanced")
     'unparseable'
     """
-    return _check(command or "", depth=0)
+    token = _JUDGED.set(command or "")
+    try:
+        return _check(command or "", depth=0)
+    finally:
+        _JUDGED.reset(token)
 
 
 def command_names(command: str) -> list[str]:
@@ -683,9 +770,23 @@ def _check(command: str, *, depth: int) -> str:
     commands, reason = _simple_commands(tokens)
     if reason:
         return reason
+    here, moved = _HERE.get(), ""  # where `cd` went, and why git must not run there
     for words in commands:
-        if reason := _command_effect(words, depth=depth):
-            return reason
+        if moved and _runs_git(words):
+            return moved
+        token = _HERE.set(here)
+        try:
+            if reason := _command_effect(words, depth=depth):
+                return reason
+            if reason := _carried_directory_effect(words, here):
+                return reason
+        finally:
+            _HERE.reset(token)
+        if (target := _directory_target(words)) is not None:
+            here = _moved(here, target[1])
+            reason = _repo_place_effect(here)
+            moved = f"{target[0]} into {here}, {reason} (git there runs its config)"
+            moved = moved if reason else ""
     return ""
 
 
@@ -1348,6 +1449,12 @@ def _gh_api_effect(args: Sequence[str]) -> str:
 
 def _git_effect(args: Sequence[str]) -> str:
     verb_at = _operand_index(args, 0, GIT_OPTIONS_WITH_VALUE)
+    if chain := _git_directories(["git", *args]):
+        place = _HERE.get()
+        for directory in chain:  # each -C is taken relative to the one before
+            place = _moved(place, directory)
+        if reason := _repo_place_effect(place):
+            return f"git -C {place}, {reason} (its config runs programs)"
     if verb_at >= len(args):
         return ""  # `git --version`
     for config in _git_config_options(args[:verb_at]):
@@ -1393,6 +1500,168 @@ def _git_effect(args: Sequence[str]) -> str:
         if not operands or operands[0] in GIT_REMOTE_READS:
             return ""
     return f"git {verb}"
+
+
+def _repo_place_effect(path: str) -> str:
+    """Why a repository at *path* may have arrived as files, or ``""`` (#234).
+
+    Judged as text, so it holds inside ``ssh host '...'`` too, where ``~`` is the
+    remote home.
+
+    >>> _repo_place_effect('~/Downloads/x')
+    'a download or trash folder'
+    >>> _repo_place_effect('$PP/t/x')
+    ''
+    >>> _repo_place_effect('//TMP/x')
+    'a temporary folder or a mounted volume'
+    >>> _repo_place_effect('../x')
+    'a place that climbs out of where it starts'
+    """
+    if path in ("$", "-") or path.startswith("-/") or "`" in path or "$(" in path:
+        return "a place computed at run time"
+    if _RUN_TIME_PLACE.match(path):
+        return "a place computed at run time"
+    if re.search(r"\$\{(?!\w+\})", path):
+        return "a place computed at run time"  # `${TMPDIR:-/tmp}`, `${X%/*}`
+    var = _VARIABLE_PREFIX.match(path)
+    if var and var.group(1) in REPO_DROP_VARIABLES:
+        return "a temporary folder"
+    home_var = path.startswith(("~", "$HOME", "${HOME}"))
+    name = "HOME" if home_var else (var.group(1) if var else "")
+    if name and _set_by_the_command(name):
+        return f"a place the command itself sets (${name})"
+    path = re.sub("/+", "/", path)
+    if path.startswith("/"):
+        path = posixpath.normpath(path)  # `/a/../tmp` is `/tmp`
+    if home := _HOME_PREFIX.match(path):
+        rest = posixpath.normpath(path[home.end() :].lstrip("/") or ".").lower()
+        if rest == ".." or rest.startswith("../"):
+            return "a place that climbs out of the home folder"
+        if any(_under(rest, folder.lower()) for folder in REPO_DROP_UNDER_HOME):
+            return "a download or trash folder"
+        return ""
+    if path.startswith("/"):
+        if any(_under(path.lower(), folder.lower()) for folder in REPO_DROP_PLACES):
+            return "a temporary folder or a mounted volume"
+        return ""
+    rest = posixpath.normpath((path[var.end() :].lstrip("}/") if var else path) or ".")
+    if rest == ".." or rest.startswith("../"):
+        return "a place that climbs out of where it starts"
+    return ""  # under the working directory, or under the owner's own `$PP`
+
+
+def _under(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + "/")
+
+
+def _set_by_the_command(name: str) -> bool:
+    """Does the judged command assign the variable *name* (``D=/tmp/x``, ``read D``,
+    ``export D``, ``for D in ...``)?
+
+    >>> token = _JUDGED.set('read -r D; git -C ${D} log')
+    >>> _set_by_the_command('D'), _set_by_the_command('HOME')
+    (True, False)
+    >>> _JUDGED.reset(token)
+    """
+    text, word = _JUDGED.get(), re.escape(name)
+    if re.search(rf"(?<![\w$\{{]){word}(\[[^\]]*\])?\+?=", text):
+        return True
+    setter = r"\b(?:read|export|declare|typeset|local|readonly|mapfile|readarray|getopts|let|for|printf\s+-v)\b"
+    return bool(re.search(rf"{setter}[^;&|\n]*?(?<![\w$\{{-]){word}(?!\w)", text))
+
+
+def _moved(here: str, path: str) -> str:
+    """Where *path* leads from *here* (``""``: where the command started), as text."""
+    if path.startswith(("/", "~", "$")) or path == "-" or not here:
+        return path
+    return f"{here.rstrip('/')}/{path}"
+
+
+def _command_words(words: Sequence[str]) -> list[str]:
+    """*words* without ``VAR=value`` prefixes and ``builtin`` / ``command``."""
+    words = list(_strip_prefix(words))
+    while words and os.path.basename(words[0]) in ("builtin", "command"):
+        words = words[1:]
+    return words
+
+
+def _directory_target(words: Sequence[str]) -> tuple[str, str] | None:
+    """``(name, DIR)`` for ``cd DIR`` / ``pushd DIR`` / ``popd``, else ``None``.
+
+    ``cd`` alone goes home; ``cd -``, ``popd`` and ``pushd`` alone go back to a folder
+    the text cannot fix (``-``).
+
+    >>> _directory_target(['builtin', 'cd', '/tmp/x'])
+    ('cd', '/tmp/x')
+    >>> _directory_target(['popd'])
+    ('popd', '-')
+    """
+    words = _command_words(words)
+    if not words or words[0] not in DIRECTORY_CHANGERS:
+        return None
+    name, args = words[0], words[1:]
+    operands = [a for a in args if a == "-" or not a.startswith(("-", "+"))]
+    if name == "cd":
+        return name, operands[0] if operands else "~"
+    return name, operands[0] if name == "pushd" and operands else "-"
+
+
+def _carried_directory_effect(words: Sequence[str], here: str) -> str:
+    """``env -C DIR git ...`` / ``sudo -D DIR git ...`` into such a place (#234).
+
+    Only the options before the carried command are read: in ``env git -C x log`` the
+    ``-C`` is git's.
+    """
+    words = _command_words(words)
+    if not words or (name := os.path.basename(words[0])) not in CARRIED_CHDIR:
+        return ""
+    short, long = CARRIED_CHDIR[name]
+    with_value = CARRIED_OPTIONS_WITH_VALUE[name]
+    args, i = words[1:], 0
+    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
+        arg, directory = args[i], None
+        if arg in (short, long):
+            directory = args[i + 1] if i + 1 < len(args) else ""
+        elif arg.startswith(long + "="):
+            directory = arg.partition("=")[2]
+        elif arg.startswith(short) and len(arg) > len(short):
+            directory = arg[len(short) :]
+        i += 2 if arg in with_value else 1
+        if directory is None:
+            continue
+        place = _moved(here, directory)
+        if (reason := _repo_place_effect(place)) and _runs_git(args[i:]):
+            return f"{name} {short} {place}, {reason} (git there runs its config)"
+    return ""
+
+
+def _git_directories(words: Sequence[str]) -> list[str]:
+    """The ``-C`` values of a ``git`` command, in order (``[]`` for any other command)."""
+    words = _command_words(words)
+    if not words or os.path.basename(words[0]) != "git":
+        return []
+    args = words[1:]
+    verb_at = _operand_index(args, 0, GIT_OPTIONS_WITH_VALUE)
+    return [args[i + 1] for i in range(min(verb_at, len(args) - 1)) if args[i] == "-C"]
+
+
+def _runs_git(words: Sequence[str]) -> bool:
+    """Does this simple command run git: by name, as a ``git-*`` program, through a
+    program that calls git (:data:`GIT_RUNNERS`), or in a script it carries
+    (``bash -c 'git log'``)? A path or a file name that holds the word is not git.
+
+    >>> _runs_git(['ls', 'a/git/b']), _runs_git(['sudo', '/usr/bin/git', 'log'])
+    (False, True)
+    """
+    for word in words:
+        if any(c.isspace() for c in word) or ";" in word:
+            if _GIT_IN_SCRIPT.search(word):
+                return True
+            continue
+        name = os.path.basename(word)
+        if _GIT_NAME.fullmatch(name) or name in GIT_RUNNERS:
+            return True
+    return False
 
 
 def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:

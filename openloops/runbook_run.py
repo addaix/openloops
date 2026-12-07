@@ -542,6 +542,9 @@ def check_command(step: Step) -> str | None:
     check fail, never pass. The check follows on its own line, with no group around it,
     so a trailing ``# comment`` or a heredoc reads as it would alone (issue #178) and
     nothing in the check can step outside a group to run where the ``cd`` failed.
+    A wrapped check that runs git in a temporary, download or trash folder is refused
+    where it is judged whole (``closer.report``): a repository there may have arrived
+    as files, with a config that runs programs (#234).
 
     >>> check_command(Step('s1', 'o/r#1', 'x', cwd='/tmp', check='test -f a'))
     'cd -- /tmp || exit 1\ntest -f a'
