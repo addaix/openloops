@@ -194,6 +194,20 @@ def brief(*, limit: int = 20) -> str:
 _STATE_MARKS = {"open": "open", "discharged": "done", "unknown": "?"}
 
 
+def _last_check(row: dict) -> str:
+    """``last checked 2 d ago: still needed`` / ``never checked`` for a row read with checks."""
+    from datetime import datetime, timezone
+
+    from openloops import checks
+
+    if not row.get("checked_at"):
+        return "never checked"
+    return checks.describe(
+        {"at": datetime.fromisoformat(row["checked_at"]), "verdict": row["verdict"]},
+        now=datetime.now(timezone.utc),
+    )
+
+
 def _owed_report(report: dict) -> str:
     """Render :func:`openloops.tools.owed`. Every verdict prints its own predicate."""
     if not report["listed"]:
@@ -212,6 +226,8 @@ def _owed_report(report: dict) -> str:
         notes.append("NOT evaluated (--no-verify): every predicate row reads ?")
     if report["truncated"]:
         notes.append("TRUNCATED: the result set hit its cap, so this count is a floor")
+    if report.get("checks_error"):
+        notes.append(f"checks NOT read: {report['checks_error']}")
     lines = [headline, "  " + "  |  ".join(notes), ""]
 
     for row in report["rows"]:
@@ -224,6 +240,8 @@ def _owed_report(report: dict) -> str:
         ]
         if tags:
             lines.append(f"          [{', '.join(tags)}]")
+        if "checked_at" in row:
+            lines.append(f"          {_last_check(row)}")
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
         if row.get("run"):
@@ -277,8 +295,12 @@ def owed(
     no_prs: bool = False,
     stale_days: int = DFLT_STALE_DAYS,
     lint: bool = False,
+    checks: bool = False,
 ) -> str:
     """What you still owe your agents, re-checked before it is shown.
+
+    `--checks` adds each task's last check ("checked 2 d ago: still needed", read from your
+    own check comments) to its line.
 
     `--lint` lists instead the open manual tasks whose labels disagree with their body, or
     that have no usable Verify (nothing is run, nothing written).
@@ -308,7 +330,7 @@ def owed(
             lines.extend(f"  - {p}" for p in row["problems"])
         return "\n".join(lines)
     text = _owed_report(
-        tools.owed(verify=not no_verify, limit=limit, owners=owner_list)
+        tools.owed(verify=not no_verify, limit=limit, owners=owner_list, checks=checks)
     )
     if no_prs:
         return text

@@ -372,8 +372,16 @@ def owed(
     issues_source: Any = None,
     run_predicate: Any = None,
     snoozed: Mapping[str, str] | None = None,
+    checks: bool = False,
+    checks_source: Any = None,
 ) -> dict[str, Any]:
     """What you still owe your agents, with each obligation re-checked against the world.
+
+    ``checks=True`` (off by default: nothing changes without it) adds ``checked_at`` (ISO
+    time, ``""`` when never checked) and ``verdict`` (``""``) to each row, and
+    ``checks_error`` to the envelope when they could not be read, read from your own
+    ``openloops-check`` comments (ADR-021; :func:`openloops.checks.read_owner_checks`).
+    ``checks_source=`` (``(owners) -> {ref: check}``) is the seam for tests.
 
     Lists the open `manual-task` issues across ``owners`` and evaluates the
     ``**Verify:**`` predicate each one carries, reporting three states: ``open``,
@@ -411,7 +419,41 @@ def owed(
     )
     if snoozed is None:
         snoozed = _remind_module().snoozed_tasks()
-    return set_aside_snoozed(report, snoozed)
+    report = set_aside_snoozed(report, snoozed)
+    return _with_checks(report, checks_source) if checks else report
+
+
+def _with_checks(report: dict[str, Any], source: Any) -> dict[str, Any]:
+    """*report* with each row's ``checked_at`` and ``verdict`` (a read that fails leaves
+    them empty and says so in ``checks_error``: never a verdict from a failed read)."""
+    from openloops import checks as _checks
+
+    def read(owners: list[str]) -> dict[str, Any]:
+        if source is not None:
+            return source(owners)
+        from openloops.obligations import _gh
+
+        login = _gh(["api", "user", "--jq", ".login"], timeout=60.0).strip()
+        return _checks.read_owner_checks(owners, login=login)
+
+    try:
+        found = read(list(report.get("owners") or []))
+        error = ""
+    except (LookupError, OSError, ValueError) as exc:
+        found, error = {}, str(exc)
+    except Exception as exc:  # gh unavailable and friends: a failed read, not a crash
+        found, error = {}, str(exc)
+    rows = []
+    for row in report.get("rows", []):
+        latest = found.get(f"{row['repo']}#{row['number']}".lower())
+        rows.append(
+            {
+                **row,
+                "checked_at": latest["at"].isoformat() if latest else "",
+                "verdict": latest["verdict"] if latest else "",
+            }
+        )
+    return {**report, "rows": rows, "checks_error": error}
 
 
 def page(
