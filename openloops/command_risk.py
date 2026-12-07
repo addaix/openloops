@@ -34,6 +34,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from openloops.predicate_safety import DEPLOY_MARKERS, simple_commands, write_effect
+from openloops.read_allowlist import (
+    READ_FORMS,
+    READ_PROGRAMS,
+    ReadForm,
+    reads_by_allowlist,
+)
 
 __all__ = [
     "LEVELS",
@@ -280,83 +286,7 @@ HANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
-#: Programs the floor knows to only read when :func:`write_effect` finds no write in
-#: them. ``gh``, ``git``, ``curl``, ``find``, ``sed`` and the package managers are judged
-#: by their arguments there. Any other program is one the floor cannot read: ``show``.
-READ_PROGRAMS = frozenset(
-    {"cd", "pwd", "echo", "printf", "test", "[", "[[", "true", "false", "exit", "sleep"}
-    | {"grep", "egrep", "fgrep", "rg", "ls", "cat", "head", "tail", "wc", "jq", "sort"}
-    | {
-        "uniq",
-        "tr",
-        "cut",
-        "awk",
-        "sed",
-        "date",
-        "which",
-        "type",
-        "basename",
-        "dirname",
-    }
-    | {"stat", "file", "diff", "cmp", "shasum", "sha256sum", "md5", "realpath", "env"}
-    | {"gh", "git", "curl", "find", "npm", "pnpm", "uv", "pip", "pip3", "brew"}
-)
-
-
-@dataclass(frozen=True)
-class ReadForm:
-    """One way a program the floor cannot read in general does only read: the words that
-    open it (*verbs*), at most *operands* operands after them, and only the options listed
-    (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``)."""
-
-    verbs: tuple[str, ...]
-    operands: int = 0
-    flags: frozenset[str] = frozenset()
-    values: frozenset[str] = frozenset()
-
-    def matches(self, args: Sequence[str]) -> bool:
-        """Do *args* (the words after the program) use this form and nothing else?
-
-        >>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a.b'])
-        True
-        >>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a', 'b'])
-        False
-        """
-        if tuple(args[: len(self.verbs)]) != self.verbs:
-            return False
-        rest, operands, i = list(args[len(self.verbs) :]), 0, 0
-        while i < len(rest):
-            word = rest[i]
-            if word.startswith("-"):
-                if word.split("=", 1)[0] in self.values:
-                    if "=" not in word and i + 1 >= len(rest):
-                        return False
-                    i += 1 if "=" in word else 2
-                    continue
-                if word not in self.flags:
-                    return False
-            else:
-                operands += 1
-            i += 1
-        return operands <= self.operands
-
-
-_HELP = frozenset({"-h", "--help"})
-#: Programs the floor cannot read in general that read in the forms listed, checked word by
-#: word. ``crowsnest config get KEY`` prints one value of crowsnest's config and writes
-#: nothing (exit 0 set, 1 unset, 2 no such key; crowsnest#526).
-READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
-    "crowsnest": (
-        ReadForm(
-            ("config", "get"),
-            operands=1,
-            flags=_HELP | {"--quiet", "--json"},
-            values=frozenset({"--config"}),
-        ),
-        ReadForm(("--help",)),
-        ReadForm(("-h",)),
-    ),
-}
+# The allowlist is shared with the predicate guard's allowlist mode (#289).
 #: ``env`` options: those taking a value, and flags. ``-S`` / ``--split-string`` is in
 #: neither: its value is a command line, so an ``env`` using it cannot be read here.
 _ENV_VALUES = frozenset({"-u", "--unset", "-C", "--chdir"})
@@ -401,9 +331,7 @@ def _unread(words: Sequence[str]) -> set[str]:
         if at is None:
             return {"env"}
         return _unread(args[at:]) if at < len(args) else set()
-    if name in READ_FORMS and any(form.matches(args) for form in READ_FORMS[name]):
-        return set()
-    return set() if name in READ_PROGRAMS else {name}
+    return set() if reads_by_allowlist(name, args) else {name}
 
 
 def _unread_programs(text: str) -> list[str]:

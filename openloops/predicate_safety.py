@@ -45,6 +45,7 @@ a ``cd`` there only when git runs after it.
 
 from __future__ import annotations
 
+import functools
 import os
 import posixpath
 import re
@@ -55,6 +56,7 @@ from contextvars import ContextVar
 
 import openloops.inline_code as inline_code
 import openloops.runners as runners
+from openloops.read_allowlist import reads_by_allowlist
 
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
@@ -261,6 +263,13 @@ _JUDGED: ContextVar[str] = ContextVar("_JUDGED", default="")
 #: outer shell before it is parsed again (``bash -c "sed -n '$p' f"``: the outer double
 #: quotes expand ``$p`` first, whatever the inner single quotes say).
 _LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
+#: What a program no rule of this module names counts as (#289): ``"read"`` (the open
+#: world, today's default) or ``"allowlist"`` (a read only if
+#: :mod:`openloops.read_allowlist` knows it, the list the run plans' floor reads too).
+#: Turning it on is this one line, once the owner has seen what it refuses.
+UNKNOWN_PROGRAM = "read"
+UNKNOWN_PROGRAM_MODES = ("read", "allowlist")
+_UNKNOWN: ContextVar[str] = ContextVar("_UNKNOWN", default="read")
 _EXPANDED_ABOVE: ContextVar[bool] = ContextVar("_EXPANDED_ABOVE", default=False)
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
@@ -1382,8 +1391,12 @@ def _runtime_arithmetic(command: str) -> str:
     return ""
 
 
-def write_effect(command: str) -> str:
+def write_effect(command: str, *, unknown_program: str | None = None) -> str:
     """Why *command* is refused as a predicate, or ``""`` if it only reads.
+
+    *unknown_program* says what a program no rule here names counts as: ``"read"``, or
+    ``"allowlist"`` (refused unless :mod:`openloops.read_allowlist` knows it); by default
+    :data:`UNKNOWN_PROGRAM`.
 
     >>> write_effect('gh pr -R o/r merge 3')
     'gh pr merge'
@@ -1397,7 +1410,24 @@ def write_effect(command: str) -> str:
     'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
     >>> write_effect("echo 'unbalanced")
     'unparseable'
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')
+    ('', '')
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')
+    'ffmpeg is not known to only read (#289)'
     """
+    mode = UNKNOWN_PROGRAM if unknown_program is None else unknown_program
+    if mode not in UNKNOWN_PROGRAM_MODES:
+        raise ValueError(
+            f"unknown_program={mode!r}: expected one of {UNKNOWN_PROGRAM_MODES}"
+        )
+    mode_token = _UNKNOWN.set(mode)
+    try:
+        return _write_effect(command)
+    finally:
+        _UNKNOWN.reset(mode_token)
+
+
+def _write_effect(command: str) -> str:
     command = command or ""
     # The shell drops a backslash-newline before it splits words (``tou\<newline>ch``
     # is ``touch``): every level joins them as the shell does (:func:`_joined_lines`).
@@ -1868,11 +1898,14 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     others = {name.lower()} - {name}
     if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
         others.add(name.lower()[1:])  # `gsed -i` is `sed -i` (#289)
+    unknown = ""
     for other in sorted(others):
         alias = [*words[: len(words) - len(stripped)], other, *stripped[1:]]
         if reason := _judge_command(alias, depth=depth):
-            return reason
-    return _judge_command(words, depth=depth)
+            if not _names_only_unknown(reason, other):
+                return reason
+            unknown = unknown or reason  # a rule may still refuse the name as written
+    return _judge_command(words, depth=depth) or unknown
 
 
 def _judge_command(words: Sequence[str], *, depth: int) -> str:
@@ -1964,15 +1997,30 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
         if name == "xargs":
             args = _xargs_operands(args)
+        # In the allowlist mode a word tried as the command that is not the wrapped
+        # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
+        at = (
+            _wrapped_at(args, values=CARRIED_OPTIONS_WITH_VALUE.get(name, frozenset()))
+            if _UNKNOWN.get() == "allowlist"
+            else None
+        )
         for i, word in enumerate(args):
             if word.startswith("-"):
                 continue
-            if reason := _command_effect(args[i:], depth=depth):
+            if (reason := _command_effect(args[i:], depth=depth)) and not (
+                at is not None and i != at and _names_only_unknown(reason, word)
+            ):
                 return reason
-            if name == "xargs" and (
-                # Twice: an option of the tool that takes a value (`git -C`) eats one.
-                reason := _command_effect(
-                    [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
+            if (
+                name == "xargs"
+                and (
+                    # Twice: an option of the tool that takes a value (`git -C`) eats one.
+                    reason := _command_effect(
+                        [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
+                    )
+                )
+                and not (
+                    at is not None and i != at and _names_only_unknown(reason, word)
                 )
             ):
                 return (
@@ -2102,7 +2150,94 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return _git_effect(args)
     if name == "curl":
         return _curl_effect(args)
-    return ""
+    return _unknown_effect(words[0], args)
+
+
+def _unknown_effect(word: str, args: Sequence[str]) -> str:
+    """What a program that reached the end of :func:`_judge_command` unrefused counts as:
+    a read, unless the allowlist mode is on and neither a rule here nor
+    :mod:`openloops.read_allowlist` names it (#289). A relative path (``./x.sh``,
+    ``scripts/x``, ``.venv/bin/pytest``) is the project's own code, accepted as
+    ``bash x.sh`` and ``python x.py`` are."""
+    if _UNKNOWN.get() != "allowlist":
+        return ""
+    if "/" in word and not word.startswith(("/", "~", "$")):
+        return ""
+    name = os.path.basename(word)
+    if not _PROGRAM_NAME.match(name):
+        # `-R`, `..`, `]*`: not a program's name, a word this module's reading of the
+        # line took for a command (after a substitution, in a case pattern)
+        return ""
+    names = {name, name.lower(), _unversioned(name)}
+    if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
+        names.add(name.lower()[1:])
+    if names & _judged_by_rule() or any(reads_by_allowlist(n, args) for n in names):
+        return ""
+    return f"{name} is not known to only read (#289)"
+
+
+_PROGRAM_NAME = re.compile(r"^[A-Za-z_][\w.+-]*$")
+_WRAPPER_VALUE = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
+
+
+def _wrapped_at(
+    args: Sequence[str], *, values: frozenset[str] = frozenset()
+) -> int | None:
+    """Where a wrapper's command is, for the allowlist mode: its first word that is not
+    an option, the value of one of *values*, a number or duration (``timeout 60``,
+    ``nice -n 5``) or an assignment.
+
+    >>> _wrapped_at(['-k', '5', '60', 'ffmpeg', '-i', 'x']), _wrapped_at(['-n1'])
+    (3, None)
+    >>> _wrapped_at(['-u', 'KEY', 'ls'], values=frozenset({'-u'}))
+    2
+    """
+    for i, word in enumerate(args):
+        if word.startswith("-") or _WRAPPER_VALUE.match(word) or "=" in word:
+            continue
+        if word == XARGS_INPUT or (i and args[i - 1] in values):
+            continue
+        return i
+    return None
+
+
+def _names_only_unknown(reason: str, word: str) -> bool:
+    """Is *reason* only that *word* itself is an unknown program (not a refusal found in
+    what follows it)?"""
+    return (
+        reason.lower()
+        == f"{os.path.basename(word)} is not known to only read (#289)".lower()
+    )
+
+
+@functools.lru_cache(maxsize=1)
+def _judged_by_rule() -> frozenset[str]:
+    """The programs a rule of this module judges by their arguments (so one that reached
+    the end unrefused was read by a rule, not by the open world)."""
+    return frozenset(
+        {"gh", "git", "curl", "sed", "perl", "date", "ssh", "fd", "tmux", "su", "watch"}
+        | {"tar", "bsdtar", "gtar", "find", "gfind", "bfs", "manage.py", "django-admin"}
+        | AWKS
+        | WRAPPERS
+        | SHELLS
+        | INTERPRETERS
+        | READERS
+        | HEREDOC_DATA_READERS
+        | ENV_SETTERS
+        | NAME_SETTERS
+        | BUILTIN_READS
+        | BUILTIN_JUDGED
+        | DIRECTORY_CHANGERS
+        | COMPRESSORS
+        | set(OUTPUT_OPTIONS)
+        | set(ACTING_OPTIONS)
+        | set(OUT_OPERAND)
+        | set(LISTING_LETTERS)
+        | set(CARRIER_READS)
+        | set(PACKAGE_READS)
+        | set(CLOUD_PATH_OPTIONS)
+        | set(runners.RUNNERS)
+    )
 
 
 #: Builtins that set a variable by name without an assignment word (``read PATH``).
@@ -2555,6 +2690,8 @@ def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
     inline = any(
         a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
     )
+    if not inline and (at := _script_at(args)) is not None and args[at] == "-":
+        return True  # `python3 - ARG <<EOF`: the script `-` is the input (#289)
     has_script = any(not a.startswith("-") for a in args)
     return not inline and not has_script
 
