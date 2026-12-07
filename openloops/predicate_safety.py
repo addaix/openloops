@@ -520,6 +520,69 @@ WRAPPERS = frozenset(
     {"sudo", "xargs", "env", "nohup", "nice", "time", "timeout", "watch"}
     | {"command", "exec", "builtin"}
 )
+#: Every bash builtin and keyword (``compgen -b; compgen -k``): a closed set, so the guard
+#: is default-deny over it (#243). Each has a row in :data:`BUILTIN_READS` or
+#: :data:`BUILTIN_JUDGED`; one with no row is refused (``coproc``, ``history -w``,
+#: ``bind -x``, ``complete -C``, ``fc``, ``function``...).
+SHELL_BUILTINS = frozenset(
+    {".", ":", "[", "alias", "bg", "bind", "break", "builtin", "caller", "cd"}
+    | {"command", "compgen", "complete", "compopt", "continue", "declare", "dirs"}
+    | {"disown", "echo", "enable", "eval", "exec", "exit", "export", "false", "fc"}
+    | {"fg", "getopts", "hash", "help", "history", "jobs", "kill", "let", "local"}
+    | {"logout", "mapfile", "popd", "printf", "pushd", "pwd", "read", "readarray"}
+    | {"readonly", "return", "set", "shift", "shopt", "source", "suspend", "test"}
+    | {"times", "trap", "true", "type", "typeset", "ulimit", "umask", "unalias"}
+    | {"unset", "wait"}
+    | {"if", "then", "else", "elif", "fi", "case", "esac", "for", "select", "while"}
+    | {"until", "do", "done", "in", "function", "time", "{", "}", "!", "[[", "]]"}
+    | {"coproc"}
+)
+#: Builtins and keywords that only read, or only steer the shell's own flow.
+BUILTIN_READS = frozenset(
+    {":", "[", "test", "true", "false", "echo", "pwd", "type", "help", "times"}
+    | {"wait", "jobs", "dirs", "caller", "shift", "break", "continue", "return"}
+    | {"exit", "logout", "unset", "unalias"}
+    | {"if", "then", "else", "elif", "fi", "case", "esac", "for", "while", "until"}
+    | {"do", "done", "in", "{", "}", "!", "[[", "]]"}
+)
+#: Builtins this module judges by their own rule (a wrapper, a setter, a folder change,
+#: ``eval``, ``trap``...), rather than by their name alone.
+BUILTIN_JUDGED = frozenset(
+    {"cd", "pushd", "popd", "eval", "command", "builtin", "exec", "time"}
+    | {"source", ".", "export", "declare", "typeset", "local", "readonly"}
+    | {"read", "mapfile", "readarray", "let", "printf", "getopts", "set"}
+    | {"hash", "alias", "enable", "kill", "trap", "shopt"}
+)
+#: ``shopt`` options that change only how the shell matches and globs.
+SHOPT_READS = frozenset(
+    {"nullglob", "failglob", "extglob", "globstar", "nocaseglob", "nocasematch"}
+    | {"dotglob", "globasciiranges", "lastpipe", "inherit_errexit"}
+)
+#: ``set -o`` names ``shopt -o`` may also touch, and that only change error handling.
+SET_O_READS = frozenset({"pipefail", "errexit", "nounset", "noclobber", "noglob"})
+#: sed's options that only change how it reads, and its long options, by full name
+#: (getopt_long abbreviations are read through them). Any other option is refused.
+SED_FLAG_LETTERS = "nErszub"
+SED_VALUE_LETTERS = "el"
+SED_LONG_FLAGS = frozenset(
+    {"--quiet", "--silent", "--regexp-extended", "--separate", "--null-data"}
+    | {"--unbuffered", "--posix", "--debug", "--sandbox", "--binary"}
+)
+SED_LONG_VALUES = frozenset({"--expression", "--line-length"})
+SED_LONG_OPTIONS = tuple(
+    sorted(
+        SED_LONG_FLAGS
+        | SED_LONG_VALUES
+        | {"--file", "--in-place", "--follow-symlinks", "--separate", "--help"}
+        | {"--version"}
+    )
+)
+#: sed commands that only read or edit the stream (``w``/``W`` write a file, ``e`` runs a
+#: command; any letter not here is refused).
+SED_READ_COMMANDS = "=dDgGhHlnNpPxzFqQ"
+#: Flags of ``s///`` that only change the match (``w`` writes, ``e`` runs).
+SED_S_FLAGS = "gpiImM0123456789"
+
 #: Shell builtins that set variables for the commands after them: ``export CC=./x; go env``
 #: is as unsafe as ``CC=./x go env`` (:data:`RUNS_PROGRAM_ENV`).
 ENV_SETTERS = frozenset({"export", "declare", "typeset", "readonly", "local"})
@@ -1078,6 +1141,12 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if remote[:1] == ["--"]:
             remote = remote[1:]
         return _computed(" ".join(remote)) or _check(" ".join(remote), depth=depth + 1)
+    if name in SHELL_BUILTINS and name not in BUILTIN_READS | BUILTIN_JUDGED:
+        return f"{name} (a shell builtin not known to only read)"
+    if name == "trap":
+        return _trap_effect(args, depth=depth)
+    if name == "shopt":
+        return _shopt_effect(args)
     if name == "eval":
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
@@ -1090,8 +1159,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     for word in args:
         if word in SUBCOMMAND_WRITES.get(name, ()):
             return f"{name} {word}"
-    if name == "sed" and _sed_in_place(args):
-        return "sed -i"
+    if name == "sed" and (reason := _sed_effect(args)):
+        return reason
     if name == "perl" and any(a.startswith("-") and "i" in a.lstrip("-") for a in args):
         return "perl -i"
     if writes := _output_option(name, args):
@@ -1650,12 +1719,280 @@ def _lookup_only(args: Sequence[str]) -> bool:
     return False
 
 
-def _sed_in_place(args: Sequence[str]) -> bool:
-    return any(
-        arg.startswith("--in-place")
-        or (arg.startswith("-") and not arg.startswith("--") and "i" in arg[1:])
-        for arg in args
-    )
+def _trap_effect(args: Sequence[str], *, depth: int) -> str:
+    """``trap ACTION SIGNAL...`` runs ACTION later, so ACTION is judged as a command (#243).
+
+    Printing (``-p``, ``-l``), resetting (``-``, one operand, a leading number) and
+    ignoring (``''``) read.
+
+    >>> _trap_effect(['touch made', 'EXIT'], depth=0)
+    'trap: touch'
+    >>> _trap_effect(['-', 'EXIT'], depth=0), _trap_effect(['echo done', 'EXIT'], depth=0)
+    ('', '')
+    """
+    operands = list(args)
+    if operands[:1] == ["--"]:
+        operands = operands[1:]
+    elif operands and operands[0].startswith("-") and operands[0] != "-":
+        if all(o.startswith("-") and set(o[1:]) <= set("lpP") for o in operands):
+            return ""
+        return f"trap {operands[0]} (an option not known to only read)"
+    if len(operands) <= 1:
+        return ""
+    action = operands[0]
+    if action in ("-", "") or action.isdigit():
+        return ""
+    if reason := _computed(action) or _check(action, depth=depth + 1):
+        return f"trap: {reason}"
+    return ""
+
+
+def _shopt_effect(args: Sequence[str]) -> str:
+    """``shopt`` reads with ``-p``/``-q`` or no option, and sets only matching options.
+
+    >>> _shopt_effect(['-s', 'nullglob']), _shopt_effect(['-s', 'expand_aliases'])
+    ('', 'shopt expand_aliases (not known to only change matching)')
+    """
+    options = {a for a in args if a.startswith("-")}
+    names = [a for a in args if not a.startswith("-")]
+    if not options & {"-s", "-u"}:
+        return "" if options <= {"-p", "-q", "-o"} else f"shopt {sorted(options)[0]}"
+    allowed = SET_O_READS if "-o" in options else SHOPT_READS
+    if not options <= {"-s", "-u", "-o", "-q", "-p"}:
+        return f"shopt {sorted(options - {'-s', '-u', '-o', '-q', '-p'})[0]}"
+    for name in names:
+        if name not in allowed:
+            return f"shopt {name} (not known to only change matching)"
+    return ""
+
+
+def _sed_effect(args: Sequence[str]) -> str:
+    """Why a ``sed`` command is refused, or ``""``: its options as getopt reads them, and
+    each script read command by command (:func:`_sed_script_effect`). Default-deny: an
+    option or a command not known to read is refused (#243).
+
+    >>> _sed_effect(['-n', '1p', 'f']), _sed_effect(['-i', 's/a/b/', 'f'])
+    ('', 'sed -i')
+    >>> _sed_effect(['-n', 'w out', 'f'])
+    'sed w (writes a file)'
+    """
+    scripts: list[str] = []
+    operands: list[str] = []
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--":
+            operands += args[i + 1 :]
+            break
+        if word.startswith("--"):
+            name = _long_name(word, SED_LONG_OPTIONS)
+            if name == "--in-place":
+                return "sed -i"
+            if name in SED_LONG_VALUES:
+                value = word.partition("=")[2] if "=" in word else None
+                if value is None:
+                    i += 1
+                    value = args[i] if i < len(args) else ""
+                if name == "--expression":
+                    scripts.append(value)
+            elif name not in SED_LONG_FLAGS:
+                return f"sed {name} (an option not known to only read)"
+        elif word.startswith("-") and word != "-":
+            for k, letter in enumerate(word[1:], start=1):
+                if letter in SED_FLAG_LETTERS:
+                    continue
+                if letter in SED_VALUE_LETTERS:
+                    value = word[k + 1 :]
+                    if not value:
+                        i += 1
+                        value = args[i] if i < len(args) else ""
+                    if letter == "e":
+                        scripts.append(value)
+                    break
+                if letter in "iI":
+                    return "sed -i"
+                return f"sed -{letter} (an option not known to only read)"
+        else:
+            operands.append(word)
+        i += 1
+    if not scripts:
+        if not operands:
+            return ""  # `sed` alone: a usage error
+        scripts.append(operands[0])
+    for script in scripts:
+        if reason := _sed_script_effect(script):
+            return reason
+    return ""
+
+
+def _sed_script_effect(script: str) -> str:
+    r"""Why a sed script is refused, or ``""``: read command by command, and only the
+    commands of :data:`SED_READ_COMMANDS`, ``s`` and ``y`` without a writing flag, labels,
+    branches, text (``a``/``i``/``c``) and ``r`` (reads a file) pass. A script that does
+    not parse is refused.
+
+    >>> _sed_script_effect(':a;N;$!ba;s/\\n/ /g'), _sed_script_effect('/x/{p;q}')
+    ('', '')
+    >>> _sed_script_effect('s/a/b/w out'), _sed_script_effect('1e date')
+    ('sed s///w (writes a file)', 'sed e (runs a command)')
+    """
+    s, n = script, len(script)
+    unreadable = "a sed script that cannot be read"
+
+    def regex_end(i: int, delim: str) -> int:
+        """The index of the *delim* closing a regex starting at *i*, or -1."""
+        while i < n:
+            c = s[i]
+            if c == "\\":
+                i += 2
+            elif c == "\n":
+                return -1
+            elif c == "[":
+                j = i + 1
+                j += s[j : j + 1] == "^"
+                j += s[j : j + 1] == "]"
+                while j < n and s[j] != "]":
+                    if s[j] == "[" and s[j + 1 : j + 2] in (".", ":", "="):
+                        close = s.find(s[j + 1] + "]", j + 2)
+                        if close < 0:
+                            return -1
+                        j = close + 2
+                    elif s[j] == "\n":
+                        return -1
+                    else:
+                        j += 1
+                if j >= n:
+                    return -1
+                i = j + 1
+            elif c == delim:
+                return i
+            else:
+                i += 1
+        return -1
+
+    def text_end(i: int, delim: str) -> int:
+        """The index of the *delim* closing a replacement starting at *i*, or -1."""
+        while i < n:
+            if s[i] == "\\":
+                i += 2
+            elif s[i] == delim:
+                return i
+            elif s[i] == "\n":
+                return -1
+            else:
+                i += 1
+        return -1
+
+    def address(i: int) -> int:
+        """The index after one address at *i* (*i* itself when there is none), or -1."""
+        if i < n and s[i].isdigit():
+            while i < n and s[i].isdigit():
+                i += 1
+            if s[i : i + 1] == "~":
+                i += 1
+                while i < n and s[i].isdigit():
+                    i += 1
+            return i
+        if s[i : i + 1] == "$":
+            return i + 1
+        if s[i : i + 1] in ("/", "\\"):
+            start = i + 1 if s[i] == "/" else i + 2
+            delim = "/" if s[i] == "/" else s[i + 1 : i + 2]
+            if not delim or delim in "\n\\":
+                return -1
+            end = regex_end(start, delim)
+            if end < 0:
+                return -1
+            i = end + 1
+            while s[i : i + 1] in ("I", "M"):
+                i += 1
+            return i
+        return i
+
+    def skip_blanks(i: int) -> int:
+        while i < n and s[i] in " \t":
+            i += 1
+        return i
+
+    i, depth = 0, 0
+    while i < n:
+        if s[i] in " \t;\n":
+            i += 1
+            continue
+        if s[i] == "#":
+            while i < n and s[i] != "\n":
+                i += 1
+            continue
+        if s[i] == "}":
+            depth -= 1
+            if depth < 0:
+                return unreadable
+            i += 1
+            continue
+        j = address(i)
+        if j < 0:
+            return unreadable
+        had_address, i = j != i, skip_blanks(j)
+        if had_address and s[i : i + 1] == ",":
+            i = skip_blanks(i + 1)
+            if s[i : i + 1] in ("+", "~"):
+                i += 1
+                while i < n and s[i].isdigit():
+                    i += 1
+            else:
+                j = address(i)
+                if j <= i:
+                    return unreadable
+                i = j
+            i = skip_blanks(i)
+        while s[i : i + 1] == "!":
+            i = skip_blanks(i + 1)
+        if i >= n:
+            return unreadable
+        command, i = s[i], i + 1
+        if command == "{":
+            depth += 1
+        elif command in SED_READ_COMMANDS:
+            i = skip_blanks(i)
+            while i < n and s[i].isdigit():  # `q 5`, `l 70`
+                i += 1
+        elif command in "aic":
+            i = skip_blanks(i)
+            if s[i : i + 1] == "\\":
+                i += 1
+                if s[i : i + 1] == "\n":
+                    i += 1
+            while i < n and s[i] != "\n":  # the text, to the line's end
+                i += 2 if s[i] == "\\" else 1
+        elif command in ":btTvrR":
+            while i < n and s[i] not in ";\n" and not (command in "bt" and s[i] == "}"):
+                i += 1
+        elif command in "wW":
+            return "sed w (writes a file)"
+        elif command == "e":
+            return "sed e (runs a command)"
+        elif command in "sy":
+            delim = s[i : i + 1]
+            if not delim or delim in "\n\\":
+                return unreadable
+            middle = (
+                regex_end(i + 1, delim) if command == "s" else text_end(i + 1, delim)
+            )
+            end = text_end(middle + 1, delim) if middle >= 0 else -1
+            if end < 0:
+                return unreadable
+            i = end + 1
+            while command == "s" and i < n and s[i] not in " \t;\n}#":
+                if s[i] == "w":
+                    return "sed s///w (writes a file)"
+                if s[i] == "e":
+                    return "sed s///e (runs a command)"
+                if s[i] not in SED_S_FLAGS:
+                    return unreadable
+                i += 1
+        else:
+            return f"sed {command} (a command not known to only read)"
+    return unreadable if depth else ""
 
 
 def _gh_effect(args: Sequence[str]) -> str:
