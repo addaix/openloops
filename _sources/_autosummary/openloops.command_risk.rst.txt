@@ -11,6 +11,7 @@ openloops.command\_risk
       RULES
       HANDS
       READ_PROGRAMS
+      READ_FORMS
    
    .. rubric:: Functions
 
@@ -19,4 +20,10 @@ openloops.command\_risk
       risk_floor
       interactive_reasons
       combine
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ReadForm
    

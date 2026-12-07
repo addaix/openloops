@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=1705f53b"></script>
+    <script src="../_static/documentation_options.js?v=ff1f56f9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.167" />
+  <meta name="docsearch:version" content="0.1.168" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -470,6 +470,9 @@ raise a level, never lower it (<a class="reference internal" href="#openloops.co
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.READ_PROGRAMS" title="openloops.command_risk.READ_PROGRAMS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READ_PROGRAMS</span></code></a></p></td>
 <td><p>Programs the floor knows to only read when <code class="xref py py-func docutils literal notranslate"><span class="pre">write_effect()</span></code> finds no write in them.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.command_risk.READ_FORMS" title="openloops.command_risk.READ_FORMS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READ_FORMS</span></code></a></p></td>
+<td><p>Programs the floor cannot read in general that read in the forms listed, checked word by word.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -488,6 +491,15 @@ raise a level, never lower it (<a class="reference internal" href="#openloops.co
 </tbody>
 </table>
 </div>
+<p class="rubric">Classes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.command_risk.ReadForm" title="openloops.command_risk.ReadForm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadForm</span></code></a>(verbs[, operands, flags, values])</p></td>
+<td><p>One way a program the floor cannot read in general does only read: the words that open it (<em>verbs</em>), at most <em>operands</em> operands after them, and only the options listed (<em>flags</em>, and <em>values</em> taking a value as <code class="docutils literal notranslate"><span class="pre">--opt</span> <span class="pre">V</span></code> or <code class="docutils literal notranslate"><span class="pre">--opt=V</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <dl class="py data">
 <dt class="sig sig-object py" id="openloops.command_risk.HANDS">
 <span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">HANDS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('a</span> <span class="pre">registry</span> <span class="pre">login</span> <span class="pre">or</span> <span class="pre">2FA',</span> <span class="pre">re.compile('\\bnpm\\s+(login|adduser|publish|trust)\\b|--auth-type=web|\\botp\\b|one-time</span> <span class="pre">code',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('a</span> <span class="pre">cloud</span> <span class="pre">login',</span> <span class="pre">re.compile('\\baws\\s+sso\\s+login\\b|\\bgcloud\\s+auth\\s+login\\b|\\bgh\\s+auth\\s+login\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('reads</span> <span class="pre">from</span> <span class="pre">the</span> <span class="pre">terminal',</span> <span class="pre">re.compile('\\bread\\s+-|&lt;/dev/tty',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">reads</span> <span class="pre">a</span> <span class="pre">key</span> <span class="pre">or</span> <span class="pre">token',</span> <span class="pre">re.compile('\\.ssh/|\\.aws/|\\.config/gh/|\\bgh\\s+auth\\s+token\\b|\\bsecurity\\s+find-\\w+-password\\b[^\\n]*\\s-w\\b|\\bprintenv\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('opens</span> <span class="pre">a</span> <span class="pre">browser',</span> <span class="pre">re.compile('(^|[\\s;&amp;|])open\\s+(https?:|~|/|\\S+\\.html)',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">sets</span> <span class="pre">a</span> <span class="pre">secret',</span> <span class="pre">re.compile('\\bgh\\s+secret\\s+set\\b|\\bsecurity\\s+add-(generic|internet)-password\\b|tw-edit-secret|\\bset-repo-secrets\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">creates</span> <span class="pre">or</span> <span class="pre">adds</span> <span class="pre">a</span> <span class="pre">key',</span> <span class="pre">re.compile('\\bssh-keygen\\b|\\bdeploy-key\\s+add\\b|rotate-ssh-key',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)),</span> <span class="pre">('credentials:</span> <span class="pre">reads</span> <span class="pre">a</span> <span class="pre">key</span> <span class="pre">file</span> <span class="pre">or</span> <span class="pre">key</span> <span class="pre">variable',</span> <span class="pre">re.compile('(^|[\\s\'\\&quot;=/])\\.(keys|env|netrc|npmrc|pypirc)\\b|\\$\\{?[A-Z_]*(API_KEY|TOKEN|PASSWORD|SECRET)\\b',</span> <span class="pre">re.IGNORECASE|re.MULTILINE)))</span></span><a class="headerlink" href="#openloops.command_risk.HANDS" title="Link to this definition">#</a></dt>
@@ -499,6 +511,14 @@ and every credential (he keeps credentials and access). Such a step is marked
 <dd class="field-odd"><p>What needs the owner’s own hands at a terminal</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.command_risk.READ_FORMS">
+<span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">READ_FORMS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#openloops.command_risk.ReadForm" title="openloops.command_risk.ReadForm"><span class="pre">ReadForm</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'crowsnest':</span> <span class="pre">(ReadForm(verbs=('config',</span> <span class="pre">'get'),</span> <span class="pre">operands=1,</span> <span class="pre">flags=frozenset({'--quiet',</span> <span class="pre">'--json',</span> <span class="pre">'-h',</span> <span class="pre">'--help'}),</span> <span class="pre">values=frozenset({'--config'})),</span> <span class="pre">ReadForm(verbs=('--help',),</span> <span class="pre">operands=0,</span> <span class="pre">flags=frozenset(),</span> <span class="pre">values=frozenset()),</span> <span class="pre">ReadForm(verbs=('-h',),</span> <span class="pre">operands=0,</span> <span class="pre">flags=frozenset(),</span> <span class="pre">values=frozenset()))}</span></span><a class="headerlink" href="#openloops.command_risk.READ_FORMS" title="Link to this definition">#</a></dt>
+<dd><p>Programs the floor cannot read in general that read in the forms listed, checked word by
+word. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">config</span> <span class="pre">get</span> <span class="pre">KEY</span></code> prints one value of crowsnest’s config and writes
+nothing (exit 0 set, 1 unset, 2 no such key; crowsnest#526).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -517,6 +537,34 @@ follows what the owner keeps (spend, the irreversible, exposure) rather than gen
 danger words: deploying merged code and publishing are pre-authorised releases, so
 they run at <code class="docutils literal notranslate"><span class="pre">show</span></code>; a credential or a login is not a level but needs his hands
 (<a class="reference internal" href="#openloops.command_risk.HANDS" title="openloops.command_risk.HANDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HANDS</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="openloops.command_risk.ReadForm">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">ReadForm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/command_risk.html#ReadForm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.ReadForm" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One way a program the floor cannot read in general does only read: the words that
+open it (<em>verbs</em>), at most <em>operands</em> operands after them, and only the options listed
+(<em>flags</em>, and <em>values</em> taking a value as <code class="docutils literal notranslate"><span class="pre">--opt</span> <span class="pre">V</span></code> or <code class="docutils literal notranslate"><span class="pre">--opt=V</span></code>).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="openloops.command_risk.ReadForm.matches">
+<span class="sig-name descname"><span class="pre">matches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/command_risk.html#ReadForm.matches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.ReadForm.matches" title="Link to this definition">#</a></dt>
+<dd><p>Do <em>args</em> (the words after the program) use this form and nothing else?</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ReadForm</span><span class="p">((</span><span class="s1">'config'</span><span class="p">,</span> <span class="s1">'get'</span><span class="p">),</span> <span class="n">operands</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'config'</span><span class="p">,</span> <span class="s1">'get'</span><span class="p">,</span> <span class="s1">'a.b'</span><span class="p">])</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ReadForm</span><span class="p">((</span><span class="s1">'config'</span><span class="p">,</span> <span class="s1">'get'</span><span class="p">),</span> <span class="n">operands</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'config'</span><span class="p">,</span> <span class="s1">'get'</span><span class="p">,</span> <span class="s1">'a'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">])</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -631,8 +679,13 @@ harmless. Text the guard cannot parse is <code class="docutils literal notransla
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.HANDS"><code class="docutils literal notranslate"><span class="pre">HANDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.READ_FORMS"><code class="docutils literal notranslate"><span class="pre">READ_FORMS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.READ_PROGRAMS"><code class="docutils literal notranslate"><span class="pre">READ_PROGRAMS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.RULES"><code class="docutils literal notranslate"><span class="pre">RULES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.ReadForm"><code class="docutils literal notranslate"><span class="pre">ReadForm</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.ReadForm.matches"><code class="docutils literal notranslate"><span class="pre">ReadForm.matches()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.combine"><code class="docutils literal notranslate"><span class="pre">combine()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.interactive_reasons"><code class="docutils literal notranslate"><span class="pre">interactive_reasons()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.command_risk.risk_floor"><code class="docutils literal notranslate"><span class="pre">risk_floor()</span></code></a></li>

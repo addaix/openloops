@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1705f53b"></script>
+    <script src="../../_static/documentation_options.js?v=ff1f56f9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.167" />
+  <meta name="docsearch:version" content="0.1.168" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -886,7 +886,11 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># a database client's own variables: its host, service and option files, startup</span>
     <span class="c1"># scripts (#282)</span>
     <span class="sa">r</span><span class="s2">"|(PG|MYSQL|MARIADB|MONGOSH|REDISCLI|SQLCMD|CQLSH|LITECLI|MYCLI|PGCLI|DUCKDB|SQLITE"</span>
-    <span class="sa">r</span><span class="s2">"|CLICKHOUSE|USQL|INFLUX)\w*)\+?="</span>
+    <span class="sa">r</span><span class="s2">"|CLICKHOUSE|USQL|INFLUX)\w*"</span>
+    <span class="c1"># argcomplete's variables make any argcomplete CLI write its completions over a file</span>
+    <span class="c1"># (_ARGCOMPLETE_STDOUT_FILENAME); perf support writes a map file on Linux</span>
+    <span class="sa">r</span><span class="s2">"|_ARGCOMPLETE\w*|_ARC_\w*|COMP_(LINE|POINT|TYPE|KEY|WORDBREAKS|CWORD)"</span>
+    <span class="sa">r</span><span class="s2">"|PYTHONPERFSUPPORT)\+?="</span>
 <span class="p">)</span>
 <span class="c1">#: ``ssh -o`` options that run a local program.</span>
 <span class="n">SSH_RUNS_PROGRAM</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"proxycommand"</span><span class="p">,</span> <span class="s2">"localcommand"</span><span class="p">,</span> <span class="s2">"permitlocalcommand"</span><span class="p">)</span>

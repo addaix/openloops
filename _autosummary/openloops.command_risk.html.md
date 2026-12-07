@@ -33,10 +33,11 @@ raise a level, never lower it ([`combine()`](#openloops.command_risk.combine)).
 
 ### Module Attributes
 
-| [`RULES`](#openloops.command_risk.RULES)         | (level, category, pattern).                                                                 |
-|----------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`HANDS`](#openloops.command_risk.HANDS)         | a login, a one-time code, a prompt, and every credential (he keeps credentials and access). |
-| [`READ_PROGRAMS`](#openloops.command_risk.READ_PROGRAMS) | Programs the floor knows to only read when `write_effect()` finds no write in them.         |
+| [`RULES`](#openloops.command_risk.RULES)         | (level, category, pattern).                                                                    |
+|----------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`HANDS`](#openloops.command_risk.HANDS)         | a login, a one-time code, a prompt, and every credential (he keeps credentials and access).    |
+| [`READ_PROGRAMS`](#openloops.command_risk.READ_PROGRAMS) | Programs the floor knows to only read when `write_effect()` finds no write in them.            |
+| [`READ_FORMS`](#openloops.command_risk.READ_FORMS)    | Programs the floor cannot read in general that read in the forms listed, checked word by word. |
 
 ### Functions
 
@@ -44,6 +45,11 @@ raise a level, never lower it ([`combine()`](#openloops.command_risk.combine)).
 |-------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
 | [`interactive_reasons`](#openloops.command_risk.interactive_reasons)(command) | Why *command* needs the owner's hands at a terminal ([`HANDS`](#openloops.command_risk.HANDS)), or `[]`. |
 | [`combine`](#openloops.command_risk.combine)(\*levels)            | The most cautious of *levels*.                                                                                         |
+
+### Classes
+
+| [`ReadForm`](#openloops.command_risk.ReadForm)(verbs[, operands, flags, values])   | One way a program the floor cannot read in general does only read: the words that open it (*verbs*), at most *operands* operands after them, and only the options listed (*flags*, and *values* taking a value as `--opt V` or `--opt=V`).   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### openloops.command_risk.HANDS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]], ...]* *= (('a registry login or 2FA', re.compile('\\\\bnpm\\\\s+(login|adduser|publish|trust)\\\\b|--auth-type=web|\\\\botp\\\\b|one-time code', re.IGNORECASE|re.MULTILINE)), ('a cloud login', re.compile('\\\\baws\\\\s+sso\\\\s+login\\\\b|\\\\bgcloud\\\\s+auth\\\\s+login\\\\b|\\\\bgh\\\\s+auth\\\\s+login\\\\b', re.IGNORECASE|re.MULTILINE)), ('reads from the terminal', re.compile('\\\\bread\\\\s+-|</dev/tty', re.IGNORECASE|re.MULTILINE)), ('credentials: reads a key or token', re.compile('\\\\.ssh/|\\\\.aws/|\\\\.config/gh/|\\\\bgh\\\\s+auth\\\\s+token\\\\b|\\\\bsecurity\\\\s+find-\\\\w+-password\\\\b[^\\\\n]\*\\\\s-w\\\\b|\\\\bprintenv\\\\b', re.IGNORECASE|re.MULTILINE)), ('opens a browser', re.compile('(^|[\\\\s;&|])open\\\\s+(https?:|~|/|\\\\S+\\\\.html)', re.IGNORECASE|re.MULTILINE)), ('credentials: sets a secret', re.compile('\\\\bgh\\\\s+secret\\\\s+set\\\\b|\\\\bsecurity\\\\s+add-(generic|internet)-password\\\\b|tw-edit-secret|\\\\bset-repo-secrets\\\\b', re.IGNORECASE|re.MULTILINE)), ('credentials: creates or adds a key', re.compile('\\\\bssh-keygen\\\\b|\\\\bdeploy-key\\\\s+add\\\\b|rotate-ssh-key', re.IGNORECASE|re.MULTILINE)), ('credentials: reads a key file or key variable', re.compile('(^|[\\\\s\\'\\\\"=/])\\\\.(keys|env|netrc|npmrc|pypirc)\\\\b|\\\\$\\\\{?[A-Z_]\*(API_KEY|TOKEN|PASSWORD|SECRET)\\\\b', re.IGNORECASE|re.MULTILINE)))*
 
@@ -53,6 +59,12 @@ and every credential (he keeps credentials and access). Such a step is marked
 
 * **Type:**
   What needs the owner’s own hands at a terminal
+
+### openloops.command_risk.READ_FORMS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[ReadForm](#openloops.command_risk.ReadForm), ...]]* *= {'crowsnest': (ReadForm(verbs=('config', 'get'), operands=1, flags=frozenset({'--json', '--help', '-h', '--quiet'}), values=frozenset({'--config'})), ReadForm(verbs=('--help',), operands=0, flags=frozenset(), values=frozenset()), ReadForm(verbs=('-h',), operands=0, flags=frozenset(), values=frozenset()))}*
+
+Programs the floor cannot read in general that read in the forms listed, checked word by
+word. `crowsnest config get KEY` prints one value of crowsnest’s config and writes
+nothing (exit 0 set, 1 unset, 2 no such key; crowsnest#526).
 
 ### openloops.command_risk.READ_PROGRAMS *= frozenset({'[', '[[', 'awk', 'basename', 'brew', 'cat', 'cd', 'cmp', 'curl', 'cut', 'date', 'diff', 'dirname', 'echo', 'egrep', 'env', 'exit', 'false', 'fgrep', 'file', 'find', 'gh', 'git', 'grep', 'head', 'jq', 'ls', 'md5', 'npm', 'pip', 'pip3', 'pnpm', 'printf', 'pwd', 'realpath', 'rg', 'sed', 'sha256sum', 'shasum', 'sleep', 'sort', 'stat', 'tail', 'test', 'tr', 'true', 'type', 'uniq', 'uv', 'wc', 'which'})*
 
@@ -67,6 +79,28 @@ follows what the owner keeps (spend, the irreversible, exposure) rather than gen
 danger words: deploying merged code and publishing are pre-authorised releases, so
 they run at `show`; a credential or a login is not a level but needs his hands
 ([`HANDS`](#openloops.command_risk.HANDS)).
+
+### *class* openloops.command_risk.ReadForm(verbs, operands=0, flags=frozenset({}), values=frozenset({}))
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One way a program the floor cannot read in general does only read: the words that
+open it (*verbs*), at most *operands* operands after them, and only the options listed
+(*flags*, and *values* taking a value as `--opt V` or `--opt=V`).
+
+#### matches(args)
+
+Do *args* (the words after the program) use this form and nothing else?
+
+```pycon
+>>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a.b'])
+True
+>>> ReadForm(('config', 'get'), operands=1).matches(['config', 'get', 'a', 'b'])
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### openloops.command_risk.combine(\*levels)
 
