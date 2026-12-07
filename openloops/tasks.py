@@ -205,6 +205,8 @@ class Task:
     verdict: str | None = None
     #: The current command when a comment by the person corrected the body's (#276).
     newer_command: str | None = None
+    #: The same for the ``**Verify:**`` predicate.
+    newer_verify: str | None = None
     ref: str | None = None
     blocked_by: list[str] | None = None
     facets: dict[str, list[str]] = field(default_factory=dict)
@@ -268,6 +270,11 @@ class Task:
             if task.newer_command
             else None
         )
+        task.newer_verify = (
+            str(task.newer_verify).strip()[:MAX_COMMAND_CHARS] or None
+            if task.newer_verify
+            else None
+        )
         task.checked_at = _iso_or_none(task.checked_at)
         task.verdict = _in_or_none(task.verdict, tuple(_check_verdicts()))
         if not task.checked_at:
@@ -317,8 +324,9 @@ def with_stale_commands(
     *,
     owners: Sequence[str],
     read: Callable[[list[str]], Mapping[str, str]],
+    field: str = "newer_command",
 ) -> list[dict[str, Any]]:
-    """*candidates* with ``newer_command`` set on each manual task whose command was
+    """*candidates* with ``newer_command`` (or *field*) set on each manual task whose command was
     corrected in a comment by the person (*read*: ``owners -> {ref: command}``, see
     :func:`openloops.runbook_issue.read_stale_commands`). A failed read changes nothing.
 
@@ -335,7 +343,7 @@ def with_stale_commands(
     for record in out:
         if command := found.get(str(record.get("id", "")).lower()):
             if record.get("manual_task"):
-                record["newer_command"] = command
+                record[field] = command
     return out
 
 
@@ -1180,6 +1188,7 @@ _BODY_FIELDS = (
     "checked_at",
     "verdict",
     "newer_command",
+    "newer_verify",
 )
 _BODY_DEFAULTS: dict[str, Any] = {
     "manual_task": False,
@@ -1189,6 +1198,7 @@ _BODY_DEFAULTS: dict[str, Any] = {
     "checked_at": None,
     "verdict": None,
     "newer_command": None,
+    "newer_verify": None,
 }
 
 

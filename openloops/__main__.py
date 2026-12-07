@@ -247,6 +247,11 @@ def _owed_report(report: dict) -> str:
                 "          body stale: the command changed in a comment (yours): "
                 + row["newer_command"].splitlines()[0][:100]
             )
+        if row.get("newer_verify"):
+            lines.append(
+                "          body stale: the Verify changed in a comment (yours): "
+                + row["newer_verify"].splitlines()[0][:100]
+            )
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
         if row.get("run"):
