@@ -396,6 +396,20 @@ def _said(text: str, limit: int) -> str:
     return f"`{line}`" if line else ""
 
 
+MAX_TITLE = 120
+
+
+def _title_of(issue: Mapping[str, Any]) -> str:
+    r"""The issue's title as one short plain line, scrubbed (it is another person's text).
+
+    >>> _title_of({"title": "Fix  the\nthing @bob"})
+    'Fix the thing @bob'
+    >>> _title_of({})
+    ''
+    """
+    return _said(str(issue.get("title") or ""), MAX_TITLE).strip("`")
+
+
 def _code(text: str) -> str:
     """*text* as Markdown code: inline when it fits, a fenced block when it spans lines.
 
@@ -528,7 +542,7 @@ def report(
     ``attempt`` is the id the comment's marker carries, or a function from the decided
     action (``closed``, ``attempted``, ``no-check``) to that id.
 
-    Returns ``{ref, action, reason, check, check_status, commented}`` where ``action`` is
+    Returns ``{ref, action, reason, check, check_status, commented, title}`` (``title``: the issue's title as one scrubbed line, untrusted text; empty until the issue is read) where ``action`` is
     one of ``closed``, ``attempted``, ``reported`` (a blocked or needs-owner report was
     posted), ``open`` (nothing ran and the check fails: nothing written), ``no-check`` (reported in a comment when something ran; never closed),
     ``refused`` (a condition failed: nothing written) or ``error`` (``gh`` could not read
@@ -543,6 +557,7 @@ def report(
         "check": None,
         "check_status": None,
         "commented": False,
+        "title": "",
     }
     login = _login(gh) if login is None else login
     try:
@@ -553,6 +568,7 @@ def report(
     except (LookupError, json.JSONDecodeError) as exc:  # gh could not read it: retry
         result.update(action="error", reason=str(exc))
         return result
+    result["title"] = _title_of(issue)
     if owners is None or shared_repos is None:
         settings = close_settings()
         owners = trusted_owners(gh=gh, settings=settings) if owners is None else owners

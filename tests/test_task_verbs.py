@@ -606,3 +606,34 @@ def test_ol_done_hands_the_closed_loops_to_the_plan(monkeypatch, capsys):
     }
     _cli(monkeypatch, ["done", "me/r#1"], row)
     assert seen == {"closed_loops": ["L7"]} and "L7" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------------
+# the title, so a caller can confirm it reported on the right task (#203)
+
+
+def test_the_row_names_the_issues_title_as_one_scrubbed_line():
+    gh = _gh()
+    gh.issues["me/r#1"]["title"] = "Renew\nthe `cert`​ " + "x" * 300
+    out = _done(gh, Checks({CHECK}))
+    assert out["title"].startswith("Renew the 'cert' xxx")
+    assert "\n" not in out["title"] and "​" not in out["title"]
+    assert len(out["title"]) <= closer.MAX_TITLE
+
+
+def test_a_refused_task_still_names_its_title_and_an_unread_one_has_none():
+    out = _done(_gh(author="someone-else"), Checks({CHECK}))
+    assert out["action"] == "refused" and out["title"] == "t"
+    out = closer.report("not an issue", attempt="a")
+    assert out["action"] == "refused" and out["title"] == ""
+
+
+def test_ol_done_prints_the_title_after_the_line_and_json_carries_it(monkeypatch, capsys):
+    row = {"kind": "task", "ref": "me/r#1", "action": "closed", "reason": "r",
+           "loops_closed": [], "title": "Renew the cert"}  # fmt: skip
+    _cli(monkeypatch, ["done", "me/r#1"], row)
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "me/r#1: closed: r [title: Renew the cert]"
+    )
+    _cli(monkeypatch, ["done", "me/r#1", "--json"], row)
+    assert '"title": "Renew the cert"' in capsys.readouterr().out
