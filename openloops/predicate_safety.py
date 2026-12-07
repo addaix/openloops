@@ -23,6 +23,11 @@ are refused. Everything else is denylisted by name (:data:`MUTATORS`,
 refused, never run: the cost of a wrong refusal is one ``?`` row in ``ol owed``; the
 cost of a wrong run is a write nobody asked for.
 
+A git read runs programs its repository's config names, in any repository. So ``git -C
+DIR`` and ``cd DIR`` stay reads (``git -C ~/x log``, a named checkout), and are refused
+only when DIR is a place where a repository arrives as files with its own config: a
+temporary, download or trash folder, or a place the text cannot fix (:data:`REPO_DROP_PLACES`).
+
     >>> write_effect('gh workflow run deploy.yml --repo o/r')
     'gh workflow run'
     >>> write_effect('gh pr view 3 --json state -q .state | grep -q MERGED')
@@ -40,6 +45,7 @@ cost of a wrong run is a write nobody asked for.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shlex
 from collections.abc import Iterator, Sequence
@@ -156,6 +162,32 @@ RUNS_PROGRAM_ENV = re.compile(
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
+#: Places where a repository arrives as files (an unpacked archive, a download) rather
+#: than being made by git on this machine, so its ``.git/config`` came with it and names
+#: programs a git read runs (``gpg.program``, ``core.fsmonitor``, ``diff.external``...).
+#: ``git -C`` or ``cd`` into one is refused (#234); any other place stays a read, as a
+#: plain ``git log`` in the working directory is. Temporary folders, as absolute paths:
+REPO_DROP_PLACES = (
+    "/tmp",
+    "/private/tmp",
+    "/var/tmp",
+    "/var/folders",
+    "/private/var/folders",
+    "/dev/shm",
+)
+#: Variables that name a temporary folder.
+REPO_DROP_VARIABLES = frozenset({"TMPDIR", "TMP", "TEMP"})
+#: Folders under a home (``~``, ``$HOME`` or an absolute home path) where files arrive.
+REPO_DROP_UNDER_HOME = ("Downloads", ".Trash", ".local/share/Trash")
+#: Commands that change the directory every later command, git included, runs in.
+DIRECTORY_CHANGERS = frozenset({"cd", "pushd"})
+#: Home roots spelled in split literals, as in :mod:`openloops.egress`: a home-rooted path
+#: in a tracked file is what that module's scan refuses.
+_HOME_ROOTS = ("Users/[^/]+", "home/[^/]+", "root")
+_HOME_PREFIX = re.compile(
+    r"(~|\$HOME|\$\{HOME\}|" + "|".join("/" + r for r in _HOME_ROOTS) + r")(?=/|$)"
+)
+_VARIABLE_PREFIX = re.compile(r"\$\{?(\w+)\}?(?=/|$)")
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
 
@@ -462,6 +494,8 @@ def write_effect(command: str) -> str:
     'redirect into err.log'
     >>> write_effect('git -C ~/x log -1')
     ''
+    >>> write_effect('git -C /tmp/x log -1')
+    'git -C /tmp/x, a temporary folder (its config runs programs)'
     >>> write_effect("echo 'unbalanced")
     'unparseable'
     """
@@ -839,7 +873,11 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "xargs hands its input over as the command"
     if name == "env":
         for word in args:
-            if "=" in word and not word.startswith("-") and RUNS_PROGRAM_ENV.match(word):
+            if (
+                "=" in word
+                and not word.startswith("-")
+                and RUNS_PROGRAM_ENV.match(word)
+            ):
                 return f"env {word.partition('=')[0]} runs a program"
     if name == "set" and any(
         (a.startswith("-") and not a.startswith("--") and "a" in a) or a == "allexport"
@@ -928,6 +966,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         if any("$" in a or "`" in a for a in args):
             return "eval of a command computed at run time"
         return _check(" ".join(args), depth=depth + 1)
+    if name in DIRECTORY_CHANGERS and (reason := _directory_change_effect(name, args)):
+        return reason
     if name in MUTATORS:
         return name
     for word in args:
@@ -1350,6 +1390,13 @@ def _git_effect(args: Sequence[str]) -> str:
         key = config.partition("=")[0].lower()
         if any(word in key for word in GIT_CONFIG_RUNS):
             return f"git -c {key} (runs a program)"
+    for i, arg in enumerate(args[:verb_at]):
+        if (
+            arg == "-C"
+            and i + 1 < verb_at
+            and (place := _repo_place_effect(args[i + 1]))
+        ):
+            return f"git -C {args[i + 1]}, {place} (its config runs programs)"
     verb, rest = args[verb_at], args[verb_at + 1 :]
     options = {arg for arg in rest if arg.startswith("-")}
     operands = [arg for arg in rest if not arg.startswith("-")]
@@ -1389,6 +1436,51 @@ def _git_effect(args: Sequence[str]) -> str:
         if not operands or operands[0] in GIT_REMOTE_READS:
             return ""
     return f"git {verb}"
+
+
+def _repo_place_effect(path: str) -> str:
+    """Why a repository at *path* may have arrived as files, or ``""`` (#234).
+
+    Judged as text, so it holds inside ``ssh host '...'`` too, where ``~`` is the
+    remote home.
+
+    >>> _repo_place_effect('~/Downloads/x')
+    'a download or trash folder'
+    >>> _repo_place_effect('$PP/t/x')
+    ''
+    >>> _repo_place_effect('../x')
+    'a place that climbs out of the working directory'
+    """
+    if "`" in path or "$(" in path:
+        return "a place computed at run time"
+    if (var := _VARIABLE_PREFIX.match(path)) and var.group(1) in REPO_DROP_VARIABLES:
+        return "a temporary folder"
+    if home := _HOME_PREFIX.match(path):
+        rest = posixpath.normpath(path[home.end() :].lstrip("/") or ".")
+        if rest == ".." or rest.startswith("../"):
+            return "a place that climbs out of the home folder"
+        if any(rest == z or rest.startswith(z + "/") for z in REPO_DROP_UNDER_HOME):
+            return "a download or trash folder"
+        return ""
+    if path.startswith("/"):
+        norm = posixpath.normpath(path)
+        if any(norm == t or norm.startswith(t + "/") for t in REPO_DROP_PLACES):
+            return "a temporary folder"
+        return ""
+    if path.startswith("$"):
+        return ""  # the owner's own name for a place (`$PP/t/x`)
+    rest = posixpath.normpath(path)
+    if rest == ".." or rest.startswith("../"):
+        return "a place that climbs out of the working directory"
+    return ""
+
+
+def _directory_change_effect(name: str, args: Sequence[str]) -> str:
+    """``cd DIR`` / ``pushd DIR`` into a place a repository arrives as files (#234)."""
+    operands = [a for a in args if not a.startswith(("-", "+"))]
+    if operands and (reason := _repo_place_effect(operands[0])):
+        return f"{name} into {operands[0]}, {reason} (a repository there runs its own config)"
+    return ""
 
 
 def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -963,12 +964,13 @@ def test_a_wrapped_check_exits_as_the_check_does(tmp_path, check):
     wrapped = check_command(step)
     assert default_run_check(check).status == 0
     assert default_run_check(wrapped).status == 0  # a trailing comment stays a comment
-    assert write_effect(wrapped) == ""
+    # Judged in a named checkout: a temporary folder (tmp_path) is refused for itself (#234).
+    assert write_effect(check_command(replace(step, cwd="~/p"))) == ""
 
 
 def test_a_wrapped_check_is_still_judged_whole():
     from openloops.predicate_safety import write_effect
     from openloops.runbook_run import check_command
 
-    step = Step("s1", "o/r#1", "echo go", cwd="/tmp", check="true # x\nrm y")
+    step = Step("s1", "o/r#1", "echo go", cwd="~/p", check="true # x\nrm y")
     assert write_effect(check_command(step)) == "rm"

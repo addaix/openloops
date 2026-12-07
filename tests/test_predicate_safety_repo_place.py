@@ -1,0 +1,82 @@
+"""``git -C DIR`` and ``cd DIR`` into a place where repositories arrive as files (#234).
+
+A git read runs programs the repository's own config names (``log.showSignature`` with
+``gpg.program``, ``core.fsmonitor``, ``diff.external``...). A repository git made has a
+config written on this machine; one unpacked from an archive or a download brought its
+config with it, and those land in temporary, download and trash folders. Those places,
+and a place that cannot be read from the text, are refused; the rest stays a read.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from openloops.predicate_safety import write_effect
+
+REFUSED = [
+    "git -C /tmp/x log -1",
+    "git -C /private/tmp/x log",
+    "git -C /var/tmp/x log",
+    "git -C /var/folders/ab/T/x status",
+    "git -C /dev/shm/x log",
+    "git -C $TMPDIR/x log",
+    "git -C ${TMPDIR}/x log",
+    'git -C "$TMP/x" log',
+    "git -C $TEMP log",
+    "git -C ~/Downloads/x log",
+    "git -C $HOME/Downloads/x log",
+    "git -C ${HOME}/Downloads/x log",
+    "git -C /" + "Users/someone/Downloads/x log",
+    "git -C /" + "home/someone/Downloads/x log",
+    "git -C /" + "root/Downloads/x log",
+    "git -C ~/.Trash/x log",
+    "git -C ~/.local/share/Trash/files/x log",
+    'git -C "$(mktemp -d)" log',
+    "git -C `mktemp -d` log",
+    "git -C ../x log",
+    "git -C x/../../y log",
+    "git -C ~/x -C /tmp/y log",
+    "git -c core.quotepath=off -C /tmp/x log",
+    "cd /tmp/x && git log",
+    "cd ~/Downloads/x; git log -1",
+    "pushd /tmp/x; git log",
+    "builtin cd /tmp/x && git log",
+    'cd "$(mktemp -d)" && git log',
+    "ssh tw 'cd /tmp/x && git log'",
+    "ssh tw 'git -C ~/Downloads/x log'",
+    "bash -c 'git -C /tmp/x log'",
+]
+
+READS = [
+    # A checkout the owner named: its config was written on this machine.
+    "git -C ~/x log -1",
+    "git -C $HOME/x log",
+    "git -C $PP/t/x tag --list v1.2",
+    "git -C /opt/app log -1",
+    "git -C x log",
+    "git -C ./x/y log",
+    "git -C . log",
+    "git -C ~/Downloadsx log",
+    "git -C /tmpx log",
+    "git log -1",
+    "cd ~/x && git log -1",
+    "cd && git log",
+    "cd - && git log",
+    "pushd ~/x && git log; popd",
+    "ssh tw 'cd /opt/app && git log -1'",
+]
+
+
+@pytest.mark.parametrize("command", REFUSED)
+def test_a_repository_that_arrived_as_files_is_refused(command):
+    assert write_effect(command) != "", command
+
+
+@pytest.mark.parametrize("command", READS)
+def test_a_repository_made_here_stays_a_read(command):
+    assert write_effect(command) == "", command
+
+
+def test_the_refusal_names_the_place():
+    assert "/tmp/x" in write_effect("git -C /tmp/x log")
+    assert "~/Downloads/x" in write_effect("cd ~/Downloads/x && git log")
