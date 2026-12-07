@@ -839,7 +839,11 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return "xargs hands its input over as the command"
     if name == "env":
         for word in args:
-            if "=" in word and not word.startswith("-") and RUNS_PROGRAM_ENV.match(word):
+            if (
+                "=" in word
+                and not word.startswith("-")
+                and RUNS_PROGRAM_ENV.match(word)
+            ):
                 return f"env {word.partition('=')[0]} runs a program"
     if name == "set" and any(
         (a.startswith("-") and not a.startswith("--") and "a" in a) or a == "allexport"
