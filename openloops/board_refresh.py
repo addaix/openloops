@@ -96,7 +96,9 @@ DFLT_MAX_CLOSE_FRACTION = 0.5
 #: ...once the board has at least this many cards (a small board may empty legitimately).
 GUARD_MIN_LIVE = 10
 #: What a kept record takes from the fresh sweep. Everything else is the earlier record.
-REFRESHED_FIELDS = ("title", "url")
+#: A check (ADR-021) is read afresh each refresh, so a new one reaches a card already
+#: on the board (#273).
+REFRESHED_FIELDS = ("title", "url", "checked_at", "verdict")
 #: What ``refresh.json`` remembers between runs, and the default of each.
 DFLT_SCOPE: dict[str, Any] = {
     "owners": None,
