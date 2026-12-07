@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=e25c1b49"></script>
+    <script src="../_static/documentation_options.js?v=46249f50"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.152" />
+  <meta name="docsearch:version" content="0.1.153" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -491,7 +491,7 @@ command is run; <code class="docutils literal notranslate"><span class="pre">ol<
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_run.shell_runner" title="openloops.runbook_run.shell_runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_runner</span></code></a>(command, *, cwd, timeout, tty, ...)</p></td>
 <td><p>Run <em>command</em> with <code class="docutils literal notranslate"><span class="pre">bash</span></code>; return <code class="docutils literal notranslate"><span class="pre">(exit</span> <span class="pre">status,</span> <span class="pre">output)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.approve_line" title="openloops.runbook_run.approve_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approve_line</span></code></a>(plan_id, hash12)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.approve_line" title="openloops.runbook_run.approve_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approve_line</span></code></a>(plan_id, hash12, *[, discussed])</p></td>
 <td><p>The one command that approves a plan's current text and runs it at the terminal.</p></td>
 </tr>
 </tbody>
@@ -526,10 +526,14 @@ the owner said yes to by name. A plan that does not validate is not approvable.<
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_run.approve_line">
-<span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">approve_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hash12</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#approve_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.approve_line" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">approve_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hash12</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">discussed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#approve_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.approve_line" title="Link to this definition">#</a></dt>
 <dd><p>The one command that approves a plan’s current text and runs it at the terminal.</p>
+<p><code class="docutils literal notranslate"><span class="pre">discussed</span></code> names the steps held for the owner’s yes by name that the command says
+yes to (<code class="docutils literal notranslate"><span class="pre">--discussed</span></code>): a plan with such a step is never offered without them.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">approve_line</span><span class="p">(</span><span class="s2">"p1"</span><span class="p">,</span> <span class="s2">"abc123def456"</span><span class="p">)</span>
 <span class="go">'cd ~ &amp;&amp; ol runbook-run p1 --tty --approve abc123def456'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">approve_line</span><span class="p">(</span><span class="s2">"p1"</span><span class="p">,</span> <span class="s2">"abc123def456"</span><span class="p">,</span> <span class="n">discussed</span><span class="o">=</span><span class="p">[</span><span class="s2">"s2"</span><span class="p">,</span> <span class="s2">"s3"</span><span class="p">])</span>
+<span class="go">'cd ~ &amp;&amp; ol runbook-run p1 --tty --approve abc123def456 --discussed s2,s3'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
+    <script src="../../_static/documentation_options.js?v=46249f50"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.152" />
+  <meta name="docsearch:version" content="0.1.153" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -776,6 +776,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"visible"</span><span class="p">,</span>
     <span class="s2">"Step"</span><span class="p">,</span>
     <span class="s2">"Plan"</span><span class="p">,</span>
+    <span class="s2">"held_steps"</span><span class="p">,</span>
     <span class="s2">"parse_ref"</span><span class="p">,</span>
     <span class="s2">"plan_hash"</span><span class="p">,</span>
     <span class="s2">"validate"</span><span class="p">,</span>
@@ -961,6 +962,36 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_STEP_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}"</span><span class="p">)</span>
 
 
+<div class="viewcode-block" id="held_steps">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook.html#openloops.runbook.held_steps">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">held_steps</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">check</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">risk_floor</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The steps that need the owner's yes by name, as ``{id, issue, why}`` (no command text).</span>
+
+<span class="sd">    The floor is recomputed from the text, as :func:`validate` does, so a card can say in</span>
+<span class="sd">    plain words what it asks for before the owner copies a command that says yes to it.</span>
+
+<span class="sd">    &gt;&gt;&gt; p = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'ls'), Step('s2', 'o/r#2', 'rm -rf ~/x')])</span>
+<span class="sd">    &gt;&gt;&gt; held_steps(p)</span>
+<span class="sd">    [{'id': 's2', 'issue': 'o/r#2', 'why': 'irreversible: deletes files'}]</span>
+<span class="sd">    """</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+        <span class="n">level</span><span class="p">,</span> <span class="n">reasons</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">)</span>
+        <span class="n">level</span> <span class="o">=</span> <span class="n">combine</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">review</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"discuss"</span><span class="p">:</span>
+            <span class="n">held</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"id"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+                    <span class="s2">"issue"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">issue</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="s2">"why"</span><span class="p">:</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"the reviewer's level"</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="n">held</span></div>
+
+
+
 <div class="viewcode-block" id="validate">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook.html#openloops.runbook.validate">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span>
@@ -981,7 +1012,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    []</span>
 <span class="sd">    &gt;&gt;&gt; bad = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'rm -rf ~/x', after=['s9'])])</span>
 <span class="sd">    &gt;&gt;&gt; for m in validate(bad): print(m)</span>
-<span class="sd">    s1: needs the owner's yes by name (irreversible: deletes files)</span>
+<span class="sd">    s1: needs the owner's yes by name (irreversible: deletes files): add --discussed s1 to say yes to it</span>
 <span class="sd">    s1: runs after s9, which is not an earlier step</span>
 <span class="sd">    """</span>
     <span class="n">problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1022,7 +1053,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"refuse"</span><span class="p">:</span>
             <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: refused (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"discuss"</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
-            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: needs the owner's yes by name (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: needs the owner's yes by name (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">): "</span>
+                <span class="sa">f</span><span class="s2">"add --discussed </span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> to say yes to it"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">close</span> <span class="ow">and</span> <span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">review</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weak_check"</span><span class="p">):</span>
             <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: the reviewer calls its check weak; it may not close the issue"</span>

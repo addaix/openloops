@@ -28,6 +28,7 @@ no network, no model.
 
 | [`visible`](#openloops.runbook.visible)(text)                          | *text* with every control and format character shown as `⟨U+XXXX⟩`, newlines and tabs kept: what a person reads before saying yes is what runs.   |
 |-----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`held_steps`](#openloops.runbook.held_steps)(plan, \*[, check])          | The steps that need the owner's yes by name, as `{id, issue, why}` (no command text).                                                             |
 | [`parse_ref`](#openloops.runbook.parse_ref)(ref)                         | `(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL.                                                                                    |
 | [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                                                                                     |
 | [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.                                                                     |
@@ -100,6 +101,22 @@ The one-line summary: steps that run unattended, need hands, wait for a yes; hel
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.runbook.held_steps(plan, \*, check=<function risk_floor>)
+
+The steps that need the owner’s yes by name, as `{id, issue, why}` (no command text).
+
+The floor is recomputed from the text, as [`validate()`](#openloops.runbook.validate) does, so a card can say in
+plain words what it asks for before the owner copies a command that says yes to it.
+
+```pycon
+>>> p = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'ls'), Step('s2', 'o/r#2', 'rm -rf ~/x')])
+>>> held_steps(p)
+[{'id': 's2', 'issue': 'o/r#2', 'why': 'irreversible: deletes files'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### openloops.runbook.parse_ref(ref)
 
@@ -194,7 +211,7 @@ claims `run` for a deploy is caught. A `discuss` step is allowed only if its id 
 []
 >>> bad = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'rm -rf ~/x', after=['s9'])])
 >>> for m in validate(bad): print(m)
-s1: needs the owner's yes by name (irreversible: deletes files)
+s1: needs the owner's yes by name (irreversible: deletes files): add --discussed s1 to say yes to it
 s1: runs after s9, which is not an earlier step
 ```
 

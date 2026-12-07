@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
+    <script src="../../_static/documentation_options.js?v=46249f50"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.152" />
+  <meta name="docsearch:version" content="0.1.153" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -916,6 +916,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">review</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">run</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">blocked_by</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">facets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -975,6 +976,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="n">task</span><span class="o">.</span><span class="n">run</span> <span class="o">=</span> <span class="n">_run_line</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">ref</span> <span class="o">=</span> <span class="n">reference</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">due</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">due</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">remind_at</span> <span class="o">=</span> <span class="n">_iso_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">TASK_STATE</span>
@@ -996,6 +998,27 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">_GITHUB_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)"</span><span class="p">)</span>
 <span class="n">_ISSUE_REF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w.-]+/[\w.-]+#\d+"</span><span class="p">)</span>
+
+
+<span class="n">MAX_REF_LINE</span> <span class="o">=</span> <span class="mi">120</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">reference</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Task</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A short reference to paste into a session: one line saying what the task is, then</span>
+<span class="sd">    its link (its id when it has none). Always derived; ``None`` for a task with neither.</span>
+
+<span class="sd">    &gt;&gt;&gt; reference(Task.from_mapping({'url': 'https://github.com/a/b/issues/3', 'title': 'Renew the cert'})).splitlines()</span>
+<span class="sd">    ['Renew the cert', 'https://github.com/a/b/issues/3']</span>
+<span class="sd">    &gt;&gt;&gt; reference(Task.from_mapping({'id': 'pile-4', 'ask': 'Call Ana'})).splitlines()</span>
+<span class="sd">    ['Call Ana', 'pile-4']</span>
+<span class="sd">    &gt;&gt;&gt; reference(Task.from_mapping({})) is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">what</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">task</span><span class="o">.</span><span class="n">title</span> <span class="ow">or</span> <span class="n">task</span><span class="o">.</span><span class="n">ask</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">what</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_REF_LINE</span><span class="p">:</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="n">what</span><span class="p">[:</span> <span class="n">MAX_REF_LINE</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">url</span> <span class="ow">or</span> <span class="n">task</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">what</span><span class="p">,</span> <span class="n">where</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_line</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Task</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>

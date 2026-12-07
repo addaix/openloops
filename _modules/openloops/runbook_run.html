@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
+    <script src="../../_static/documentation_options.js?v=46249f50"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.152" />
+  <meta name="docsearch:version" content="0.1.153" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -950,7 +950,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``approved`` (approved, no run since), or ``ran`` (a report exists since the</span>
 <span class="sd">    approval). ``ran`` plans are left out unless ``include_ran``.</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">counts</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">counts</span><span class="p">,</span> <span class="n">held_steps</span>
 
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
@@ -986,6 +986,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span> <span class="k">if</span> <span class="n">full_runs</span> <span class="k">else</span> <span class="s2">"approved"</span>
         <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"ran"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">include_ran</span><span class="p">:</span>
             <span class="k">continue</span>
+        <span class="n">held</span> <span class="o">=</span> <span class="n">held_steps</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">{</span>
                 <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
@@ -996,7 +997,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"page"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">page</span><span class="p">,</span>
                 <span class="s2">"created"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
                 <span class="s2">"issues"</span><span class="p">:</span> <span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
-                <span class="s2">"approve"</span><span class="p">:</span> <span class="n">approve_line</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">]),</span>
+                <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">,</span>
+                <span class="s2">"approve"</span><span class="p">:</span> <span class="n">approve_line</span><span class="p">(</span>
+                    <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">],</span> <span class="n">discussed</span><span class="o">=</span><span class="p">[</span><span class="n">h</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">held</span><span class="p">]</span>
+                <span class="p">),</span>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"created"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
@@ -1014,13 +1018,20 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="approve_line">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.approve_line">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">approve_line</span><span class="p">(</span><span class="n">plan_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hash12</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">approve_line</span><span class="p">(</span><span class="n">plan_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hash12</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">discussed</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The one command that approves a plan's current text and runs it at the terminal.</span>
+
+<span class="sd">    ``discussed`` names the steps held for the owner's yes by name that the command says</span>
+<span class="sd">    yes to (``--discussed``): a plan with such a step is never offered without them.</span>
 
 <span class="sd">    &gt;&gt;&gt; approve_line("p1", "abc123def456")</span>
 <span class="sd">    'cd ~ &amp;&amp; ol runbook-run p1 --tty --approve abc123def456'</span>
+<span class="sd">    &gt;&gt;&gt; approve_line("p1", "abc123def456", discussed=["s2", "s3"])</span>
+<span class="sd">    'cd ~ &amp;&amp; ol runbook-run p1 --tty --approve abc123def456 --discussed s2,s3'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-run </span><span class="si">{</span><span class="n">plan_id</span><span class="si">}</span><span class="s2"> --tty --approve </span><span class="si">{</span><span class="n">hash12</span><span class="si">}</span><span class="s2">"</span></div>
+    <span class="n">line</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-run </span><span class="si">{</span><span class="n">plan_id</span><span class="si">}</span><span class="s2"> --tty --approve </span><span class="si">{</span><span class="n">hash12</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">named</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">discussed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">line</span><span class="si">}</span><span class="s2"> --discussed </span><span class="si">{</span><span class="n">named</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">named</span> <span class="k">else</span> <span class="n">line</span></div>
 
 
 

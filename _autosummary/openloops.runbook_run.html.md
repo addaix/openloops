@@ -42,7 +42,7 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                       |
 | [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                |
 | [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                 |
-| [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12)                     | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                           |
+| [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                           |
 
 ### openloops.runbook_run.approval_of(plan, , store, now=None, hours=48)
 
@@ -65,13 +65,18 @@ the owner said yes to by name. A plan that does not validate is not approvable.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_run.approve_line(plan_id, hash12)
+### openloops.runbook_run.approve_line(plan_id, hash12, , discussed=())
 
 The one command that approves a plan’s current text and runs it at the terminal.
+
+`discussed` names the steps held for the owner’s yes by name that the command says
+yes to (`--discussed`): a plan with such a step is never offered without them.
 
 ```pycon
 >>> approve_line("p1", "abc123def456")
 'cd ~ && ol runbook-run p1 --tty --approve abc123def456'
+>>> approve_line("p1", "abc123def456", discussed=["s2", "s3"])
+'cd ~ && ol runbook-run p1 --tty --approve abc123def456 --discussed s2,s3'
 ```
 
 * **Return type:**
