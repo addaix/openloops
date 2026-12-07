@@ -16,13 +16,19 @@ What can answer, and why nothing else can:
   (a DNS-rebinding page sends its own name), ``Origin`` must be the page's own origin
   (a browser always sends it on a form post; a missing or ``null`` one is refused),
   ``Sec-Fetch-Site``, when sent, must be ``same-origin``, the body must be a small form;
-- the answer carries the plan's **full** hash, which must equal the plan being asked
-  about: what is approved is the plan shown (ADR-018); the run that follows approves the
-  same hash, as a terminal yes does;
+- the answer carries the hash of the plan the page shows, and the run that follows
+  approves the plan on disk by its full hash (ADR-018): a plan changed since it was shown
+  is refused, whichever surface said yes;
 - a ``GET`` changes nothing; the first answer wins and every later one gets 409; the
   server stops when the question ends.
 
-Responses forbid framing, caching and referrers. The page itself has no script; the
+Responses forbid framing and caching; the referrer policy is ``same-origin`` because a
+``no-referrer`` page makes a browser post ``Origin: null``, which is refused (found in
+Chromium, WebKit and Firefox). The token never reaches a process's arguments: the browser
+is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it, and
+the file is removed when the question ends. A dropped connection prints nothing; anything
+typed in the terminal while the page answered is discarded, so it cannot answer the first
+step's own prompt. The page itself has no script; the
 "answered" page has one nonced line, ``window.close()``, which browsers honour only for a
 tab a script opened, so it says to go back to the terminal either way.
 
@@ -32,7 +38,9 @@ only for ``--page`` at a terminal.
 
 from __future__ import annotations
 
+import contextlib
 import hmac
+import os
 import secrets
 import select
 import sys
@@ -44,7 +52,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs
 
-from openloops.plan_page import HASH_SHOWN, _e, plan_page
+from openloops.plan_page import (
+    DFLT_PAGES_DIR,
+    HASH_SHOWN,
+    _e,
+    page_file_name,
+    plan_page,
+    write_private,
+)
 
 __all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
 
@@ -90,6 +105,16 @@ def _answered_page(decision: str, via: str, *, nonce: str) -> str:
     )
 
 
+class _QuietServer(ThreadingHTTPServer):
+    """A server that never prints: a dropped or garbled connection (any local process can
+    make one, without the token) must not write a traceback over the owner's prompt."""
+
+    daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        return
+
+
 class ApprovalServer:
     """One plan's page and its one answer, on ``127.0.0.1`` (a context manager).
 
@@ -110,8 +135,7 @@ class ApprovalServer:
         self._answered = threading.Event()
         self.decision: str | None = None
         self.via: str | None = None
-        self._httpd = ThreadingHTTPServer((host, 0), self._handler())
-        self._httpd.daemon_threads = True
+        self._httpd = _QuietServer((host, 0), self._handler())
         self.port = self._httpd.server_address[1]
         self._path = f"/p/{self._token}"
         self.url = f"http://{host}:{self.port}{self._path}"
@@ -248,6 +272,23 @@ def _stdin_line() -> str:
     return sys.stdin.readline()
 
 
+def _flush_stdin() -> None:
+    """Drop what was typed but not yet read (a half-typed ``yes`` must not reach a step)."""
+    with contextlib.suppress(Exception):
+        import termios
+
+        if sys.stdin.isatty():
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
+def _launcher(url: str) -> str:
+    return (
+        '<!DOCTYPE html><html><head><meta charset="utf-8">'
+        '<meta name="referrer" content="no-referrer">'
+        f'<meta http-equiv="refresh" content="0;url={_e(url)}"></head></html>'
+    )
+
+
 def confirm_on_page(
     row: Mapping[str, Any],
     *,
@@ -256,38 +297,61 @@ def confirm_on_page(
     opener: Callable[[str], bool] | None = None,
     read_ready: Callable[[float], bool] = _stdin_ready,
     read_line: Callable[[], str] = _stdin_line,
+    flush: Callable[[], Any] = _flush_stdin,
     say: Callable[[str], Any] = print,
+    pages_dir: str | os.PathLike | None = None,
     poll: float = 0.2,
-) -> bool:
-    """Serve *row*'s page with Approve and Decline, open it, and return the first answer:
-    the page's, or a line typed here (``yes`` approves, anything else declines). No answer
-    within *timeout* seconds declines. A ``confirm=`` strategy of ``ol runbook-issue``."""
+) -> tuple[bool, str]:
+    """Serve *row*'s page with Approve and Decline, open it, and wait for the first
+    answer: the page's, or a line typed here (``yes`` approves, anything else declines).
+    No answer within *timeout* seconds declines. Returns ``(approved, via)``, *via* being
+    ``"page"``, ``"terminal"`` or ``"timeout"``: a ``confirm=`` strategy of
+    ``ol runbook-issue``. Raises ``OSError`` when no server can listen (the caller asks in
+    the terminal instead)."""
     from openloops.plan_page import _open
 
     short = str(row["hash"])[:HASH_SHOWN]
+    folder = pages_dir or DFLT_PAGES_DIR
     with ApprovalServer(row) as server:
-        opened = (opener or _open)(server.url)
-        where = "on the page just opened, or" if opened else "(no browser opened)"
-        say(
-            f"Run {what} now? Plan {row['plan']} at hash {short}: Approve or Decline "
-            f"{where} type yes here. No answer in {int(timeout)} s declines."
+        launcher = None
+        try:
+            name = page_file_name(row, suffix="-open")
+            launcher = write_private(folder, name, _launcher(server.url))
+            opened = (opener or _open)(launcher.resolve().as_uri())
+        except OSError:
+            opened = False
+        try:
+            if opened:
+                where = "on the page just opened, or"
+            elif launcher:
+                where = f"on the page (open {launcher}), or"
+            else:
+                where = "(no page could be opened)"
+            say(
+                f"Run {what} now? Plan {row['plan']} at hash {short}: Approve or Decline "
+                f"{where} type yes here. No answer in {int(timeout)} s declines."
+            )
+            deadline = time.monotonic() + timeout
+            while not server.wait(0):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    server.answer("decline", via="timeout")
+                    break
+                if read_ready(min(poll, left)):
+                    yes = read_line().strip().lower() in ("y", "yes")
+                    server.answer("approve" if yes else "decline", via="terminal")
+                    break
+            decision, via = server.decision, str(server.via)
+        finally:
+            if launcher is not None:
+                with contextlib.suppress(OSError):
+                    launcher.unlink()  # it holds the token; the question is over
+    if via in ("page", "timeout"):
+        flush()
+        said = (
+            f"{'approved' if decision == 'approve' else 'declined'} on the page"
+            if via == "page"
+            else f"no answer in {int(timeout)} s: declined"
         )
-        deadline = time.monotonic() + timeout
-        while True:
-            if server.wait(0):
-                break
-            left = deadline - time.monotonic()
-            if left <= 0:
-                server.answer("decline", via="timeout")
-                break
-            if read_ready(min(poll, left)):
-                line = read_line()
-                yes = line.strip().lower() in ("y", "yes")
-                server.answer("approve" if yes else "decline", via="terminal")
-                break
-        decision, via = server.decision, server.via
-    if via == "page":
-        say(f"{'approved' if decision == 'approve' else 'declined'} on the page")
-    elif via == "timeout":
-        say(f"no answer in {int(timeout)} s: declined")
-    return decision == "approve"
+        say(f"{said} (anything typed here meanwhile was discarded)")
+    return decision == "approve", via

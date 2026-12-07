@@ -1973,7 +1973,8 @@ def _at_terminal():
 
 
 def _terminal_yes(row, *, what):
-    """The owner's yes, typed here, to the plan and hash the question names."""
+    """The owner's yes, typed here, to the plan and hash the question names:
+    ``(approved, "terminal")``."""
     try:
         answer = input(
             f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
@@ -1981,25 +1982,27 @@ def _terminal_yes(row, *, what):
         )
     except EOFError:
         answer = ""
-    return answer.strip().lower() in ("y", "yes")
+    return answer.strip().lower() in ("y", "yes"), "terminal"
 
 
 def _approve_and_run(row, *, what, via, confirm=None):
     """Ask the owner's yes to a planned *row*, run it at his terminal, report it.
 
-    *confirm* (``confirm(row, what=...) -> bool``) is where the yes comes from: the
-    terminal by default; another surface (#254's page) is another strategy, bound to the
-    same ``row['hash']``."""
+    *confirm* (``confirm(row, what=...) -> (approved, surface)``) is where the yes comes
+    from: the terminal by default, or #254's page. The approval records the surface
+    (``page: ol runbook-issue ...``) and binds to the plan's full hash: a plan changed since
+    it was shown is refused."""
     if not _at_terminal():
         return f"to run it at your terminal:\n  {row['run_line']}"
-    if not (confirm or _terminal_yes)(row, what=what):
+    approved, surface = (confirm or _terminal_yes)(row, what=what)
+    if not approved:
         return f"not run. Later:\n  {row['run_line']}"
     report = tools.runbook_run(
         row["plan"],
         tty=True,
-        approve_hash=row["hash"][:12],
+        approve_hash=row["hash"],
         discussed=row["discuss"],
-        via=via,
+        via=f"{surface}: {via}",
         say=_say,
         ask=_ask,
     )
@@ -2030,7 +2033,12 @@ def _live_page_confirm(row, *, timeout):
     from openloops.plan_approval import confirm_on_page
 
     def confirm(row, *, what):
-        return confirm_on_page(row, what=what, timeout=timeout)
+        try:
+            return confirm_on_page(row, what=what, timeout=timeout)
+        except OSError as error:  # no socket here: the page never stops the yes
+            print(f"approval page not served: {error}")
+            print(_plan_page_line(row))
+            return _terminal_yes(row, what=what)
 
     return confirm
 
@@ -2095,7 +2103,7 @@ def runbook_issue(
         return _approve_and_run(
             row,
             what="the batch",
-            via=f"terminal: ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
+            via=f"ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
             confirm=confirm,
         )
     if row["already_done"]:
@@ -2104,7 +2112,7 @@ def runbook_issue(
     return _approve_and_run(
         row,
         what="it",
-        via=f"terminal: ol runbook-issue {row['issue']}",
+        via=f"ol runbook-issue {row['issue']}",
         confirm=confirm,
     )
 

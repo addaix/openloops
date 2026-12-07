@@ -37,7 +37,7 @@ icons: none (text labels; the page has no controls)
 
 ## 4. Actions and icons
 
-Served live (`--page` at a terminal where a browser shows pages): one sticky bar at the bottom with the question (plan id and hash) and two labelled buttons, **Decline** (secondary) then **Approve** (the one accent), 44 px tall, kept together on a phone. Written as a file (the fallback): no control at all; the yes is typed in the terminal, and the footer says so.
+Served live (`--page` at a terminal where a browser shows pages): one bar at the end of the page, after the last step and the check (not sticky: Approve is reached by reading the plan, never before it), with the question (plan id, hash, steps by level) and two labelled buttons, **Decline** (secondary) then **Approve** (the one accent), 44 px tall, kept together on a phone. Written as a file (the fallback): no control at all; the yes is typed in the terminal, and the footer says so.
 
 ## 5. Information architecture
 

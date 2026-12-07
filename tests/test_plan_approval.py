@@ -9,6 +9,7 @@ else changes anything; the first answer wins; no answer declines.
 from __future__ import annotations
 
 import http.client
+import sys
 import threading
 import time
 from urllib.parse import urlencode, urlsplit
@@ -95,6 +96,8 @@ def test_the_page_is_served_only_with_its_token(server):
     assert headers["Cache-Control"] == "no-store"
     for path in ("/", "/p/", "/p/x", _path(server)[:-1], _path(server) + "x"):
         assert _request(server, "GET", path)[0] == 404
+    for host in ("evil.example", "localhost", f"evil.example:{server.port}"):
+        assert _request(server, "GET", _path(server), host=host)[0] == 404
     assert server.decision is None
 
 
@@ -198,13 +201,14 @@ class _Terminal:
         return self.line
 
 
-def _confirm(terminal, *, timeout=5.0, page=None):
-    said = []
+def _confirm(terminal, *, timeout=5.0, page=None, tmp=None, opens=True, **kw):
+    said, flushed, opened = [], [], []
 
-    def opener(url):
+    def opener(uri):
+        opened.append(uri)
         if page:
-            threading.Thread(target=page, args=(url,), daemon=True).start()
-        return True
+            threading.Thread(target=page, args=(uri,), daemon=True).start()
+        return opens
 
     got = pa.confirm_on_page(
         ROW,
@@ -213,14 +217,26 @@ def _confirm(terminal, *, timeout=5.0, page=None):
         opener=opener,
         read_ready=terminal.ready,
         read_line=terminal.read,
+        flush=lambda: flushed.append(True),
         say=said.append,
+        pages_dir=tmp,
+        **kw,
     )
-    return got, said
+    return got, said, flushed, opened
+
+
+def _url_in(file_uri):
+    """The page URL a launcher file redirects to."""
+    from pathlib import Path
+    from urllib.parse import unquote
+
+    text = Path(unquote(urlsplit(file_uri).path)).read_text(encoding="utf-8")
+    return text.split("url=", 1)[1].split('"', 1)[0].replace("&amp;", "&")
 
 
 def _click(decision):
-    def click(url):
-        parts = urlsplit(url)
+    def click(file_uri):
+        parts = urlsplit(_url_in(file_uri))
         conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=5)
         conn.request(
             "POST",
@@ -236,30 +252,125 @@ def _click(decision):
     return click
 
 
-def test_approve_on_the_page_while_the_terminal_waits():
-    got, said = _confirm(_Terminal(), page=_click("approve"))
-    assert got is True and any("approved on the page" in s for s in said)
+def test_approve_on_the_page_while_the_terminal_waits(tmp_path):
+    got, said, flushed, _ = _confirm(_Terminal(), page=_click("approve"), tmp=tmp_path)
+    assert got == (True, "page") and any("approved on the page" in s for s in said)
+    assert flushed  # a half-typed yes in the terminal cannot reach the first step
 
 
-def test_decline_on_the_page():
-    got, said = _confirm(_Terminal(), page=_click("decline"))
-    assert got is False and any("declined on the page" in s for s in said)
+def test_decline_on_the_page(tmp_path):
+    got, said, flushed, _ = _confirm(_Terminal(), page=_click("decline"), tmp=tmp_path)
+    assert got == (False, "page") and any("declined on the page" in s for s in said)
+    assert flushed
 
 
-def test_a_yes_typed_in_the_terminal_still_counts():
-    assert _confirm(_Terminal("yes\n"))[0] is True
-    assert _confirm(_Terminal("no\n"))[0] is False
-    assert _confirm(_Terminal(""))[0] is False  # end of input
+def test_a_yes_typed_in_the_terminal_still_counts(tmp_path):
+    got, _, flushed, _ = _confirm(_Terminal("yes\n"), tmp=tmp_path)
+    assert got == (True, "terminal") and not flushed
+    assert _confirm(_Terminal("no\n"), tmp=tmp_path)[0] == (False, "terminal")
+    assert _confirm(_Terminal(""), tmp=tmp_path)[0] == (False, "terminal")  # EOF
 
 
-def test_no_answer_declines():
-    got, said = _confirm(_Terminal(), timeout=0.3)
-    assert got is False and any("declined" in s for s in said)
+def test_no_answer_declines(tmp_path):
+    got, said, flushed, _ = _confirm(_Terminal(), timeout=0.3, tmp=tmp_path)
+    assert got == (False, "timeout") and any("declined" in s for s in said)
+    assert flushed
 
 
-def test_the_question_names_the_plan_and_hash():
-    _, said = _confirm(_Terminal("no\n"))
+def test_the_question_names_the_plan_and_hash(tmp_path):
+    _, said, _, _ = _confirm(_Terminal("no\n"), tmp=tmp_path)
     assert any(ROW["plan"] in s and HASH[:12] in s for s in said)
+
+
+def test_the_token_never_reaches_a_process_argument(tmp_path):
+    import os
+    import stat
+    from pathlib import Path
+    from urllib.parse import unquote
+
+    seen = {}
+
+    def page(file_uri):
+        path = Path(unquote(urlsplit(file_uri).path))
+        seen["mode"] = stat.S_IMODE(os.stat(path).st_mode)
+        seen["url"] = _url_in(file_uri)
+        _click("decline")(file_uri)
+
+    _, _, _, opened = _confirm(_Terminal(), page=page, tmp=tmp_path)
+    (uri,) = opened
+    assert uri.startswith("file://") and "/p/" not in uri  # the opener sees a path only
+    assert seen["url"].startswith("http://127.0.0.1:") and "/p/" in seen["url"]
+    if sys.platform != "win32":
+        assert seen["mode"] == 0o600
+    assert list(tmp_path.iterdir()) == []  # the launcher, holding the token, is gone
+
+
+def test_when_no_browser_opens_the_question_names_the_launcher(tmp_path):
+    _, said, _, _ = _confirm(_Terminal("no\n"), tmp=tmp_path, opens=False)
+    assert any("open " + str(tmp_path) in s for s in said)
+
+
+def test_ctrl_c_while_waiting_stops_the_server_and_removes_the_launcher(tmp_path):
+    ports = []
+
+    class Interrupted(_Terminal):
+        def ready(self, timeout):
+            raise KeyboardInterrupt
+
+    def opener_page(file_uri):
+        ports.append(urlsplit(_url_in(file_uri)).port)
+
+    with pytest.raises(KeyboardInterrupt):
+        pa.confirm_on_page(
+            ROW,
+            what="it",
+            opener=lambda uri: opener_page(uri) or True,
+            read_ready=Interrupted().ready,
+            say=lambda s: None,
+            pages_dir=tmp_path,
+        )
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(OSError):
+        http.client.HTTPConnection("127.0.0.1", ports[0], timeout=1).request("GET", "/")
+
+
+def test_a_dropped_connection_prints_nothing(server, capfd):
+    import socket
+    import struct
+
+    sock = socket.create_connection(("127.0.0.1", server.port))
+    sock.sendall(b"GET /x HTT")
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    sock.close()  # a reset, mid-request
+    time.sleep(0.3)
+    assert _request(server, "GET", "/")[0] == 404  # still serving
+    out, err = capfd.readouterr()
+    assert out == "" and err == ""
+
+
+def test_real_browsers_post_the_pages_own_origin():
+    """Click Approve and Decline in real browsers (skipped where Playwright is absent):
+    pins that the page's form passes the server's own checks, which header-level tests
+    cannot (a no-referrer page posts Origin: null)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    ran = 0
+    with sync_api.sync_playwright() as p:
+        for name in ("chromium", "webkit", "firefox"):
+            try:
+                browser = getattr(p, name).launch()
+            except Exception:
+                continue
+            for choice in ("Approve", "Decline"):
+                with pa.ApprovalServer(ROW) as srv:
+                    page = browser.new_page()
+                    page.goto(srv.url)
+                    page.get_by_role("button", name=choice).click()
+                    assert srv.wait(10), name
+                    assert srv.decision == choice.lower() and srv.via == "page"
+                    ran += 1
+            browser.close()
+    if not ran:
+        pytest.skip("no Playwright browser installed")
 
 
 def test_the_served_page_lets_its_form_post_its_own_origin(server):

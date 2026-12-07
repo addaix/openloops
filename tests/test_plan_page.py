@@ -166,7 +166,9 @@ def test_with_page_at_a_terminal_the_page_answers_through_its_server(
     monkeypatch.setattr(
         plan_approval,
         "confirm_on_page",
-        lambda row, *, what, timeout: calls.append((row["hash"], timeout)) or False,
+        lambda row, *, what, timeout: (
+            calls.append((row["hash"], timeout)) or (False, "page")
+        ),
     )
     row, seen, out = _cli(
         monkeypatch, tmp_path, page=True, at_terminal=True, page_timeout=30
@@ -174,6 +176,53 @@ def test_with_page_at_a_terminal_the_page_answers_through_its_server(
     assert calls == [(row["hash"], 30)] and seen["asked"] == []
     assert out.startswith("not run") and row["run_line"] in out
     assert not (tmp_path / "pages").exists()  # served, not written
+
+
+def test_a_page_approval_runs_the_plan_bound_to_its_full_hash_and_says_so(
+    monkeypatch, tmp_path
+):
+    from openloops import plan_approval, tools
+
+    monkeypatch.setattr(
+        plan_approval, "confirm_on_page", lambda row, **kw: (True, "page")
+    )
+    runs = []
+    monkeypatch.setattr(
+        tools, "runbook_run", lambda plan, **kw: runs.append((plan, kw)) or {}
+    )
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(cli, "_run_report_text", lambda report: "ran")
+    row, _, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
+    ((plan, kw),) = runs
+    assert plan == row["plan"] and kw["approve_hash"] == row["hash"]  # all 64
+    assert kw["via"] == f"page: ol runbook-issue {row['issue']}" and out == "ran"
+
+
+def test_no_socket_means_the_terminal_asks(monkeypatch, tmp_path, capsys):
+    from openloops import plan_approval
+
+    def refuse(row, **kw):
+        raise PermissionError("bind refused")
+
+    monkeypatch.setattr(plan_approval, "confirm_on_page", refuse)
+    row, seen, out = _cli(monkeypatch, tmp_path, page=True, at_terminal=True)
+    printed = capsys.readouterr().out
+    assert "approval page not served: bind refused" in printed
+    assert (tmp_path / "pages" / _name(row)).exists() and len(seen["asked"]) == 1
+    assert out.startswith("not run")
+
+
+@pytest.mark.parametrize("change", [{"already_done": True}, {"platform": "win32"}])
+def test_no_live_page_for_a_done_plan_or_on_windows(monkeypatch, tmp_path, change):
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(cli, "_at_terminal", lambda: True)
+    monkeypatch.setattr(pp, "can_open_browser", lambda: True)
+    if "platform" in change:
+        monkeypatch.setattr(cli.sys, "platform", change["platform"])
+    row = {**_single(tmp_path), "already_done": change.get("already_done", False)}
+    assert cli._live_page_confirm(row, timeout=5) is None
 
 
 def test_where_no_browser_shows_pages_the_terminal_asks_about_the_hash(
