@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from openloops.command_risk import interactive_reasons, risk_floor
@@ -88,6 +89,16 @@ FAMILIES: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
             ("local", "Local only"),
         ),
     ),
+    (
+        "checked",
+        "Last checked",
+        "When an agent last looked at whether the task is still needed (the Check it action).",
+        (
+            ("never", "Never checked"),
+            ("old", "Older than a week"),
+            ("recent", "This week"),
+        ),
+    ),
     ("org", "Org", "Whose repository the task is in.", ()),
     (
         "time",
@@ -96,6 +107,9 @@ FAMILIES: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
         (("short", "Under 5 min"), ("medium", "5 to 15 min"), ("long", "Over 15 min")),
     ),
 )
+
+#: A check younger than this is "this week".
+CHECKED_RECENT = timedelta(days=7)
 
 #: A risk reason's prefix (``command_risk``'s wording) to the ``touches`` value it means.
 _TOUCHES: tuple[tuple[str, str], ...] = (
@@ -140,7 +154,25 @@ def _time(minutes: Any) -> list[str]:
     return ["short" if minutes < 5 else "medium" if minutes <= 15 else "long"]
 
 
-def task_facets(task: Mapping[str, Any]) -> dict[str, list[str]]:
+def _checked(checked_at: Any, now: datetime) -> list[str]:
+    """``never`` / ``old`` / ``recent`` from a task's ``checked_at`` (ISO time, or none).
+
+    >>> now = datetime(2026, 12, 8, tzinfo=timezone.utc)
+    >>> [_checked(x, now) for x in (None, '2026-12-07T00:00:00+00:00', '2026-11-01T00:00:00+00:00')]
+    [['never'], ['recent'], ['old']]
+    """
+    try:
+        at = datetime.fromisoformat(str(checked_at).replace("Z", "+00:00"))
+    except ValueError:
+        return ["never"]
+    if at.tzinfo is None:
+        return ["never"]
+    return ["recent" if now - at <= CHECKED_RECENT else "old"]
+
+
+def task_facets(
+    task: Mapping[str, Any], *, now: datetime | None = None
+) -> dict[str, list[str]]:
     """Each family's values for one task record (lists: a task can run on two machines).
 
     >>> f = task_facets({'command': "ssh tw 'python3 x.py --apply'", 'org': 'acme',
@@ -162,6 +194,7 @@ def task_facets(task: Mapping[str, Any]) -> dict[str, list[str]]:
         ),
         "org": [task["org"]] if task.get("org") else [],
         "time": _time(task.get("minutes")),
+        "checked": _checked(task.get("checked_at"), now or datetime.now(timezone.utc)),
     }
     if not command.strip():
         return {"presence": ["by-hand"], **out}

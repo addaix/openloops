@@ -810,7 +810,7 @@ const PRESENCE = [{ k: "unattended", label: "Without you" }, { k: "attended", la
 const SHEET_OPEN = ["ready", "where", "risk"];
 const RISK_DEFAULT = ["run", "show"];
 const run = { p: "unattended", f: null, sheet: false, more: false, review: false, dropped: new Set(), sort: "suggested" };
-const SORTS = [{ k: "suggested", label: "Suggested" }, { k: "oldest", label: "Oldest" }, { k: "newest", label: "Newest" }];
+const SORTS = [{ k: "suggested", label: "Suggested" }, { k: "oldest", label: "Oldest" }, { k: "newest", label: "Newest" }, { k: "checked", label: "Least recently checked" }];
 const byAge = dir => (a, b) => dir * ((openedDay(a.created) || 0) - (openedDay(b.created) || 0)) || score(a) - score(b);
 
 const famOf = k => FAMILIES.find(f => f.key === k);
@@ -837,7 +837,8 @@ function runList(p = run.p) {
   return runBase().filter(t => inPresence(t, p) && passes(t)).sort(sortOrder());
 }
 function setRunSort(k) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(false); render() }
-const sortOrder = () => run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
+const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
+const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
 function sortSelect() {
   return el("label", { class: "sortby" }, el("select", { "aria-label": "Order", onchange: e => setRunSort(e.target.value) }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
