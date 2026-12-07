@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=3b84622e"></script>
+    <script src="_static/documentation_options.js?v=d39ec1ec"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.137" />
+  <meta name="docsearch:version" content="0.1.138" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1070,6 +1070,7 @@ The read skill is told to check that line and say so.</p>
 </section>
 <section id="python-api">
 <h2>Python API<a class="headerlink" href="#python-api" title="Link to this heading">#</a></h2>
+<!-- wads-docs: skip - needs your own sessions and a gh login -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">openloops</span>
 
 <span class="n">openloops</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>  <span class="c1"># read transcripts → write digests</span>
@@ -1108,6 +1109,7 @@ has to be able to tell “nothing is owed” from “I could not find out”:</p
 </div>
 <p>Check <code class="docutils literal notranslate"><span class="pre">listed</span></code> before you read <code class="docutils literal notranslate"><span class="pre">counts</span></code>. That is the whole contract.</p>
 <p>What a person asked, and what came back, is read out of a transcript as facts, with no model:</p>
+<!-- wads-docs: skip - `path` is one of your own transcripts -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">openloops.exchanges</span><span class="w"> </span><span class="kn">import</span> <span class="n">exchanges</span><span class="p">,</span> <span class="n">load_records</span>
 
 <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">exchanges</span><span class="p">(</span><span class="n">load_records</span><span class="p">(</span><span class="n">path</span><span class="p">)):</span>  <span class="c1"># one per prompt, in time order</span>
@@ -1137,6 +1139,7 @@ config” is not an operation a remote surface could honestly offer.</p>
 <h2>The seams<a class="headerlink" href="#the-seams" title="Link to this heading">#</a></h2>
 <p>Each is one keyword argument, and each defaults to a real implementation rather than a
 stub wearing a keyword argument as a disguise:</p>
+<!-- wads-docs: skip - `my_sessions` and `my_store` are yours to supply -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">openloops</span><span class="o">.</span><span class="n">sync</span><span class="p">(</span>
     <span class="n">transcript_source</span><span class="o">=</span><span class="n">my_sessions</span><span class="p">,</span>  <span class="c1"># any Mapping[str, Session]</span>
     <span class="n">digests_store</span><span class="o">=</span><span class="n">my_store</span><span class="p">,</span>  <span class="c1"># any MutableMapping[str, str]</span>
@@ -1249,7 +1252,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 22:13 UTC from <a href="https://github.com/addaix/openloops/commit/6cae07413b75a6c7d92a2b0bbdd441d1d4cce81d">6cae074</a> (main) · openloops 0.1.137 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 00:10 UTC from <a href="https://github.com/addaix/openloops/commit/1a06f618f236d125e6e8b4c9c93f2d106c9eaa65">1a06f61</a> (main) · openloops 0.1.138 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

@@ -76,6 +76,34 @@ What an organising method supplies. Pure: no clock, file or network.
 - `engage(loops, now, *, limit, **criteria)`: the candidates to do now, best
   first, each a row with `why`.
 
+#### clarify(answers)
+
+This method’s decision tree over `answers` (keyed by `questions`), as data.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### engage(loops, now, , limit=None, \*\*criteria)
+
+What to do next among `loops` at `now`, filtered by `criteria`, at most `limit` of them.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+#### organise(loop, place, now, , others=(), \*\*fields)
+
+Move `loop` to `place` at `now`, applying `fields`; `others` are the loops it is checked against.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### review(loops, now)
+
+The periodic review of `loops` at `now`: what needs a decision, as data.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### *class* openloops.method.Question(key, ask, kind='bool', choices=(), when=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -87,6 +115,13 @@ One question a method’s clarify step asks of an item.
 `words` (a list, or a comma/space separated string). `when` names the answer
 this question depends on (`"actionable=false"`), so an agent or a form can skip
 what does not apply.
+
+#### as_dict()
+
+The question as a plain dict; `choices` and `when` appear only when set.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### read(value)
 

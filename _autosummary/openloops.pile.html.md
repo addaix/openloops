@@ -90,6 +90,20 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One capture. `said` is the dictation, with the Shortcut’s hint line removed.
 
+#### age_days(now=None)
+
+Days since the item was created, as of `now` (default: the present moment).
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### as_dict(, now=None)
+
+The item as a JSON-ready dict, with `age_days` rounded to a tenth.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.pile.RESULT *= '{result}'*
 
 The placeholder a plan’s later steps carry for what the first step produced (an

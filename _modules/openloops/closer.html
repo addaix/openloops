@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3b84622e"></script>
+    <script src="../../_static/documentation_options.js?v=d39ec1ec"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.137" />
+  <meta name="docsearch:version" content="0.1.138" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -829,9 +829,23 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">Deliver</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Where this module's writes go. Each returns ``(ok, detail)``."""</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">comment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">add</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span> <span class="o">...</span></div>
+<div class="viewcode-block" id="Deliver.comment">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.Deliver.comment">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">comment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Add a comment to the issue ``ref``; ``(ok, detail)``."""</span></div>
+
+
+<div class="viewcode-block" id="Deliver.close">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.Deliver.close">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Close the issue ``ref`` as completed; ``(ok, detail)``."""</span></div>
+
+
+<div class="viewcode-block" id="Deliver.label">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.Deliver.label">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">add</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Add (``add=True``) or remove the label ``name`` on ``ref``; ``(ok, detail)``."""</span></div>
+</div>
 
 
 
@@ -841,31 +855,44 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The default :class:`Deliver`: the ``gh`` CLI, one call per write."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Use ``gh`` as the command runner: ``gh(args, input=...) -&gt; (status, output)``; tests pass a fake."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gh</span> <span class="o">=</span> <span class="n">gh</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_repo</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
         <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
 
+<div class="viewcode-block" id="GhDeliver.comment">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.GhDeliver.comment">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">comment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Comment on the issue ``ref`` through ``gh issue comment``."""</span>
         <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repo</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gh</span><span class="p">(</span>
             <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"comment"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--body-file"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">],</span> <span class="nb">input</span><span class="o">=</span><span class="n">body</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span></div>
 
+
+<div class="viewcode-block" id="GhDeliver.close">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.GhDeliver.close">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Close the issue ``ref`` as completed through ``gh issue close``."""</span>
         <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repo</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gh</span><span class="p">(</span>
             <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--reason"</span><span class="p">,</span> <span class="s2">"completed"</span><span class="p">]</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span></div>
 
+
+<div class="viewcode-block" id="GhDeliver.label">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.GhDeliver.label">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">label</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">add</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Add or remove the label ``name`` on ``ref`` through ``gh issue edit``."""</span>
         <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repo</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">flag</span> <span class="o">=</span> <span class="s2">"--add-label"</span> <span class="k">if</span> <span class="n">add</span> <span class="k">else</span> <span class="s2">"--remove-label"</span>
         <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gh</span><span class="p">([</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">flag</span><span class="p">,</span> <span class="n">name</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span></div>
+</div>
 
 
 

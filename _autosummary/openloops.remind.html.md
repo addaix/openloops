@@ -117,6 +117,27 @@ The default `deliver`: correspond’s ntfy channel, one sequence id per loop.
 real ones are held\*\* (`under_test()`): a test that forgot its fake gets a
 `DeliveryError` saying nothing was sent, never a real push on the owner’s phone.
 
+#### cancel(loop)
+
+Cancel the scheduled delivery for `loop`; `DeliveryError` if the channel refuses.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### now(loop, , title, text)
+
+Deliver `title`/`text` for `loop` immediately.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### schedule(loop, , at, title, text)
+
+Schedule `title`/`text` for `loop` to be delivered at `at`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### openloops.remind.REPLY_TYPES *= ('done', 'snooze', 'cancel', 'dismissed')*
 
 What a reply may ask, and the loop operation that carries it out.
@@ -142,6 +163,20 @@ a topic in the reference is a bearer secret.
 #### deliver *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Another `deliver`, as `module:factory` (`OPENLOOPS_REMIND_DELIVER`; see [`load_deliver()`](#openloops.remind.load_deliver)).
+
+#### *classmethod* from_env(environ=None)
+
+Settings from `OPENLOOPS_REMIND_*` and `OPENLOOPS_TZ` in `environ` (default: the process environment); unset ones keep their defaults.
+
+* **Return type:**
+  [`RemindSettings`](#openloops.remind.RemindSettings)
+
+#### *property* horizon *: [timedelta](https://docs.python.org/3/library/datetime.html#datetime.timedelta)*
+
+the configured hours, capped at the loops module’s maximum.
+
+* **Type:**
+  How far ahead a reminder may be scheduled
 
 #### morning *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '09:00'*
 

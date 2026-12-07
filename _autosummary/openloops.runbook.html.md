@@ -51,6 +51,20 @@ A run plan: the steps that will run, and everything kept out of them.
 (`{issue, why}`: already done, closed, no command). `page` is where the owner reads
 it (a link). Only `steps` is hashed: the approval binds to what runs.
 
+#### *classmethod* from_mapping(record)
+
+A plan from a record; a plan written by a newer schema is refused.
+
+* **Return type:**
+  [`Plan`](#openloops.runbook.Plan)
+
+#### to_dict()
+
+The plan as a JSON-ready dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### *class* openloops.runbook.Step(id, issue, command, cwd=None, check=None, expect=None, after=list(), close=True, timeout=900, interactive=False, level='show', reasons=list(), review=None, rewrites=list(), note='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -66,6 +80,13 @@ that must have succeeded first. `close` says this is the issue’s last step, so
 passing check closes the issue. `rewrites` records each risk-lowering change as
 `{before, after, why}`. `review` is the independent reviewer’s
 `{level, reasons}`; `level` and `reasons` are the combined verdict.
+
+#### *classmethod* from_mapping(record)
+
+A step from a record, ignoring keys this version does not know.
+
+* **Return type:**
+  [`Step`](#openloops.runbook.Step)
 
 ### openloops.runbook.counts(plan)
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3b84622e"></script>
+    <script src="../../_static/documentation_options.js?v=d39ec1ec"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.137" />
+  <meta name="docsearch:version" content="0.1.138" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -775,11 +775,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comment_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">comment_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
+<div class="viewcode-block" id="Claim.live">
+<a class="viewcode-back" href="../../_autosummary/openloops.claims.html#openloops.claims.Claim.live">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">live</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_when</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">until</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span>
+<span class="w">        </span><span class="sd">"""Whether the claim is still held at ``now``: claimed, and its ``until`` has not passed."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_when</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">until</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span></div>
 
+
+<div class="viewcode-block" id="Claim.as_dict">
+<a class="viewcode-back" href="../../_autosummary/openloops.claims.html#openloops.claims.Claim.as_dict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The claim as a plain dict."""</span>
         <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</div>
 
 
 

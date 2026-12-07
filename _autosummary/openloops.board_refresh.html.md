@@ -106,6 +106,10 @@ What a fresh sweep changes relative to the live board.
 changed on GitHub since the last build (their `updated` date moved), whose record
 may need another look: listed for re-enrichment, never re-classified.
 
+#### *property* changed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether anything on the board has to change.
+
 ### openloops.board_refresh.STATE_FILE *= 'refresh.json'*
 
 the gather scope, run specs/extras, where to publish, and

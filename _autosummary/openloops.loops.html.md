@@ -96,6 +96,17 @@ Read a stored loop; keys this version does not know are kept in `extra`.
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
+#### *property* open *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the loop is still open (its state is not a terminal one).
+
+#### to_dict()
+
+The loop as a JSON-ready dict; keys a newer writer added are kept.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.loops.MAX_HORIZON *= datetime.timedelta(days=2, seconds=82800)*
 
 How far ahead a reminder is handed to the delivery channel’s own scheduler. ntfy

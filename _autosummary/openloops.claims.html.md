@@ -41,6 +41,20 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One session’s claim, as its comment says it.
 
+#### as_dict()
+
+The claim as a plain dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### live(now)
+
+Whether the claim is still held at `now`: claimed, and its `until` has not passed.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### openloops.claims.claims_in(comments, , author=None)
 
 Each session’s latest claim among `comments` (GitHub’s issue-comment dicts),
