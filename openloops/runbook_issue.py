@@ -56,6 +56,8 @@ __all__ = [
     "DFLT_REVIEW_TIMEOUT",
     "newer_commands",
     "trusted_newer_command",
+    "trusted_newer_verify",
+    "read_stale_verifies",
     "read_stale_commands",
     "comment_bodies",
     "comments_since_edit",
@@ -226,6 +228,29 @@ def trusted_newer_command(issue: Mapping[str, Any], login: str) -> str | None:
     return newer[-1] if newer else None
 
 
+def trusted_newer_verify(issue: Mapping[str, Any], login: str) -> str | None:
+    r"""The newest ``**Verify:**`` predicate that a comment of *login* alone gives and the
+    body does not, or ``None`` (#276): the same provenance rule as
+    :func:`trusted_newer_command`. Whitespace is ignored when comparing.
+
+    >>> node = {'body': '**Verify:** `test -f old`', 'createdAt': '2026-01-01T00:00:00Z',
+    ...   'comments': {'nodes': [{'createdAt': '2026-01-02T00:00:00Z', 'author': {'login': 'me'},
+    ...     'body': 'Now:\n**Verify:** `test -f new`', 'userContentEdits': {'totalCount': 0, 'nodes': []}}]}}
+    >>> trusted_newer_verify(node, 'me'), trusted_newer_verify(node, 'someone')
+    ('test -f new', None)
+    """
+    comments = comments_since_edit("o/r#1", history=issue)
+    known = " ".join(parse_verify(issue.get("body") or "")[0].split())
+    newer = [
+        predicate
+        for c in comments
+        if {c["author"], *c["editors"]} <= {login}
+        if (predicate := parse_verify(c["body"])[0])
+        and " ".join(predicate.split()) != known
+    ]
+    return newer[-1] if newer else None
+
+
 _STALE_QUERY = """
 query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
@@ -250,6 +275,27 @@ def read_stale_commands(
     """``{"owner/repo#N" (lower case): the current command}`` for each open *label* issue
     of *owners* whose command was corrected in a comment by *login* alone (one GraphQL
     search per owner). Raises ``LookupError`` with no login or when no owner could be read."""
+    return _read_stale(trusted_newer_command, owners, login, label, run_gh)
+
+
+def read_stale_verifies(
+    owners: Sequence[str],
+    *,
+    login: str,
+    label: str = "manual-task",
+    run_gh: Callable[..., str] | None = None,
+) -> dict[str, str]:
+    """As :func:`read_stale_commands`, for the ``**Verify:**`` predicate."""
+    return _read_stale(trusted_newer_verify, owners, login, label, run_gh)
+
+
+def _read_stale(
+    pick: Callable[[Mapping[str, Any], str], str | None],
+    owners: Sequence[str],
+    login: str,
+    label: str,
+    run_gh: Callable[..., str] | None,
+) -> dict[str, str]:
     from openloops.obligations import GhUnavailable, _gh
 
     if not login:
@@ -277,8 +323,8 @@ def read_stale_commands(
                 ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()
             except (ValueError, KeyError, TypeError):
                 continue
-            if command := trusted_newer_command(node, login):
-                found[ref] = command
+            if value := pick(node, login):
+                found[ref] = value
     if not read_any and errors:
         raise LookupError("; ".join(errors))
     return found

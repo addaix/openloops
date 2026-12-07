@@ -108,3 +108,77 @@ def test_the_board_task_keeps_it_and_the_card_flags_the_body():
     assert got[0]["newer_command"] == "new" and "newer_command" not in got[1]
     page = (board.board_dir() / "index.html").read_text(encoding="utf-8")
     assert "Body stale" in page and "t.newer_command" in page
+
+
+# ---- the Verify line, same provenance rule
+
+VBODY = "**Verify:** `test -f old`"
+
+
+def _vcomment(login, predicate, *, editors=(), at="2026-01-02T00:00:00Z"):
+    return {
+        **_comment(login, "x", editors=editors, at=at),
+        "body": f"Now:\n**Verify:** `{predicate}`",
+    }
+
+
+def test_a_verify_corrected_in_the_persons_comment_is_flagged():
+    node = _node([_vcomment("me", "test -f new")], body=VBODY)
+    assert ri.trusted_newer_verify(node, "me") == "test -f new"
+
+
+def test_a_strangers_or_foreign_edited_verify_is_never_shown():
+    assert (
+        ri.trusted_newer_verify(_node([_vcomment("mallory", "true")], body=VBODY), "me")
+        is None
+    )
+    edited = _node([_vcomment("me", "true", editors=["mallory"])], body=VBODY)
+    assert ri.trusted_newer_verify(edited, "me") is None
+
+
+def test_the_same_verify_in_a_comment_is_not_stale():
+    node = _node([_vcomment("me", "test  -f old")], body=VBODY)
+    assert ri.trusted_newer_verify(node, "me") is None
+
+
+def test_bulk_verify_read_and_owed_rows_and_board_task():
+    nodes = [
+        _node([_vcomment("me", "test -f new")], number=1, body=VBODY),
+        _node([_vcomment("mallory", "true")], number=2, body=VBODY),
+    ]
+    run = lambda args, timeout: "\n".join(json.dumps(n) for n in nodes)
+    assert ri.read_stale_verifies(["o"], login="me", run_gh=run) == {
+        "o/r#1": "test -f new"
+    }
+    issues = [
+        {
+            "number": 1,
+            "title": "t",
+            "url": "https://github.com/o/r/issues/1",
+            "createdAt": "2026-12-01T00:00:00Z",
+            "body": "",
+            "labels": [{"name": "manual-task"}],
+            "repository": {"nameWithOwner": "o/r"},
+        }
+    ]
+    report = tools.owed(
+        verify=False,
+        owners=["o"],
+        issues_source=issues,
+        snoozed={},
+        checks=True,
+        checks_source=lambda o: {},
+        stale_source=lambda o: {},
+        verify_source=lambda o: {"o/r#1": "test -f new"},
+    )
+    assert report["rows"][0]["newer_verify"] == "test -f new"
+    got = tasks.with_stale_commands(
+        [{"id": "o/r#1", "manual_task": True}],
+        owners=["o"],
+        read=lambda o: {"o/r#1": "p"},
+        field="newer_verify",
+    )
+    assert got[0]["newer_verify"] == "p"
+    assert "t.newer_verify" in (board.board_dir() / "index.html").read_text(
+        encoding="utf-8"
+    )

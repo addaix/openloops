@@ -625,6 +625,7 @@ function card(t) {
     el("button", { class: "btn primary", disabled: !w || d.ran, onclick: () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }) }, d.ran ? "Agent asked" : "Have an agent do it"),
     el("button", { class: "btn", onclick: () => copy(t.prompt, "Prompt copied") }, "Copy prompt")));
   if (t.unblocks?.length) kids.push(el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")));
+  if (t.newer_verify) kids.push(el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)));
   if (t.newer_command) kids.push(el("div", { class: "small stale" }, el("p", {}, "Body stale: the command was updated in a comment (yours). Current command:"), el("pre", { class: "prompt cmd" }, t.newer_command)));
   if (t.manual_task) kids.push(el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked"));
   if (t.links?.length > 1) kids.push(el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))));

@@ -375,6 +375,7 @@ def owed(
     checks: bool = False,
     checks_source: Any = None,
     stale_source: Any = None,
+    verify_source: Any = None,
 ) -> dict[str, Any]:
     """What you still owe your agents, with each obligation re-checked against the world.
 
@@ -385,7 +386,8 @@ def owed(
     ``checks_source=`` (``(owners) -> {ref: check}``) is the seam for tests.
     ``checks=True`` also adds ``newer_command`` to each row: the current command when a
     comment by your own login alone corrected it and the body kept the old one (#276; a
-    comment by anyone else is never shown), ``stale_source=`` its seam.
+    comment by anyone else is never shown), ``stale_source=`` its seam; ``newer_verify``
+    is the same for the ``**Verify:**`` predicate (``verify_source=``).
 
     Lists the open `manual-task` issues across ``owners`` and evaluates the
     ``**Verify:**`` predicate each one carries, reporting three states: ``open``,
@@ -424,11 +426,18 @@ def owed(
     if snoozed is None:
         snoozed = _remind_module().snoozed_tasks()
     report = set_aside_snoozed(report, snoozed)
-    return _with_checks(report, checks_source, stale_source) if checks else report
+    return (
+        _with_checks(report, checks_source, stale_source, verify_source)
+        if checks
+        else report
+    )
 
 
 def _with_checks(
-    report: dict[str, Any], source: Any, stale_source: Any = None
+    report: dict[str, Any],
+    source: Any,
+    stale_source: Any = None,
+    verify_source: Any = None,
 ) -> dict[str, Any]:
     """*report* with each row's ``checked_at`` and ``verdict`` (a read that fails leaves
     them empty and says so in ``checks_error``: never a verdict from a failed read)."""
@@ -455,6 +464,12 @@ def _with_checks(
         )
     except Exception:  # a failed read shows no command: never a guess
         stale = {}
+    try:
+        verifies = (verify_source or _owner_stale_reader(verify=True))(
+            list(report.get("owners") or [])
+        )
+    except Exception:
+        verifies = {}
     rows = []
     for row in report.get("rows", []):
         ref = f"{row['repo']}#{row['number']}".lower()
@@ -463,6 +478,7 @@ def _with_checks(
             {
                 **row,
                 "newer_command": stale.get(ref, ""),
+                "newer_verify": verifies.get(ref, ""),
                 "checked_at": latest["at"].isoformat() if latest else "",
                 "verdict": latest["verdict"] if latest else "",
             }
@@ -873,18 +889,20 @@ def board_refresh(
         force=force,
         read_checks=_owner_checks_reader() if checks else None,
         read_stale=_owner_stale_reader() if checks else None,
+        read_stale_verify=_owner_stale_reader(verify=True) if checks else None,
         pile=pile,
     )
 
 
-def _owner_stale_reader() -> Any:
+def _owner_stale_reader(*, verify: bool = False) -> Any:
     """``owners -> {ref: current command}`` over comments by the signed-in login alone."""
     from openloops import runbook_issue as ri
     from openloops.obligations import _gh
 
     def read(owners: list[str]) -> Any:
         login = _gh(["api", "user", "--jq", ".login"], timeout=60.0).strip()
-        return ri.read_stale_commands(owners, login=login)
+        read_it = ri.read_stale_verifies if verify else ri.read_stale_commands
+        return read_it(owners, login=login)
 
     return read
 
