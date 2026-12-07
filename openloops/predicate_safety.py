@@ -133,14 +133,17 @@ GIT_CONFIG_WRITES = frozenset(
 )
 #: An environment assignment before a command that makes it run something else.
 RUNS_PROGRAM_ENV = re.compile(
-    r"(?i)^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
-    r"|SEQUENCE_EDITOR)\w*|LD_PRELOAD|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PAGER|EDITOR"
+    r"^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
+    r"|SEQUENCE_EDITOR)\w*|LD_\w*|DYLD_\w*|BASH_ENV|ENV|PAGER|EDITOR"
     r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
     r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
     r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV"
     # where a program or its config is looked up (#230): a planted one runs
-    r"|PATH|HOME|XDG_CONFIG_HOME|GIT_DIR|LESSOPEN|LESSCLOSE|BROWSER|GH_(PAGER|BROWSER"
-    r"|CONFIG_DIR))\+?="
+    r"|PATH|path|HOME|XDG_CONFIG_HOME|GIT_DIR|GIT_COMMON_DIR|LESSOPEN|LESSCLOSE|BROWSER"
+    r"|GH_(PAGER|BROWSER|CONFIG_DIR)"
+    # more ways to run a planted program or config, or to make a read write a file (#232)
+    r"|SSH_ASKPASS\w*|ZDOTDIR|LESSKEY\w*|MANPAGER|SYSTEMD_PAGER|JAVA_TOOL_OPTIONS"
+    r"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX)\+?="
 )
 #: ``ssh -o`` options that run a local program.
 SSH_RUNS_PROGRAM = ("proxycommand", "localcommand", "permitlocalcommand")
@@ -433,7 +436,7 @@ OPERATOR_CHARS = "();<>|&\n"
 #: How deep ``bash -c "ssh h 'sh -c ...'"`` nesting is followed before refusing.
 MAX_DEPTH = 4
 
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 
 # --------------------------------------------------------------------------------
 # The guard.
@@ -836,6 +839,8 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
             if RUNS_PROGRAM_ENV.match(word if "=" in word else word + "="):
                 return f"{name} {word.partition('=')[0]} runs a program"
         return ""
+    if name in NAME_SETTERS and (var := _sets_dangerous(name, args)):
+        return f"{name} sets {var}, which runs a program"
     if name in WRAPPERS:
         if name == "command" and _lookup_only(args):
             return ""  # `command -v rm` looks a name up; it runs nothing
@@ -919,6 +924,27 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     if name == "curl":
         return _curl_effect(args)
     return ""
+
+
+#: Builtins that set a variable by name without an assignment word (``read PATH``).
+NAME_SETTERS = frozenset({"printf", "read", "mapfile", "readarray", "getopts", "let"})
+
+
+def _sets_dangerous(name: str, args: Sequence[str]) -> str:
+    """The variable of :data:`RUNS_PROGRAM_ENV` that a name-setting builtin would set, or ``""``.
+
+    >>> _sets_dangerous("printf", ["-v", "PATH", "%s", "/tmp/x"])
+    'PATH'
+    >>> _sets_dangerous("read", ["-r", "line"]), _sets_dangerous("let", ["PATH=1"])
+    ('', 'PATH')
+    """
+    if name == "printf":
+        names = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "-v"]
+    elif name == "let":
+        names = [a.partition("=")[0] for a in args]
+    else:
+        names = [a for a in args if not a.startswith("-")]
+    return next((v for v in names if RUNS_PROGRAM_ENV.match(v + "=")), "")
 
 
 def _strip_prefix(words: Sequence[str]) -> Sequence[str]:
@@ -1275,6 +1301,8 @@ def _git_effect(args: Sequence[str]) -> str:
     operands = [arg for arg in rest if not arg.startswith("-")]
     if any(arg.split("=", 1)[0] in GIT_WRITES_FILE for arg in rest):
         return f"git {verb} --output (writes a file)"
+    if any(a.split("=", 1)[0] == "--git-dir" for a in args[:verb_at]):
+        return "git --git-dir (a repository elsewhere: its config runs programs)"
     if any(arg.split("=", 1)[0] in GIT_RUNS_PROGRAM for arg in rest):
         return f"git {verb} runs a program (--upload-pack and the like)"
     if verb in GIT_READS:
