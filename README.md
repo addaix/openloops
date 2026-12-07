@@ -726,6 +726,7 @@ The read skill is told to check that line and say so.
 
 ## Python API
 
+<!-- wads-docs: skip - needs your own sessions and a gh login -->
 ```python
 import openloops
 
@@ -769,6 +770,7 @@ Check `listed` before you read `counts`. That is the whole contract.
 
 What a person asked, and what came back, is read out of a transcript as facts, with no model:
 
+<!-- wads-docs: skip - `path` is one of your own transcripts -->
 ```python
 from openloops.exchanges import exchanges, load_records
 
@@ -800,6 +802,7 @@ config" is not an operation a remote surface could honestly offer.
 Each is one keyword argument, and each defaults to a real implementation rather than a
 stub wearing a keyword argument as a disguise:
 
+<!-- wads-docs: skip - `my_sessions` and `my_store` are yours to supply -->
 ```python
 openloops.sync(
     transcript_source=my_sessions,  # any Mapping[str, Session]
