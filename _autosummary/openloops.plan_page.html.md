@@ -39,7 +39,7 @@ True
 
 ### Functions
 
-| [`plan_page`](#openloops.plan_page.plan_page)(row)                                 | The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as one script-free HTML page.                                                                                                                                                                        |
+| [`plan_page`](#openloops.plan_page.plan_page)(row, \*[, answer_action])            | The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as one HTML page with no script.                                                                                                                                                                     |
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`write_plan_page`](#openloops.plan_page.write_plan_page)(row, \*[, directory])          | Write [`plan_page()`](#openloops.plan_page.plan_page) of *row* to `DIRECTORY/<plan>-<hash12>.html`, readable by its owner alone (0600), never through a symlink.                                                                                                   |
 | [`can_open_browser`](#openloops.plan_page.can_open_browser)(\*[, environ, platform, ...]) | Can a browser here show a page to the person at this terminal? Not over SSH (the browser would open on the far machine, for whoever is in front of it), not in a tmux pane attached over SSH (the pane keeps the environment it was made with), not on Linux without a display. |
@@ -55,10 +55,14 @@ without a display. Unknown counts as no: the path is printed instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.plan_page.plan_page(row)
+### openloops.plan_page.plan_page(row, , answer_action=None)
 
 The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as
-one script-free HTML page. Pure.
+one HTML page with no script. Pure.
+
+With *answer_action* (the one-time path of [`openloops.plan_approval`](openloops.plan_approval.html.md#module-openloops.plan_approval)’s server)
+the page also carries Approve and Decline, a form posted there with the plan’s full
+hash; without it, the page has no form and no control at all.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

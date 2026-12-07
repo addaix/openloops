@@ -1,0 +1,24 @@
+openloops.plan\_approval
+========================
+
+.. automodule:: openloops.plan_approval
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_TIMEOUT_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      confirm_on_page
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ApprovalServer
+   

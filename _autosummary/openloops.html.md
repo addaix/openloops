@@ -1215,6 +1215,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`method`](openloops.method.html.md#module-openloops.method)                     | The organising method: the seam between the loop record and the system that organises it. |
 | [`obligations`](openloops.obligations.html.md#module-openloops.obligations)           | What you still owe your agents — re-checked against the world before it is shown.         |
 | [`pile`](openloops.pile.html.md#module-openloops.pile)                         | The pile: GTD's In list, kept as GitHub issues in a private repo, and its clarify step.   |
+| [`plan_approval`](openloops.plan_approval.html.md#module-openloops.plan_approval)       | Approve or decline a run plan from its page (#254, option C): a one-shot loopback server. |
 | [`plan_page`](openloops.plan_page.html.md#module-openloops.plan_page)               | A run plan as a readable page: `ol runbook-issue --page` (#254).                          |
 | [`predicate_safety`](openloops.predicate_safety.html.md#module-openloops.predicate_safety) | Is a `manual-task` verify predicate a pure read?                                          |
 | [`provenance`](openloops.provenance.html.md#module-openloops.provenance)             | Which session made this pull request or branch? A reverse index, kept by `ol sync`.       |

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=d5a49123"></script>
+    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.151" />
+  <meta name="docsearch:version" content="0.1.152" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -822,6 +822,17 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">.check code{font-family:var(--mono);font-size:.9rem}</span>
 <span class="s2">footer{margin-top:32px;color:var(--muted-fg);font-size:.9rem;</span>
 <span class="s2">border-top:1px solid var(--border);padding-top:12px}</span>
+<span class="s2">form.answer{display:flex;gap:10px;align-items:center;</span>
+<span class="s2">flex-wrap:wrap;background:var(--bg);border-top:1px solid var(--border);</span>
+<span class="s2">padding:12px 0;margin-top:16px}</span>
+<span class="s2">form.answer .ask{flex:1 1 220px;font-size:.95rem}</span>
+<span class="s2">form.answer .buttons{display:flex;gap:10px;margin-left:auto}</span>
+<span class="s2">form.answer button{font:600 1rem var(--sans);min-height:44px;padding:0 18px;</span>
+<span class="s2">border-radius:var(--radius);border:1px solid var(--border);cursor:pointer}</span>
+<span class="s2">form.answer button.approve{background:var(--brand);color:#fff;border-color:var(--brand)}</span>
+<span class="s2">@media (prefers-color-scheme:dark){form.answer button.approve{color:#0e0e10}}</span>
+<span class="s2">form.answer button.decline{background:var(--card);color:var(--fg)}</span>
+<span class="s2">button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}</span>
 <span class="s2">"""</span>
 
 
@@ -869,7 +880,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="sa">f</span><span class="s1">'&lt;p class="note"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s1"> cannot be undone or reach beyond your own machine: '</span>
-        <span class="s2">"your yes in the terminal covers them by name (a named yes).&lt;/p&gt;"</span>
+        <span class="s2">"your yes to this plan covers them by name (a named yes).&lt;/p&gt;"</span>
     <span class="p">)</span>
 
 
@@ -879,19 +890,25 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reviewed"</span><span class="p">)</span>
         <span class="k">else</span> <span class="s2">"NOT reviewed: the deterministic floor alone"</span>
     <span class="p">)</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">_counts</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;header&gt;&lt;div class="ref"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/div&gt;&lt;h1&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/h1&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;div class="meta"&gt;plan </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">reviewed</span><span class="p">)</span><span class="si">}</span><span class="s1">; '</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/div&gt;"</span>
+        <span class="sa">f</span><span class="s1">'&lt;div class="hash" title="the hash the terminal names in its question"&gt;'</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'hash'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span><span class="si">}</span><span class="s2">&lt;/div&gt;&lt;/header&gt;"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_counts</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``2 step(s): 1 show, 1 discuss``: how many steps, by level."""</span>
     <span class="n">steps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
     <span class="n">counts</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">lv</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">for</span> <span class="n">lv</span> <span class="ow">in</span> <span class="n">LEVEL_WORDS</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">n</span> <span class="o">:=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level"</span><span class="p">)</span> <span class="o">==</span> <span class="n">lv</span><span class="p">))</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s1">'&lt;header&gt;&lt;div class="ref"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/div&gt;&lt;h1&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/h1&gt;'</span>
-        <span class="sa">f</span><span class="s1">'&lt;div class="meta"&gt;plan </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">reviewed</span><span class="p">)</span><span class="si">}</span><span class="s1">; '</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span><span class="si">}</span><span class="s2"> step(s)</span><span class="si">{</span><span class="s1">': '</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">_e</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">counts</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">&lt;/div&gt;"</span>
-        <span class="sa">f</span><span class="s1">'&lt;div class="hash" title="the hash the terminal names in its question"&gt;'</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'hash'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span><span class="si">}</span><span class="s2">&lt;/div&gt;&lt;/header&gt;"</span>
-    <span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span><span class="si">}</span><span class="s2"> step(s)"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">counts</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">counts</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_single</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -953,26 +970,86 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_answer_form</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Approve and Decline, posted to *action* with the plan's full hash (#254)."""</span>
+    <span class="n">short</span> <span class="o">=</span> <span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;form class="answer" method="post" action="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">action</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;input type="hidden" name="hash" value="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">))</span><span class="si">}</span><span class="s1">"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;span class="ask"&gt;Run plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/b&gt; at hash &lt;b&gt;</span><span class="si">{</span><span class="n">short</span><span class="si">}</span><span class="s1">&lt;/b&gt;: '</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">_counts</span><span class="p">(</span><span class="n">row</span><span class="p">))</span><span class="si">}</span><span class="s2">?&lt;/span&gt;"</span>
+        <span class="s1">'&lt;span class="buttons"&gt;'</span>
+        <span class="s1">'&lt;button class="decline" type="submit" name="decision" value="decline"&gt;'</span>
+        <span class="s2">"Decline&lt;/button&gt;"</span>
+        <span class="s1">'&lt;button class="approve" type="submit" name="decision" value="approve"&gt;'</span>
+        <span class="s2">"Approve&lt;/button&gt;&lt;/span&gt;&lt;/form&gt;"</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="plan_page">
 <a class="viewcode-back" href="../../_autosummary/openloops.plan_page.html#openloops.plan_page.plan_page">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">plan_page</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_page</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">answer_action</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The plan *row* of ``ol runbook-issue`` (one issue, or a batch with ``issues``) as</span>
-<span class="sd">    one script-free HTML page. Pure."""</span>
+<span class="sd">    one HTML page with no script. Pure.</span>
+
+<span class="sd">    With *answer_action* (the one-time path of :mod:`openloops.plan_approval`'s server)</span>
+<span class="sd">    the page also carries Approve and Decline, a form posted there with the plan's full</span>
+<span class="sd">    hash; without it, the page has no form and no control at all."""</span>
     <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Plan </span><span class="si">{</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="k">else</span> <span class="n">_single</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="n">csp</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_CSP</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"form-action 'none'"</span><span class="p">,</span> <span class="s2">"form-action 'self'"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">answer_action</span>
+        <span class="k">else</span> <span class="n">_CSP</span>
+    <span class="p">)</span>
+    <span class="n">short</span> <span class="o">=</span> <span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span>
+    <span class="c1"># no-referrer would make a browser send ``Origin: null`` on the form's post, which the</span>
+    <span class="c1"># server refuses; same-origin sends the page's own origin and nothing elsewhere.</span>
+    <span class="n">referrer</span> <span class="o">=</span> <span class="s2">"same-origin"</span> <span class="k">if</span> <span class="n">answer_action</span> <span class="k">else</span> <span class="s2">"no-referrer"</span>
+    <span class="k">if</span> <span class="n">answer_action</span><span class="p">:</span>
+        <span class="n">body</span> <span class="o">+=</span> <span class="n">_answer_form</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">answer_action</span><span class="p">)</span>
+        <span class="n">footer</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"Approve or Decline here, or answer in the terminal that opened this page: "</span>
+            <span class="sa">f</span><span class="s2">"the first answer counts, for plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/b&gt; at hash "</span>
+            <span class="sa">f</span><span class="s2">"&lt;b&gt;</span><span class="si">{</span><span class="n">short</span><span class="si">}</span><span class="s2">&lt;/b&gt; only. No answer in time declines."</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">footer</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"Nothing on this page can run anything. A yes is given only in a "</span>
+            <span class="sa">f</span><span class="s2">"terminal, to plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/b&gt; at hash &lt;b&gt;</span><span class="si">{</span><span class="n">short</span><span class="si">}</span><span class="s2">&lt;/b&gt;: "</span>
+            <span class="s2">"check that its question names this hash. A page of an older version of "</span>
+            <span class="s2">"the plan has another hash."</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="s1">'&lt;!DOCTYPE html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;'</span>
-        <span class="sa">f</span><span class="s1">'&lt;meta http-equiv="Content-Security-Policy" content="</span><span class="si">{</span><span class="n">_CSP</span><span class="si">}</span><span class="s1">"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;meta http-equiv="Content-Security-Policy" content="</span><span class="si">{</span><span class="n">csp</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="s1">'&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;'</span>
-        <span class="s1">'&lt;meta name="referrer" content="no-referrer"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;meta name="referrer" content="</span><span class="si">{</span><span class="n">referrer</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="sa">f</span><span class="s2">"&lt;title&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;&lt;style&gt;</span><span class="si">{</span><span class="n">_CSS</span><span class="si">}</span><span class="s2">&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;main&gt;"</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">&lt;footer&gt;Nothing on this page can run anything. A yes is given only in a "</span>
-        <span class="sa">f</span><span class="s2">"terminal, to plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/b&gt; at hash "</span>
-        <span class="sa">f</span><span class="s2">"&lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'hash'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span><span class="si">}</span><span class="s2">&lt;/b&gt;: check that its question "</span>
-        <span class="s2">"names this hash. A page of an older version of the plan has another hash."</span>
-        <span class="s2">"&lt;/footer&gt;&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">&lt;footer&gt;</span><span class="si">{</span><span class="n">footer</span><span class="si">}</span><span class="s2">&lt;/footer&gt;&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"</span>
     <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">page_file_name</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``&lt;plan&gt;-&lt;hash12&gt;&lt;suffix&gt;.html``, safe as a file name: one file per plan version."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"-_."</span> <span class="k">else</span> <span class="s2">"-"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"plan"</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'hash'</span><span class="p">])[:</span><span class="n">HASH_SHOWN</span><span class="p">]</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">.html"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">write_private</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write *text* to ``DIRECTORY/NAME`` readable by its owner alone (0600), never</span>
+<span class="sd">    through a symlink planted in its place (POSIX; on Windows the folder's own access</span>
+<span class="sd">    rules apply). Returns its path."""</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">name</span>
+    <span class="n">flags</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NOFOLLOW"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># an older file may have been made with other bits</span>
+    <span class="k">return</span> <span class="n">path</span>
 
 
 <div class="viewcode-block" id="write_plan_page">
@@ -984,16 +1061,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    its owner alone (0600), never through a symlink. Each version of a plan gets its own</span>
 <span class="sd">    file, so a tab left open on an older version is never silently a different plan.</span>
 <span class="sd">    Returns its path."""</span>
-    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span> <span class="ow">or</span> <span class="n">DFLT_PAGES_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"-_."</span> <span class="k">else</span> <span class="s2">"-"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"plan"</span><span class="p">]))</span>
-    <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'hash'</span><span class="p">])[:</span><span class="n">HASH_SHOWN</span><span class="p">]</span><span class="si">}</span><span class="s2">.html"</span>
-    <span class="n">flags</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NOFOLLOW"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># never through a link planted in its place</span>
-    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
-        <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">plan_page</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
-    <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># an older page may have been made with other bits</span>
-    <span class="k">return</span> <span class="n">path</span></div>
+    <span class="k">return</span> <span class="n">write_private</span><span class="p">(</span>
+        <span class="n">directory</span> <span class="ow">or</span> <span class="n">DFLT_PAGES_DIR</span><span class="p">,</span> <span class="n">page_file_name</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">plan_page</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="p">)</span></div>
 
 
 

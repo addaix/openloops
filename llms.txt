@@ -29,6 +29,7 @@
 - [openloops.method](_autosummary/openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.obligations](_autosummary/openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](_autosummary/openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
+- [openloops.plan_approval](_autosummary/openloops.plan_approval.html.md): Approve or decline a run plan from its page (#254, option C): a one-shot loopback server.
 - [openloops.plan_page](_autosummary/openloops.plan_page.html.md): A run plan as a readable page: &#96;ol runbook-issue --page&#96; (#254).
 - [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
 - [openloops.provenance](_autosummary/openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by &#96;ol sync&#96;.
@@ -50,7 +51,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 08:50 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 09:19 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 
