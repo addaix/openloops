@@ -354,7 +354,10 @@ class FileNotes:
             return False
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         write_private(
-            self.backups_dir, f"{self.path.stem}-{stamp}{self.path.suffix}", expected
+            self.backups_dir,
+            f"{self.path.stem}-{stamp}{self.path.suffix}",
+            expected,
+            newline="",  # the old text byte for byte, CRLF included
         )
         mode = self.path.stat().st_mode & 0o777
         fd, temp = tempfile.mkstemp(

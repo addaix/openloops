@@ -191,6 +191,7 @@ def test_only_items_read_back_from_the_pile_leave_the_file(tmp_path):
         "third — with a dash inside",
     ]
     (backup,) = (tmp_path / "bk").iterdir()
+    assert backup.read_bytes() == NOTES.encode() or os.name == "nt"
     assert backup.read_text() == NOTES
     if os.name != "nt":  # POSIX modes; Windows keeps the folder's own rules
         assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
@@ -427,3 +428,15 @@ def test_the_copy_text_says_the_pile_is_private_and_keeps_words_off_the_command_
     )
     text = capture.dispatch_text(item, repo="me/_pile")
     assert "public" in text and "--text-file" in text
+
+
+def test_a_crlf_file_and_its_backup_keep_their_bytes(tmp_path):
+    path = tmp_path / "notes.md"
+    path.write_bytes(NOTES.replace("\n", "\r\n").encode())
+    row = _import(
+        path, _gh([_on_pile("first idea: a pile app", 7)]), remove_captured=True
+    )
+    assert row["removed"] == 1
+    assert b"\r\r" not in path.read_bytes() and b"\r\n" in path.read_bytes()
+    (backup,) = (tmp_path / "bk").iterdir()
+    assert backup.read_bytes() == NOTES.replace("\n", "\r\n").encode()

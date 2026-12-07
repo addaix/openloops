@@ -320,16 +320,19 @@ def page_file_name(row: Mapping[str, Any], *, suffix: str = "") -> str:
     return f"{name}-{str(row['hash'])[:HASH_SHOWN]}{suffix}.html"
 
 
-def write_private(directory: Path | str, name: str, text: str) -> Path:
+def write_private(
+    directory: Path | str, name: str, text: str, *, newline: str | None = None
+) -> Path:
     """Write *text* to ``DIRECTORY/NAME`` readable by its owner alone (0600), never
     through a symlink planted in its place (POSIX; on Windows the folder's own access
-    rules apply). Returns its path."""
+    rules apply). *newline* is ``open``'s (``""`` writes the text's own line endings
+    byte for byte). Returns its path."""
     folder = Path(directory).expanduser()
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = folder / name
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
+    with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as out:
         out.write(text)
     os.chmod(path, 0o600)  # an older file may have been made with other bits
     return path
