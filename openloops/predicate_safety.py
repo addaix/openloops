@@ -52,7 +52,7 @@ import shlex
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
-from openloops import inline_code
+from openloops import inline_code, runners
 
 __all__ = ["write_effect", "command_names", "simple_commands"]
 
@@ -1754,6 +1754,11 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
         return _command_effect(module, depth=depth)  # `python -m pip install x`
     if reason := _inline_code_effect(name, unversioned, args):
         return reason  # `python -c CODE`, `node -e CODE`... (#281)
+    if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
+        judged = runners.judge(name, args)
+        if isinstance(judged, list):
+            return _command_effect(judged, depth=depth) if judged else ""
+        return judged
     if unversioned in PACKAGE_RUNNERS:
         return f"{name} (fetches and runs a package)"
     if name in PACKAGE_READS or unversioned in PACKAGE_READS:
