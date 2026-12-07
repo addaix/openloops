@@ -115,3 +115,30 @@ def test_refused(command):
 @pytest.mark.parametrize("command", READS)
 def test_still_a_read(command):
     assert write_effect(command) == "", command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "tou\\\nch x",
+        "fin\\\nd . -delete",
+        "rm\\\n -rf x",
+        "echo hi # \\\nrm -rf x",
+        # review of the fix: a naive join lines up wrong after these
+        "echo hi # c \\\ntou\\\nch x",
+        "# c \\\ntou\\\nch x",
+        "echo \\\\\ntou\\\nch x",
+        # text a carrier reads again is joined at its own level
+        "bash -c $'tou\\\\\\nch x'",
+        "eval $'tou\\\\\\nch x'",
+    ],
+)
+def test_a_backslash_newline_never_hides_a_write(command):
+    """The shell joins ``\\<newline>`` before it splits words: ``tou\\<newline>ch`` runs
+    ``touch``. A join inside a comment must not hide the next line either."""
+    assert write_effect(command)
+
+
+@pytest.mark.parametrize("command", ["ls \\\n  -la", "git log \\\n  --oneline -3"])
+def test_a_read_split_over_lines_still_reads(command):
+    assert write_effect(command) == ""

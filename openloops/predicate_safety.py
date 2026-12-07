@@ -1234,11 +1234,21 @@ def write_effect(command: str) -> str:
     >>> write_effect("echo 'unbalanced")
     'unparseable'
     """
-    token = _JUDGED.set(command or "")
-    try:
-        return _check(command or "", depth=0) or _runtime_arithmetic(command or "")
-    finally:
-        _JUDGED.reset(token)
+    command = command or ""
+    # The shell drops a backslash-newline before it splits words (``tou\<newline>ch``
+    # is ``touch``): every level joins them as the shell does (:func:`_joined_lines`).
+    # The command is also judged with every one joined naively, a net for a join that
+    # reading gets wrong; it refuses a quoted here-document whose line ends in one.
+    joined = command.replace("\\\n", "")
+    for text in dict.fromkeys((command, joined)):
+        token = _JUDGED.set(text)
+        try:
+            why = _check(text, depth=0) or _runtime_arithmetic(text)
+        finally:
+            _JUDGED.reset(token)
+        if why:
+            return why
+    return ""
 
 
 def command_names(command: str) -> list[str]:
@@ -1461,14 +1471,56 @@ def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
         _EXPANDED_ABOVE.reset(token)
 
 
+def _joined_lines(text: str) -> str:
+    r"""*text* without the backslash-newlines the shell removes before it splits words:
+    outside single quotes, ``$'...'`` and comments, where a backslash escapes.
+
+    >>> _joined_lines("tou\\\nch x # c \\\nrm y")
+    'touch x # c \\\nrm y'
+    >>> _joined_lines("echo \\\\\nrm 'a\\\n'")
+    "echo \\\\\nrm 'a\\\n'"
+    """
+    out: list[str] = []
+    i, quote, prev = 0, "", ""
+    while i < len(text):
+        c = text[i]
+        if quote == "$'" and c == "\\":
+            out.append(text[i : i + 2])
+            i, prev = i + 2, ""
+            continue
+        if quote in ("'", "$'"):
+            quote = "" if c == "'" else quote
+        elif c == "\\":
+            if text[i + 1 : i + 2] != "\n":
+                out.append(text[i : i + 2])
+            i, prev = i + 2, ""
+            continue
+        elif quote == '"':
+            quote = "" if c == '"' else quote
+        elif c == '"':
+            quote = '"'
+        elif c == "'":
+            quote = "$'" if prev == "$" else "'"
+        elif c == "#" and prev in " \t\n;&|()":  # "" too: the start of the text
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            out.append(text[i:end])
+            i, prev = end, "#"
+            continue
+        out.append(c)
+        i, prev = i + 1, c
+    return "".join(out)
+
+
 def _check_level(command: str, *, depth: int) -> str:
     command, bodies = _strip_heredocs(command)
     for body in bodies:  # an unquoted here-document expands $(...) and backticks
         for inner in [*_substitutions(body), *_backtick_bodies(body)]:
             if reason := _check(inner, depth=depth + 1):
                 return reason
-    # comments, then `$'...'`, read as the shell reads them, once the bodies are out
-    command, unreadable = _decode_ansi_c(_strip_comments(command))
+    # line continuations, comments, then `$'...'`, read as the shell reads them, once
+    # the bodies are out; at every level, so text `bash -c` or `eval` reads is joined too
+    command, unreadable = _decode_ansi_c(_strip_comments(_joined_lines(command)))
     if unreadable:
         return "ANSI-C quoting ($'...') with escapes that cannot be read"
     token = _LEVEL.set(command)
