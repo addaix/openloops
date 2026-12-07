@@ -203,6 +203,8 @@ class Task:
     #: The last check of the task (ADR-021): when, and what it said; ``None`` = never read.
     checked_at: str | None = None
     verdict: str | None = None
+    #: The current command when a comment by the person corrected the body's (#276).
+    newer_command: str | None = None
     ref: str | None = None
     blocked_by: list[str] | None = None
     facets: dict[str, list[str]] = field(default_factory=dict)
@@ -261,6 +263,11 @@ class Task:
         if task.command is not None:
             task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
         task.run = _run_line(task)
+        task.newer_command = (
+            str(task.newer_command).strip()[:MAX_COMMAND_CHARS] or None
+            if task.newer_command
+            else None
+        )
         task.checked_at = _iso_or_none(task.checked_at)
         task.verdict = _in_or_none(task.verdict, tuple(_check_verdicts()))
         if not task.checked_at:
@@ -303,6 +310,33 @@ def reference(task: Task) -> str | None:
         what = what[: MAX_REF_LINE - 1].rstrip() + "…"
     where = task.url or task.id or ""
     return "\n".join(x for x in (what, where) if x) or None
+
+
+def with_stale_commands(
+    candidates: Iterable[Mapping[str, Any]],
+    *,
+    owners: Sequence[str],
+    read: Callable[[list[str]], Mapping[str, str]],
+) -> list[dict[str, Any]]:
+    """*candidates* with ``newer_command`` set on each manual task whose command was
+    corrected in a comment by the person (*read*: ``owners -> {ref: command}``, see
+    :func:`openloops.runbook_issue.read_stale_commands`). A failed read changes nothing.
+
+    >>> got = with_stale_commands([{'id': 'a/b#1', 'manual_task': True}], owners=['a'],
+    ...     read=lambda owners: {'a/b#1': 'ls'})
+    >>> got[0]['newer_command']
+    'ls'
+    """
+    out = [dict(c) for c in candidates]
+    try:
+        found = read(list(owners))
+    except Exception:
+        return out
+    for record in out:
+        if command := found.get(str(record.get("id", "")).lower()):
+            if record.get("manual_task"):
+                record["newer_command"] = command
+    return out
 
 
 def _check_verdicts() -> Sequence[str]:
@@ -1145,6 +1179,7 @@ _BODY_FIELDS = (
     "task_labels",
     "checked_at",
     "verdict",
+    "newer_command",
 )
 _BODY_DEFAULTS: dict[str, Any] = {
     "manual_task": False,
@@ -1153,6 +1188,7 @@ _BODY_DEFAULTS: dict[str, Any] = {
     "task_labels": [],
     "checked_at": None,
     "verdict": None,
+    "newer_command": None,
 }
 
 

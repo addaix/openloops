@@ -198,6 +198,8 @@ Filing a `manual-task` issue means **applying a label**, and anything below `TRI
 
 List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing; if the ask has grown, say so and give the new predicate. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
 
+**When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but `gh issue edit N --repo OWNER/REPO --body-file FILE` puts the current command in the body.
+
 
 ### 4. What goes in the body
 
