@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3680f671"></script>
+    <script src="../../_static/documentation_options.js?v=92f87268"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.148" />
+  <meta name="docsearch:version" content="0.1.149" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -842,6 +842,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"askpass"</span><span class="p">,</span>
     <span class="s2">"textconv"</span><span class="p">,</span>
     <span class="s2">"proxy"</span><span class="p">,</span>
+    <span class="s2">"include"</span><span class="p">,</span>  <span class="c1"># `include.path`, `includeIf.*.path`: a config file that sets any of these (#246)</span>
 <span class="p">)</span>
 <span class="c1">#: Options that make ``git`` write the named file (``git diff --output=F`` or ``--output F``).</span>
 <span class="n">GIT_WRITES_FILE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"--output"</span><span class="p">,</span> <span class="s2">"--output-directory"</span><span class="p">)</span>
@@ -977,6 +978,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">CURL_WRITES_FILE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--output"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--cookie-jar"</span><span class="p">,</span> <span class="s2">"--output-dir"</span><span class="p">,</span> <span class="s2">"-D"</span><span class="p">,</span> <span class="s2">"--dump-header"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--trace"</span><span class="p">,</span> <span class="s2">"--trace-ascii"</span><span class="p">,</span> <span class="s2">"--stderr"</span><span class="p">,</span> <span class="s2">"--etag-save"</span><span class="p">,</span> <span class="s2">"--libcurl"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--hsts"</span><span class="p">,</span> <span class="s2">"--alt-svc"</span><span class="p">}</span>  <span class="c1"># caches curl writes back (#247)</span>
 <span class="p">)</span>
 <span class="c1">#: Where ``curl`` may "write" without touching a file.</span>
 <span class="n">CURL_HARMLESS_TARGETS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"/dev/null"</span><span class="p">,</span> <span class="s2">"/dev/stdout"</span><span class="p">,</span> <span class="s2">"/dev/stderr"</span><span class="p">})</span>
@@ -1610,13 +1612,23 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_level</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">_ansi_c_escapes</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">"ANSI-C quoting ($'...') with escapes that cannot be read"</span>
     <span class="n">command</span><span class="p">,</span> <span class="n">bodies</span> <span class="o">=</span> <span class="n">_strip_heredocs</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">:</span>  <span class="c1"># an unquoted here-document expands $(...) and backticks</span>
         <span class="k">for</span> <span class="n">inner</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">_substitutions</span><span class="p">(</span><span class="n">body</span><span class="p">),</span> <span class="o">*</span><span class="n">_backtick_bodies</span><span class="p">(</span><span class="n">body</span><span class="p">)]:</span>
             <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_check</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">reason</span>
+    <span class="c1"># comments, then `$'...'`, read as the shell reads them, once the bodies are out</span>
+    <span class="n">command</span><span class="p">,</span> <span class="n">unreadable</span> <span class="o">=</span> <span class="n">_decode_ansi_c</span><span class="p">(</span><span class="n">_strip_comments</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">unreadable</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"ANSI-C quoting ($'...') with escapes that cannot be read"</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">_LEVEL</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_check_words</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_LEVEL</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_words</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">tokens</span> <span class="o">=</span> <span class="n">_tokens</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -2532,6 +2544,115 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="ow">not</span> <span class="n">seen</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">seen</span><span class="p">)</span>
 
 
+<span class="c1">#: The ANSI-C escapes (``$'...'``) that stand for one known character (#249); any other</span>
+<span class="c1">#: (``\x2f``, octal, ``\u``, ``\c``) makes the word unreadable here.</span>
+<span class="n">_ANSI_C_SIMPLE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"a"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\a</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"b"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\b</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"e"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\x1b</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"E"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\x1b</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"f"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\f</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"n"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"r"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"t"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"v"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\v</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"'"</span><span class="p">:</span> <span class="s2">"'"</span><span class="p">,</span>
+    <span class="s1">'"'</span><span class="p">:</span> <span class="s1">'"'</span><span class="p">,</span>
+    <span class="s2">"?"</span><span class="p">:</span> <span class="s2">"?"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decode_ansi_c</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""*text* with each ``$'...'`` word written as the single-quoted word bash makes of</span>
+<span class="sd">    it, so every rule reads what the program gets (#249); and whether a word holds an</span>
+<span class="sd">    escape not decoded here (:data:`_ANSI_C_SIMPLE`), which leaves it unreadable.</span>
+
+<span class="sd">    &gt;&gt;&gt; _decode_ansi_c("grep -c $'\\t(x)' f")</span>
+<span class="sd">    ("grep -c '\t(x)' f", False)</span>
+<span class="sd">    &gt;&gt;&gt; _decode_ansi_c("sed -n $'s/x/y\\x2fw out/' f")[1], _decode_ansi_c("echo $'it\\'s'")[1]</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; _decode_ansi_c("echo $$'a'")[1]</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">double</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="kc">False</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="n">double</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">double</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"'"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">double</span><span class="p">:</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">end</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"$"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">double</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"'"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"$"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="kc">True</span>  <span class="c1"># `$$'`: the shell may read `$$` first (#251 review)</span>
+            <span class="n">j</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">,</span> <span class="p">[]</span>
+            <span class="k">while</span> <span class="n">j</span> <span class="o">&lt;</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"'"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+                    <span class="c1"># `\'` ends the word in an older dash: no reading fits every shell</span>
+                    <span class="k">if</span> <span class="p">(</span>
+                        <span class="n">escape</span> <span class="o">:=</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
+                    <span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ANSI_C_SIMPLE</span> <span class="ow">or</span> <span class="n">escape</span> <span class="o">==</span> <span class="s2">"'"</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="kc">True</span>
+                    <span class="n">value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_ANSI_C_SIMPLE</span><span class="p">[</span><span class="n">escape</span><span class="p">])</span>
+                    <span class="n">j</span> <span class="o">+=</span> <span class="mi">2</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">])</span>
+                    <span class="n">j</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">j</span> <span class="o">&gt;=</span> <span class="n">n</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="kc">True</span>  <span class="c1"># unterminated</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"'"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"'</span><span class="se">\\</span><span class="s2">''"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"'"</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_strip_comments</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""*text* without its comments: a ``#`` that starts a word outside quotes, to the end</span>
+<span class="sd">    of its line (#252). The tokenizer reads ``#`` as a character, so without this an</span>
+<span class="sd">    apostrophe in a comment (``# don't``) opens a quote that hides the lines after it.</span>
+
+<span class="sd">    &gt;&gt;&gt; _strip_comments("true # don't\ntouch x"), _strip_comments("echo 'a #b' c#d $#")</span>
+<span class="sd">    ('true \ntouch x', "echo 'a #b' c#d $#")</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">single</span><span class="p">,</span> <span class="n">double</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">single</span><span class="p">:</span>
+            <span class="n">single</span> <span class="o">=</span> <span class="n">c</span> <span class="o">!=</span> <span class="s2">"'"</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+            <span class="k">continue</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="n">double</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">double</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"'"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">double</span><span class="p">:</span>
+            <span class="n">single</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"$"</span><span class="p">:</span>  <span class="c1"># `$'...'`: a backslash escapes in it</span>
+                <span class="n">j</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="k">while</span> <span class="n">j</span> <span class="o">&lt;</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"'"</span><span class="p">:</span>
+                    <span class="n">j</span> <span class="o">+=</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="k">else</span> <span class="mi">1</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+                <span class="n">i</span><span class="p">,</span> <span class="n">single</span> <span class="o">=</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="kc">False</span>
+                <span class="k">continue</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"#"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">double</span> <span class="ow">and</span> <span class="p">(</span><span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">" </span><span class="se">\t\n</span><span class="s2">;&amp;|()"</span><span class="p">):</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">n</span> <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">end</span>
+            <span class="k">continue</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+        <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_ansi_c_escapes</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""Does *text* hold an ANSI-C quoted word (``$'...'``) with a backslash in it? bash</span>
 <span class="sd">    decodes ``\x2f``, ``\n`` and the like there, so the text every rule reads is not</span>
@@ -2704,9 +2825,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">scripts</span> <span class="o">+=</span> <span class="n">operands</span>  <span class="c1"># BSD reads them as files; GNU may read one as the script</span>
     <span class="k">elif</span> <span class="ow">not</span> <span class="n">scripts</span> <span class="ow">and</span> <span class="n">operands</span><span class="p">:</span>
         <span class="n">scripts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">operands</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-    <span class="k">for</span> <span class="n">script</span> <span class="ow">in</span> <span class="n">scripts</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">script</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">scripts</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">_expanded_by_shell</span><span class="p">(</span><span class="n">script</span><span class="p">):</span>
-            <span class="k">return</span> <span class="s2">"sed script expanded by the shell (not single-quoted)"</span>
+            <span class="c1"># an arithmetic expansion is a number: it cannot add a command (#250)</span>
+            <span class="n">script</span> <span class="o">=</span> <span class="n">scripts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">_ARITHMETIC</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"1"</span><span class="p">,</span> <span class="n">script</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"$"</span> <span class="ow">in</span> <span class="n">script</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">script</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s2">"sed script expanded by the shell (not single-quoted)"</span>
         <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_sed_script_effect</span><span class="p">(</span><span class="n">script</span><span class="p">,</span> <span class="n">balanced</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">reason</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -2714,6 +2838,14 @@ window.runMermaid = runMermaid;</script>
     <span class="p">):</span>  <span class="c1"># GNU joins `-e` scripts with newlines: `-e '/x/{' -e p -e '}'`</span>
         <span class="k">return</span> <span class="n">_sed_script_effect</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">scripts</span><span class="p">))</span>
     <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="c1">#: An arithmetic expansion ``$((...))`` holding no other expansion (one level of</span>
+<span class="c1">#: parentheses inside): what the shell puts there is a number.</span>
+<span class="n">_ARITH_CHARS</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9_ +\-*/%&lt;&gt;=!&amp;|^~?:,]*"</span>
+<span class="n">_ARITHMETIC</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"\$\(\(</span><span class="si">{</span><span class="n">_ARITH_CHARS</span><span class="si">}</span><span class="s2">(?:\(</span><span class="si">{</span><span class="n">_ARITH_CHARS</span><span class="si">}</span><span class="s2">\)</span><span class="si">{</span><span class="n">_ARITH_CHARS</span><span class="si">}</span><span class="s2">)*\)\)"</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sed_script_effect</span><span class="p">(</span><span class="n">script</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">balanced</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2931,12 +3063,48 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_gh_api_effect</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">noun_at</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:])</span>
     <span class="k">if</span> <span class="n">noun</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">GH_READS</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"gh </span><span class="si">{</span><span class="n">noun</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">_gh_opens_browser</span><span class="p">(</span><span class="n">noun</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="n">noun_at</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"gh </span><span class="si">{</span><span class="n">noun</span><span class="si">}</span><span class="s2"> --web (opens a browser)"</span>  <span class="c1"># as `gh browse` (#248)</span>
     <span class="n">reads</span> <span class="o">=</span> <span class="n">GH_READS</span><span class="p">[</span><span class="n">noun</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">reads</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="n">verb_at</span> <span class="o">=</span> <span class="n">_operand_index</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">noun_at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">GH_OPTIONS_WITH_VALUE</span><span class="p">)</span>
     <span class="n">verb</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="n">verb_at</span><span class="p">]</span> <span class="k">if</span> <span class="n">verb_at</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">verb</span> <span class="ow">in</span> <span class="n">reads</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"gh </span><span class="si">{</span><span class="n">noun</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span>
+
+
+<span class="c1">#: gh read options that take the next word as their value (``--search '-w'``).</span>
+<span class="n">GH_READ_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"--search"</span><span class="p">,</span> <span class="s2">"-S"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"--template"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"--label"</span><span class="p">,</span> <span class="s2">"-l"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--author"</span><span class="p">,</span> <span class="s2">"-A"</span><span class="p">,</span> <span class="s2">"--assignee"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"--state"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--limit"</span><span class="p">,</span> <span class="s2">"-L"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--base"</span><span class="p">,</span> <span class="s2">"-B"</span><span class="p">,</span> <span class="s2">"--head"</span><span class="p">,</span> <span class="s2">"-H"</span><span class="p">,</span> <span class="s2">"--milestone"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--workflow"</span><span class="p">,</span> <span class="s2">"--branch"</span><span class="p">,</span> <span class="s2">"-b"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--event"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"--commit"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: The ``noun verb`` pairs where ``-w`` is not ``--web`` (``gh run list -w ci.yml``).</span>
+<span class="n">GH_W_NOT_WEB</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">)})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gh_opens_browser</span><span class="p">(</span><span class="n">noun</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does a gh read open a browser: ``--web``, or ``-w`` alone or in a group (``-cw``)?</span>
+
+<span class="sd">    &gt;&gt;&gt; _gh_opens_browser('issue', ['view', '1', '-cw']), _gh_opens_browser('run', ['list', '-w', 'x'])</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; _gh_opens_browser('pr', ['list', '--search', '-w'])</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">verb</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"--web"</span> <span class="ow">or</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--web="</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"w"</span> <span class="ow">in</span> <span class="n">arg</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">noun</span><span class="p">,</span> <span class="n">verb</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">GH_W_NOT_WEB</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">skip</span> <span class="o">=</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">GH_READ_VALUES</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_gh_api_effect</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -3251,6 +3419,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">writes</span> <span class="o">=</span> <span class="n">writes</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> (a config file can set any option)"</span>
         <span class="k">elif</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">CURL_WRITES_FILE</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CURL_HARMLESS_TARGETS</span><span class="p">:</span>
             <span class="n">writes</span> <span class="o">=</span> <span class="n">writes</span> <span class="ow">or</span> <span class="n">option</span>
+        <span class="k">elif</span> <span class="n">option</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-w"</span><span class="p">,</span> <span class="s2">"--write-out"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="s2">"</span><span class="si">%o</span><span class="s2">utput{"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
+        <span class="p">):</span>  <span class="c1"># curl 8.3+ writes the write-out to a file; `@F` reads it from one (#247)</span>
+            <span class="n">writes</span> <span class="o">=</span> <span class="n">writes</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> %output"</span>
         <span class="k">elif</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"-d"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">option</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--data"</span><span class="p">):</span>
             <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="ow">or</span> <span class="n">option</span>
     <span class="k">if</span> <span class="n">method</span> <span class="ow">and</span> <span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">READ_METHODS</span><span class="p">:</span>
