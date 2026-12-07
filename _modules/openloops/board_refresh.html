@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f637a22c"></script>
+    <script src="../../_static/documentation_options.js?v=dc8c65f6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.159" />
+  <meta name="docsearch:version" content="0.1.160" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -810,7 +810,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: ...once the board has at least this many cards (a small board may empty legitimately).</span>
 <span class="n">GUARD_MIN_LIVE</span> <span class="o">=</span> <span class="mi">10</span>
 <span class="c1">#: What a kept record takes from the fresh sweep. Everything else is the earlier record.</span>
-<span class="n">REFRESHED_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">)</span>
+<span class="c1">#: A check (ADR-021) is read afresh each refresh, so a new one reaches a card already</span>
+<span class="c1">#: on the board (#273).</span>
+<span class="n">REFRESHED_FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"checked_at"</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">)</span>
 <span class="c1">#: What ``refresh.json`` remembers between runs, and the default of each.</span>
 <span class="n">DFLT_SCOPE</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"owners"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
