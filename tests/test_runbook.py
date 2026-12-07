@@ -908,10 +908,21 @@ def test_a_checks_only_plan_reads_ran_once_every_step_was_checked(tmp_path):
         ],
     )
     save_plan(plan, store=store)
-    assert {r["plan"]: r["state"] for r in plans(store=store)} == {"p-checks": "waiting"}
+    assert {r["plan"]: r["state"] for r in plans(store=store)} == {
+        "p-checks": "waiting"
+    }
     calls, close = _closes()
-    run_plan(plan, store=store, only=["s1"], only_checks=True, close=close, run_check=_checks(set()))
-    assert plans(store=store)[0]["state"] == "waiting"  # a pilot of one step is not the run
+    run_plan(
+        plan,
+        store=store,
+        only=["s1"],
+        only_checks=True,
+        close=close,
+        run_check=_checks(set()),
+    )
+    assert (
+        plans(store=store)[0]["state"] == "waiting"
+    )  # a pilot of one step is not the run
     run_plan(plan, store=store, only_checks=True, close=close, run_check=_checks(set()))
     assert plans(store=store) == []
     assert plans(store=store, include_ran=True)[0]["state"] == "ran"
@@ -922,7 +933,10 @@ def test_a_step_starts_without_the_callers_virtualenv(tmp_path, monkeypatch):
     monkeypatch.setenv("VIRTUAL_ENV", "/some/venv")
     monkeypatch.setenv("PATH", "/some/venv/bin" + os.pathsep + os.environ["PATH"])
     status, out = rr._piped_run(
-        'echo "[$VIRTUAL_ENV]"; echo "$PATH"', cwd=str(tmp_path), timeout=20, log_path=None
+        'echo "[$VIRTUAL_ENV]"; echo "$PATH"',
+        cwd=str(tmp_path),
+        timeout=20,
+        log_path=None,
     )
     assert status == 0
     assert "[]" in out and "/some/venv" not in out
@@ -972,3 +986,66 @@ def test_a_wrapped_check_is_still_judged_whole():
 
     step = Step("s1", "o/r#1", "echo go", cwd="/tmp", check="true # x\nrm y")
     assert write_effect(check_command(step)) == "rm"
+
+
+# ---- a card never offers an approve command that cannot pass (a step held for a yes by name)
+
+
+def _held_plan():
+    return Plan(
+        "p-held",
+        "a deploy and a read",
+        steps=[
+            Step("s1", "o/r#1", "gh issue view 1 -R o/r", check="true"),
+            Step("s2", "o/r#2", "rm -rf ~/x", check="true"),
+        ],
+    )
+
+
+def test_the_refusal_says_how_to_say_yes_to_a_step():
+    from openloops.runbook import validate
+
+    (message,) = validate(_held_plan())
+    assert message.startswith("s2: needs the owner's yes by name")
+    assert message.endswith("add --discussed s2 to say yes to it")
+    assert validate(_held_plan(), discussed=["s2"]) == []
+
+
+def test_held_steps_name_the_step_its_issue_and_why_but_not_the_command():
+    from openloops.runbook import held_steps
+
+    assert held_steps(_held_plan()) == [
+        {"id": "s2", "issue": "o/r#2", "why": "irreversible: deletes files"}
+    ]
+    assert held_steps(Plan("p", "d", steps=[Step("s1", "o/r#1", "ls")])) == []
+
+
+def test_a_plan_card_with_a_held_step_offers_the_command_that_can_pass():
+    from openloops import runbook_run as rr
+    from openloops.runbook import validate
+
+    plan = _held_plan()
+    store: dict = {}
+    store[f"plans/{plan.id}.json"] = json.dumps(plan.to_dict())
+    (row,) = rr.plans(store=store)
+    assert row["held"] == [
+        {"id": "s2", "issue": "o/r#2", "why": "irreversible: deletes files"}
+    ]
+    assert row["approve"].endswith(f"--approve {row['hash12']} --discussed s2")
+    # what the card offers is accepted by the very check that refuses the plain one
+    named = row["approve"].rsplit("--discussed ", 1)[1].split(",")
+    assert validate(plan, discussed=named) == []
+    assert validate(plan, discussed=[]) != []
+
+
+def test_a_plan_with_nothing_held_is_offered_the_plain_command():
+    from openloops import runbook_run as rr
+
+    plan = Plan(
+        "p-ok",
+        "a read",
+        steps=[Step("s1", "o/r#1", "gh issue view 1 -R o/r", check="true")],
+    )
+    store = {f"plans/{plan.id}.json": json.dumps(plan.to_dict())}
+    (row,) = rr.plans(store=store)
+    assert row["held"] == [] and "--discussed" not in row["approve"]

@@ -364,7 +364,9 @@ def test_the_default_sender_is_held_under_pytest(monkeypatch):
     fake = types.SimpleNamespace(
         send=lambda *a, **k: sent.append((a, k)), get_channel=lambda name: None
     )
-    monkeypatch.setitem(sys.modules, "correspond", fake)  # what a forgetful test reaches
+    monkeypatch.setitem(
+        sys.modules, "correspond", fake
+    )  # what a forgetful test reaches
     monkeypatch.delenv("OPENLOOPS_ALLOW_SEND_UNDER_TEST", raising=False)
     delivery = NtfyDelivery()
     for call in (
@@ -419,7 +421,11 @@ def test_the_same_key_returns_the_first_loop_and_pushes_once():
     first = R.remind("Call back", in_="3h", idempotency_key="k1", now=NOW, **kit)
     # The retry comes later; the relative time is the same request.
     again = R.remind(
-        "Call back", in_="3h", idempotency_key="k1", now=NOW + timedelta(minutes=2), **kit
+        "Call back",
+        in_="3h",
+        idempotency_key="k1",
+        now=NOW + timedelta(minutes=2),
+        **kit,
     )
     assert again["id"] == first["id"] and again["replayed"] and "replayed" not in first
     assert len(kit["store"]) == 1 and len(kit["deliver"].calls) == 1

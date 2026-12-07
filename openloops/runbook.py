@@ -59,6 +59,7 @@ __all__ = [
     "visible",
     "Step",
     "Plan",
+    "held_steps",
     "parse_ref",
     "plan_hash",
     "validate",
@@ -223,6 +224,33 @@ def normal_ref(ref: str) -> str:
 _STEP_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}")
 
 
+def held_steps(
+    plan: Plan, *, check: Callable[[str], tuple[str, list[str]]] = risk_floor
+) -> list[dict[str, str]]:
+    """The steps that need the owner's yes by name, as ``{id, issue, why}`` (no command text).
+
+    The floor is recomputed from the text, as :func:`validate` does, so a card can say in
+    plain words what it asks for before the owner copies a command that says yes to it.
+
+    >>> p = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'ls'), Step('s2', 'o/r#2', 'rm -rf ~/x')])
+    >>> held_steps(p)
+    [{'id': 's2', 'issue': 'o/r#2', 'why': 'irreversible: deletes files'}]
+    """
+    held = []
+    for step in plan.steps:
+        level, reasons = check(step.command)
+        level = combine(level, step.level, (step.review or {}).get("level", "run"))
+        if level == "discuss":
+            held.append(
+                {
+                    "id": step.id,
+                    "issue": step.issue or "",
+                    "why": ", ".join(reasons) or "the reviewer's level",
+                }
+            )
+    return held
+
+
 def validate(
     plan: Plan,
     *,
@@ -241,7 +269,7 @@ def validate(
     []
     >>> bad = Plan('p', 'd', steps=[Step('s1', 'o/r#1', 'rm -rf ~/x', after=['s9'])])
     >>> for m in validate(bad): print(m)
-    s1: needs the owner's yes by name (irreversible: deletes files)
+    s1: needs the owner's yes by name (irreversible: deletes files): add --discussed s1 to say yes to it
     s1: runs after s9, which is not an earlier step
     """
     problems: list[str] = []
@@ -282,7 +310,10 @@ def validate(
         if level == "refuse":
             problems.append(f"{step.id}: refused ({why})")
         elif level == "discuss" and step.id not in allowed:
-            problems.append(f"{step.id}: needs the owner's yes by name ({why})")
+            problems.append(
+                f"{step.id}: needs the owner's yes by name ({why}): "
+                f"add --discussed {step.id} to say yes to it"
+            )
         if step.close and (step.review or {}).get("weak_check"):
             problems.append(
                 f"{step.id}: the reviewer calls its check weak; it may not close the issue"

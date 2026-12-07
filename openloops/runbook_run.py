@@ -219,7 +219,7 @@ def plans(
     ``approved`` (approved, no run since), or ``ran`` (a report exists since the
     approval). ``ran`` plans are left out unless ``include_ran``.
     """
-    from openloops.runbook import counts
+    from openloops.runbook import counts, held_steps
 
     rows = []
     for key in sorted(
@@ -255,6 +255,7 @@ def plans(
             state = "ran" if full_runs else "approved"
         if state == "ran" and not include_ran:
             continue
+        held = held_steps(plan)
         rows.append(
             {
                 "plan": plan.id,
@@ -265,7 +266,10 @@ def plans(
                 "page": plan.page,
                 "created": plan.created,
                 "issues": _issues_of(plan),
-                "approve": approve_line(plan.id, plan_hash(plan)[:12]),
+                "held": held,
+                "approve": approve_line(
+                    plan.id, plan_hash(plan)[:12], discussed=[h["id"] for h in held]
+                ),
             }
         )
     return sorted(rows, key=lambda r: r["created"] or "", reverse=True)
@@ -280,13 +284,20 @@ def _issues_of(plan: Plan) -> list[str]:
     return sorted(set(r for r in refs if r))
 
 
-def approve_line(plan_id: str, hash12: str) -> str:
+def approve_line(plan_id: str, hash12: str, *, discussed: Iterable[str] = ()) -> str:
     """The one command that approves a plan's current text and runs it at the terminal.
+
+    ``discussed`` names the steps held for the owner's yes by name that the command says
+    yes to (``--discussed``): a plan with such a step is never offered without them.
 
     >>> approve_line("p1", "abc123def456")
     'cd ~ && ol runbook-run p1 --tty --approve abc123def456'
+    >>> approve_line("p1", "abc123def456", discussed=["s2", "s3"])
+    'cd ~ && ol runbook-run p1 --tty --approve abc123def456 --discussed s2,s3'
     """
-    return f"cd ~ && ol runbook-run {plan_id} --tty --approve {hash12}"
+    line = f"cd ~ && ol runbook-run {plan_id} --tty --approve {hash12}"
+    named = ",".join(discussed)
+    return f"{line} --discussed {named}" if named else line
 
 
 def shell_runner(

@@ -200,6 +200,7 @@ class Task:
     review: dict[str, Any] | None = None
     command: str | None = None
     run: str | None = None
+    ref: str | None = None
     blocked_by: list[str] | None = None
     facets: dict[str, list[str]] = field(default_factory=dict)
     due: str | None = None
@@ -257,6 +258,7 @@ class Task:
         if task.command is not None:
             task.command = str(task.command).strip()[:MAX_COMMAND_CHARS] or None
         task.run = _run_line(task)
+        task.ref = reference(task)
         task.due = _iso_or_none(task.due)
         task.remind_at = _iso_or_none(task.remind_at)
         task.state = TASK_STATE
@@ -273,6 +275,27 @@ TASK_FIELDS = tuple(f.name for f in fields(Task))
 
 _GITHUB_ITEM = re.compile(r"https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)")
 _ISSUE_REF = re.compile(r"[\w.-]+/[\w.-]+#\d+")
+
+
+MAX_REF_LINE = 120
+
+
+def reference(task: Task) -> str | None:
+    """A short reference to paste into a session: one line saying what the task is, then
+    its link (its id when it has none). Always derived; ``None`` for a task with neither.
+
+    >>> reference(Task.from_mapping({'url': 'https://github.com/a/b/issues/3', 'title': 'Renew the cert'})).splitlines()
+    ['Renew the cert', 'https://github.com/a/b/issues/3']
+    >>> reference(Task.from_mapping({'id': 'pile-4', 'ask': 'Call Ana'})).splitlines()
+    ['Call Ana', 'pile-4']
+    >>> reference(Task.from_mapping({})) is None
+    True
+    """
+    what = " ".join((task.title or task.ask or "").split())
+    if len(what) > MAX_REF_LINE:
+        what = what[: MAX_REF_LINE - 1].rstrip() + "…"
+    where = task.url or task.id or ""
+    return "\n".join(x for x in (what, where) if x) or None
 
 
 def _run_line(task: Task) -> str | None:

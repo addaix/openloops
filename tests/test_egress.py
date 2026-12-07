@@ -31,8 +31,20 @@ def make(kind: str) -> str:
         "anthropic": "sk-" + "ant-" + "C" * 30,
         "openai": "sk-" + "D" * 30,
         "slack": "xo" + "xb-" + "1" * 20,
-        "slack_webhook": "https://hooks." + "slack.com/services/T0" + "A" * 8 + "/B0" + "B" * 8 + "/" + "c" * 24,
-        "slack_trigger": "https://hooks." + "slack.com/triggers/T0" + "A" * 8 + "/" + "1" * 13 + "/" + "d" * 32,
+        "slack_webhook": "https://hooks."
+        + "slack.com/services/T0"
+        + "A" * 8
+        + "/B0"
+        + "B" * 8
+        + "/"
+        + "c" * 24,
+        "slack_trigger": "https://hooks."
+        + "slack.com/triggers/T0"
+        + "A" * 8
+        + "/"
+        + "1" * 13
+        + "/"
+        + "d" * 32,
         "google": "AI" + "za" + "E" * 35,
         "pem": "-----BEG" + "IN RSA PRIVATE KEY-----",
         "assignment": 'api_key = "' + "aB3" * 8 + '"',
@@ -204,7 +216,12 @@ def test_a_documented_example_key_is_not_a_credential(example):
 
 def test_an_example_allowlist_never_covers_a_real_key_that_starts_like_one():
     with pytest.raises(CredentialFound):
-        scrub("aws_secret_" + "access_key = wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY" + "x" * 8)
+        scrub(
+            "aws_secret_"
+            + "access_key = wJalrXUtnFEMI/K7MDENG/"
+            + "bPxRfiCYEXAMPLEKEY"
+            + "x" * 8
+        )
 
 
 def test_the_example_allowlist_can_be_turned_off():

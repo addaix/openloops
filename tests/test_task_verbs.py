@@ -628,7 +628,9 @@ def test_a_refused_task_still_names_its_title_and_an_unread_one_has_none():
     assert out["action"] == "refused" and out["title"] == ""
 
 
-def test_ol_done_prints_the_title_after_the_line_and_json_carries_it(monkeypatch, capsys):
+def test_ol_done_prints_the_title_after_the_line_and_json_carries_it(
+    monkeypatch, capsys
+):
     row = {"kind": "task", "ref": "me/r#1", "action": "closed", "reason": "r",
            "loops_closed": [], "title": "Renew the cert"}  # fmt: skip
     _cli(monkeypatch, ["done", "me/r#1"], row)
