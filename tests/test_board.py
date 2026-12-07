@@ -1382,5 +1382,8 @@ def test_a_new_check_reaches_a_card_already_on_the_board():
     live = [{"id": "a/b#1", "title": "T", "manual_task": True}]
     seen = [{**live[0], "checked_at": "2026-12-07T10:00:00+00:00", "verdict": "done"}]
     records, _, plan = merge_refresh(live, seen)
-    assert (records[0]["checked_at"], records[0]["verdict"]) == ("2026-12-07T10:00:00+00:00", "done")
+    assert (records[0]["checked_at"], records[0]["verdict"]) == (
+        "2026-12-07T10:00:00+00:00",
+        "done",
+    )
     assert plan.updated == ("a/b#1",)
