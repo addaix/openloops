@@ -302,7 +302,7 @@ def test_a_remote_publish_sends_the_pile_before_tasks(monkeypatch, tmp_path):
     for name in (*board.BOARD_FILES, board.PILE_FILE):
         (tmp_path / name).write_text("{}")
     board_refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
-    assert any(a.endswith("/pile.json") for a in ran[1])
+    assert any(str(a).replace("\\", "/").endswith("/pile.json") for a in ran[1])
     moves = ran[2][-1]
     assert moves.index("/pile.json /srv/board/pile.json") < moves.index(
         "/tasks.json /srv/board/tasks.json"
