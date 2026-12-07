@@ -102,6 +102,9 @@ class PileItem:
     url: str
     state: str = "open"
     comments: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
+    #: Where a capture made through :mod:`openloops.capture` came from (its hidden
+    #: key's ``source``: typed, turn, voice, notes); ``None`` for any other item.
+    source: str | None = None
 
     def age_days(self, now: datetime | None = None) -> float:
         """Days since the item was created, as of ``now`` (default: the present moment)."""
@@ -144,9 +147,11 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
         (x["name"] if isinstance(x, Mapping) else str(x))
         for x in raw.get("labels") or ()
     )
-    from openloops.capture import strip_markers
+    from openloops.capture import parse_capture_marker, strip_markers
 
-    body = strip_markers(raw.get("body") or "")  # a capture's hidden key is not said
+    raw_body = raw.get("body") or ""
+    marks = [m for m in map(parse_capture_marker, raw_body.splitlines()) if m]
+    body = strip_markers(raw_body)  # a capture's hidden key is not said
     found = _HINT_LINE.search(body)
     said = body[: found.start()].rstrip() if found else body.strip()
     status = {PILE_LABEL, ROUTED, DROPPED, WORKING, NEEDS_OWNER, "manual-task"}
@@ -170,6 +175,7 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
             }
             for c in raw.get("comments") or ()
         ),
+        source=marks[-1]["source"] if marks else None,
     )
 
 

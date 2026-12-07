@@ -832,6 +832,7 @@ def board_refresh(
     publish_to: str | None = None,
     force: bool = False,
     checks: bool = False,
+    pile: bool | None = None,
 ) -> dict[str, Any]:
     """Rebuild the phone board in ``work_dir/board`` if any item opened or closed.
 
@@ -843,8 +844,9 @@ def board_refresh(
     (without it those closes are withheld and named, and the rest still applies).
     The scope arguments, when given, are saved in ``work_dir/refresh.json`` and read
     from it when not, as is the scope the environment sets. ``publish_to`` (a directory or ``host:dir``) receives the files
-    whenever they differ from what was last published there. Reads GitHub; writes into
-    ``work_dir`` and ``publish_to``.
+    whenever they differ from what was last published there. ``pile`` (saved) also
+    writes the open captures for the page's read-only Pile tab (off by default). Reads
+    GitHub; writes into ``work_dir`` and ``publish_to``.
     """
     return _refresh.refresh_board(
         work_dir,
@@ -856,6 +858,7 @@ def board_refresh(
         publish_to=publish_to,
         force=force,
         read_checks=_owner_checks_reader() if checks else None,
+        pile=pile,
     )
 
 

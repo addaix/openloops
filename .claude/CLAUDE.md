@@ -38,6 +38,7 @@ the records.
 - `board.py` — `build_board()`: tasks.json, runs.json (run specs are data:
   `openloops/data/board/runs.json`), board.json, and the page template shipped in
   `openloops/data/board/`. The write side is the `openloops-phone-board` skill (ADR-008).
+- The board's Pile tab (#268, ADR-022): `board.pile_records`/`write_pile` make `pile.json` (open captures, scrubbed, credential-like items left out, a `copy` text each); `refresh_board(pile=)` (scope, off by default; `ol board-refresh WORK --pile on`) writes it on every run and empties it when turned off; the page shows the tab only when it has items, and Copy is its one action.
 - `board_store.py` — the board store API's rules over any MutableMapping (roles,
   immutable events, newest-wins drafts); no network. `board_server.py` — optional
   FastAPI app (`openloops[server]`) wrapping it; nothing else imports it (ADR-009).

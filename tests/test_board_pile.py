@@ -1,0 +1,354 @@
+"""The board's pile view (#268, slice 2): a read-only list of the open captures, each
+with the paste-ready text Copy puts on the clipboard.
+
+What it pins: the pile is on the board only when the refresh scope asks for it
+(``pile``, off by default: without it no ``pile.json`` is written and nothing published
+changes); each record carries the words without the hidden key, its source, and the copy
+text, home paths scrubbed and an item that looks like it holds a credential left out;
+turning the view off empties the published file rather than leaving the old captures; a
+failed pile read keeps the last file; the page shows the tab only when ``pile.json`` has
+items, and Copy is its only action (no event, no write).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from openloops import board, board_refresh, capture
+
+ITEM = {"id": "a/b#1", "url": "https://github.com/a/b/issues/1", "repo": "a/b",
+        "title": "Add a key", "src": "label:manual-task"}  # fmt: skip
+
+
+def _sweep(**kw):
+    return {"listed": True, "candidates": [ITEM], "error": None}
+
+
+def _item(n, words, *, source="voice", created="2026-12-06T10:00:00Z"):
+    marker = capture.capture_marker(capture.capture_key(words), source=source)
+    return {"number": n, "title": words.splitlines()[0], "body": f"{words}\n\n{marker}",
+            "labels": [{"name": "pile"}], "createdAt": created,
+            "url": f"https://github.com/me/_pile/issues/{n}"}  # fmt: skip
+
+
+def _pile(*raw):
+    from openloops.pile import parse_item
+
+    return lambda: {"repo": "me/_pile", "items": [parse_item(r).as_dict() for r in raw]}
+
+
+def _refresh(tmp, **kw):
+    return board_refresh.refresh_board(
+        tmp, gather=_sweep, settings={"title": "Mine"}, edges=lambda *a, **k: None, **kw
+    )
+
+
+# --------------------------------------------------------------------- records
+
+
+def test_a_record_has_the_words_its_source_and_the_copy_text():
+    from openloops.pile import parse_item
+
+    item = parse_item(_item(4, "call Bob\nabout zodal", source="notes")).as_dict()
+    (rec,) = board.pile_records([item], repo="me/_pile")["items"]
+    assert rec["number"] == 4 and rec["words"] == "call Bob\nabout zodal"
+    assert rec["source"] == "notes" and rec["created"] == "2026-12-06T10:00:00Z"
+    assert "openloops-capture" not in json.dumps(rec)
+    assert (
+        rec["copy"].startswith("call Bob\nabout zodal\n")
+        and "me/_pile#4" in rec["copy"]
+    )
+    assert "url" not in rec
+
+
+def test_home_paths_are_scrubbed_and_credentials_left_out():
+    from pathlib import Path
+
+    from openloops.pile import parse_item
+
+    home = str(Path.home())
+    items = [
+        parse_item(_item(1, f"look at {home}/notes/x.md")).as_dict(),
+        parse_item(_item(2, "token ghp_" + "A" * 36)).as_dict(),
+    ]
+    got = board.pile_records(items, repo="me/_pile")
+    assert [r["number"] for r in got["items"]] == [1]
+    assert home not in json.dumps(got) and got["held"] == 1
+
+
+# --------------------------------------------------------------------- refresh
+
+
+def test_without_the_scope_no_pile_file_is_written(tmp_path):
+    def never():
+        raise AssertionError("the pile is not read unless asked")
+
+    _refresh(tmp_path, pile_items=never)
+    assert not (tmp_path / "board" / "pile.json").exists()
+
+
+def test_with_the_scope_the_pile_is_written_and_published(tmp_path):
+    sent = []
+    out = _refresh(
+        tmp_path,
+        pile=True,
+        pile_items=_pile(_item(1, "a"), _item(2, "b")),
+        publish=lambda d: sent.append(sorted(p.name for p in d.iterdir())),
+    )
+    data = json.loads((tmp_path / "board" / "pile.json").read_text())
+    assert [r["number"] for r in data["items"]] == [1, 2] and out["pile"] == 2
+    assert out["published"] and "pile.json" in sent[0]
+    assert (
+        board_refresh.load_state(tmp_path)["pile"] is True
+    )  # remembered for the timer
+
+
+def test_a_changed_pile_alone_republishes(tmp_path):
+    sent = []
+    pub = lambda d: sent.append(1)  # noqa: E731
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")), publish=pub)
+    out = _refresh(
+        tmp_path, pile_items=_pile(_item(1, "a"), _item(2, "b")), publish=pub
+    )
+    assert out["status"] == "unchanged" and out["published"] and len(sent) == 2
+    out = _refresh(
+        tmp_path, pile_items=_pile(_item(1, "a"), _item(2, "b")), publish=pub
+    )
+    assert not out["published"]  # same pile, same board: nothing sent
+
+
+def test_turning_it_off_empties_the_file(tmp_path):
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    _refresh(tmp_path, pile=False)
+    assert json.loads((tmp_path / "board" / "pile.json").read_text())["items"] == []
+
+
+def test_a_failed_pile_read_keeps_the_last_file(tmp_path):
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+
+    def broken():
+        raise RuntimeError("HTTP 502")
+
+    out = _refresh(tmp_path, pile_items=broken)
+    assert "502" in out["pile"]
+    data = json.loads((tmp_path / "board" / "pile.json").read_text())
+    assert [r["number"] for r in data["items"]] == [1]
+
+
+def test_the_scope_must_be_true_or_false(tmp_path):
+    (tmp_path / "refresh.json").write_text(json.dumps({"pile": "yes"}))
+    with pytest.raises(ValueError, match="pile"):
+        board_refresh.load_state(tmp_path)
+
+
+def test_the_board_server_hands_out_the_pile_file():
+    import inspect
+
+    from openloops import board_server
+
+    default = inspect.signature(board_server.mk_app).parameters["files"].default
+    assert "pile.json" in default
+
+
+# ------------------------------------------------------------------------ page
+
+
+def _page():
+    return (board.board_dir() / "index.html").read_text(encoding="utf-8")
+
+
+def test_the_tab_is_hidden_until_the_pile_has_items():
+    page = _page()
+    assert re.search(r'<a href="#pile" id="v-pile"[^>]*hidden', page)
+
+
+def test_the_pile_view_only_copies():
+    page = _page()
+    block = page[
+        page.index("/* ---------- pile view") : page.index(
+            "/* ---------- end pile view"
+        )
+    ]
+    assert "copy(" in block
+    for write in ("newEvent", "db.", "outbox", "flush("):
+        assert write not in block
+
+
+def test_the_pile_rows_are_newest_first_with_age_and_source():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[
+        page.index("/* ---------- pile view") : page.index(
+            "/* ---------- end pile view"
+        )
+    ]
+    stubs = "const el = () => null; const copy = () => null;\n"
+    script = (
+        stubs
+        + block
+        + """
+const now = Date.parse("2026-12-07T10:00:00Z");
+const rows = pileRows([
+  {number: 1, words: "old\\nsecond line", source: "voice", created: "2026-12-01T10:00:00Z"},
+  {number: 2, words: "new", source: null, created: "2026-12-07T07:00:00Z"},
+], now);
+console.log(JSON.stringify(rows.map(r => [r.number, r.first, r.rest, r.meta])));
+"""
+    )
+    out = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, check=True
+    )
+    assert json.loads(out.stdout) == [
+        [2, "new", "", ["captured 3 h ago"]],
+        [1, "old", "second line", ["captured 6 d ago", "voice"]],
+    ]
+
+
+# ------------------------------------------------------------- review findings
+
+
+def test_an_artifact_board_is_told_to_republish_when_the_pile_changes(tmp_path):
+    out = _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    assert out["needs_republish"]
+    out = _refresh(tmp_path, pile_items=_pile(_item(1, "a")))
+    assert out["status"] == "unchanged" and not out["needs_republish"]
+    out = _refresh(tmp_path, pile=False)
+    assert out["needs_republish"]  # the emptied file must reach the Artifact too
+
+
+def test_turning_it_off_publishes_the_empty_file(tmp_path):
+    sent = []
+
+    def pub(d):
+        sent.append(json.loads((d / "pile.json").read_text())["items"])
+
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")), publish=pub)
+    _refresh(tmp_path, pile=False, publish=pub)
+    assert [len(x) for x in sent] == [1, 0]
+
+
+def test_a_pile_file_deleted_by_hand_is_published_empty(tmp_path):
+    _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    _refresh(tmp_path, pile=False)
+    (tmp_path / "board" / "pile.json").unlink()
+    _refresh(tmp_path)
+    assert json.loads((tmp_path / "board" / "pile.json").read_text())["items"] == []
+
+
+def test_one_bad_item_is_held_not_the_whole_pile():
+    from openloops.pile import parse_item
+
+    good = parse_item(_item(1, "a")).as_dict()
+    got = board.pile_records([good, {"title": "no number"}], repo="me/_pile")
+    assert [r["number"] for r in got["items"]] == [1] and got["held"] == 1
+
+
+def test_a_credential_in_the_title_alone_is_held():
+    got = board.pile_records(
+        [{"number": 5, "title": "ghp_" + "A" * 36, "said": "", "created": None}],
+        repo="me/_pile",
+    )
+    assert got["items"] == [] and got["held"] == 1
+
+
+def test_the_hint_is_scrubbed():
+    from pathlib import Path
+
+    home = str(Path.home())
+    got = board.pile_records(
+        [{"number": 5, "title": "t", "said": "w", "hint": f"{home}/x"}], repo="me/_pile"
+    )
+    assert home not in json.dumps(got)
+
+
+def test_a_failed_pile_write_still_publishes_the_board(tmp_path, monkeypatch):
+    sent = []
+
+    def broken(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(board, "write_pile", broken)
+    out = _refresh(
+        tmp_path,
+        pile=True,
+        pile_items=_pile(_item(1, "a")),
+        publish=lambda d: sent.append(1),
+    )
+    assert out["pile"].startswith("error") and sent == [1]
+
+
+def test_the_pile_file_has_the_boards_mode(tmp_path):
+    import os
+    import stat
+
+    if os.name == "nt":
+        pytest.skip("POSIX file modes")
+    board.write_pile(tmp_path, {"items": []})
+    assert stat.S_IMODE(os.stat(tmp_path / "pile.json").st_mode) == 0o644
+
+
+def test_a_remote_publish_sends_the_pile_before_tasks(monkeypatch, tmp_path):
+    ran = []
+    monkeypatch.setattr(
+        board_refresh.subprocess, "run", lambda args, **kw: ran.append(args)
+    )
+    for name in (*board.BOARD_FILES, board.PILE_FILE):
+        (tmp_path / name).write_text("{}")
+    board_refresh.dir_publisher("me@host:/srv/board/")(tmp_path)
+    assert any(str(a).replace("\\", "/").endswith("/pile.json") for a in ran[1])
+    moves = ran[2][-1]
+    assert moves.index("/pile.json /srv/board/pile.json") < moves.index(
+        "/tasks.json /srv/board/tasks.json"
+    )
+
+
+def test_the_cli_says_when_the_pile_failed_and_exits_1(monkeypatch, capsys):
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    row = {"status": "unchanged", "reason": "r", "rebuilt": False, "withheld": 0,
+           "published": True, "needs_republish": False, "saturated": [],
+           "pile": "error: HTTP 502 (the last pile.json is kept)", "pile_held": 0}  # fmt: skip
+    monkeypatch.setattr(tools, "board_refresh", lambda **kw: row)
+    with pytest.raises(SystemExit) as exit_:
+        cli.board_refresh("w")
+    assert exit_.value.code == 1 and "502" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="on or off"):
+        cli.board_refresh("w", pile="yes")
+
+
+def test_the_page_hides_the_tab_without_items_and_drops_bad_rows():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[
+        page.index("/* ---------- pile view") : page.index(
+            "/* ---------- end pile view"
+        )
+    ]
+    script = (
+        "const el = () => null; const copy = () => null;\n"
+        + block
+        + """
+const d = pileData({items: [null, 3, [], {number: 1, words: "a", created: "nonsense"}], held: 0});
+console.log(JSON.stringify({
+  n: d.items.length, meta: pileRows(d.items)[0].meta,
+  hidden: [pileTabHidden([], 0), pileTabHidden([], 2), pileTabHidden(d.items, 0)],
+  bad: pileData("x").items.length,
+}));
+"""
+    )
+    out = json.loads(
+        subprocess.run(
+            [node, "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+    )
+    assert out == {"n": 1, "meta": [], "hidden": [True, False, False], "bad": 0}

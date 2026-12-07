@@ -460,11 +460,12 @@ def import_notes(
 
 def dispatch_text(item: Any, *, repo: str) -> str:
     """One capture as text to paste into a session: its words, then the pile item to
-    report back on. *item* is a :class:`openloops.pile.PileItem`."""
-    words = strip_markers(item.said or item.title)
+    report back on. *item* is a :class:`openloops.pile.PileItem` or its ``as_dict()``."""
+    get = item.get if isinstance(item, Mapping) else lambda k: getattr(item, k, None)
+    words = strip_markers(get("said") or get("title") or "")
     return (
         f"{words}\n\n"
-        f"(From my capture pile: {repo}#{item.number}, a private repository: never cite "
+        f"(From my capture pile: {repo}#{get('number')}, a private repository: never cite "
         "it, its link or these words in a public one. When it is handled, comment there "
         "saying where it went: `ol pile-sign --text-file NOTE.md` prints the signed "
         "text.)\n"

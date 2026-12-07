@@ -867,6 +867,7 @@ def board_refresh(
     publish_to: str = None,
     force: bool = False,
     checks: bool = False,
+    pile: str = None,
 ) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
 
@@ -881,9 +882,15 @@ def board_refresh(
     while additions and retitles still apply (a partial rebuild, exit 0). Exits 1 when
     the sweep was incomplete, a refused close left nothing else to apply, or publishing
     failed. `--checks` also reads each manual task's last check ("checked 2 d ago: still
-    needed") from your own check comments, so each card can show it.
+    needed") from your own check comments, so each card can show it. `--pile on`
+    (saved; `--pile off` undoes it) also puts your open captures on the board, in a
+    read-only Pile tab with a Copy button each: the pile's words then travel wherever
+    the board is published.
     """
     from openloops.board_refresh import PublishError
+
+    if pile not in (None, "on", "off"):
+        raise SystemExit("--pile is on or off")
 
     try:
         result = tools.board_refresh(
@@ -896,6 +903,7 @@ def board_refresh(
             publish_to=publish_to,
             force=force,
             **({"checks": True} if checks else {}),
+            **({"pile": pile == "on"} if pile else {}),
         )
     except PublishError as exc:
         print(f"ol: {exc}", file=sys.stderr)
@@ -918,6 +926,16 @@ def board_refresh(
         )
     if result["withheld"]:
         head += f"\n  {result['withheld']} unseen items kept: the sweep was saturated"
+    if "pile" in result:
+        held = result.get("pile_held")
+        line = f"  pile: {result['pile']}" + (
+            f" (held {held}: they look like they hold a credential; see `ol pile`)"
+            if held
+            else ""
+        )
+        if str(result["pile"]).startswith("error"):
+            print(line.strip(), file=sys.stderr)
+        head += "\n" + line
     if result["published"]:
         head += "\n  published"
     if result["needs_republish"]:
@@ -928,6 +946,9 @@ def board_refresh(
         head += f"\n  {result['needs_enrichment']} new items have only the heuristic record: {result['new_items']}"
     if result["saturated"]:
         head += f"\n  saturated: {', '.join(result['saturated'])}"
+    if str(result.get("pile", "")).startswith("error"):
+        print(head)
+        sys.exit(1)  # the board went out; the pile did not: the timer's log says so
     return head
 
 
