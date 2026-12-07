@@ -849,9 +849,13 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
                 return reason
             if name == "xargs" and (
                 # Twice: an option of the tool that takes a value (`git -C`) eats one.
-                reason := _command_effect([*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth)
+                reason := _command_effect(
+                    [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
+                )
             ):
-                return reason  # the verb, or the program itself, may come from its input
+                return (
+                    reason  # the verb, or the program itself, may come from its input
+                )
             # A reader ends the scan only as the first word, never as the value of an
             # option (`sudo -u test rm x`: `test` is a user name there).
             if os.path.basename(word) in READERS and not (
