@@ -47,6 +47,35 @@ REFUSED = [
     "pushd /tmp/x; ls; git log",
     "cd /tmp/x && /usr/bin/git log",
     "cd /tmp/x && cd sub && git log",
+    # Found by the review of the first version.
+    "git -C $(mktemp -d) log",
+    "cd $(echo /tmp/x) && git log",
+    "git -C //tmp/x log",
+    "git -C /tmp/./x log",
+    "git -C /" + "home/../tmp/x log",
+    "git -C /" + "Users/../tmp/x log",
+    "env -C /tmp/x git log",
+    "env --chdir=/tmp/x git log",
+    "sudo -D /tmp/x git log",
+    "git -C ~/downloads/x log",
+    "git -C /TMP/x log",
+    "git -C /private/var/tmp/x log",
+    "git -C ${TMPDIR:-/tmp}/x log",
+    "git -C ${TMPDIR}x log",
+    "cd / && git -C tmp/x log",
+    "git -C / -C tmp/x log",
+    "cd ~ && cd Downloads/x && git log",
+    "D=/tmp/x; git -C $D log",
+    "read D; git -C $D log",
+    "OLDPWD=/tmp/x; cd - && git log",
+    "cd - && git log",
+    "popd; git log",
+    "git -C $PP/../../tmp log",
+    "cd /tmp/x && gh pr status",
+    "cd /tmp/x && git-lfs ls-files",
+    "cd /tmp/x && python -m setuptools_scm",
+    "git -C ~nobody/Downloads/x log",
+    "git -C /Volumes/disk/x log",
     "ssh tw 'git -C ~/Downloads/x log'",
     "bash -c 'git -C /tmp/x log'",
 ]
@@ -65,8 +94,9 @@ READS = [
     "git log -1",
     "cd ~/x && git log -1",
     "cd && git log",
-    "cd - && git log",
     "pushd ~/x && git log; popd",
+    "cd /tmp/x; cd ~/y; git log",
+    "git --version",
     "ssh tw 'cd /opt/app && git log -1'",
     # `cd` there is harmless until git runs: an honest check of downloaded files.
     "cd ~/Downloads/x && [ $(ls f/*.mp4 | wc -l) -ge 3 ]",
@@ -75,9 +105,20 @@ READS = [
 ]
 
 
+#: Each refusal here is for its place, not for some other reason the guard has.
+PLACE_REASONS = (
+    "temporary folder",
+    "download or trash folder",
+    "computed at run time",
+    "climbs out",
+    "the command itself sets",
+)
+
+
 @pytest.mark.parametrize("command", REFUSED)
 def test_a_repository_that_arrived_as_files_is_refused(command):
-    assert write_effect(command) != "", command
+    reason = write_effect(command)
+    assert any(word in reason for word in PLACE_REASONS), (command, reason)
 
 
 @pytest.mark.parametrize("command", READS)
