@@ -90,63 +90,157 @@ establish reads ``?`` rather than ``0``. ``ol dashboard`` writes one.
 event log, no cross-repo links, no session model, and no write path of any kind.
 """
 
-from typing import Any
+import sys
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
 
-from openloops.base import (
-    ARCHIVE,
-    OPEN,
-    STATES,
-    Digest,
-    Locator,
-    Session,
-    Verdict,
-)
-from openloops._classify import (
-    ASK_CUES,
-    CLOSE_CUES,
-    DEFER_CUES,
-    asks_the_human,
-    classify,
-)
-from openloops.blockers import (
-    BLOCKED,
-    BLOCKED_FIELDS,
-    BLOCKER_STATES,
-    UNBLOCKED,
-    BlockedIssue,
-    Blocker,
-    blocked,
-    gh_blocked_by,
-    gh_blocked_candidates,
-)
-from openloops.dashboard import headline_counts, render_dashboard
-from openloops.digest import make_digest, render
-from openloops.egress import CredentialFound, scrub
-from openloops.exchanges import Exchange, exchanges, question_sentences
-from openloops.held_prs import hold_reason, held_prs
-from openloops.obligations import (
-    DISCHARGED,
-    OBLIGATION_FIELDS,
-    OBLIGATION_STATES,
-    UNKNOWN,
-    GhUnavailable,
-    Obligation,
-    PredicateOutcome,
-    gh_issues,
-    owed,
-    parse_verify,
-    shell_predicate,
-)
-from openloops.skills import agents_dir, install_skills, skills_dir
-from openloops.store import (
-    data_dir,
-    default_source,
-    digest_key,
-    digests_store,
-    state_dir,
-)
-from openloops._sync import retained, sync
-from openloops.transcripts import ClaudeCodeTranscripts, parse_session
+if TYPE_CHECKING:  # for type checkers and editors only; never run
+    from openloops.base import (
+        ARCHIVE,
+        OPEN,
+        STATES,
+        Digest,
+        Locator,
+        Session,
+        Verdict,
+    )
+    from openloops._classify import (
+        ASK_CUES,
+        CLOSE_CUES,
+        DEFER_CUES,
+        asks_the_human,
+        classify,
+    )
+    from openloops.blockers import (
+        BLOCKED,
+        BLOCKED_FIELDS,
+        BLOCKER_STATES,
+        UNBLOCKED,
+        BlockedIssue,
+        Blocker,
+        blocked,
+        gh_blocked_by,
+        gh_blocked_candidates,
+    )
+    from openloops.dashboard import headline_counts, render_dashboard
+    from openloops.digest import make_digest, render
+    from openloops.egress import CredentialFound, scrub
+    from openloops.exchanges import Exchange, exchanges, question_sentences
+    from openloops.held_prs import hold_reason, held_prs
+    from openloops.obligations import (
+        DISCHARGED,
+        OBLIGATION_FIELDS,
+        OBLIGATION_STATES,
+        UNKNOWN,
+        GhUnavailable,
+        Obligation,
+        PredicateOutcome,
+        gh_issues,
+        owed,
+        parse_verify,
+        shell_predicate,
+    )
+    from openloops.skills import agents_dir, install_skills, skills_dir
+    from openloops.store import (
+        data_dir,
+        default_source,
+        digest_key,
+        digests_store,
+        state_dir,
+    )
+    from openloops._sync import retained, sync
+    from openloops.transcripts import ClaudeCodeTranscripts, parse_session
+    from openloops.tools import ls, show, status
+
+#: Each public name and the submodule it comes from. Nothing is imported until a name is
+#: first asked for (PEP 562): an ``__init__`` that imports its submodules deadlocks against
+#: a thread that imports one of them directly (``from openloops.obligations import owed``
+#: takes that module's lock, then waits for the package; #93).
+_EXPORTS: dict[str, tuple[str, ...]] = {
+    "base": (
+        "ARCHIVE",
+        "OPEN",
+        "STATES",
+        "Digest",
+        "Locator",
+        "Session",
+        "Verdict",
+    ),
+    "_classify": (
+        "ASK_CUES",
+        "CLOSE_CUES",
+        "DEFER_CUES",
+        "asks_the_human",
+        "classify",
+    ),
+    "blockers": (
+        "BLOCKED",
+        "BLOCKED_FIELDS",
+        "BLOCKER_STATES",
+        "UNBLOCKED",
+        "BlockedIssue",
+        "Blocker",
+        "blocked",
+        "gh_blocked_by",
+        "gh_blocked_candidates",
+    ),
+    "dashboard": (
+        "headline_counts",
+        "render_dashboard",
+    ),
+    "digest": (
+        "make_digest",
+        "render",
+    ),
+    "egress": (
+        "CredentialFound",
+        "scrub",
+    ),
+    "exchanges": (
+        "Exchange",
+        "exchanges",
+        "question_sentences",
+    ),
+    "held_prs": (
+        "hold_reason",
+        "held_prs",
+    ),
+    "obligations": (
+        "DISCHARGED",
+        "OBLIGATION_FIELDS",
+        "OBLIGATION_STATES",
+        "UNKNOWN",
+        "GhUnavailable",
+        "Obligation",
+        "PredicateOutcome",
+        "gh_issues",
+        "owed",
+        "parse_verify",
+        "shell_predicate",
+    ),
+    "skills": (
+        "agents_dir",
+        "install_skills",
+        "skills_dir",
+    ),
+    "store": (
+        "data_dir",
+        "default_source",
+        "digest_key",
+        "digests_store",
+        "state_dir",
+    ),
+    "_sync": (
+        "retained",
+        "sync",
+    ),
+    "transcripts": (
+        "ClaudeCodeTranscripts",
+        "parse_session",
+    ),
+    "tools": ("ls", "show", "status"),
+}
+_MODULE_OF = {name: module for module, names in _EXPORTS.items() for name in names}
 
 __all__ = [
     "Exchange",
@@ -210,14 +304,37 @@ __all__ = [
 ]
 
 
+class _Package(ModuleType):
+    """The package's own type: a submodule loading does not hide a public function of the
+    same name (``openloops.exchanges`` and ``openloops.held_prs`` are functions, as they
+    were when this ``__init__`` imported them eagerly)."""
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _MODULE_OF and isinstance(value, ModuleType):
+            return  # the import system binding the submodule `exchanges` over `exchanges`
+        super().__setattr__(name, value)
+
+
+sys.modules[__name__].__class__ = _Package
+
+
 def __getattr__(name: str) -> Any:
-    """``ls``, ``show`` and ``status`` load ``openloops.tools`` on first use (PEP 562).
+    """Load a public name, or a submodule, the first time it is asked for.
 
-    tools imports this package's submodules, so importing it from here made a cycle that
-    two threads importing openloops at once could hit half-built (_equerry#34).
+    >>> import openloops
+    >>> openloops.OPEN, callable(openloops.owed), openloops.obligations.__name__
+    ('open', True, 'openloops.obligations')
     """
-    if name in ("ls", "show", "status"):
-        from openloops import tools
+    import importlib.util
 
-        return getattr(tools, name)
+    if name in _MODULE_OF:
+        value = getattr(importlib.import_module(f"{__name__}.{_MODULE_OF[name]}"), name)
+        globals()[name] = value
+        return value
+    if not name.startswith("_") and importlib.util.find_spec(f"{__name__}.{name}"):
+        return importlib.import_module(f"{__name__}.{name}")
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

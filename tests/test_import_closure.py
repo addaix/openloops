@@ -1,13 +1,12 @@
-"""No module that the package's ``__init__`` imports may import the package itself at its
-top level (``from openloops import x``): the deterministic form of ``test_import_race``.
+"""The package's ``__init__`` imports none of its submodules: it names them, and PEP 562's
+``__getattr__`` loads each on first use (#93).
 
-``from openloops import x`` imports ``openloops`` first, and while another thread is still
-running the package's ``__init__``, Python makes that import wait for it. If that thread
-in turn waits for a module this thread is loading (``__init__`` -> ``obligations`` ->
-``predicate_safety`` -> ``from openloops import ...``), the two deadlock and CPython hands
-one of them a half-built module. ``from openloops.x import name`` and ``import openloops.x
-as x`` import only the submodule and never wait on the package. The race itself is rare
-on a fast machine, so this test reads the imports instead of racing.
+``from openloops.obligations import owed`` takes ``openloops.obligations``'s import lock and
+only then imports the package. If another thread is running an ``__init__`` that imports
+``obligations``, each waits for the other's lock and CPython hands one of them a half-built
+module (``cannot import name 'DFLT_LIST_TIMEOUT' from partially initialized module``). An
+``__init__`` that loads nothing cannot be part of that cycle. ``test_import_race`` shows
+the deadlock itself; this test reads the imports, so it fails on the first eager one.
 """
 
 from __future__ import annotations
@@ -15,45 +14,67 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parent.parent / "openloops"
+import openloops
+
+INIT = Path(openloops.__file__)
 
 
-def _top_level_imports(module: str) -> tuple[set[str], list[str]]:
-    """The submodules *module* imports at its top level, and its imports of the package."""
-    path = PACKAGE / (module.replace(".", "/") + ".py")
-    if not path.exists():
-        path = PACKAGE / module.replace(".", "/") / "__init__.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    submodules: set[str] = set()
-    of_package: list[str] = []
+def _runtime_imports(tree: ast.Module) -> list[str]:
+    """The ``openloops`` imports ``__init__`` runs (those under ``if TYPE_CHECKING:`` do not)."""
+    found = []
     for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            if node.module == "openloops":
-                of_package.append(ast.unparse(node))
-                submodules.update(alias.name for alias in node.names)
-            elif node.module.startswith("openloops."):
-                submodules.add(node.module.removeprefix("openloops.").split(".")[0])
-        elif isinstance(node, ast.ImportFrom) and node.level:
-            of_package.append(ast.unparse(node))
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name.startswith("openloops."):
-                    submodules.add(alias.name.removeprefix("openloops.").split(".")[0])
-    return submodules, of_package
-
-
-def test_nothing_the_package_init_loads_imports_the_package_itself():
-    seen: set[str] = set()
-    todo, offenders = list(_top_level_imports("__init__")[0]), []
-    while todo:
-        module = todo.pop()
-        if module in seen or not (
-            (PACKAGE / f"{module}.py").exists() or (PACKAGE / module).is_dir()
-        ):
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING":
             continue
-        seen.add(module)
-        submodules, of_package = _top_level_imports(module)
-        offenders += [f"{module}: {line}" for line in of_package]
-        todo += submodules
-    assert "predicate_safety" in seen  # the closure really was walked
-    assert not offenders, offenders
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.ImportFrom) and (
+                sub.level or (sub.module or "").startswith("openloops")
+            ):
+                found.append(ast.unparse(sub))
+            elif isinstance(sub, ast.Import) and any(
+                a.name.startswith("openloops") for a in sub.names
+            ):
+                found.append(ast.unparse(sub))
+    return found
+
+
+def _type_checking_names(tree: ast.Module) -> dict[str, str]:
+    names = {}
+    for node in tree.body:
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING":
+            for sub in node.body:
+                if isinstance(sub, ast.ImportFrom):
+                    for alias in sub.names:
+                        names[alias.asname or alias.name] = sub.module.split(".", 1)[1]
+    return names
+
+
+def test_init_imports_no_submodule_at_import_time():
+    tree = ast.parse(INIT.read_text(encoding="utf-8"))
+    imports = [line for line in _runtime_imports(tree) if "import_module" not in line]
+    # `__getattr__` imports inside its body when a name is asked for: that is the point
+    top_level = [
+        ast.unparse(n)
+        for n in tree.body
+        if isinstance(n, (ast.Import, ast.ImportFrom)) and ast.unparse(n) in imports
+    ]
+    assert not top_level, top_level
+
+
+def test_every_public_name_is_mapped_and_resolves():
+    assert set(openloops.__all__) == set(openloops._MODULE_OF)
+    for name in openloops.__all__:
+        assert getattr(openloops, name) is not None, name
+    assert set(openloops.__all__) <= set(dir(openloops))
+
+
+def test_the_type_checking_imports_match_the_map():
+    tree = ast.parse(INIT.read_text(encoding="utf-8"))
+    assert _type_checking_names(tree) == openloops._MODULE_OF
+
+
+def test_a_submodule_does_not_hide_the_function_of_its_name():
+    import openloops.exchanges  # noqa: F401
+    import openloops.held_prs  # noqa: F401
+
+    assert callable(openloops.exchanges) and callable(openloops.held_prs)
+    assert openloops.exchanges.__module__ == "openloops.exchanges"
