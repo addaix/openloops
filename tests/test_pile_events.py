@@ -505,7 +505,7 @@ def test_the_board_key_names_the_words_github_holds_not_the_scrubbed_ones():
     from openloops.board import pile_records
     from openloops.pile_events import words_key
 
-    said = "fix /Users/someone/x  today"
+    said = "fix " + "/".join(["", "Users", "someone", "x"]) + "  today"
     got = pile_records([{"number": 4, "title": "t", "said": said}], repo=REPO)["items"]
     assert got[0]["key"] == words_key(said) and got[0]["words"] != said
 
