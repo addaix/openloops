@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a2301859"></script>
+    <script src="../../_static/documentation_options.js?v=06489c40"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.186" />
+  <meta name="docsearch:version" content="0.1.187" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -733,6 +733,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">plistlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -805,6 +806,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">PILE_NUDGE_LABEL</span> <span class="o">=</span> <span class="s2">"openloops.pile-nudge"</span>
 <span class="c1">#: Every six hours: the nudge is idempotent, and a pending one is never duplicated.</span>
 <span class="n">PILE_NUDGE_INTERVAL</span> <span class="o">=</span> <span class="mi">21600</span>
+<span class="c1">#: The blocking nudge (#84): one count-only reminder while a manual task blocks work.</span>
+<span class="c1">#: Every six hours, like the pile nudge: it is idempotent and keeps one pending.</span>
+<span class="n">BLOCKING_NUDGE_LABEL</span> <span class="o">=</span> <span class="s2">"openloops.blocking-nudge"</span>
+<span class="n">BLOCKING_NUDGE_INTERVAL</span> <span class="o">=</span> <span class="mi">21600</span>
 <span class="n">REFRESH_LABEL</span> <span class="o">=</span> <span class="s2">"openloops.board-refresh"</span>
 <span class="n">REFRESH_INTERVAL</span> <span class="o">=</span> <span class="mi">21600</span>
 
@@ -887,6 +892,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"openloops.sync"</span><span class="p">:</span> <span class="s2">"30m"</span><span class="p">,</span>
     <span class="s2">"openloops.remind-tick"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span>
     <span class="s2">"openloops.pile-nudge"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span>
+    <span class="s2">"openloops.blocking-nudge"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span>
     <span class="s2">"openloops.board-refresh"</span><span class="p">:</span> <span class="s2">"1h"</span><span class="p">,</span>
     <span class="s2">"openloops.board-receiver"</span><span class="p">:</span> <span class="s2">"30m"</span><span class="p">,</span>
 <span class="p">}</span>
@@ -1625,14 +1631,36 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; spec["program_args"][-3:]</span>
 <span class="sd">    ['pile-nudge', '--stale-days', '2']</span>
 <span class="sd">    """</span>
-    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
-        <span class="s2">"-m"</span><span class="p">,</span>
-        <span class="s2">"openloops"</span><span class="p">,</span>
-        <span class="s2">"pile-nudge"</span><span class="p">,</span>
-        <span class="s2">"--stale-days"</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stale_days</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">_ol_job_spec</span><span class="p">(</span>
+        <span class="n">label</span><span class="p">,</span> <span class="n">interval</span><span class="p">,</span> <span class="s2">"pile-nudge"</span><span class="p">,</span> <span class="s2">"--stale-days"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stale_days</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">blocking_nudge_job_spec</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">BLOCKING_NUDGE_INTERVAL</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"09:00"</span><span class="p">,</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">BLOCKING_NUDGE_LABEL</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The blocking nudge as data: ``python -m openloops blocking-nudge`` every</span>
+<span class="sd">    ``interval`` s (#84). It reads manual tasks through ``gh`` and makes one reminder</span>
+<span class="sd">    through the reminder runner, so it needs both in the job, as the pile nudge does.</span>
+
+<span class="sd">    &gt;&gt;&gt; blocking_nudge_job_spec(at="08:30")["program_args"][-3:]</span>
+<span class="sd">    ['blocking-nudge', '--at', '08:30']</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_HHMM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">at</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--at is a time of day as HH:MM, not </span><span class="si">{</span><span class="n">at</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_ol_job_spec</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">interval</span><span class="p">,</span> <span class="s2">"blocking-nudge"</span><span class="p">,</span> <span class="s2">"--at"</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span>
+
+
+<span class="c1">#: A time of day, ``HH:MM`` (24 h).</span>
+<span class="n">_HHMM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^([01]\d|2[0-3]):[0-5]\d$"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ol_job_spec</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">interval</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``python -m openloops &lt;command&gt;`` every ``interval`` s, as data (pure)."""</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">,</span> <span class="o">*</span><span class="n">command</span><span class="p">]</span>
     <span class="n">env</span> <span class="o">=</span> <span class="n">job_environment</span><span class="p">()</span>
     <span class="n">log_path</span> <span class="o">=</span> <span class="n">_log_path</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
@@ -1678,6 +1706,44 @@ window.runMermaid = runMermaid;</script>
         <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"xml"</span><span class="p">]),</span>
         <span class="n">smoke</span><span class="o">=</span><span class="p">[</span>
             <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">,</span> <span class="s2">"pile-nudge"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">],</span>
+            <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"import correspond.channels.ntfy"</span><span class="p">],</span>
+        <span class="p">],</span>
+        <span class="n">env</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env"</span><span class="p">]),</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"plist"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"plist"</span><span class="p">]),</span>
+        <span class="s2">"log"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"log"</span><span class="p">]),</span>
+        <span class="s2">"interval"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"interval"</span><span class="p">]),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">install_blocking_nudge</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">use_whenthen</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol install-blocking-nudge-job"</span><span class="p">,</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Install (or replace) the blocking nudge job (#84). ``kwargs`` are</span>
+<span class="sd">    :func:`blocking_nudge_job_spec`'s."""</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">blocking_nudge_job_spec</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">if</span> <span class="n">_use_whenthen</span><span class="p">(</span><span class="n">use_whenthen</span><span class="p">):</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"program_args"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># type: ignore[index]</span>
+        <span class="k">return</span> <span class="n">_install_whenthen</span><span class="p">(</span>
+            <span class="n">spec</span><span class="p">,</span> <span class="n">intent</span><span class="o">=</span><span class="s2">"openloops-blocking-nudge"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">at</span><span class="p">)},</span>
+            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"plist"</span><span class="p">,</span> <span class="s2">"log"</span><span class="p">,</span> <span class="s2">"xml"</span><span class="p">)}</span>
+    <span class="n">_require_macos</span><span class="p">()</span>
+    <span class="n">_bootstrap</span><span class="p">(</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"plist"</span><span class="p">])),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"log"</span><span class="p">])),</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"xml"</span><span class="p">]),</span>
+        <span class="n">smoke</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">,</span> <span class="s2">"blocking-nudge"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">],</span>
             <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"import correspond.channels.ntfy"</span><span class="p">],</span>
         <span class="p">],</span>
         <span class="n">env</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"env"</span><span class="p">]),</span>  <span class="c1"># type: ignore[arg-type]</span>

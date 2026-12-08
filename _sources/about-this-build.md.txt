@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-08 12:52 UTC** from commit <a href="https://github.com/addaix/openloops/commit/15e80e62eb07c8414ef29a20d1bd5708964b8d37"><code>15e80e6</code></a> on branch <code>main</code>, for **openloops 0.1.186** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:57 UTC** from commit <a href="https://github.com/addaix/openloops/commit/c018de1a485037726f40042dce912e3c09a8d481"><code>c018de1</code></a> on branch <code>main</code>, for **openloops 0.1.187** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/openloops/commit/15e80e62eb07c8414ef29a20d1bd5708964b8d37"><code>15e80e62eb07c8414ef29a20d1bd5708964b8d37</code></a> |
+| Commit | <a href="https://github.com/addaix/openloops/commit/c018de1a485037726f40042dce912e3c09a8d481"><code>c018de1a485037726f40042dce912e3c09a8d481</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/openloops</code> |
-| Run | <a href="https://github.com/addaix/openloops/actions/runs/48063671834">48063671834</a> |
+| Run | <a href="https://github.com/addaix/openloops/actions/runs/48064410600">48064410600</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>b9e2e9a23e7c466ff6ac9636d87987cc96b009b5</code> (in the history of the built commit) |
+| Event commit | <code>c018de1a485037726f40042dce912e3c09a8d481</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/openloops/0.1.186/">0.1.186</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/openloops/0.1.187/">0.1.187</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/openloops && cd openloops
-git checkout 15e80e62eb07c8414ef29a20d1bd5708964b8d37
+git checkout c018de1a485037726f40042dce912e3c09a8d481
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
