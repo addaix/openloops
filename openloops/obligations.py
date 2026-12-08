@@ -731,23 +731,6 @@ def parse_verify(body: str) -> tuple[str, str]:
 # --------------------------------------------------------------------------------
 
 
-#: What every check runs with, over the caller's environment: python (3.11+) does not put
-#: the current folder first on ``sys.path`` for ``-c`` and ``-m``, so a planted
-#: ``json.py`` in a checkout is not imported by ``python3 -c 'import json'`` (#289). The
-#: guard refuses a check that clears it (``env -u``, ``env -i``, ``unset``, ``-E``).
-CHECK_ENV = {"PYTHONSAFEPATH": "1"}
-
-
-def check_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The environment a check runs with: *env* (default: this process's) and
-    :data:`CHECK_ENV` over it.
-
-    >>> check_env({"HOME": "/h"})
-    {'HOME': '/h', 'PYTHONSAFEPATH': '1'}
-    """
-    return {**(os.environ if env is None else env), **CHECK_ENV}
-
-
 def shell_predicate(
     command: str,
     *,
@@ -798,7 +781,7 @@ def shell_predicate(
                     stdout=out_file,
                     stderr=err_file,
                     stdin=subprocess.DEVNULL,
-                    env=check_env(env),
+                    env=None if env is None else dict(env),
                     **popen_kwargs,
                 )
         except OSError as exc:

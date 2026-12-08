@@ -213,44 +213,6 @@ def python_code(args: Sequence[str]) -> str | None:
     return None
 
 
-def python_unsafe_path(args: Sequence[str]) -> str:
-    """Why python would put the current folder first on ``sys.path``, or ``""``: ``-E``
-    ignores ``PYTHONSAFEPATH``, which every check runs with (#289), unless ``-I`` or ``-P``
-    is given too. Only ``-c`` and ``-m`` are affected (a script's own folder goes first).
-
-    >>> python_unsafe_path(['-E', '-c', 'import json']), python_unsafe_path(['-EP', '-c', 'x'])
-    ('-E (ignores PYTHONSAFEPATH: a planted module in this folder would be imported)', '')
-    >>> python_unsafe_path(['-c', 'x']), python_unsafe_path(['-E', 'f.py'])
-    ('', '')
-    """
-    letters, ends = "", ""
-    skip = False
-    for arg in args:
-        if skip:
-            skip = False
-            continue
-        if arg == "--check-hash-based-pycs":
-            skip = True
-            continue
-        if not arg.startswith("-") or arg in ("-", "--") or arg.startswith("--"):
-            if arg.startswith("--") and arg != "--":
-                continue
-            break
-        for j, letter in enumerate(arg[1:], start=1):
-            if letter in "cm":
-                ends = letter
-                break
-            letters += letter
-            if letter in "XW":
-                skip = not arg[j + 1 :]
-                break
-        if ends:
-            break
-    if ends and "E" in letters and not set(letters) & {"I", "P"}:
-        return "-E (ignores PYTHONSAFEPATH: a planted module in this folder would be imported)"
-    return ""
-
-
 #: ``-X`` options that change nothing outside the process (``pycache_prefix`` and ``perf``
 #: write files).
 SAFE_X = frozenset(

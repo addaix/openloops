@@ -150,7 +150,7 @@ GIT_CONFIG_WRITES = frozenset(
 RUNS_PROGRAM_ENV = re.compile(
     r"^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
     r"|SEQUENCE_EDITOR)\w*|LD_\w*|DYLD_\w*|BASH_ENV|ENV|PAGER|EDITOR"
-    r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE|SAFEPATH)|RUBY(OPT|LIB)|GOFLAGS"
+    r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
     r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
     r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV"
     # where a program or its config is looked up (#230): a planted one runs
@@ -618,7 +618,9 @@ CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
         "firestore indexes ai endpoints models ml-engine components source repos "
         "certificate-manager workflows eventarc composer environments "
         "access-context-manager resource-manager recommender monitoring dashboards "
-        "channels uptime".split()
+        "channels uptime project-info ssl-policies security-policies "
+        "target-https-proxies target-http-proxies os-inventory dataflow certificates "
+        "network-services network-endpoint-groups".split()
     ),
     "az": frozenset(
         "account subscription group vm vmss disk snapshot image webapp functionapp "
@@ -630,7 +632,10 @@ CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
         "signed-in-user deployment sub extension provider cognitiveservices redis "
         "eventhubs eventhub servicebus namespace topic identity policy tag lock apim "
         "signalr containerapp env logs revision replica staticwebapp spring "
-        "devops repos pipelines boards artifacts universal ml".split()
+        "devops repos pipelines boards artifacts universal ml config appsettings "
+        "connection-string slot firewall-rule database diagnostic-settings "
+        "app-insights component private-endpoint front-door pr runs project "
+        "web hostname ssl backup".split()
     ),
 }
 #: The options a package manager takes before its verb or sub-verb: those taking a value
@@ -756,10 +761,10 @@ AWS_OPERATION_WRITES = frozenset(
     | {"get-thing-shadow", "get-package-version-asset", "get-snapshot-block"}
     | {"get-read-set", "get-reference", "get-configuration", "get-latest-configuration"}
     | {"get-object-torrent", "get-raw-message-content", "get-image-frame", "get-chunk"}
-    | {"get-work-unit-results"}
+    | {"get-work-unit-results", "get-profile", "get-map-tile", "get-map-glyphs"}
+    | {"get-map-sprites", "get-map-style-descriptor", "get-tile", "get-static-map"}
+    | {"get-glyphs", "get-sprites", "get-style-descriptor"}
 )
-#: A word that names a local file: an output an aws operation writes (#289).
-_LOCAL_FILE = re.compile(r"^(\.{0,2}/|~)|\.[A-Za-z0-9]{1,5}$")
 #: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.
 CLOUD_PATH_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "gcloud": (
@@ -2031,8 +2036,6 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return "xargs hands its input over as the command"
     if name == "env" and any(o == "-P" for o, _ in _env_options(args)[0]):
         return "env -P (a search path for the command: a planted one runs)"
-    if name == "env" and (cleared := _env_clears(args)):
-        return cleared
     if name == "env":
         for word in args:
             if (
@@ -2100,6 +2103,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         if name == "env" and (split := _env_split_command(args)):
             if split == "\x00":
                 return "env -S with escapes that cannot be read"
+            if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
+                return _command_effect(["env", *shlex.split(split)], depth=depth + 1)
             return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
         if name == "xargs":
             args = _xargs_operands(args)
@@ -2165,13 +2170,11 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if reason := _rebinds_a_name(name, args):
         return reason
     unversioned = _unversioned(name)
-    if unversioned in INTERPRETERS and _interpreter_reads_stdin(args):
+    if unversioned in INTERPRETERS and _interpreter_reads_stdin(
+        args, python=unversioned in inline_code.PYTHONS
+    ):
         return f"{name} runs code from its input"
 
-    if unversioned in inline_code.PYTHONS and (
-        why := inline_code.python_unsafe_path(args)
-    ):
-        return f"{name} {why}"
     if unversioned in INTERPRETERS and (module := _module_run(args)):
         if module[0].startswith("python -m "):
             if unversioned in ("python", "python3", "pypy", "ipython"):
@@ -2220,6 +2223,9 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             remote = remote[1:]
         text = " ".join(remote)
         return _computed(text) or _reparsed(text, remote, depth=depth)
+    if name in ("for", "select") and args and RUNS_PROGRAM_ENV.match(args[0] + "="):
+        # `for PATH in .; do git status; done`: the loop assigns it (#289 review)
+        return f"{name} {args[0]} (the loop assigns a variable that runs a program)"
     if name in SHELL_BUILTINS and name not in BUILTIN_READS | BUILTIN_JUDGED:
         return f"{name} (a shell builtin not known to only read)"
     if name == "trap":
@@ -2754,25 +2760,6 @@ def _long_name(word: str, known: Sequence[str]) -> str:
     return name if name in known or len(hits) != 1 else hits[0]
 
 
-def _env_clears(args: Sequence[str]) -> str:
-    """Why ``env`` clears what a check runs safely under, or ``""``: ``-i`` empties the
-    environment, ``-u NAME`` removes one that runs a program (``PATH``, and
-    ``PYTHONSAFEPATH``, which keeps python from importing a planted module from the
-    current folder; #289).
-
-    >>> _env_clears(['-u', 'PYTHONSAFEPATH', 'python3']), _env_clears(['-i', 'ls'])
-    ('env -u PYTHONSAFEPATH (a check runs with it set)', 'env -i (empties the environment a check runs with)')
-    >>> _env_clears(['-u', 'LANG', 'ls'])
-    ''
-    """
-    for option, value in _env_options(args)[0]:
-        if option in ("-i", "--ignore-environment"):
-            return f"env {option} (empties the environment a check runs with)"
-        if option in ("-u", "--unset") and RUNS_PROGRAM_ENV.match(value + "="):
-            return f"env {option} {value} (a check runs with it set)"
-    return ""
-
-
 def _env_options(args: Sequence[str]) -> tuple[list[tuple[str, str]], int]:
     """env's own options as getopt reads them, ``(option, value)`` each (a long one by its
     full name), and the index of the first word after them (#237).
@@ -2941,18 +2928,56 @@ def _inline_code_effect(name: str, unversioned: str, args: Sequence[str]) -> str
     return ""
 
 
-def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
+def _interpreter_reads_stdin(args: Sequence[str], *, python: bool = False) -> bool:
     """``python3`` or ``node`` with no script, no ``-c``/``-e``/``-m``: code comes in on
-    the input (``curl ... | python3``). ``--version`` and the like run nothing."""
+    the input (``curl ... | python3``). ``--version`` and the like run nothing. For python
+    only ``-c`` and ``-m`` give the code (``-E`` is perl's inline flag but python's
+    ignore-environment: ``curl ... | python3 -E`` runs the input; #289 review).
+
+    >>> _interpreter_reads_stdin(['-E'], python=True), _interpreter_reads_stdin(['-E'])
+    (True, False)
+    """
     if _shell_reads_only(args):
         return False
-    inline = any(
-        a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
-    )
+    if python:
+        inline = inline_code.python_code(args) is not None or bool(_python_m(args))
+    else:
+        inline = any(
+            a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
+        )
     if not inline and (at := _script_at(args)) is not None and args[at] == "-":
         return True  # `python3 - ARG <<EOF`: the script `-` is the input (#289)
     has_script = any(not a.startswith("-") for a in args)
     return not inline and not has_script
+
+
+def _python_m(args: Sequence[str]) -> str:
+    """The module of ``python ... -m MODULE`` (``-Im mod`` too), or ``""``.
+
+    >>> _python_m(['-Im', 'json.tool']), _python_m(['-c', 'x']), _python_m(['f.py', '-m', 'x'])
+    ('json.tool', '', '')
+    """
+    skip = False
+    for i, arg in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if arg == "--check-hash-based-pycs":
+            skip = True
+            continue
+        if not arg.startswith("-") or arg in ("-", "--") or arg.startswith("--"):
+            if arg.startswith("--") and arg != "--":
+                continue
+            return ""
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter == "c":
+                return ""
+            if letter == "m":
+                return arg[j + 1 :] or (args[i + 1] if i + 1 < len(args) else "-")
+            if letter in "XW":
+                skip = not arg[j + 1 :]
+                break
+    return ""
 
 
 def _script_at(args: Sequence[str]) -> int | None:
@@ -3141,31 +3166,39 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
         return f"{name} {verb} {args[sub_at]}"
     if name == "aws" and args[sub_at] in AWS_OPERATION_WRITES:
         return f"aws {verb} {args[sub_at]} (writes a file or creates something)"
-    if name == "aws" and (out := _aws_outfile(args[sub_at + 1 :])):
-        return f"aws {verb} {args[sub_at]} {out} (a positional operand: an output file)"
+    if name == "aws" and _aws_streams(verb, args[sub_at]):
+        return f"aws {verb} {args[sub_at]} (writes its output to a file)"
     return ""
 
 
-def _aws_outfile(rest: Sequence[str]) -> str:
-    """The first operand after an aws operation that is not an option's value and names
-    a local file (an output the operation writes), or ``""``. aws options all start with
-    ``--``; a bare word after the first value is a list option's next value, so only a
-    word that looks like a file counts.
+def _aws_streams(service: str, operation: str) -> bool:
+    """Does aws *service* *operation* write its output to a file (streaming output: the
+    file is a positional operand)? Asked of botocore's service models when botocore can
+    be imported (no network); else only :data:`AWS_OPERATION_WRITES` says so (#289).
 
-    >>> _aws_outfile(['--thing-name', 't', 'out.json']), _aws_outfile(['--ids', 'i-1', 'i-2'])
-    ('out.json', '')
-    >>> _aws_outfile(['--query', 'a.b', '--output', 'json'])
-    ''
+    >>> _aws_streams("sts", "get-caller-identity")
+    False
     """
-    after_option = False
-    for word in rest:
-        if word.startswith("--"):
-            after_option = "=" not in word
-            continue
-        if not after_option and _LOCAL_FILE.search(word):
-            return word
-        after_option = False
-    return ""
+    return bool(_botocore_streaming(service, operation))
+
+
+@functools.lru_cache(maxsize=256)
+def _botocore_streaming(service: str, operation: str) -> bool | None:
+    """botocore's ``has_streaming_output`` for a CLI service and operation, or ``None``
+    when botocore is missing or does not know them."""
+    try:
+        from botocore.session import get_session
+        from botocore import xform_name
+    except ImportError:
+        return None
+    try:
+        model = get_session().get_service_model({"s3api": "s3"}.get(service, service))
+        names = {xform_name(name, "-"): name for name in model.operation_names}
+        if operation not in names:
+            return None
+        return bool(model.operation_model(names[operation]).has_streaming_output)
+    except Exception:  # noqa: BLE001 - an unknown service or a broken install: no opinion
+        return None
 
 
 def _sub_reads(sub: str, subs: frozenset[str]) -> bool:
