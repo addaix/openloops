@@ -136,12 +136,14 @@ def words_key(text: Any) -> str:
 
 def shown_key(words: Any) -> str | None:
     """The key of *words* as the board shows them: scrubbed first, so the key published
-    in ``pile.json`` says nothing about what scrubbing removed. ``None`` when the words
+    in ``pile.json`` says nothing about what scrubbing removed, and with no machine's
+    own home aliased (every home path reads the same on every machine), so a board
+    refreshed on one machine and a receiver on another agree. ``None`` when the words
     cannot be scrubbed (a credential: such an item is never on the board)."""
     from openloops.egress import scrub
 
     try:
-        return words_key(scrub(str(words or "")))
+        return words_key(scrub(str(words or ""), aliases={}))
     except Exception:  # egress refuses: no key, so no edit can name these words
         return None
 
@@ -268,11 +270,14 @@ def event_plan(
         note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "
                 f"before:\n\n{quoted}")  # fmt: skip
         steps = [] if resumed else [ctx.comment(number, note)]
-        # the key of the new words, so the page can name them before pile.json catches up
-        new = shown_key(text)
-        return ctx.plan(
-            steps + [_edit_step(item, text, repo=repo)], **({"key": new} if new else {})
+        # the key of the new words as the next plan will read them back (parse_item), so
+        # the page can name them before pile.json catches up
+        edit = _edit_step(item, text, repo=repo)
+        landed = pile.parse_item(
+            {"number": number, "title": edit["title"], "body": edit["body"]}
         )
+        new = shown_key(landed.said or landed.title)
+        return ctx.plan(steps + [edit], **({"key": new} if new else {}))
 
     close = {"op": "close", "repo": repo, "number": number, "reason": "not planned",
              "rest_reason": "not_planned"}  # fmt: skip

@@ -1181,11 +1181,12 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
        waiting, none (the receiver applies the two in order, the first one checked). */
     const pending = ed && ["local", "waiting", "working"].includes(ed.st);
     const fresh = ed && pileNorm(ed.e.text) !== pileNorm(x.words) && (pending || (ed.st === "done" &&
-      (ed.e.base_key ? x.key === ed.e.base_key : now - Date.parse(ed.at) < PILE_REMOVED_H * 3600e3)));
+      now - Date.parse(ed.at) < PILE_REMOVED_H * 3600e3 && (!ed.e.base_key || x.key === ed.e.base_key)));
+    // While its own edit waits, the row takes no other edit (it would have no base to be checked against).
     const base = !fresh ? (typeof x.key === "string" ? x.key : null) : pending ? null : ed.key || null;
     const words = String(fresh ? ed.e.text : x.words || x.title || ""), lines = words.split("\n");
     const age = pileAge(now - Date.parse(x.created));
-    rows.push({ number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy, words, base, retry: no ? String(no.e.text || "") : null,
+    rows.push({ number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy, words, base, retry: no ? String(no.e.text || "") : null, editing: !!pending,
       meta: [age && "captured " + age, x.source, fresh && (ed.st === "done" ? "edited" : "edit " + PILE_SAID[ed.st]), no && "edit not saved: " + (no.why || "refused")].filter(Boolean) });
   }
   // A drop or delete whose item has left pile.json stays listed for a day, with its Undo, from the words the event kept.
@@ -1236,7 +1237,9 @@ function viewPile(m) {
     const toggle = () => { if (guard()) return; open ? close() : pileOpen.add(r.number); render() };
     const editKey = "pile-edit-" + r.number, dropKey = "pile-drop-" + r.number;
     const panel = !open ? null : mode === "edit" ? el("div", { class: "pile-form" },
-        pileBox(editKey, "The words", "Edit #" + r.number, r.retry ?? r.words),
+        pileBox(editKey, "The words", "Edit #" + r.number, r.words),
+        // A refused edit's words are offered to copy, never put back over the newer words it was refused for.
+        r.retry ? el("div", { class: "sub" }, el("button", { class: "btn", onclick: () => copy(r.retry, "Copied your unsaved words") }, "Copy my unsaved words")) : null,
         el("div", { class: "sub" },
           el("button", { class: "btn primary", disabled: !w, onclick: () => { const text = noteFor(editKey); if (!text) { toast("The words cannot be empty: delete it instead"); return }
             submit(editKey, task, "pile_edit", { text, ...(r.base ? { base_key: r.base } : {}) }, "Saved. The Mac edits the item; the old words stay in a comment.", close) } }, "Save"),
@@ -1248,7 +1251,7 @@ function viewPile(m) {
             submit(dropKey, task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.", close) } }, "Drop")),
         el("div", { class: "sub" }, el("button", { class: "btn", onclick: () => { delete pileMode[r.number]; render() } }, "Cancel")))
       : el("div", { class: "sub" },
-        el("button", { class: "btn", disabled: !w, onclick: () => { pileMode[r.number] = "edit"; render() } }, "Edit"),
+        el("button", { class: "btn", disabled: !w || r.editing, title: r.editing ? "Wait for the Mac to save your last edit" : null, onclick: () => { pileMode[r.number] = "edit"; render() } }, "Edit"),
         el("button", { class: "btn", disabled: !w, title: "Clarify: it needs no action. Takes a reason", onclick: () => { pileMode[r.number] = "drop"; render() } }, "Drop…"),
         el("button", { class: "btn warn", disabled: !w, title: "Closes it as not planned. Undo is under Removed", onclick: () => { close(); pileWrite(task, "pile_delete", { words: r.words }, "Deleted. Undo is under Removed.") } }, "Delete"));
     kids.push(el("section", { class: "card pile" },

@@ -494,14 +494,12 @@ def test_an_edit_made_from_words_changed_since_is_refused():
 
 
 def test_a_resumed_edit_is_not_refused_by_its_own_first_step():
-    from openloops.pile_events import words_key
-
     out = _plan(_ev("pile_edit", "pile:4", text="b", base_key="0" * 16),
                 issues=[_marked(4)])  # fmt: skip
     assert [s["op"] for s in out["steps"]] == ["edit"]
 
 
-def test_the_board_key_names_the_words_github_holds_not_the_scrubbed_ones():
+def test_the_board_key_names_the_scrubbed_words_so_it_tells_nothing_of_what_was_removed():
     from openloops.board import pile_records
     from openloops.pile_events import shown_key, words_key
 
@@ -517,7 +515,7 @@ def test_an_edit_s_receipt_names_its_new_words_as_the_next_plan_will_read_them()
     from openloops.pile import parse_item
     from openloops.pile_events import shown_key
 
-    text = "new words @someone #12\nsecond  line"
+    text = "new words @someone #12\nsecond  line\n— pile: errands"
     out = _plan(_ev("pile_edit", "pile:4", text=text), issues=[_issue(4, "old")])
     edit = out["steps"][-1]
     after = parse_item({"number": 4, "title": edit["title"], "body": edit["body"],
@@ -589,3 +587,12 @@ def test_a_half_run_take_back_finishes_its_close():
     assert [s["op"] for s in out["steps"]] == ["close"]
     out = _taken(ev, target, receipt, [_marked(4, state="CLOSED")])
     assert out["outcome"] == "plan" and out["steps"] == [] and out["result"]["closed"]
+
+
+def test_the_shown_key_is_the_same_on_every_machine(monkeypatch, tmp_path):
+    from openloops.pile_events import shown_key
+
+    words = "see " + "/".join(["", "Users", "someone", "notes"])
+    here = shown_key(words)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert shown_key(words) == here
