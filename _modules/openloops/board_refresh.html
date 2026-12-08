@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4a2abb9b"></script>
+    <script src="../../_static/documentation_options.js?v=a90edcc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.189" />
+  <meta name="docsearch:version" content="0.1.190" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -888,6 +888,41 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Fields read from the labels or body a sweep returns, so a kept card takes them afresh</span>
+<span class="c1">#: each run. A text one the fresh heuristic leaves empty keeps the earlier (classifier's) value.</span>
+<span class="n">_KEEP_IF_EMPTY</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_derived_fields</span><span class="p">(</span><span class="n">candidate</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">earlier</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the candidate's labels and body say, for a kept card. No I/O.</span>
+
+<span class="sd">    ``manual_task`` and ``need`` follow the labels, the rest the body (a line lost or put</span>
+<span class="sd">    back, #299); a value the fresh read lacks never erases one the earlier record has.</span>
+
+<span class="sd">    &gt;&gt;&gt; c = {'id': 'a/b#1', 'labels': ['manual-task', 'question'], 'body': 'x'}</span>
+<span class="sd">    &gt;&gt;&gt; got = _derived_fields(c, {'confidence': 'high'})</span>
+<span class="sd">    &gt;&gt;&gt; got['manual_task'], got['need'], got['confidence']</span>
+<span class="sd">    (True, 'question', 'high')</span>
+<span class="sd">    &gt;&gt;&gt; _derived_fields({'id': 'a/b#1'}, {})</span>
+<span class="sd">    {}</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="s2">"labels"</span> <span class="ow">in</span> <span class="n">candidate</span> <span class="ow">or</span> <span class="s2">"body"</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+        <span class="n">fresh</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">heuristic_classify</span><span class="p">({</span><span class="s2">"url"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="o">**</span><span class="n">candidate</span><span class="p">})</span>
+        <span class="k">if</span> <span class="s2">"labels"</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">"manual_task"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"manual_task"</span><span class="p">]</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">"need"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fresh</span><span class="p">[</span><span class="s2">"need"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s2">"body"</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">"run_line_missing"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">_run_line_missing</span><span class="p">(</span>
+                <span class="n">candidate</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">fresh</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">)})</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_KEEP_IF_EMPTY</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
 <div class="viewcode-block" id="merge_refresh">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.merge_refresh">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">merge_refresh</span><span class="p">(</span>
@@ -929,12 +964,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">kept</span><span class="p">,</span> <span class="n">updated</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">kept</span><span class="p">:</span>
         <span class="n">fresh_fields</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">REFRESHED_FIELDS</span> <span class="k">if</span> <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)}</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="s2">"body"</span> <span class="ow">in</span> <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-        <span class="p">):</span>  <span class="c1"># read from the body afresh: a line lost or put back (#299)</span>
-            <span class="n">fresh_fields</span><span class="p">[</span><span class="s2">"run_line_missing"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">_run_line_missing</span><span class="p">(</span>
-                <span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">"body"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">i</span>
-            <span class="p">)</span>
+        <span class="n">fresh_fields</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_derived_fields</span><span class="p">(</span><span class="n">by_id</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">earlier</span><span class="p">[</span><span class="n">i</span><span class="p">]))</span>
         <span class="n">record</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">earlier</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="o">**</span><span class="n">fresh_fields</span><span class="p">}</span>
         <span class="k">if</span> <span class="n">record</span> <span class="o">!=</span> <span class="n">earlier</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
             <span class="n">updated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>

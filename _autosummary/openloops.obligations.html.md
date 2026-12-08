@@ -140,14 +140,14 @@ An owner you did not name is never executed, and never silently believed:
 
 ### Functions
 
-| [`set_aside_snoozed`](#openloops.obligations.set_aside_snoozed)(report, snoozed)                | Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.   |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once.                                      |
-| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.            |
-| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.            |
-| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                      |
-| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                     |
-| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.      |
+| [`set_aside_snoozed`](#openloops.obligations.set_aside_snoozed)(report, snoozed)                | Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.    |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once: one list for `ol owed` and the board. |
+| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.             |
+| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.             |
+| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                       |
+| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                      |
+| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.       |
 
 ### Classes
 
@@ -254,14 +254,13 @@ Nothing could be checked. Rendered `?`. Never collapsed into either other state.
 
 ### openloops.obligations.configured_owners(, timeout=30.0)
 
-Whose repositories to search, resolved once.
+Whose repositories to search, resolved once: one list for `ol owed` and the board.
 
-Three sources, in order, first one wins: `OPENLOOPS_OWNERS` (comma- or
-space-separated); the owners named by the `gh owe` alias if one is installed,
-because a fleet is usually already written down there and disagreeing with it is
-how a count goes quietly wrong; and failing both, the login `gh` is authenticated
-as. The resolved list is reported back on every result, so a partial answer is a
-visible one rather than a silent one.
+In order, first one wins: `OPENLOOPS_OWNERS` (comma- or space-separated); the
+`owners` key of the settings file (`~/.config/openloops/config.json`); else
+`DFLT_OWNERS` plus any owner the `gh owe` alias names that the default lacks
+(the alias is deprecated as a source: add owners to the settings file instead). The
+resolved list is reported back on every result, so a partial answer is a visible one.
 
 ```pycon
 >>> import os

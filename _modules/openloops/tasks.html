@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4a2abb9b"></script>
+    <script src="../../_static/documentation_options.js?v=a90edcc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.189" />
+  <meta name="docsearch:version" content="0.1.190" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -831,6 +831,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"other"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">)</span>
+<span class="n">NEEDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"question"</span><span class="p">,</span> <span class="s2">"decision"</span><span class="p">)</span>
 <span class="c1">#: What a task asks of the human, as an A2A state name (:data:`openloops.loops.STATES`).</span>
 <span class="c1">#: Every task is ``input-required``: ``status`` carries the classifier's guess that it is</span>
 <span class="c1">#: done or moot, which is advisory, while the loop states ``completed``/``canceled``/</span>
@@ -936,6 +937,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: The issue asks for a command and names its check but its body lost the ``**Run</span>
     <span class="c1">#: it:**`` line (#299); the card says so (``ol run-line-fix``).</span>
     <span class="n">run_line_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: What the owner is asked besides doing: ``"question"`` or ``"decision"`` (a label or</span>
+    <span class="c1">#: the ``needs-human`` marker, :data:`ASK_LABELS_BY_NEED`), ``""`` for none.</span>
+    <span class="n">need</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Task.from_mapping">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.Task.from_mapping">[docs]</a>
@@ -960,6 +964,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">task</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">values</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">minutes</span> <span class="o">=</span> <span class="n">_int_or_none</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">minutes</span><span class="p">)</span>
         <span class="n">task</span><span class="o">.</span><span class="n">manual_task</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">manual_task</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">need</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">need</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">need</span> <span class="ow">in</span> <span class="n">NEEDS</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="n">task</span><span class="o">.</span><span class="n">confidence</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">confidence</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">confidence</span> <span class="ow">in</span> <span class="n">CONFIDENCES</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="n">task</span><span class="o">.</span><span class="n">impact</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">impact</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">impact</span> <span class="ow">in</span> <span class="n">IMPACTS</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="n">task</span><span class="o">.</span><span class="n">task_labels</span> <span class="o">=</span> <span class="p">[</span>
@@ -1223,11 +1228,25 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DFLT_RATE_LIMIT_RETRIES</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="c1">#: The label an agent files a decision it made itself under (ADR-010).</span>
 <span class="n">AGENT_DECIDED_LABEL</span> <span class="o">=</span> <span class="s2">"agent-decided"</span>
+<span class="c1">#: Labels that mark an owner's question or decision (not a manual task), and the kind each</span>
+<span class="c1">#: gives the card (``Task.need``). ``&lt;!-- needs-human --&gt;`` in a body is a question.</span>
+<span class="n">ASK_LABELS_BY_NEED</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"question"</span><span class="p">:</span> <span class="s2">"question"</span><span class="p">,</span>
+    <span class="s2">"decision"</span><span class="p">:</span> <span class="s2">"decision"</span><span class="p">,</span>
+    <span class="s2">"needs-decision"</span><span class="p">:</span> <span class="s2">"decision"</span><span class="p">,</span>
+    <span class="s2">"do/decide"</span><span class="p">:</span> <span class="s2">"decision"</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="n">ASK_LABELS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ASK_LABELS_BY_NEED</span><span class="p">)</span>
+<span class="n">NEEDS_HUMAN_MARKER</span> <span class="o">=</span> <span class="s2">"&lt;!-- needs-human --&gt;"</span>
 <span class="c1">#: Extra searches beyond the label, by name: (search terms, the field they match).</span>
 <span class="c1">#: A ``label`` match is a label name rather than text: ``agent-decided`` issues are the</span>
 <span class="c1">#: record of a decision an agent made and the owner can veto (ADR-010).</span>
 <span class="n">DFLT_SEARCHES</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"decide"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Decide"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">),</span>
+    <span class="c1"># `label:a,b` in the query is an OR in GitHub search: one query for all the labels.</span>
+    <span class="s2">"asks"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"label:"</span> <span class="o">+</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">ASK_LABELS</span><span class="p">),</span> <span class="s2">"query"</span><span class="p">),</span>
+    <span class="c1"># The marker is HTML-comment text, so the search is loose and `gather` checks it.</span>
+    <span class="s2">"needs-human-marker"</span><span class="p">:</span> <span class="p">(</span><span class="s1">'"needs-human"'</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">),</span>
     <span class="s2">"needs-user"</span><span class="p">:</span> <span class="p">(</span><span class="s1">'"Needs the user"'</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">),</span>
     <span class="n">AGENT_DECIDED_LABEL</span><span class="p">:</span> <span class="p">(</span><span class="n">AGENT_DECIDED_LABEL</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">),</span>
 <span class="p">}</span>
@@ -1383,7 +1402,13 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">searches</span><span class="p">:</span>
             <span class="n">terms</span><span class="p">,</span> <span class="n">match</span> <span class="o">=</span> <span class="n">DFLT_SEARCHES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-            <span class="n">by</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"--label"</span><span class="p">,</span> <span class="n">terms</span><span class="p">]</span> <span class="k">if</span> <span class="n">match</span> <span class="o">==</span> <span class="s2">"label"</span> <span class="k">else</span> <span class="p">[</span><span class="s2">"--match"</span><span class="p">,</span> <span class="n">match</span><span class="p">]</span>
+            <span class="n">by</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">[</span><span class="s2">"--label"</span><span class="p">,</span> <span class="n">terms</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">match</span> <span class="o">==</span> <span class="s2">"label"</span>
+                <span class="k">else</span> <span class="p">[]</span>
+                <span class="k">if</span> <span class="n">match</span> <span class="o">==</span> <span class="s2">"query"</span>
+                <span class="k">else</span> <span class="p">[</span><span class="s2">"--match"</span><span class="p">,</span> <span class="n">match</span><span class="p">]</span>
+            <span class="p">)</span>
             <span class="n">tail</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">match</span> <span class="o">==</span> <span class="s2">"label"</span> <span class="k">else</span> <span class="p">[</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">terms</span><span class="p">]</span>
             <span class="n">queries</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
@@ -1433,6 +1458,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
             <span class="n">candidate</span> <span class="o">=</span> <span class="n">_candidate</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"needs-human-marker"</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span>
+            <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">repo</span> <span class="o">=</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">excluded</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
@@ -1893,9 +1922,28 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">[],</span>
             <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
             <span class="ow">and</span> <span class="n">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">)),</span>
+            <span class="s2">"need"</span><span class="p">:</span> <span class="n">_need_of</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span> <span class="n">body</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
+            <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_need_of</span><span class="p">(</span><span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.</span>
+
+<span class="sd">    &gt;&gt;&gt; _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')</span>
+<span class="sd">    ('question', 'decision')</span>
+<span class="sd">    &gt;&gt;&gt; _need_of([], 'x ' + NEEDS_HUMAN_MARKER), _need_of(['bug'], '')</span>
+<span class="sd">    ('question', '')</span>
+<span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">ASK_LABELS_BY_NEED</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">}</span>
+    <span class="k">if</span> <span class="s2">"decision"</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"decision"</span>
+    <span class="k">if</span> <span class="s2">"question"</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"question"</span>
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

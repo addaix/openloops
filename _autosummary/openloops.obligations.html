@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=4a2abb9b"></script>
+    <script src="../_static/documentation_options.js?v=a90edcc9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.189" />
+  <meta name="docsearch:version" content="0.1.190" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -585,7 +585,7 @@ fields that a plain <code class="docutils literal notranslate"><span class="pre"
 <td><p>Move the rows of snoozed tasks from <code class="docutils literal notranslate"><span class="pre">rows</span></code> to <code class="docutils literal notranslate"><span class="pre">snoozed</span></code>, and out of the counts.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.obligations.configured_owners" title="openloops.obligations.configured_owners"><code class="xref py py-obj docutils literal notranslate"><span class="pre">configured_owners</span></code></a>(*[, timeout])</p></td>
-<td><p>Whose repositories to search, resolved once.</p></td>
+<td><p>Whose repositories to search, resolved once: one list for <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and the board.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.obligations.gh_issues" title="openloops.obligations.gh_issues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_issues</span></code></a>(*, owners[, label, state, limit, ...])</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">issues_source</span></code>: the open <code class="code docutils literal notranslate"><span class="pre">manual-task</span></code> issues, from <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p></td>
@@ -746,13 +746,12 @@ difference between an answer and the absence of one.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.obligations.configured_owners">
 <span class="sig-prename descclassname"><span class="pre">openloops.obligations.</span></span><span class="sig-name descname"><span class="pre">configured_owners</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/obligations.html#configured_owners"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.obligations.configured_owners" title="Link to this definition">#</a></dt>
-<dd><p>Whose repositories to search, resolved once.</p>
-<p>Three sources, in order, first one wins: <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_OWNERS</span></code> (comma- or
-space-separated); the owners named by the <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">owe</span></code> alias if one is installed,
-because a fleet is usually already written down there and disagreeing with it is
-how a count goes quietly wrong; and failing both, the login <code class="docutils literal notranslate"><span class="pre">gh</span></code> is authenticated
-as. The resolved list is reported back on every result, so a partial answer is a
-visible one rather than a silent one.</p>
+<dd><p>Whose repositories to search, resolved once: one list for <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and the board.</p>
+<p>In order, first one wins: <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_OWNERS</span></code> (comma- or space-separated); the
+<code class="docutils literal notranslate"><span class="pre">owners</span></code> key of the settings file (<code class="docutils literal notranslate"><span class="pre">~/.config/openloops/config.json</span></code>); else
+<code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_OWNERS</span></code> plus any owner the <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">owe</span></code> alias names that the default lacks
+(the alias is deprecated as a source: add owners to the settings file instead). The
+resolved list is reported back on every result, so a partial answer is a visible one.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">'OPENLOOPS_OWNERS'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'acme, widgets co'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">configured_owners</span><span class="p">()</span>

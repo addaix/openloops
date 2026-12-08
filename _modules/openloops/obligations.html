@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4a2abb9b"></script>
+    <script src="../../_static/documentation_options.js?v=a90edcc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.189" />
+  <meta name="docsearch:version" content="0.1.190" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1053,17 +1053,43 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span>
 
 
+<span class="c1">#: The owners searched when nothing else says (SSOT for ``ol owed`` and the phone board,</span>
+<span class="c1">#: which resolve through :func:`configured_owners`). ``OPENLOOPS_OWNERS`` or the</span>
+<span class="c1">#: ``owners`` key of the settings file replaces it; the ``gh owe`` alias only adds to it.</span>
+<span class="n">DFLT_OWNERS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"thorwhalen"</span><span class="p">,</span>
+    <span class="s2">"addaix"</span><span class="p">,</span>
+    <span class="s2">"i2mint"</span><span class="p">,</span>
+    <span class="s2">"reeleehq"</span><span class="p">,</span>
+    <span class="s2">"inoocq"</span><span class="p">,</span>
+    <span class="s2">"Trufflepig-Travel"</span><span class="p">,</span>
+    <span class="s2">"cosmograph-org"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settings_owners</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``owners`` key of the settings file (a list or a string), or ``()``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">config_path</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">config_path</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">()</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[,\s]+"</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">raw</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
 <div class="viewcode-block" id="configured_owners">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.configured_owners">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">configured_owners</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_LIST_TIMEOUT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Whose repositories to search, resolved once.</span>
+<span class="w">    </span><span class="sd">"""Whose repositories to search, resolved once: one list for ``ol owed`` and the board.</span>
 
-<span class="sd">    Three sources, in order, first one wins: ``OPENLOOPS_OWNERS`` (comma- or</span>
-<span class="sd">    space-separated); the owners named by the ``gh owe`` alias if one is installed,</span>
-<span class="sd">    because a fleet is usually already written down there and disagreeing with it is</span>
-<span class="sd">    how a count goes quietly wrong; and failing both, the login ``gh`` is authenticated</span>
-<span class="sd">    as. The resolved list is reported back on every result, so a partial answer is a</span>
-<span class="sd">    visible one rather than a silent one.</span>
+<span class="sd">    In order, first one wins: ``OPENLOOPS_OWNERS`` (comma- or space-separated); the</span>
+<span class="sd">    ``owners`` key of the settings file (``~/.config/openloops/config.json``); else</span>
+<span class="sd">    :data:`DFLT_OWNERS` plus any owner the ``gh owe`` alias names that the default lacks</span>
+<span class="sd">    (the alias is deprecated as a source: add owners to the settings file instead). The</span>
+<span class="sd">    resolved list is reported back on every result, so a partial answer is a visible one.</span>
 
 <span class="sd">    &gt;&gt;&gt; import os</span>
 <span class="sd">    &gt;&gt;&gt; os.environ['OPENLOOPS_OWNERS'] = 'acme, widgets co'</span>
@@ -1075,15 +1101,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">named</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[,\s]+"</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">named</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">named</span>
-    <span class="n">from_alias</span> <span class="o">=</span> <span class="n">owners_in_gh_alias</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">from_alias</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">from_alias</span>
-    <span class="n">login</span> <span class="o">=</span> <span class="n">_gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">login</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">GhUnavailable</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"no owners to search: set </span><span class="si">{</span><span class="n">OWNERS_ENV_VAR</span><span class="si">}</span><span class="s2"> or run `gh auth login`"</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">login</span><span class="p">,)</span></div>
+    <span class="k">if</span> <span class="n">configured</span> <span class="o">:=</span> <span class="n">_settings_owners</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">configured</span>
+    <span class="n">merged</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">DFLT_OWNERS</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">o</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">merged</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners_in_gh_alias</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">owner</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+            <span class="n">merged</span><span class="p">[</span><span class="n">owner</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span></div>
 
 
 

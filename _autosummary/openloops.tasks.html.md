@@ -72,7 +72,7 @@ comments, closes, labels or approves anything.
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
 | [`Task`](#openloops.tasks.Task)(id[, url, kind, org, repo, title, ask, ...]) | One thing the human could act on.                                           |
 
-### openloops.tasks.DFLT_SEARCHES *= {'agent-decided': ('agent-decided', 'label'), 'decide': ('Decide', 'title'), 'needs-user': ('"Needs the user"', 'body')}*
+### openloops.tasks.DFLT_SEARCHES *= {'agent-decided': ('agent-decided', 'label'), 'asks': ('label:question,decision,needs-decision,do/decide', 'query'), 'decide': ('Decide', 'title'), 'needs-human-marker': ('"needs-human"', 'body'), 'needs-user': ('"Needs the user"', 'body')}*
 
 (search terms, the field they match).
 A `label` match is a label name rather than text: `agent-decided` issues are the
@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'checked_at', 'verdict', 'newer_command', 'newer_verify', 'ref', 'blocked_by', 'facets', 'due', 'remind_at', 'state', 'manual_task', 'confidence', 'impact', 'task_labels', 'run_line_missing')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'checked_at', 'verdict', 'newer_command', 'newer_verify', 'ref', 'blocked_by', 'facets', 'due', 'remind_at', 'state', 'manual_task', 'confidence', 'impact', 'task_labels', 'run_line_missing', 'need')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, checked_at=None, verdict=None, newer_command=None, newer_verify=None, ref=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required', manual_task=False, confidence='', impact='', task_labels=list(), run_line_missing=False)
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, checked_at=None, verdict=None, newer_command=None, newer_verify=None, ref=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required', manual_task=False, confidence='', impact='', task_labels=list(), run_line_missing=False, need='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -192,6 +192,14 @@ sloppy classifier record must not sink a board of three hundred.
 
 * **Return type:**
   [`Task`](#openloops.tasks.Task)
+
+#### need *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+`"question"` or `"decision"` (a label or
+the `needs-human` marker, `ASK_LABELS_BY_NEED`), `""` for none.
+
+* **Type:**
+  What the owner is asked besides doing
 
 #### newer_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
