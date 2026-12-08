@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0d7658d0"></script>
+    <script src="../../_static/documentation_options.js?v=3a8ed2ba"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.191" />
+  <meta name="docsearch:version" content="0.1.192" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1933,15 +1933,22 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_need_of</span><span class="p">(</span><span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.</span>
 
+<span class="sd">    The marker counts only on an issue without the ``manual-task`` label: on a manual task it</span>
+<span class="sd">    marks the filing skill, not a question, and the task is already a manual task.</span>
+
 <span class="sd">    &gt;&gt;&gt; _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')</span>
 <span class="sd">    ('question', 'decision')</span>
 <span class="sd">    &gt;&gt;&gt; _need_of([], 'x ' + NEEDS_HUMAN_MARKER), _need_of(['bug'], '')</span>
 <span class="sd">    ('question', '')</span>
+<span class="sd">    &gt;&gt;&gt; _need_of(['manual-task'], 'x ' + NEEDS_HUMAN_MARKER)</span>
+<span class="sd">    ''</span>
 <span class="sd">    """</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">ASK_LABELS_BY_NEED</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">}</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">}</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">ASK_LABELS_BY_NEED</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
     <span class="k">if</span> <span class="s2">"decision"</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"decision"</span>
-    <span class="k">if</span> <span class="s2">"question"</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+    <span class="n">marker</span> <span class="o">=</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"manual-task"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span>
+    <span class="k">if</span> <span class="s2">"question"</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">marker</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"question"</span>
     <span class="k">return</span> <span class="s2">""</span>
 
