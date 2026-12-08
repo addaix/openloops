@@ -1,0 +1,31 @@
+---
+status: accepted
+date: 2026-12-08
+---
+
+# ADR-024 — A manual task's body can be repaired: the lint decides, closer writes
+
+## Context
+
+A manual task is only as useful as its body. Three defects were measured across the open `manual-task` issues: no `**Verify:**` field (or one whose answer is in prose, so the command exits 0 whatever it prints); a shell block with no `**Run it:**` line (the task is handed over as a raw command, skipping the re-check, the review and the close); and browser steps with no `**Browser prompt:**` for Claude in Chrome. A lint already existed (`obligations.lint_task`, `tools.lint_body`), but it checked only the Verify, and nothing repaired a body once filed.
+
+The owner asked for "a validator that refuses or repairs a manual-task issue lacking the Chrome prompt for browser steps or the tracked Run line" and "a backfill of existing open issues".
+
+ADR-015 §4 says of the closer: "It never edits a body." Repairing a body reopens that sentence.
+
+## Decision
+
+1. **One validator, pure.** `openloops.task_lint` (`check_task`, `repair_task`) returns findings with a stable code, a level (`error`, `warning`), a one-line message that says the fix, and who can repair it (`auto`: `repair_task`; `author`: only a writer). `obligations.lint_task` and `tools.lint_body` delegate to it and keep their shapes. `ol task-lint` (and `tools.task_lint`) is the surface; it exits 1 on any error-level finding, so a hook or a skill can gate on it.
+2. **Only judgement-free repairs are `auto`:** the Run line, the marker kept last, stop rules appended to a Browser prompt that lacks them, and a drafted Browser prompt (the issue's own step lines, verbatim, inside fixed guard rails; no model, and none when there is no console URL to start from). The Verify, the Ask, a command and the labels are never touched: a missing or prose-only Verify is listed for a writer.
+3. **Browser steps block only with a console URL** in a list item or the Ask line; otherwise they warn, because a phone test or a decision text that says "button" is not browser work. The escape hatch is `**Browser prompt:** none: <reason>`.
+4. **`closer.repair_body(ref)` is closer's third kind of write** (after the comment, and the close with the `attempted` label), under the same five conditions (`closer.refusal`: open, `manual-task`, a trusted owner, filed under the person's own login, not shared). closer stays the only writer. It takes **no text from its caller**: the new body is `repair_task` applied to the body it reads, and nothing else, so no hook, sweep or agent can put words into an issue through it.
+5. **Additive and idempotent.** Every line of the old body survives except a stale `**Run it:**` line, and `<!-- needs-human -->` stays last; the function refuses at run time if a repair would not be additive. An unchanged body writes nothing. The body is read again just before the write; if it changed meanwhile, nothing is written. No comment and no marker are added: GitHub's edit history is the record, plus one local receipt line (ref, codes, hash before and after). The added text must pass `egress.scrub` unchanged.
+6. **Reads stay reads.** `ol owed`, `ol owed --lint` and the board refresh only flag. The repair is a separate command: `ol task-lint REF --fix`, and `ol task-lint --all --fix` as the backfill (the listing `ol owed` uses; no new search).
+7. **`tools.task_lint` is read-only and dispatchable; `--fix` is CLI-only** (like `ol done`): the CLI surface is named in the smoke test's writing surfaces.
+
+## Consequences
+
+- ADR-015 §4's "never edits a body" now reads "never edits a body except through `repair_body`".
+- The shipped skills and the filing hooks can call `ol task-lint --body-file -` before `gh issue create` and `ol task-lint REF --fix` after it.
+- What the sweep cannot repair (`verify-missing`, `verify-prose-condition`, a browser prompt with no console URL, a Browser prompt with a credential-shaped string) is a list for a worker session (`ol task-lint --all --json`), whose edits are its own.
+- Known limit: step detection is word lists in module data (`CONSOLE_HOSTS`, `UI_VERBS`, ...); a miss is one entry and one test row.

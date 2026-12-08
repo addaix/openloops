@@ -1,0 +1,705 @@
+"""The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.
+
+Pure: no I/O, no model, no network. :func:`check_task` returns :class:`Finding` rows (a
+stable ``code``, a ``level``, a one-line ``message`` that says the fix, who can ``repair``
+it); :func:`repair_task` applies only the repairs that need no judgement and no words from
+anyone (``repair == "auto"``) and says what it left. A body is *filed* when a ``ref`` is
+given (the issue exists, so its Run line can be named); without one it is a draft.
+
+What is checked, by code:
+
+- ``verify-missing``, ``verify-refused``, ``verify-prose-condition``: the ``**Verify:**``
+  predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the
+  task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).
+- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
+- ``command-inline``: the step says "run this" but the command is not in a shell block.
+- ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or
+  the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the
+  escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
+  step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision
+  text that says "button" is not browser work.
+- ``marker-not-last``, ``labels-differ``.
+
+Repairs are additive (every old line survives except a stale ``**Run it:**`` line) and
+idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude
+in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
+module data (``CONSOLE_HOSTS``, ``UI_VERBS`` ...): a miss is one entry and one test row.
+
+>>> body = "**Ask:** x\\n**Verify:** `echo 3` prints `3`"
+>>> [f.code for f in check_task(body)]
+['verify-prose-condition']
+>>> repair_task("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#1").applied
+('run-line-missing',)
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+from typing import Literal
+
+__all__ = [
+    "AUTO_REPAIRS",
+    "BrowserStep",
+    "Finding",
+    "Repair",
+    "browser_prompt_draft",
+    "browser_steps",
+    "check_task",
+    "repair_task",
+]
+
+# ----------------------------------------------------------------------------- data
+
+#: Hosts whose pages are consoles: a step that opens one is browser work.
+CONSOLE_HOSTS = frozenset(
+    {
+        "developer.apple.com",
+        "appstoreconnect.apple.com",
+        "console.cloud.google.com",
+        "dash.cloudflare.com",
+        "ap.www.namecheap.com",
+        "dashboard.stripe.com",
+        "platform.openai.com",
+        "console.anthropic.com",
+        "create.roblox.com",
+        "api.slack.com",
+        "console.aws.amazon.com",
+        "portal.azure.com",
+        "vercel.com",
+        "app.netlify.com",
+        "pypi.org",
+        "www.npmjs.com",
+        "play.google.com",
+    }
+)
+#: A URL path segment that marks a page of settings, tokens or an account.
+CONSOLE_PATHS = frozenset(
+    {
+        "settings", "account", "console", "dashboard", "admin", "billing", "manage",
+        "tokens", "api-keys", "credentials", "developers",
+    }
+)  # fmt: skip
+#: Console products named in words (a step with a verb and one of these is a step).
+CONSOLE_NAMES = (
+    "app store connect", "apple developer", "google cloud console", "cloudflare",
+    "namecheap", "stripe dashboard", "openai platform", "roblox creator",
+    "github settings", "npm token", "api key", "developer portal",
+)  # fmt: skip
+UI_VERBS = (
+    "click", "tap", "tick", "toggle", "log in", "login", "sign in", "sign up", "enrol",
+    "enroll", "go to", "navigate to", "fill in", "fill out", "create an app",
+    "create an account", "create an api key", "create a token", "generate a token",
+    "generate an api key", "open the",
+)  # fmt: skip
+UI_NOUNS = (
+    "button", "tab", "menu", "dropdown", "checkbox", "toggle", "field", "page",
+    "settings", "dashboard", "console", "sidebar", "form",
+)  # fmt: skip
+#: Evidence, not a console: an issue, a pull request, a commit, a run, a blob, a local
+#: address, an example host, a published page.
+EVIDENCE_URLS = re.compile(
+    r"https?://(?:"
+    r"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\b"
+    r"|[^/\s]*annals[^/\s]*/"
+    r"|(?:www\.)?example\.(?:com|org|net)\b|localhost\b|127\.0\.0\.1\b|\[::1\]"
+    r")",
+    re.IGNORECASE,
+)
+#: A step about a device or a sense: Claude in Chrome cannot hold a phone.
+DEVICE_WORDS = (
+    "iphone", "phone", "ipad", "android", "webcam", "camera", "microphone", "mic ",
+    "lock screen", "face id", "listen", "speaker", "headphone",
+)  # fmt: skip
+_NEGATED = re.compile(
+    r"\b(never|do not|don't|no need to|instead of|not necessary|without)\b",
+    re.IGNORECASE,
+)
+_AGENT_SUBJECT = re.compile(
+    r"^\W*(?:an agent|the agent|i|we|claude|a session|the session)\b", re.IGNORECASE
+)
+_TERMINAL = re.compile(r"\b(terminal|shell|command line|cli)\b", re.IGNORECASE)
+_COMMENT_DONE = re.compile(r"\bcomment\b[^.\n]*\bdone\b", re.IGNORECASE)
+
+#: Words that, right after a Verify code span, make the answer a printed value.
+_PROSE_CONDITION = re.compile(
+    r"^\s*(?:prints?|returns?|outputs?|shows?|lists?|gives?|reports?|says?|"
+    r"is|are|equals?|==|=|contains?|at least|more than|less than|should (?:be|print|show))\b",
+    re.IGNORECASE,
+)
+_MARKER = "<!-- needs-human -->"
+_MARKER_RE = re.compile(r"<!--\s*needs-human\s*-->")
+_URL = re.compile(r"https?://[^\s)>\]`\"']+")
+_LIST_ITEM = re.compile(
+    r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P<text>\S.*)$"
+)
+_ASK = re.compile(r"^[ \t]*\*\*Ask:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE)
+_BP_FIELD = re.compile(
+    r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
+)
+_BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
+_FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+_STOP_RULE = re.compile(
+    r"stop[^\n]{0,200}(?:password|2fa|code|security key|payment)"
+    r"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b",
+    re.IGNORECASE,
+)
+_INLINE_RUN = re.compile(
+    r"\b(?:run|paste|execute|type)\b[^\n`]{0,60}`[^`\n]+`", re.IGNORECASE
+)
+_SHELL = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
+
+#: Appended to a Browser prompt that lacks them (and part of every drafted one).
+STOP_RULES = (
+    "Rules:\n"
+    "- Stop and hand over to me when the site asks for a password, a 2FA code, a security key, "
+    "a payment, a CAPTCHA, or to accept terms. Wait until I say continue.\n"
+    "- Never type, paste, read out, copy or download a token, a key or a password. When a page "
+    "shows one, stop: I copy it myself.\n"
+    "- Do only these steps. Do not create an account, buy anything, or change any other setting.\n"
+    "- When you finish or get stuck, say which step you reached and what the page shows."
+)
+
+Level = Literal["error", "warning"]
+Who = Literal["auto", "author", ""]
+#: What :func:`repair_task` may do with no judgement and no words from anyone.
+AUTO_REPAIRS = frozenset(
+    {"run-line-missing", "marker-not-last", "browser-prompt-unsafe", "browser-prompt-missing"}
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One thing wrong with a body. ``repair`` says who can fix it: ``auto``
+    (:func:`repair_task`), ``author`` (only a writer), ``""`` (nothing to do here)."""
+
+    code: str
+    level: Level
+    message: str
+    repair: Who = ""
+    evidence: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict[str, object]:
+        """The finding as a flat JSON-ready dict."""
+        return {
+            "code": self.code,
+            "level": self.level,
+            "message": self.message,
+            "repair": self.repair,
+            "evidence": list(self.evidence),
+        }
+
+
+@dataclass(frozen=True)
+class BrowserStep:
+    """A line that asks for work in a web console: ``url`` its first console URL (``""``
+    for none), ``console`` whether it has one, ``source`` ``"ask"`` or ``"list"``."""
+
+    text: str
+    url: str = ""
+    console: bool = False
+    source: str = "list"
+    line: int = 0
+
+
+@dataclass(frozen=True)
+class Repair:
+    """The outcome of :func:`repair_task`: the new ``body``, the codes ``applied`` and the
+    error/warning codes ``left`` for a writer."""
+
+    body: str
+    applied: tuple[str, ...] = ()
+    left: tuple[str, ...] = ()
+
+
+# ------------------------------------------------------------------------- helpers
+
+
+def _lf(text: str | None) -> str:
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _ev(*lines: str) -> tuple[str, ...]:
+    return tuple(ln.strip()[:120] for ln in lines if ln.strip())[:3]
+
+
+def _prose_lines(body: str) -> list[tuple[int, str]]:
+    """``(line number, line)`` outside fenced code and ``<details>``."""
+    out, fence, details = [], "", False
+    for i, line in enumerate(_lf(body).split("\n")):
+        low = line.strip().lower()
+        if fence:
+            if line.strip().startswith(fence) and line.strip(fence) == "":
+                fence = ""
+            continue
+        m = _FENCE_LINE.match(line)
+        if m:
+            fence = m.group("fence")
+            continue
+        if low.startswith("<details"):
+            details = True
+        if not details:
+            out.append((i, line))
+        if "</details>" in low:
+            details = False
+    return out
+
+
+def _is_console_url(url: str) -> bool:
+    if EVIDENCE_URLS.match(url):
+        return False
+    m = re.match(r"https?://([^/\s?#]+)(/[^?#\s]*)?", url, re.IGNORECASE)
+    if not m:
+        return False
+    host, path = m.group(1).lower(), (m.group(2) or "").lower()
+    if host in CONSOLE_HOSTS and (host != "play.google.com" or "/console" in path):
+        return True
+    return any(seg in CONSOLE_PATHS for seg in path.split("/") if seg)
+
+
+def _step_of(text: str, source: str, line: int) -> BrowserStep | None:
+    low = text.lower()
+    if _NEGATED.search(text) or _AGENT_SUBJECT.match(text):
+        return None
+    if any(w in low for w in DEVICE_WORDS):
+        return None
+    urls = [u.rstrip(".,;:") for u in _URL.findall(text)]
+    consoles = [u for u in urls if _is_console_url(u)]
+    if consoles:
+        return BrowserStep(text.strip(), consoles[0], True, source, line)
+    others = [u for u in urls if not EVIDENCE_URLS.match(u)]
+    verb = any(v in low for v in UI_VERBS)
+    thing = (
+        any(n in low for n in CONSOLE_NAMES)
+        or any(re.search(rf"\b{n}\b", low) for n in UI_NOUNS)
+        or bool(others)
+    )
+    if verb and thing:
+        return BrowserStep(
+            text.strip(), others[0] if others else "", False, source, line
+        )
+    return None
+
+
+def browser_steps(body: str) -> tuple[BrowserStep, ...]:
+    """The lines of *body* that ask for work in a web console: list items and the Ask line,
+    outside code and ``<details>``, minus negated lines, the agent's own steps and device
+    steps.
+
+    >>> s = browser_steps("**Ask:** x\\n1. Go to https://dash.cloudflare.com/profile and click Save")
+    >>> [(x.console, x.url) for x in s]
+    [(True, 'https://dash.cloudflare.com/profile')]
+    >>> browser_steps("- Tap the button on your iPhone")
+    ()
+    """
+    steps = []
+    for i, line in _prose_lines(body):
+        ask = _ASK.match(line)
+        item = _LIST_ITEM.match(line)
+        text = ask.group("text") if ask else item.group("text") if item else ""
+        if text and (step := _step_of(text, "ask" if ask else "list", i)):
+            steps.append(step)
+    return tuple(steps)
+
+
+def _browser_prompt(body: str) -> tuple[str, str]:
+    """``(state, prompt)``: ``absent``, ``none`` (the escape hatch), ``empty`` (a field with
+    no fenced block) or ``present``."""
+    lines = _lf(body).split("\n")
+    fence = ""
+    for i, line in enumerate(lines):
+        if fence:
+            if line.strip().startswith(fence) and line.strip(fence) == "":
+                fence = ""
+            continue
+        if m := _FENCE_LINE.match(line):
+            fence = m.group("fence")
+            continue
+        field = _BP_FIELD.match(line)
+        if not field:
+            continue
+        if _BP_NONE.match(field.group("text").strip()):
+            return "none", field.group("text").strip()
+        for j in range(i + 1, len(lines)):
+            if m := _FENCE_LINE.match(lines[j]):
+                end = next(
+                    (
+                        k
+                        for k in range(j + 1, len(lines))
+                        if lines[k].strip().startswith(m.group("fence"))
+                        and lines[k].strip(m.group("fence")[0]) == ""
+                    ),
+                    len(lines),
+                )
+                return "present", "\n".join(lines[j + 1 : end])
+            if lines[j].strip() and not lines[j].lstrip().startswith("("):
+                break
+        return "empty", ""
+    return "absent", ""
+
+
+def _verify_findings(body: str) -> list[Finding]:
+    from openloops.obligations import parse_verify
+    from openloops.predicate_safety import write_effect
+
+    command, text = parse_verify(body)
+    if not text:
+        return [Finding("verify-missing", "error", "no **Verify:** field", "author")]
+    out = []
+    if command and (effect := write_effect(command)):
+        out.append(
+            Finding(
+                "verify-refused",
+                "error",
+                f"the Verify command is refused as a check: {effect}",
+                "author",
+                _ev(text),
+            )
+        )
+    span = re.search(r"`([^`]+)`", text)
+    if command and span and _PROSE_CONDITION.match(text[span.end() :]):
+        out.append(
+            Finding(
+                "verify-prose-condition",
+                "error",
+                "the Verify's answer is in prose, and the command exits 0 whatever it prints: "
+                'make the command fail when not done, e.g. test "$(CMD)" = VALUE or CMD | grep -qx VALUE',
+                "author",
+                _ev(text),
+            )
+        )
+    return out
+
+
+def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
+    from openloops.obligations import command_blocks, has_run_line
+
+    if ref and command_blocks(body) and not has_run_line(body, ref):
+        return [
+            Finding(
+                "run-line-missing",
+                "error",
+                f"a command but no **Run it:** line (ol task-lint {ref} --fix, or ol run-line-fix {ref})",
+                "auto",
+            )
+        ]
+    return []
+
+
+def _inline_findings(body: str) -> list[Finding]:
+    from openloops.obligations import command_blocks
+
+    if command_blocks(body):
+        return []
+    hits = [
+        ln
+        for _, ln in _prose_lines(body)
+        if _INLINE_RUN.search(ln) and "Verify" not in ln
+    ]
+    if not hits:
+        return []
+    return [
+        Finding(
+            "command-inline",
+            "warning",
+            "the step says to run a command that is not in a ```bash block, so no Run line can exist: put it in one",
+            "author",
+            _ev(*hits),
+        )
+    ]
+
+
+def _has_console(steps: Iterable[BrowserStep]) -> bool:
+    return any(s.console for s in steps)
+
+
+def _browser_findings(body: str, ref: str | None) -> list[Finding]:
+    state, prompt = _browser_prompt(body)
+    steps = browser_steps(body)
+    out = []
+    if steps and state in ("absent", "empty"):
+        console = _has_console(steps)
+        auto = bool(ref) and console and bool(browser_prompt_draft(body))
+        out.append(
+            Finding(
+                "browser-prompt-missing",
+                "error" if console else "warning",
+                "browser steps but no **Browser prompt:** block for Claude in Chrome "
+                "(or `**Browser prompt:** none: <reason>`)",
+                "auto" if auto else "author",
+                _ev(*(s.text for s in steps)),
+            )
+        )
+    if state == "present":
+        if not re.search(r"https://", prompt):
+            out.append(
+                Finding("browser-prompt-unsafe", "error",
+                        "the Browser prompt names no https:// URL to start from", "author")
+            )  # fmt: skip
+        if _find_credentials(prompt):
+            out.append(
+                Finding("browser-prompt-unsafe", "error",
+                        "the Browser prompt holds something shaped like a credential", "author")
+            )  # fmt: skip
+        if not _STOP_RULE.search(prompt):
+            out.append(
+                Finding("browser-prompt-unsafe", "error",
+                        "the Browser prompt has no stop rule (password, 2FA code, security key, payment)", "auto")
+            )  # fmt: skip
+    return out
+
+
+def _find_credentials(text: str) -> bool:
+    from openloops.egress import find_credentials
+
+    return bool(find_credentials(text))
+
+
+def _marker_findings(body: str) -> list[Finding]:
+    lines = [ln for ln in _lf(body).split("\n") if ln.strip()]
+    if any(_MARKER_RE.search(ln) for ln in lines) and not _MARKER_RE.search(lines[-1]):
+        return [
+            Finding(
+                "marker-not-last",
+                "warning",
+                f"{_MARKER} must be the last line",
+                "auto",
+                _ev(lines[-1]),
+            )
+        ]
+    return []
+
+
+def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
+    from openloops.task_body import LABELS, labels_of, parse_task_body
+
+    expected = set(labels_of(parse_task_body(_lf(body))))
+    actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
+    if expected == actual:
+        return []
+    return [
+        Finding(
+            "labels-differ",
+            "warning",
+            "labels the body gives that it lacks: "
+            f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
+            f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
+        )
+    ]
+
+
+def check_task(
+    body: str, *, ref: str | None = None, labels: Iterable[str] | None = None
+) -> tuple[Finding, ...]:
+    """Everything wrong with one manual-task body. Pure.
+
+    ``ref=None`` means a draft: the Run line cannot be checked yet. ``labels=None`` skips
+    the label check.
+
+    >>> [f.code for f in check_task("**Ask:** x")]
+    ['verify-missing']
+    >>> check_task("**Verify:** `test -f x`")
+    ()
+    >>> [f.code for f in check_task("```bash\\nls\\n```\\n**Verify:** `test -f x`", ref="a/b#1")]
+    ['run-line-missing']
+    """
+    body = _lf(body)
+    found = [
+        *_verify_findings(body),
+        *_run_line_findings(body, ref),
+        *_inline_findings(body),
+        *_browser_findings(body, ref),
+        *_marker_findings(body),
+        *(_label_findings(body, labels) if labels is not None else []),
+    ]
+    return tuple(found)
+
+
+# ------------------------------------------------------------------------- repair
+
+
+def _fence_for(text: str) -> str:
+    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def _draft_steps(body: str) -> list[BrowserStep]:
+    """The list items of every list that holds a detected browser step (a flow's steps need
+    not each name a button), minus terminal steps, "comment done" and steps that own a
+    shell block."""
+    lines = _lf(body).split("\n")
+    hits = {s.line for s in browser_steps(body) if s.source == "list"}
+    items = [
+        (i, m.group("text"))
+        for i, ln in _prose_lines(body)
+        if (m := _LIST_ITEM.match(ln))
+    ]
+    groups, current, last = [], [], -1
+    for i, text in items:
+        gap = [ln for ln in lines[last + 1 : i] if ln.strip()] if last >= 0 else []
+        if current and gap:
+            groups.append(current)
+            current = []
+        current.append((i, text))
+        last = i
+    if current:
+        groups.append(current)
+    chosen = []
+    for group in groups:
+        if not any(i in hits for i, _ in group):
+            continue
+        for i, text in group:
+            nxt = next((ln for ln in lines[i + 1 :] if ln.strip()), "")
+            m = _FENCE_LINE.match(nxt)
+            if (
+                _TERMINAL.search(text)
+                or _COMMENT_DONE.search(text)
+                or _NEGATED.search(text)
+                or _AGENT_SUBJECT.match(text)
+                or (m and m.group("lang").lower() in _SHELL)
+            ):
+                continue
+            chosen.append(BrowserStep(text.strip(), "", False, "list", i))
+    return chosen
+
+
+def browser_prompt_draft(body: str, *, title: str = "") -> str:
+    """A ``**Browser prompt:**`` field drafted from the body's own step lines, or ``""``
+    when no step holds a console URL to start from. No model: the steps go in verbatim
+    between fixed guard rails.
+
+    >>> d = browser_prompt_draft("**Ask:** make a key\\n1. Go to https://dash.cloudflare.com/profile and click Save")
+    >>> "Start at: https://dash.cloudflare.com/profile" in d and "Stop and hand over" in d
+    True
+    >>> browser_prompt_draft("1. click the button")
+    ''
+    """
+    body = _lf(body)
+    all_steps = browser_steps(body)
+    start = next((s.url for s in all_steps if s.console), "")
+    if not start:
+        return ""
+    steps = _draft_steps(body) or [s for s in all_steps if s.source == "ask"]
+    ask = next(
+        (m.group("text").strip() for ln in body.split("\n") if (m := _ASK.match(ln))),
+        "",
+    )
+    goal = (ask or title or "the task below").rstrip(".")
+    numbered = "\n".join(f"{i}. {s.text}" for i, s in enumerate(steps, 1))
+    prompt = (
+        f"Help me with one task in my own browser: {goal}.\n"
+        f"Start at: {start}\n"
+        "Do these steps in order, with exactly the values given:\n"
+        f"{numbered}\n{STOP_RULES}"
+    )
+    fence = _fence_for(prompt)
+    return (
+        "**Browser prompt:** (drafted from the steps above by `ol task-lint`; edit freely)\n\n"
+        f"{fence}text\n{prompt}\n{fence}"
+    )
+
+
+def _insert_field(body: str, field: str) -> str:
+    """*field* before the ``<details>`` block, else before the marker, else at the end."""
+    lines = body.rstrip("\n").split("\n")
+    at = next(
+        (i for i, ln in enumerate(lines) if ln.strip().lower().startswith("<details")),
+        None,
+    )
+    if at is None:
+        at = next(
+            (i for i, ln in enumerate(lines) if _MARKER_RE.search(ln)), len(lines)
+        )
+    head, tail = lines[:at], lines[at:]
+    while head and not head[-1].strip():
+        head.pop()
+    parts = ["\n".join(head), field] if head else [field]
+    return "\n\n".join(parts) + ("\n\n" + "\n".join(tail) if tail else "") + "\n"
+
+
+def _add_stop_rules(body: str) -> str:
+    lines = _lf(body).split("\n")
+    fence, field_at = "", None
+    for i, line in enumerate(lines):
+        if fence:
+            if line.strip().startswith(fence) and line.strip(fence) == "":
+                fence = ""
+            continue
+        if m := _FENCE_LINE.match(line):
+            fence = m.group("fence")
+            continue
+        if _BP_FIELD.match(line):
+            field_at = i
+            break
+    if field_at is None:
+        return body
+    for j in range(field_at + 1, len(lines)):
+        if m := _FENCE_LINE.match(lines[j]):
+            close = next(
+                (
+                    k
+                    for k in range(j + 1, len(lines))
+                    if lines[k].strip().startswith(m.group("fence"))
+                    and lines[k].strip(m.group("fence")[0]) == ""
+                ),
+                None,
+            )
+            if close is None:
+                return body
+            return "\n".join([*lines[:close], STOP_RULES, *lines[close:]])
+    return body
+
+
+def _marker_last(body: str) -> str:
+    kept = []
+    for ln in _lf(body).split("\n"):
+        rest = _MARKER_RE.sub("", ln)
+        if rest.strip() or not _MARKER_RE.search(ln):
+            kept.append(rest.rstrip() if rest != ln else ln)
+    return "\n".join(kept).rstrip("\n") + "\n\n" + _MARKER + "\n"
+
+
+def repair_task(
+    body: str, ref: str, *, codes: Collection[str] = AUTO_REPAIRS, title: str = ""
+) -> Repair:
+    """*body* with every ``auto`` repair applied: the Run line put back, a drafted Browser
+    prompt, stop rules appended to one that lacks them, the marker moved last. Additive
+    and idempotent (a second run changes nothing); never touches the Verify, the Ask, a
+    command or a label.
+
+    >>> r = repair_task("```bash\\nls\\n```\\n**Verify:** `test -f x`\\n<!-- needs-human -->\\nmore", "a/b#1")
+    >>> r.applied
+    ('run-line-missing', 'marker-not-last')
+    >>> repair_task(r.body, "a/b#1").body == r.body
+    True
+    """
+    from openloops.obligations import with_run_line
+
+    text = _lf(body)
+    applied: list[str] = []
+
+    def done(code: str, new: str) -> None:
+        nonlocal text
+        if new != text:
+            text = new
+            if code not in applied:
+                applied.append(code)
+
+    def has(code: str) -> bool:
+        return code in codes and any(
+            f.code == code and f.repair == "auto" for f in check_task(text, ref=ref)
+        )
+
+    if has("browser-prompt-unsafe"):
+        done("browser-prompt-unsafe", _add_stop_rules(text))
+    if has("browser-prompt-missing"):
+        field = browser_prompt_draft(text, title=title)
+        if field:
+            done("browser-prompt-missing", _insert_field(text, field))
+    if has("run-line-missing"):
+        done("run-line-missing", with_run_line(text, ref))
+    if has("marker-not-last"):
+        done("marker-not-last", _marker_last(text))
+    left = tuple(dict.fromkeys(f.code for f in check_task(text, ref=ref)))
+    return Repair(text if applied else body, tuple(applied), left)

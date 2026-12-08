@@ -39,6 +39,10 @@ batch), under :func:`decision_refusal`'s guards (open, a trusted owner, not shar
 never closes, edits or labels, and it is not limited to manual tasks: a decision is
 recorded on the issue that asked it.
 
+A third kind of write is the body edit of :func:`repair_body` (ADR-024): the body becomes
+:func:`openloops.task_lint.repair_task`'s output and nothing else (the function takes no
+text from its caller), additive and idempotent, under the same five conditions.
+
 Outcomes use the run vocabulary: ``done`` (it ran as expected), ``failed`` (it ran and
 did not), ``check-only`` (nothing ran). ADR-015 §1's ``blocked`` and ``needs-owner`` are
 reports that close nothing; a caller maps them to ``failed`` with its own note.
@@ -76,6 +80,7 @@ __all__ = [
     "read_issue",
     "record_check",
     "record_decisions",
+    "repair_body",
     "decision_refusal",
     "refusal",
     "report",
@@ -131,6 +136,9 @@ class Deliver(Protocol):
     def label(self, ref: str, name: str, *, add: bool) -> tuple[bool, str]:
         """Add (``add=True``) or remove the label ``name`` on ``ref``; ``(ok, detail)``."""
 
+    def edit_body(self, ref: str, body: str) -> tuple[bool, str]:
+        """Replace the body of the issue ``ref`` (:func:`repair_body` only); ``(ok, detail)``."""
+
 
 class GhDeliver:
     """The default :class:`Deliver`: the ``gh`` CLI, one call per write."""
@@ -164,6 +172,15 @@ class GhDeliver:
         repo, number = self._repo(ref)
         flag = "--add-label" if add else "--remove-label"
         status, out = self.gh(["issue", "edit", number, "-R", repo, flag, name])
+        return status == 0, out.strip()[:200]
+
+
+    def edit_body(self, ref: str, body: str) -> tuple[bool, str]:
+        """Replace the body of the issue ``ref`` through ``gh issue edit --body-file -``."""
+        repo, number = self._repo(ref)
+        status, out = self.gh(
+            ["issue", "edit", number, "-R", repo, "--body-file", "-"], input=body
+        )
         return status == 0, out.strip()[:200]
 
 
@@ -1098,3 +1115,139 @@ def record_decisions(
             reason="recorded" if ok else f"the comment failed: {detail}",
         )
     return rows
+
+
+# ------------------------------------------------------- repaired bodies (ADR-024)
+
+#: What a repair may drop from the old body: a stale Run it line, and the marker (moved last).
+_REPLACED_LINE = re.compile(r"^\s*\*\*Run it:\*\*|<!--\s*needs-human\s*-->", re.IGNORECASE)
+
+
+def _additive(old: str, new: str) -> str:
+    """Why *new* is not an additive repair of *old*, or ``""``: every old line survives
+    except a ``**Run it:**`` line and the marker, and the marker, if any, is last."""
+    old = old.replace("\r\n", "\n").replace("\r", "\n")
+    kept = {ln.strip() for ln in new.split("\n")}
+    lost = [
+        ln for ln in old.split("\n")
+        if ln.strip() and not _REPLACED_LINE.search(ln) and ln.strip() not in kept
+    ]  # fmt: skip
+    if lost:
+        return f"the repair would drop {len(lost)} line(s) of the body"
+    lines = [ln for ln in new.split("\n") if ln.strip()]
+    if re.search(r"<!--\s*needs-human\s*-->", old) and not (
+        lines and re.search(r"<!--\s*needs-human\s*-->", lines[-1])
+    ):
+        return "the marker is not last"
+    return ""
+
+
+def _receipt(row: Mapping[str, Any], *, before: str, after: str) -> None:
+    """One local line per write (ref, codes, hash before and after): best effort."""
+    import hashlib
+
+    from openloops.store import state_dir
+
+    def digest(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+    line = {
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "ref": row["ref"],
+        "applied": row["applied"],
+        "before": digest(before),
+        "after": digest(after),
+    }
+    try:
+        path = state_dir() / "task-lint-receipts.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
+
+
+def repair_body(
+    ref: str,
+    *,
+    gh: Gh = _gh_cli,
+    deliver: Deliver | None = None,
+    owners: Sequence[str] | None = None,
+    login: str | None = None,
+    shared_repos: Sequence[str] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Repair manual task *ref*'s body in place (ADR-024; ``ol task-lint REF --fix``).
+
+    The new body is :func:`openloops.task_lint.repair_task` applied to the body read now,
+    and nothing else: there is no ``body=`` or ``text=`` argument, so no hook, sweep or
+    agent can put words into an issue through it. It is additive (:func:`_additive` is
+    checked at run time), idempotent (an unchanged body writes nothing), keeps the
+    ``<!-- needs-human -->`` marker last, posts no comment, and refuses when the added text
+    changes under :func:`openloops.egress.scrub`. Every condition of :func:`refusal` holds.
+    The body is read again just before the write; if it changed meanwhile, nothing is written.
+
+    Returns ``{ref, action, reason, applied, left}``: ``action`` is ``repaired``,
+    ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
+    """
+    from openloops.task_lint import repair_task
+
+    result: dict[str, Any] = {
+        "ref": ref, "action": "refused", "reason": "", "applied": [], "left": [],
+    }  # fmt: skip
+    deliver = deliver or GhDeliver(gh)
+    if owners is None or login is None or shared_repos is None:
+        o, lg, sh = who(gh=gh)
+        owners = o if owners is None else owners
+        login = lg if login is None else login
+        shared_repos = sh if shared_repos is None else shared_repos
+    try:
+        issue = read_issue(ref, gh=gh)
+    except ValueError as exc:
+        result["reason"] = str(exc)
+        return result
+    except (LookupError, json.JSONDecodeError) as exc:
+        result.update(action="error", reason=str(exc))
+        return result
+    result["ref"] = issue["ref"]
+    if why := refusal(
+        issue, owners=tuple(owners), login=login, shared_repos=tuple(shared_repos)
+    ):
+        result["reason"] = why
+        return result
+    old = str(issue.get("body") or "")
+    fixed = repair_task(old, issue["ref"], title=_title_of(issue))
+    result.update(applied=list(fixed.applied), left=list(fixed.left))
+    if not fixed.applied or fixed.body == old:
+        result.update(action="unchanged", reason="nothing to repair on its own")
+        return result
+    if why := _additive(old, fixed.body):
+        result.update(action="refused", reason=why)
+        return result
+    added = "\n".join(
+        ln for ln in fixed.body.split("\n") if ln.strip() and ln.strip() not in old
+    )
+    try:
+        if scrub(added) != added:
+            result.update(reason="the added text changes under the egress scrub")
+            return result
+    except CredentialFound:
+        result.update(reason="the added text looks like it holds a credential")
+        return result
+    if dry_run:
+        result.update(action="would-repair", reason="dry run")
+        return result
+    status, out = gh(
+        ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
+        + ["--json", "body", "--jq", ".body"]
+    )
+    if status != 0 or out.rstrip("\n") != old.rstrip("\n"):
+        result.update(action="error", reason="the body changed (or could not be read) meanwhile: nothing written")
+        return result
+    ok, detail = deliver.edit_body(issue["ref"], fixed.body)
+    if not ok:
+        result.update(action="error", reason=f"the edit failed: {detail}")
+        return result
+    result.update(action="repaired", reason="repaired: " + ", ".join(fixed.applied))
+    _receipt(result, before=old, after=fixed.body)
+    return result
