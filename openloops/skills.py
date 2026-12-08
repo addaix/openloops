@@ -50,7 +50,6 @@ directly.
 from __future__ import annotations
 
 import os
-import shutil
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -212,26 +211,18 @@ def _symlinks_work() -> bool:
     return True
 
 
-def _verdict(asset: Asset, destination: Path, *, force: bool) -> tuple[str, str]:
-    """What to do about one destination, and why. Never destructive on its own."""
-    exists = destination.exists() or destination.is_symlink()
-    if not exists:
-        return "install", "not present"
-    if destination.is_symlink():
-        try:
-            resolved = destination.resolve()
-        except OSError:  # a symlink loop, or a broken one on a platform that raises
-            resolved = None
-        if resolved == asset.source.resolve():
-            return "ok", "already linked to this package"
-        if force:
-            return "install", "replacing a link that pointed elsewhere"
-        return "conflict", "a link pointing somewhere else is already there"
-    if _identical(asset.source, destination):
-        return "ok", "an identical copy is already there"
-    if force:
-        return "install", "replacing different content"
-    return "conflict", "something else with this name is already there"
+#: The sentence each verdict is printed with, by what :func:`skill.install_bundled` found
+#: at the destination (``found``): the reason a reader acts on.
+_REASONS = {
+    ("install", ""): "not present",
+    ("install", "link"): "replacing a link that pointed elsewhere",
+    ("install", "copy"): "replacing different content",
+    ("install", "other"): "replacing different content",
+    ("ok", "link"): "already linked to this package",
+    ("ok", "copy"): "an identical copy is already there",
+    ("conflict", "link"): "a link pointing somewhere else is already there",
+    ("conflict", "other"): "something else with this name is already there",
+}
 
 
 def _body(skill_dir: Path) -> str:
@@ -276,13 +267,6 @@ def _shadows(assets: Sequence[Asset], host: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _remove(path: Path) -> None:
-    if path.is_symlink() or path.is_file():
-        path.unlink()
-    elif path.is_dir():
-        shutil.rmtree(path)
-
-
 def install_skills(
     *,
     target: str | Path | None = None,
@@ -302,7 +286,11 @@ def install_skills(
     which is the only way to see what a run would do *before* it does it.
 
     Nothing that is already there is overwritten: an occupied destination reads
-    ``conflict`` and is left exactly as it was until ``force=True``.
+    ``conflict`` and is left exactly as it was until ``force=True``. A link whose target
+    is gone (a removed virtual environment's copy) holds nothing, so it is replaced.
+
+    The placing is :func:`skill.install_bundled`, the fleet's one installer
+    (addaix/crowsnest#229); this function keeps openloops' plan shape, its reasons and the ``shadowed`` check.
 
     ``only=`` installs a subset by name. The case it exists for: you already have your
     own capture skill, adapted to your own fleet, and a second one competing for the same
@@ -323,9 +311,9 @@ def install_skills(
     >>> sorted({row['action'] for row in plan['actions']})
     ['install']
     """
+    from skill import install_bundled, install_counts
+
     host = host_dir(target)
-    linking = not copy and _symlinks_work()
-    rows: list[dict[str, str]] = []
     assets = list(bundled())
     if only is not None:
         wanted = {str(name).strip() for name in only if str(name).strip()}
@@ -338,57 +326,34 @@ def install_skills(
             )
         assets = [asset for asset in assets if asset.name in wanted]
     shadowed = _shadows(assets, host)
-    for asset in assets:
-        destination = asset.destination(host)
-        action, reason = _verdict(asset, destination, force=force)
-        method = ("symlink" if linking else "copy") if action == "install" else ""
-        if action == "install" and not dry_run:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            _remove(destination)
-            if linking:
-                try:
-                    os.symlink(
-                        asset.source,
-                        destination,
-                        target_is_directory=asset.source.is_dir(),
-                    )
-                except OSError:
-                    # The probe said yes and this said no -- a network share, a
-                    # different filesystem. Copying still gets the skill installed; the
-                    # row says which happened, because a silent copy is a skill that
-                    # stops tracking the package.
-                    method = "copy"
-                    linking = False
-                    _copy(asset.source, destination)
-            else:
-                _copy(asset.source, destination)
-        rows.append(
-            {
-                "kind": asset.kind,
-                "name": asset.name,
-                "source": str(asset.source),
-                "destination": str(destination),
-                "action": action,
-                "method": method,
-                "reason": reason,
-            }
-        )
-    counts = {
-        state: sum(row["action"] == state for row in rows)
-        for state in ("install", "ok", "conflict")
-    }
+    placed = install_bundled(
+        skills_dir().parent,
+        homes=[host],
+        only=[asset.name for asset in assets],
+        force=force,
+        dry_run=dry_run,
+        copy=copy,
+    )
+    copied = copy or not _symlinks_work() or any(r["method"] == "copy" for r in placed)
+    method = "copy" if copied else "symlink"
+    rows = [
+        {
+            "kind": r["kind"],
+            "name": r["name"],
+            "source": r["source"],
+            "destination": r["destination"],
+            "action": r["action"],
+            # a dry run says how it would place each one, as a real run does
+            "method": r["method"] or (method if r["action"] == "install" else ""),
+            "reason": _REASONS.get((r["action"], r["found"]), r["reason"]),
+        }
+        for r in sorted(placed, key=lambda r: r["name"])
+    ]
     return {
         "target": str(host),
-        "method": "symlink" if linking else "copy",
+        "method": method,
         "dry_run": dry_run,
         "actions": rows,
-        "counts": counts,
+        "counts": install_counts(rows),
         "shadowed": shadowed,
     }
-
-
-def _copy(source: Path, destination: Path) -> None:
-    if source.is_dir():
-        shutil.copytree(source, destination)
-    else:
-        shutil.copy2(source, destination)

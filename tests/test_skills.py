@@ -468,3 +468,20 @@ def test_every_reference_the_needs_human_skill_links_is_shipped():
     assert links, "the skill's long parts live in references/"
     for link in links:
         assert skills.skills_dir().joinpath("openloops-needs-human", link).is_file()
+
+
+def test_a_dangling_link_is_replaced_without_force(tmp_path):
+    """A link into a removed environment holds nothing, so it is not a conflict."""
+    host = tmp_path / "host"
+    gone = tmp_path / "gone"
+    (host / "skills").mkdir(parents=True)
+    try:
+        os.symlink(gone, host / "skills" / "openloops", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("this platform will not let this process create a symlink")
+
+    plan = skills.install_skills(target=host, only=["openloops"])
+    (row,) = plan["actions"]
+    assert row["action"] == "install"
+    assert row["reason"] == "replacing a link that pointed elsewhere"
+    assert (host / "skills" / "openloops" / "SKILL.md").is_file()
