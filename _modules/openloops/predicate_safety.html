@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=06489c40"></script>
+    <script src="../../_static/documentation_options.js?v=ee523f82"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.187" />
+  <meta name="docsearch:version" content="0.1.188" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3069,6 +3069,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">remote</span> <span class="o">=</span> <span class="n">remote</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
         <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">remote</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_computed</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_reparsed</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">remote</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"for"</span><span class="p">,</span> <span class="s2">"select"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"do"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="c1"># `for x do curl ...` (no `;`): what follows `do` is a command (#330 review)</span>
+        <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_command_effect</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">args</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"do"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">reason</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"for"</span><span class="p">,</span> <span class="s2">"select"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span> <span class="ow">and</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
         <span class="c1"># `for PATH in .; do git status; done`: the loop assigns it (#289 review)</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (the loop assigns a variable that runs a program)"</span>
@@ -5029,9 +5033,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: Command substitutions that name a commit, a file or a date, not a secret: in a URL they</span>
 <span class="c1">#: are a read (``.../commits/$(git rev-parse HEAD)/status``).</span>
+<span class="c1">#: A glob in one (``basename ~/.ssh/*``) would print a listing, and ``date -f FILE`` prints a</span>
+<span class="c1">#: file's lines (#330), so neither is a name.</span>
 <span class="n">_NAMING_SUBST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"\s*(?:git\s+(?:rev-parse|branch\s+--show-current|describe)|basename|dirname|date|pwd)"</span>
-    <span class="sa">r</span><span class="s2">"\b(?:[^`$;&amp;|&lt;&gt;()\n\r]|\$\{?(?:PWD|HOME)\}?)*"</span>
+    <span class="sa">r</span><span class="s2">"\s*(?:git\s+(?:rev-parse|branch\s+--show-current|describe)|basename|dirname|pwd"</span>
+    <span class="sa">r</span><span class="s2">"|date(?![^\n]*\s(?:-[A-Za-z]*f|--file)))"</span>
+    <span class="sa">r</span><span class="s2">"\b(?:[^`$;&amp;|&lt;&gt;()\n\r*?\[]|\$\{?(?:PWD|HOME)\}?)*"</span>
 <span class="p">)</span>
 
 
@@ -5047,6 +5054,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; _url_carries_data("$BASE/x?page=$p"), _url_carries_data("https://h/c/$(git rev-parse HEAD)")</span>
 <span class="sd">    (False, False)</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">XARGS_INPUT</span> <span class="ow">in</span> <span class="n">url</span><span class="p">:</span>  <span class="c1"># `cat f | xargs -I{} curl ".../?d={}"`: the input (#330)</span>
+        <span class="k">return</span> <span class="kc">True</span>
     <span class="n">bodies</span> <span class="o">=</span> <span class="n">_substitutions</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">url</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"$"</span><span class="p">):</span>  <span class="c1"># an unquoted `$(...)`: the word was cut at its `(`</span>
         <span class="c1"># every `$(...)` from here to the end of the line: the words after the first</span>
@@ -5063,7 +5072,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">url</span> <span class="ow">or</span> <span class="p">(</span><span class="n">credentials</span> <span class="ow">and</span> <span class="n">_CREDENTIAL_VAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">url</span><span class="p">)):</span>
         <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">_VAR_REF</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">url</span><span class="p">))</span> <span class="o">&amp;</span> <span class="n">_tainted_names</span><span class="p">(</span><span class="n">_LEVEL</span><span class="o">.</span><span class="n">get</span><span class="p">()):</span>
+    <span class="k">if</span> <span class="n">_refs</span><span class="p">(</span><span class="n">url</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">_tainted_names</span><span class="p">(</span><span class="n">_LEVEL</span><span class="o">.</span><span class="n">get</span><span class="p">()):</span>
         <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># `X=$(cat f); curl "https://e/?d=$X"` (#315)</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_NAMING_SUBST</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">for</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">)</span>
 
@@ -5079,9 +5088,38 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"|[^\s;&amp;|]*)"</span>
 <span class="p">)</span>
 <span class="n">_READS_INTO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"\b(?:read|mapfile|readarray)\b([^;&amp;|\n]*)|\bprintf\s+-v\s*([A-Za-z_]\w*)"</span>
+    <span class="sa">r</span><span class="s2">"\b(read|mapfile|readarray)\b([^;&amp;|\n]*)"</span>
+    <span class="sa">r</span><span class="s2">"|\bprintf\s+-v\s*['</span><span class="se">\"</span><span class="s2">]?([A-Za-z_]\w*)"</span>
 <span class="p">)</span>
+<span class="c1">#: Where ``read`` and ``mapfile`` put the input when given no name.</span>
+<span class="n">_READ_DEFAULT</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"read"</span><span class="p">:</span> <span class="s2">"REPLY"</span><span class="p">,</span> <span class="s2">"mapfile"</span><span class="p">:</span> <span class="s2">"MAPFILE"</span><span class="p">,</span> <span class="s2">"readarray"</span><span class="p">:</span> <span class="s2">"MAPFILE"</span><span class="p">}</span>
+<span class="c1">#: Their options that take a value that is not a name (``read -p PROMPT``).</span>
+<span class="n">_READ_VALUE_OPTIONS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"read"</span><span class="p">:</span> <span class="s2">"dinNptu"</span><span class="p">,</span> <span class="s2">"mapfile"</span><span class="p">:</span> <span class="s2">"CcdnOsu"</span><span class="p">,</span> <span class="s2">"readarray"</span><span class="p">:</span> <span class="s2">"CcdnOsu"</span><span class="p">}</span>
 <span class="n">_FOR_WORDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:for|select)\s+([A-Za-z_]\w*)\s+in\b([^;\n]*)"</span><span class="p">)</span>
+<span class="c1">#: ``for x; do`` / ``for x do``: the loop runs over the positional parameters.</span>
+<span class="n">_FOR_POSITIONAL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:for|select)\s+([A-Za-z_]\w*)(?:\s*;\s*|\s+)do\b"</span><span class="p">)</span>
+<span class="c1">#: ``${X:=value}`` / ``${X=value}`` assign as they expand (``: ${X:=$(cat f)}``).</span>
+<span class="n">_DEFAULT_ASSIGN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\$\{([A-Za-z_]\w*):?=((?:[^</span><span class="si">{}</span><span class="s2">]|\{(?:[^</span><span class="si">{}</span><span class="s2">]|\{[^</span><span class="si">{}</span><span class="s2">]*\})*\})*)\}"</span>
+<span class="p">)</span>
+<span class="c1">#: ``set -- words`` (or ``set words``) sets the positional parameters, named ``@`` here.</span>
+<span class="n">_SET_ARGS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:^|[\s;&amp;|(])set\s+(?:[-+][A-Za-z]+\s+)*"</span>
+    <span class="sa">r</span><span class="s2">"(?:--?(?:\s+|$)([^;&amp;|\n]*)|([^-+;&amp;|\n][^;&amp;|\n]*))"</span>
+<span class="p">)</span>
+<span class="c1">#: A glob character outside quotes (a word list's ``~/.ssh/*``).</span>
+<span class="n">_UNQUOTED_GLOB</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"""^(?:[^'"*?\[]|'[^']*'|"[^"]*")*[*?\[]"""</span><span class="p">)</span>
+<span class="c1">#: A reference to a positional parameter (``$1``, ``$@``, ``${*}``).</span>
+<span class="n">_POS_REF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\$(?:\{[1-9@*]|[1-9@*])"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refs</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The variables *text* expands, with ``@`` for any positional parameter.</span>
+
+<span class="sd">    &gt;&gt;&gt; sorted(_refs('a$X/${Y}/$1'))</span>
+<span class="sd">    ['@', 'X', 'Y']</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="n">_VAR_REF</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="o">|</span> <span class="p">({</span><span class="s2">"@"</span><span class="p">}</span> <span class="k">if</span> <span class="n">_POS_REF</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">else</span> <span class="nb">set</span><span class="p">())</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_tainted_names</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -5089,23 +5127,50 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    another such variable (#315): sent anywhere, they send that.</span>
 
 <span class="sd">    &gt;&gt;&gt; sorted(_tainted_names('X=$(cat f); Y="a$X"; Z=$(git rev-parse HEAD); W=lit'))</span>
-<span class="sd">    ['X', 'Y']</span>
+<span class="sd">    ['BASH_REMATCH', 'X', 'Y', '_']</span>
 <span class="sd">    &gt;&gt;&gt; sorted(_tainted_names("read -r line &lt; f; T=$GH_TOKEN; S='$(x)'"))</span>
-<span class="sd">    ['T', 'line']</span>
+<span class="sd">    ['BASH_REMATCH', 'T', '_', 'line']</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
-        <span class="sa">r</span><span class="s2">"\b(?:read|mapfile|readarray|printf|for|select)\b"</span><span class="p">,</span> <span class="n">text</span>
+        <span class="sa">r</span><span class="s2">"\b(?:read|mapfile|readarray|printf|for|select|set)\b"</span><span class="p">,</span> <span class="n">text</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">tainted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_READS_INTO</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
-            <span class="n">tainted</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+            <span class="n">tainted</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">words</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[&lt;&gt;]"</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-            <span class="n">tainted</span> <span class="o">|=</span> <span class="p">{</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z_]\w*"</span><span class="p">,</span> <span class="n">w</span><span class="p">)}</span>
+            <span class="c1"># every name it sets, quoted or not, or the one it sets given none (#330)</span>
+            <span class="n">segment</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[&lt;&gt;]"</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">words</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">segment</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
+            <span class="n">names</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">False</span>
+            <span class="n">takes</span> <span class="o">=</span> <span class="n">_READ_VALUE_OPTIONS</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span>
+            <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+                    <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="c1"># `-rp PROMPT`: the first letter that takes a value takes the rest</span>
+                    <span class="c1"># of the cluster, or the next word when nothing is left (#330)</span>
+                    <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">word</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">takes</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+                    <span class="n">skip</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">at</span><span class="p">)</span> <span class="ow">and</span> <span class="n">at</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+                <span class="k">elif</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z_]\w*"</span><span class="p">,</span> <span class="n">word</span><span class="p">):</span>
+                    <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+            <span class="n">tainted</span> <span class="o">|=</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{</span><span class="n">_READ_DEFAULT</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)]}</span>
     <span class="n">pairs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_TAINT_ASSIGNMENT</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
-    <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FOR_WORDS</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FOR_WORDS</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="n">words</span> <span class="o">+=</span> <span class="p">[(</span><span class="s2">"@"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="ow">or</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_SET_ARGS</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="n">pairs</span> <span class="o">+=</span> <span class="n">words</span>
+    <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_DEFAULT_ASSIGN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="s1">'"$@"'</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FOR_POSITIONAL</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="c1"># a glob in a word list is a listing of files, sent with each word (#330 review)</span>
+    <span class="n">tainted</span> <span class="o">|=</span> <span class="p">{</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">_UNQUOTED_GLOB</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
+    <span class="c1"># `$_` is the last word of the command before, BASH_REMATCH what `=~` matched: both</span>
+    <span class="c1"># hold what a command printed whenever one ran (#330 review)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_NAMING_SUBST</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_substitutions</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+        <span class="n">tainted</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">"BASH_REMATCH"</span><span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">carries</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"'"</span><span class="p">):</span>
@@ -5114,7 +5179,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_NAMING_SUBST</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_substitutions</span><span class="p">(</span><span class="n">value</span><span class="p">)):</span>
             <span class="k">return</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">_VAR_REF</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="o">&amp;</span> <span class="n">tainted</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_refs</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">tainted</span><span class="p">)</span>
 
     <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="k">while</span> <span class="n">changed</span><span class="p">:</span>
