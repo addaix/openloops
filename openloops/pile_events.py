@@ -463,8 +463,11 @@ class _Ctx:
             return f"{reverted} by this event, then turned back since"
         return "resume"
 
-    def _since(self, item: Any, kind: str, at: str) -> bool:
-        """Whether the item's timeline has a *kind* event (closed, reopened) after *at*."""
+    def _since(self, item: Any, kind: str, at: str, *, same_second: bool = True) -> bool:
+        """Whether the item's timeline has a *kind* event (closed, reopened) after *at*.
+
+        Times have whole seconds: an event in *at*'s second counts unless *same_second* is
+        false (a resume's own comment and the close after it often share one second)."""
         from openloops.pile import _run
 
         out = _run(
@@ -472,7 +475,8 @@ class _Ctx:
             ["api", f"repos/{self.repo}/issues/{item.number}/events", "--paginate",
              "--jq", f'.[] | select(.event == "{kind}") | .created_at'],
         )  # fmt: skip
-        return any(when.strip() > at for when in out.splitlines() if when.strip())
+        later = (lambda when: when >= at) if same_second else (lambda when: when > at)
+        return any(later(when.strip()) for when in out.splitlines() if when.strip())
 
 
 def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> dict:
@@ -505,7 +509,8 @@ def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> 
     if item.state != "open":
         if not resumed:
             at = str(receipt.get("at") or "")
-            if at and ctx._since(item, "closed", at):  # closed again since this board closed it
+            # closed again since this board closed it (its receipt is written after its own close)
+            if at and ctx._since(item, "closed", at, same_second=False):
                 return ctx.already(f"#{number} was closed again since: left as it is")
             note = f"**Restored by the owner on the phone board ({ctx.when}):** the {what} is undone."
             steps.append(ctx.comment(number, note))

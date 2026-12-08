@@ -720,3 +720,11 @@ def test_an_edit_of_a_title_only_item_quotes_the_title():
 def test_an_event_that_is_not_an_object_is_refused(event):
     out = event_plan(event, pile_file=_board(4), repo=REPO, run_gh=_gh(), **WHO)
     assert out["outcome"] == "refused" and out["reason"] == "not an event"
+
+
+def test_a_close_in_the_same_second_as_the_comment_is_seen_by_a_resume():
+    ctx = pile_events._Ctx(event=_ev("pile_drop", "pile:4"), row={})
+    ctx.repo, ctx.run_gh = REPO, _gh(events=[("closed", "2026-12-08T10:00:00Z")])
+    item = type("I", (), {"number": 4})()
+    assert ctx._since(item, "closed", "2026-12-08T10:00:00Z")
+    assert not ctx._since(item, "closed", "2026-12-08T10:00:00Z", same_second=False)
