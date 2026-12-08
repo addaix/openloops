@@ -472,3 +472,39 @@ def test_a_half_run_undo_is_not_finished_after_the_item_was_closed_again():
     run = _gh([_marked(4, state="CLOSED")])  # the reopen never ran: finish it
     out = _plan(ev, run_gh=run, board=_board(), target=target, target_receipt=receipt)
     assert [s["op"] for s in out["steps"]] == ["reopen"]
+
+
+# ------------------------------------------------- an edit made from stale words (#302)
+
+
+def test_an_edit_made_from_words_changed_since_is_refused():
+    from openloops.pile_events import words_key
+
+    raw = _issue(4, "old words")
+    ok = _plan(_ev("pile_edit", "pile:4", text="new", base_key=words_key("old  words")),
+               issues=[raw])  # fmt: skip
+    assert ok["outcome"] == "plan"
+    stale = _plan(_ev("pile_edit", "pile:4", text="new", base_key=words_key("older")),
+                  issues=[raw])  # fmt: skip
+    assert stale["outcome"] == "refused" and "edited elsewhere" in stale["reason"]
+    bad = _plan(_ev("pile_edit", "pile:4", text="new", base_key="XYZ"), issues=[raw])
+    assert bad["outcome"] == "refused" and bad["reason"] == "bad base_key"
+    none = _plan(_ev("pile_edit", "pile:4", text="new"), issues=[raw])  # an older page
+    assert none["outcome"] == "plan"
+
+
+def test_a_resumed_edit_is_not_refused_by_its_own_first_step():
+    from openloops.pile_events import words_key
+
+    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key=words_key("before")),
+                issues=[_marked(4)])  # fmt: skip
+    assert [s["op"] for s in out["steps"]] == ["edit"]
+
+
+def test_the_board_key_names_the_words_github_holds_not_the_scrubbed_ones():
+    from openloops.board import pile_records
+    from openloops.pile_events import words_key
+
+    said = "fix /Users/someone/x  today"
+    got = pile_records([{"number": 4, "title": "t", "said": said}], repo=REPO)["items"]
+    assert got[0]["key"] == words_key(said) and got[0]["words"] != said

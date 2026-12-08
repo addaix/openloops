@@ -472,3 +472,13 @@ const rows = pileRows(items, now, evs, {
 console.log(JSON.stringify({rows: rows.map(r => r.number), removed: rows.removed.map(x => x.number)}));
 """)
     assert got == {"rows": [5], "removed": [4]}
+
+
+def test_the_page_names_an_edit_s_base_words_as_the_receiver_does():
+    from openloops.pile_events import words_key
+
+    text = "a  b\\n c\u200b @x #1"
+    got = _run_view(f"""
+pileKey({json.dumps(text)}).then(k => console.log(JSON.stringify(k)));
+""")
+    assert got == words_key(text)

@@ -47,6 +47,7 @@ __all__ = [
     "MAX_REASON",
     "is_pile_event",
     "store_text",
+    "words_key",
     "event_plan",
 ]
 
@@ -64,6 +65,7 @@ MAX_TEXT = 8000
 #: Longest drop reason, in characters: one line.
 MAX_REASON = 280
 _PTB = re.compile(r"^<!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} -->$")
+_KEY = re.compile(r"^[0-9a-f]{16}$")
 _TASK = re.compile(r"^pile:([1-9][0-9]{0,8})$")
 _EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
@@ -112,6 +114,23 @@ def store_text(value: Any, *, one_line: bool = False) -> str:
     if one_line:
         text = " ".join(text.split())
     return "\n".join(line.rstrip() for line in text.strip().splitlines()).strip()
+
+
+def words_key(text: Any) -> str:
+    """Sixteen hex characters naming the words an item shows, for an edit's ``base_key``:
+    zero-width spaces and byte-order marks dropped, whitespace runs as one space. The
+    board page computes the same key (``pileKey``), so an edit can say which words it
+    was made from.
+
+    >>> words_key("a  b\\n c") == words_key("a\u200b b c")
+    True
+    """
+    import hashlib
+
+    words = re.sub(
+        r"\s+", " ", str(text or "").replace(_ZWSP, "").replace("\ufeff", "")
+    )
+    return hashlib.sha256(words.strip().encode("utf-8")).hexdigest()[:16]
 
 
 def event_plan(
@@ -220,6 +239,14 @@ def event_plan(
         same = " ".join(store_text(item.said).split()) == " ".join(text.split())
         if same:
             return ctx.already(f"#{number} already says this")
+        base = event.get("base_key")  # the words the edit was made from (#302)
+        if base is not None and not (isinstance(base, str) and _KEY.match(base)):
+            return ctx.refuse("bad base_key")
+        if base and not resumed and base != words_key(item.said or item.title):
+            return ctx.refuse(
+                f"#{number} was edited elsewhere since the board showed it: reload the "
+                "board and edit it again"
+            )
         before = store_text(item.said) or "(nothing)"
         quoted = "\n".join("> " + line for line in before.splitlines())
         note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "

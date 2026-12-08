@@ -1168,7 +1168,7 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
     const fresh = ed && pileNorm(ed.e.text) !== pileNorm(x.words) && !((ed.st === "done" || ed.st === "already") && now - Date.parse(ed.at) > PILE_REMOVED_H * 3600e3);
     const words = String(fresh ? ed.e.text : x.words || x.title || ""), lines = words.split("\n");
     const age = pileAge(now - Date.parse(x.created));
-    rows.push({ number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy, words,
+    rows.push({ number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy, words, fresh: !!fresh, key: typeof x.key === "string" ? x.key : null,
       meta: [age && "captured " + age, x.source, fresh && (ed.st === "done" ? "edited" : "edit " + PILE_SAID[ed.st])].filter(Boolean) });
   }
   // A drop or delete whose item has left pile.json stays listed for a day, with its Undo, from the words the event kept.
@@ -1176,6 +1176,18 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
     removed.push({ number: +n, first: String(g.e.words || "").split("\n")[0], action: g.e.action, ev: g.e, status: PILE_SAID[g.st] || "" });
   return Object.assign(rows, { captures, removed });
 }
+/* The key of the words an edit was made from (#302), as openloops.pile_events.words_key computes it: zero-width spaces and
+   byte-order marks dropped, whitespace runs as one space, SHA-256, first 16 hex. The receiver refuses an edit whose base no
+   longer matches the item (edited elsewhere since). Null where the browser has no SubtleCrypto: the edit then carries none. */
+async function pileKey(text) {
+  if (!globalThis.crypto?.subtle) return null;
+  const words = String(text || "").replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim();
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)));
+  return [...d].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+/* An edit's base: the words the row showed. pile.json's own key when they are its words, else the key of the board's own
+   pending edit shown over them. */
+async function pileBase(r) { return r.fresh ? pileKey(r.words) : r.key }
 const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
 let pileMode = {};            // number -> "edit" | "drop"
 function pileWrite(task, action, extra, said) {
@@ -1219,8 +1231,9 @@ function viewPile(m) {
     const panel = !open ? null : mode === "edit" ? el("div", { class: "pile-form" },
         pileBox(editKey, "The words", "Edit #" + r.number, r.words),
         el("div", { class: "sub" },
-          el("button", { class: "btn primary", disabled: !w, onclick: () => { const text = noteFor(editKey); if (!text) { toast("The words cannot be empty: delete it instead"); return }
-            submit(editKey, task, "pile_edit", { text }, "Saved. The Mac edits the item; the old words stay in a comment.", close) } }, "Save"),
+          el("button", { class: "btn primary", disabled: !w, onclick: async () => { const text = noteFor(editKey); if (!text) { toast("The words cannot be empty: delete it instead"); return }
+            const base = await pileBase(r).catch(() => null);
+            submit(editKey, task, "pile_edit", { text, ...(base ? { base_key: base } : {}) }, "Saved. The Mac edits the item; the old words stay in a comment.", close) } }, "Save"),
           el("button", { class: "btn", onclick: () => { setDraft(editKey, "", true); delete pileMode[r.number]; render() } }, "Cancel")))
       : mode === "drop" ? el("div", { class: "pile-form", role: "group", "aria-label": "Why drop it" },
         el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w, onclick: () => { close(); pileWrite(task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.") } }, reason))),
