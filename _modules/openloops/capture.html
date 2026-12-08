@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=fa3986e7"></script>
+    <script src="../../_static/documentation_options.js?v=31b0162a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.183" />
+  <meta name="docsearch:version" content="0.1.184" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -977,6 +977,53 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">found</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">events_in</span><span class="p">(</span><span class="n">issues</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``{event: {url, state}}``: every capture marker of every issue that names a board</span>
+<span class="sd">    event, so another item with the same words never hides the one an event filed (#321).</span>
+<span class="sd">    """</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">body</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">mark</span> <span class="ow">in</span> <span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="nb">map</span><span class="p">(</span><span class="n">parse_capture_marker</span><span class="p">,</span> <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())):</span>
+            <span class="n">event</span><span class="p">,</span> <span class="n">here</span> <span class="o">=</span> <span class="n">mark</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">),</span> <span class="p">{</span><span class="s2">"url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">state</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)}</span>
+            <span class="c1"># an open item wins over a closed duplicate (#307's double filings)</span>
+            <span class="k">if</span> <span class="n">event</span> <span class="ow">and</span> <span class="p">(</span><span class="n">event</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">here</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"OPEN"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"OPEN"</span><span class="p">:</span>
+                    <span class="n">found</span><span class="p">[</span><span class="n">event</span><span class="p">]</span> <span class="o">=</span> <span class="n">here</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">open_issues</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(body, url, state)`` of the pile's open issues (read once, for</span>
+<span class="sd">    :func:`marks_in` and :func:`events_in`). Raises on any read failure."""</span>
+    <span class="k">return</span> <span class="n">_issues</span><span class="p">(</span><span class="n">_OPEN_QUERY</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+
+
+<span class="c1">#: Issues open or closed and updated since a time: where a capture an event filed is,</span>
+<span class="c1">#: whatever happened to it since (#321).</span>
+<span class="n">_SINCE_QUERY</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">query($owner: String!, $name: String!, $since: DateTime!, $endCursor: String) {</span>
+<span class="s2">  repository(owner: $owner, name: $name) {</span>
+<span class="s2">    issues(first: 100, after: $endCursor, states: [OPEN, CLOSED],</span>
+<span class="s2">           filterBy: {since: $since}) {</span>
+<span class="s2">      nodes { body url state }</span>
+<span class="s2">      pageInfo { hasNextPage endCursor }</span>
+<span class="s2">    }</span>
+<span class="s2">  }</span>
+<span class="s2">}</span>
+<span class="s2">"""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">capture_events</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``{event: {url, state}}`` over the pile's issues, open or closed, updated since</span>
+<span class="sd">    *since* (an event's ``createdAt``: what it filed was updated after it). Raises on any</span>
+<span class="sd">    read failure."""</span>
+    <span class="k">return</span> <span class="n">events_in</span><span class="p">(</span><span class="n">_issues</span><span class="p">(</span><span class="n">_SINCE_QUERY</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">))</span>
+
+
 <div class="viewcode-block" id="capture_title">
 <a class="viewcode-back" href="../../_autosummary/openloops.capture.html#openloops.capture.capture_title">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">capture_title</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1170,14 +1217,22 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``{key: {url, source, event?}}`` of every capture on an open pile issue (see</span>
 <span class="sd">    :func:`marks_in`). Raises on any read failure."""</span>
+    <span class="k">return</span> <span class="n">marks_in</span><span class="p">(</span><span class="n">_issues</span><span class="p">(</span><span class="n">_OPEN_QUERY</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_issues</span><span class="p">(</span>
+    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">variables</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(body, url, state)`` of the pile's issues one GraphQL *query* lists."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.pile</span><span class="w"> </span><span class="kn">import</span> <span class="n">_run</span><span class="p">,</span> <span class="n">pile_repo</span>
 
     <span class="n">repo</span> <span class="o">=</span> <span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">extra</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span><span class="p">)]</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
         <span class="n">run_gh</span><span class="p">,</span>
-        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_OPEN_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-         <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"owner=</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"name=</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+         <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"owner=</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"name=</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">extra</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="n">issues</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">page</span> <span class="ow">in</span> <span class="n">_pages</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
@@ -1185,7 +1240,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">issues</span> <span class="o">+=</span> <span class="p">[</span>
             <span class="p">(</span><span class="n">n</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">n</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">n</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">))</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">nodes</span>
         <span class="p">]</span>
-    <span class="k">return</span> <span class="n">marks_in</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">issues</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pages</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>

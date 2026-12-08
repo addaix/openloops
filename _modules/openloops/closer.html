@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=fa3986e7"></script>
+    <script src="../../_static/documentation_options.js?v=31b0162a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.183" />
+  <meta name="docsearch:version" content="0.1.184" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -747,6 +747,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``deliver=`` writes, a :class:`Deliver` (default :class:`GhDeliver`, the ``gh`` CLI the</span>
 <span class="sd">person already authenticated; a spool or the board store can take its place).</span>
 
+<span class="sd">One more writer, for a batch of decisions (#112): :func:`record_decisions` posts one</span>
+<span class="sd">comment per issue saying which option was taken and what happens next, once (a marker per</span>
+<span class="sd">batch), under :func:`decision_refusal`'s guards (open, a trusted owner, not shared). It</span>
+<span class="sd">never closes, edits or labels, and it is not limited to manual tasks: a decision is</span>
+<span class="sd">recorded on the issue that asked it.</span>
+
 <span class="sd">Outcomes use the run vocabulary: ``done`` (it ran as expected), ``failed`` (it ran and</span>
 <span class="sd">did not), ``check-only`` (nothing ran). ADR-015 §1's ``blocked`` and ``needs-owner`` are</span>
 <span class="sd">reports that close nothing; a caller maps them to ``failed`` with its own note.</span>
@@ -783,6 +789,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"GhDeliver"</span><span class="p">,</span>
     <span class="s2">"read_issue"</span><span class="p">,</span>
     <span class="s2">"record_check"</span><span class="p">,</span>
+    <span class="s2">"record_decisions"</span><span class="p">,</span>
+    <span class="s2">"decision_refusal"</span><span class="p">,</span>
     <span class="s2">"refusal"</span><span class="p">,</span>
     <span class="s2">"report"</span><span class="p">,</span>
     <span class="s2">"task_done"</span><span class="p">,</span>
@@ -1091,16 +1099,41 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ...         shared_repos=('me/r',))</span>
 <span class="sd">    ''</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"OPEN"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"the issue is not open"</span>
-    <span class="k">if</span> <span class="n">MANUAL_TASK_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">):</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">"no `</span><span class="si">{</span><span class="n">MANUAL_TASK_LABEL</span><span class="si">}</span><span class="s2">` label"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">_not_open</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="p">(</span>
+            <span class="s2">""</span>
+            <span class="k">if</span> <span class="n">MANUAL_TASK_LABEL</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">"no `</span><span class="si">{</span><span class="n">MANUAL_TASK_LABEL</span><span class="si">}</span><span class="s2">` label"</span>
+        <span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_untrusted_owner</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_not_filed_by</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_shared</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">shared_repos</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_open</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s2">""</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"OPEN"</span> <span class="k">else</span> <span class="s2">"the issue is not open"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_untrusted_owner</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">owner</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">owner</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"owner </span><span class="si">{</span><span class="n">owner</span><span class="si">!r}</span><span class="s2"> is not one this module may write to (closer.owners)"</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_filed_by</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">author</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">login</span> <span class="ow">or</span> <span class="n">author</span> <span class="o">!=</span> <span class="n">login</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"filed by </span><span class="si">{</span><span class="n">author</span><span class="si">!r}</span><span class="s2">, not by the person's own login </span><span class="si">{</span><span class="n">login</span><span class="si">!r}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_shared</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">repo</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">outside</span> <span class="o">=</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outside_collaborators"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">outside</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">repo</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared_repos</span><span class="p">:</span>
@@ -1109,8 +1142,7 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is shared (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> outside collaborators): "</span>
             <span class="s2">"add it to closer.shared_repos to allow"</span>
         <span class="p">)</span>
-    <span class="k">return</span> <span class="s2">""</span></div>
-
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_marker</span><span class="p">(</span><span class="n">attempt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1650,6 +1682,192 @@ window.runMermaid = runMermaid;</script>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------- recorded decisions (#112)</span>
+
+<span class="c1">#: A batch's marker name: what makes posting it again a no-op.</span>
+<span class="n">_DECISION_BATCH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"</span><span class="p">)</span>
+<span class="n">DECISION_MARKER_PREFIX</span> <span class="o">=</span> <span class="s2">"openloops-decision "</span>
+<span class="c1">#: How a decision reads on a private repository (``{decision}``, ``{next}``).</span>
+<span class="n">DFLT_DECISION_PRIVATE</span> <span class="o">=</span> <span class="s2">"**Decision recorded:** </span><span class="si">{decision}</span><span class="se">\n\n</span><span class="s2">**Next:** </span><span class="si">{next}</span><span class="s2">"</span>
+<span class="c1">#: How it reads on any other repository: a neutral line that names no decision and no</span>
+<span class="c1">#: rationale (a public tracker), unless the item brings its own ``public`` text. All</span>
+<span class="c1">#: text passes through :func:`openloops.egress.scrub`; a credential withholds it.</span>
+<span class="n">DFLT_DECISION_PUBLIC</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"A decision on this issue was recorded; it is followed up elsewhere."</span>
+<span class="p">)</span>
+<span class="c1">#: The longest a decision, its next step or its public line may be, in characters.</span>
+<span class="n">MAX_DECISION_TEXT</span> <span class="o">=</span> <span class="mi">2000</span>
+
+
+<div class="viewcode-block" id="decision_refusal">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.decision_refusal">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">decision_refusal</span><span class="p">(</span>
+    <span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a decision must not be recorded on *issue*, or ``""``: it must be open, in a</span>
+<span class="sd">    trusted owner's repository that is not shared (as :func:`refusal`, without the</span>
+<span class="sd">    manual-task and author conditions: a decision is recorded where it was asked).</span>
+
+<span class="sd">    &gt;&gt;&gt; ok = {'ref': 'me/r#1', 'state': 'OPEN', 'outside_collaborators': 0}</span>
+<span class="sd">    &gt;&gt;&gt; decision_refusal(ok, owners=('me',))</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; decision_refusal({**ok, 'state': 'CLOSED'}, owners=('me',))</span>
+<span class="sd">    'the issue is not open'</span>
+<span class="sd">    &gt;&gt;&gt; decision_refusal({**ok, 'outside_collaborators': None}, owners=('me',))</span>
+<span class="sd">    'me/r is shared (unknown outside collaborators): add it to closer.shared_repos to allow'</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">_not_open</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_untrusted_owner</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_shared</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">shared_repos</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_plain</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Someone's text for a comment: no control or format characters, no live mention,</span>
+<span class="sd">    no comment marker, cut to :data:`MAX_DECISION_TEXT`; one line unless *lines*.</span>
+
+<span class="sd">    &gt;&gt;&gt; _plain("ask @bob\u202e &lt;!-- x --&gt;\nnow")</span>
+<span class="sd">    'ask `@bob` &amp;lt;!-- x --&gt; now'</span>
+<span class="sd">    &gt;&gt;&gt; _plain("a\n\nb", lines=True)</span>
+<span class="sd">    'a\n\nb'</span>
+<span class="sd">    """</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="n">c</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Cf"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\n</span><span class="s2"> "</span>
+    <span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">kept</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="p">[</span><span class="n">kept</span><span class="p">]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_MENTION</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`\1`"</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&lt;!--"</span><span class="p">,</span> <span class="s2">"&amp;lt;!--"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_DECISION_TEXT</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="p">[:</span> <span class="n">MAX_DECISION_TEXT</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="c1">#: A GitHub @mention (not an email address): put in code so it notifies nobody.</span>
+<span class="n">_MENTION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\w`])(@[A-Za-z0-9][A-Za-z0-9-]*(?:/[\w.-]+)?)"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decision_comment</span><span class="p">(</span>
+    <span class="n">item</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">decision</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">))</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"nothing more on this issue"</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_plain</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="n">private</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">own</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">else</span> <span class="n">template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">decision</span><span class="o">=</span><span class="n">decision</span><span class="p">,</span> <span class="nb">next</span><span class="o">=</span><span class="n">after</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">scrub</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">CredentialFound</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the decision text looks like it holds a credential"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">except</span> <span class="ne">AssertionError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a path in the decision text could not be rewritten"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">&lt;!-- </span><span class="si">{</span><span class="n">DECISION_MARKER_PREFIX</span><span class="si">}{</span><span class="n">batch</span><span class="si">}</span><span class="s2"> --&gt;</span><span class="se">\n</span><span class="s2">"</span>
+
+
+<div class="viewcode-block" id="record_decisions">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.record_decisions">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">record_decisions</span><span class="p">(</span>
+    <span class="n">items</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">batch</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">template_private</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_DECISION_PRIVATE</span><span class="p">,</span>
+    <span class="n">template_public</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_DECISION_PUBLIC</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">,</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Deliver</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Record each accepted decision on its issue: one comment, once per *batch* (#112).</span>
+
+<span class="sd">    *items* are ``{id: "owner/repo#N", decision, next, public?}`` (``decision_line`` is read</span>
+<span class="sd">    as ``decision``). ``public`` replaces the rendered text on a repository that is not</span>
+<span class="sd">    private. A comment by your own login ending with this batch's marker means it was</span>
+<span class="sd">    posted already: a retried batch posts nothing twice. Returns one row per item:</span>
+<span class="sd">    ``{id, action, reason, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,</span>
+<span class="sd">    with the text), ``skipped`` (closed, refused, already recorded, no decision) or</span>
+<span class="sd">    ``error`` (``gh`` failed: retry the batch).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_DECISION_BATCH</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">batch</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a batch name is letters, digits and ._- (not </span><span class="si">{</span><span class="n">batch</span><span class="si">!r}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">template</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"private"</span><span class="p">,</span> <span class="n">template_private</span><span class="p">),</span> <span class="p">(</span><span class="s2">"public"</span><span class="p">,</span> <span class="n">template_public</span><span class="p">)):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">decision</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="nb">next</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">IndexError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"the </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> template may use </span><span class="se">{{</span><span class="s2">decision</span><span class="se">}}</span><span class="s2"> and </span><span class="se">{{</span><span class="s2">next</span><span class="se">}}</span><span class="s2"> only (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">deliver</span> <span class="o">=</span> <span class="n">deliver</span> <span class="ow">or</span> <span class="n">GhDeliver</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
+    <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
+    <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">settings</span> <span class="o">=</span> <span class="n">close_settings</span><span class="p">()</span>
+        <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">owners</span>
+        <span class="n">shared_repos</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">shared_repos</span> <span class="k">if</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shared_repos</span>
+    <span class="n">marker</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"&lt;!-- </span><span class="si">{</span><span class="n">DECISION_MARKER_PREFIX</span><span class="si">}{</span><span class="n">batch</span><span class="si">}</span><span class="s2"> --&gt;"</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="s2">"decision"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">item</span> <span class="ow">and</span> <span class="s2">"decision_line"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
+            <span class="n">item</span><span class="p">[</span><span class="s2">"decision"</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"decision_line"</span><span class="p">]</span>
+        <span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"skipped"</span><span class="p">}</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no decision given"</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the same issue twice in this batch"</span>
+            <span class="k">continue</span>
+        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">login</span><span class="p">:</span>  <span class="c1"># without it anyone's marker would silence the decision</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"no gh login: run `gh auth login`"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">issue</span> <span class="o">=</span> <span class="n">read_issue</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">decision_refusal</span><span class="p">(</span>
+            <span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="n">shared_repos</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">shared_repos</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">why</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">marker</span> <span class="ow">in</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comment_last_lines"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"already recorded in this batch"</span>
+            <span class="k">continue</span>
+        <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">body</span> <span class="o">=</span> <span class="n">_decision_comment</span><span class="p">(</span>
+                <span class="n">item</span><span class="p">,</span>
+                <span class="n">batch</span><span class="o">=</span><span class="n">batch</span><span class="p">,</span>
+                <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
+                <span class="n">template</span><span class="o">=</span><span class="n">template_private</span> <span class="k">if</span> <span class="n">private</span> <span class="k">else</span> <span class="n">template_public</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-post"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
+        <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">action</span><span class="o">=</span><span class="s2">"posted"</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="s2">"error"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"recorded"</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">rows</span></div>
 
 </pre></div>
 

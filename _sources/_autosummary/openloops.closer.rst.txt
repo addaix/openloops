@@ -12,6 +12,8 @@ openloops.closer
       config_path
       read_issue
       record_check
+      record_decisions
+      decision_refusal
       refusal
       report
       task_done
