@@ -30,8 +30,9 @@ def _issue(n, words, *, state="OPEN", labels=("pile",), source="voice", comments
             "comments": list(comments)}  # fmt: skip
 
 
-def _gh(issues=(), *, visibility="PRIVATE", outside=0):
-    """A fake gh: visibility and collaborators, the open issues' read-back, one issue."""
+def _gh(issues=(), *, visibility="PRIVATE", outside=0, events=()):
+    """A fake gh: visibility and collaborators, the open issues' read-back, one issue,
+    and its timeline's close and reopen events (``events``: ``(kind, at)``)."""
     by_number = {i["number"]: i for i in issues}
     calls = []
 
@@ -47,6 +48,9 @@ def _gh(issues=(), *, visibility="PRIVATE", outside=0):
             nodes = [{"body": i["body"], "url": i["url"], "state": i["state"]}
                      for i in issues if i["state"] == "OPEN"]  # fmt: skip
             return json.dumps({"data": {"repository": {"issues": {"nodes": nodes}}}})
+        if args[0] == "api" and str(args[1]).endswith("/events"):
+            kind = "reopened" if '"reopened"' in args[-1] else "closed"
+            return "".join(f"{at}\n" for k, at in events if k == kind)
         if args[:2] == ["issue", "view"]:
             return json.dumps(by_number[int(args[2])])
         raise AssertionError(f"unexpected gh call {args}")
@@ -427,3 +431,44 @@ def test_a_half_run_undo_of_a_drop_puts_the_label_back():
                 target=target, target_receipt=receipt)  # fmt: skip
     assert out["outcome"] == "plan" and out["steps"] == []
     assert out["result"] == {"number": 4, "reopened": True}
+
+
+# ------------------------------------------------- never resume over something newer (#303)
+
+
+def test_a_half_run_delete_is_not_finished_after_the_owner_reopened_it():
+    run = _gh([_marked(4)], events=[("closed", "2026-12-08T10:02:00Z")])
+    out = _plan(_ev("pile_delete", "pile:4"), run_gh=run)
+    assert out["outcome"] == "already" and "turned back" in out["reason"]
+    run = _gh([_marked(4)], events=[("closed", "2026-12-08T09:00:00Z")])  # before it
+    out = _plan(_ev("pile_delete", "pile:4"), run_gh=run)
+    assert [s["op"] for s in out["steps"]] == ["close"]
+
+
+def test_a_half_run_edit_is_not_reapplied_over_a_newer_board_action():
+    raw = _marked(4)
+    raw["comments"].append({"author": {"login": "me"}, "createdAt": "2026-12-08T10:05:00Z",
+                            "body": "later edit\n<!-- ptb:20261208T100400-abcd1234-999999 -->"})  # fmt: skip
+    out = _plan(_ev("pile_edit", "pile:4", text="b"), issues=[raw])
+    assert out["outcome"] == "already" and "newer board action" in out["reason"]
+
+
+def test_a_newer_marker_by_someone_else_does_not_block_the_resume():
+    raw = _marked(4)
+    raw["comments"].append({"author": {"login": "eve"}, "createdAt": "2026-12-08T10:05:00Z",
+                            "body": "x\n<!-- ptb:20261208T100400-abcd1234-999999 -->"})  # fmt: skip
+    out = _plan(_ev("pile_delete", "pile:4"), issues=[raw])
+    assert [s["op"] for s in out["steps"]] == ["close"]
+
+
+def test_a_half_run_undo_is_not_finished_after_the_item_was_closed_again():
+    ev, target, receipt = _undo()
+    ev = {**ev, "id": "20261208T100000-abcd1234-ef0123"}
+    run = _gh(
+        [_marked(4, state="CLOSED")], events=[("reopened", "2026-12-08T10:02:00Z")]
+    )
+    out = _plan(ev, run_gh=run, board=_board(), target=target, target_receipt=receipt)
+    assert out["outcome"] == "already" and "turned back" in out["reason"]
+    run = _gh([_marked(4, state="CLOSED")])  # the reopen never ran: finish it
+    out = _plan(ev, run_gh=run, board=_board(), target=target, target_receipt=receipt)
+    assert [s["op"] for s in out["steps"]] == ["reopen"]

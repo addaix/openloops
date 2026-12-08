@@ -63,6 +63,7 @@ BOARD_SOURCE = "board"
 MAX_TEXT = 8000
 #: Longest drop reason, in characters: one line.
 MAX_REASON = 280
+_PTB = re.compile(r"^<!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} -->$")
 _TASK = re.compile(r"^pile:([1-9][0-9]{0,8})$")
 _EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
@@ -199,7 +200,12 @@ def event_plan(
     if number not in on_board:
         return ctx.refuse(f"#{number} is not on the board's pile")
     item = pile.show(number, repo=repo, run_gh=run_gh)
-    resumed = ctx.marked(item)  # an earlier sweep posted this event's comment
+    # An earlier sweep posted this event's comment: finish its plan, unless something
+    # newer happened to the item since (a later board action, a reopen after its close).
+    resumed = ctx.resume(item, reverted="closed" if action in UNDOABLE else None)
+    if resumed not in ("", "resume"):
+        return ctx.already(f"#{number}: {resumed}")
+    resumed = resumed == "resume"
     if item.state != "open":
         if action in UNDOABLE and resumed:  # this board closed it: nothing left to do
             return ctx.plan([], closed=True)
@@ -287,18 +293,52 @@ class _Ctx:
         return {"op": "comment", "repo": self.repo, "number": number,
                 "body": f"{text}\n{sig}\n{self.marker}\n"}  # fmt: skip
 
-    def marked(self, item: Any) -> bool:
-        """Whether a comment by the receiver's own login on *item* ends with this event's
-        marker (a partial run). Anyone else's comment never resumes a plan."""
+    def resume(self, item: Any, *, reverted: str | None = None) -> str:
+        """Whether an earlier sweep ran part of this event's plan on *item*: ``""`` (no:
+        plan from the start), ``"resume"`` (finish it), or why it must not be finished.
+
+        A partial run is a comment by the receiver's own login ending with this event's
+        marker; anyone else's comment never counts. It is not finished when a later
+        receiver comment carries another event's marker (a newer board action on the
+        item), or when the item's state went the plan's way after that comment and was
+        turned back since (``reverted``: ``"closed"`` for a plan that closes, an item
+        open again after a close; ``"reopened"`` for an Undo, an item closed again).
+        """
         if not self.login:
             from openloops.pile import _run
 
             self.login = _run(self.run_gh, ["api", "user", "-q", ".login"]).strip()
-        return any(
-            (c.get("body") or "").rstrip().splitlines()[-1:] == [self.marker]
-            and str(c.get("author") or "").lower() == self.login.lower()
+        mine = [
+            (_last_line(c.get("body")), str(c.get("at") or ""))
             for c in item.comments
-        )
+            if str(c.get("author") or "").lower() == self.login.lower()
+            and _PTB.match(_last_line(c.get("body")))
+        ]
+        ours = [i for i, (line, _) in enumerate(mine) if line == self.marker]
+        if not ours:
+            return ""
+        at = mine[ours[-1]][1]
+        if any(line != self.marker for line, _ in mine[ours[-1] + 1 :]):
+            return "a newer board action on it came after this one"
+        turned_back = {"closed": "open", "reopened": "closed"}
+        if (
+            reverted
+            and item.state == turned_back[reverted]
+            and self._since(item, reverted, at)
+        ):
+            return f"{reverted} by this event, then turned back since"
+        return "resume"
+
+    def _since(self, item: Any, kind: str, at: str) -> bool:
+        """Whether the item's timeline has a *kind* event (closed, reopened) after *at*."""
+        from openloops.pile import _run
+
+        out = _run(
+            self.run_gh,
+            ["api", f"repos/{self.repo}/issues/{item.number}/events", "--paginate",
+             "--jq", f'.[] | select(.event == "{kind}") | .created_at'],
+        )  # fmt: skip
+        return any(when.strip() > at for when in out.splitlines() if when.strip())
 
 
 def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> dict:
@@ -322,13 +362,16 @@ def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> 
         return ctx.refuse("no receipt says this board closed that item")
     item = pile.show(number, repo=ctx.repo, run_gh=run_gh)
     what = "drop" if target["action"] == "pile_drop" else "delete"
+    resumed = ctx.resume(item, reverted="reopened")
+    if resumed not in ("", "resume"):
+        return ctx.already(f"#{number}: {resumed}")
     steps: list[dict[str, Any]] = []
     if item.state != "open":
-        if not ctx.marked(item):
+        if not resumed:
             note = f"**Restored by the owner on the phone board ({ctx.when}):** the {what} is undone."
             steps.append(ctx.comment(number, note))
         steps.append({"op": "reopen", "repo": ctx.repo, "number": number})
-    elif not ctx.marked(item):
+    elif not resumed:
         return ctx.already(f"#{number} is open already")
     if what == "drop":
         remove = [x for x in (pile.DROPPED, pile.ROUTED) if x in item.labels]
@@ -372,6 +415,11 @@ def _edit_step(item: Any, text: str, *, repo: str) -> dict[str, Any]:
     body += "\n\n" + capture_marker(capture_key(text), source=item.source or "typed")
     return {"op": "edit", "repo": repo, "number": item.number,
             "title": capture_title(text), "body": body + "\n"}  # fmt: skip
+
+
+def _last_line(body: Any) -> str:
+    lines = str(body or "").rstrip().splitlines()
+    return lines[-1].strip() if lines else ""
 
 
 def _number(url: str) -> int | None:
