@@ -620,7 +620,8 @@ CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
         "access-context-manager resource-manager recommender monitoring dashboards "
         "channels uptime project-info ssl-policies security-policies "
         "target-https-proxies target-http-proxies os-inventory dataflow certificates "
-        "network-services network-endpoint-groups".split()
+        "network-services network-endpoint-groups os-login ssh-keys fleet "
+        "memberships".split()
     ),
     "az": frozenset(
         "account subscription group vm vmss disk snapshot image webapp functionapp "
@@ -635,7 +636,7 @@ CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
         "devops repos pipelines boards artifacts universal ml config appsettings "
         "connection-string slot firewall-rule database diagnostic-settings "
         "app-insights component private-endpoint front-door pr runs project "
-        "web hostname ssl backup".split()
+        "web hostname ssl backup keys route-table job".split()
     ),
 }
 #: The options a package manager takes before its verb or sub-verb: those taking a value
@@ -757,14 +758,65 @@ AWS_OPERATION_WRITES = frozenset(
     | {"get-media-for-fragment-list", "get-clip", "select-object-content"}
     | {"get-credentials-for-identity", "get-open-id-token", "get-sdk"}
     | {"get-open-id-token-for-developer-identity"}
-    # each writes its output to a file named by a positional operand (#289)
-    | {"get-thing-shadow", "get-package-version-asset", "get-snapshot-block"}
-    | {"get-read-set", "get-reference", "get-configuration", "get-latest-configuration"}
-    | {"get-object-torrent", "get-raw-message-content", "get-image-frame", "get-chunk"}
-    | {"get-work-unit-results", "get-profile", "get-map-tile", "get-map-glyphs"}
-    | {"get-map-sprites", "get-map-style-descriptor", "get-tile", "get-static-map"}
-    | {"get-glyphs", "get-sprites", "get-style-descriptor"}
 )
+#: aws operations the CLI lets through as reads (``get-*``, ``describe-*``...) that write
+#: their output to a file named by a positional operand, per service: botocore's
+#: ``has_streaming_output`` (``tests/test_predicate_safety_289_cloud.py`` checks this list
+#: covers it when botocore is installed), plus the CLI's own ``--save-as`` (#289).
+AWS_STREAMING_OPERATIONS: dict[str, frozenset[str]] = {
+    "apigateway": frozenset({"get-export", "get-sdk"}),
+    "appconfig": frozenset({"get-configuration", "get-hosted-configuration-version"}),
+    "appconfigdata": frozenset({"get-latest-configuration"}),
+    "appsync": frozenset({"get-introspection-schema"}),
+    "cloudfront": frozenset({"get-connection-function", "get-function"}),
+    "codeartifact": frozenset({"get-package-version-asset"}),
+    "codeguru-profiler": frozenset({"get-profile"}),
+    "codeguruprofiler": frozenset({"get-profile"}),
+    "datazone": frozenset({"get-lineage-event"}),
+    "ebs": frozenset({"get-snapshot-block"}),
+    "gamelift": frozenset({"get-game-session-log"}),
+    "geo-maps": frozenset(
+        {
+            "get-glyphs",
+            "get-sprites",
+            "get-static-map",
+            "get-style-descriptor",
+            "get-tile",
+        }
+    ),
+    "glacier": frozenset({"get-job-output"}),
+    "iot-data": frozenset({"get-thing-shadow"}),
+    "iotwireless": frozenset({"get-position-estimate", "get-resource-position"}),
+    "kinesis-video-archived-media": frozenset(
+        {"get-clip", "get-media-for-fragment-list"}
+    ),
+    "kinesis-video-media": frozenset({"get-media"}),
+    "lakeformation": frozenset({"get-work-unit-results"}),
+    "location": frozenset(
+        {
+            "get-map-glyphs",
+            "get-map-sprites",
+            "get-map-style-descriptor",
+            "get-map-tile",
+        }
+    ),
+    "medialive": frozenset({"describe-input-device-thumbnail"}),
+    "mediastore-data": frozenset({"get-object"}),
+    "medical-imaging": frozenset({"get-image-frame", "get-image-set-metadata"}),
+    "omics": frozenset({"get-read-set", "get-reference"}),
+    "s3api": frozenset({"get-object", "get-object-torrent"}),
+    "sagemaker-geospatial": frozenset({"get-tile"}),
+    "schemas": frozenset({"get-code-binding-source"}),
+    "tnb": frozenset(
+        {
+            "get-sol-function-package-content",
+            "get-sol-function-package-descriptor",
+            "get-sol-network-package-content",
+            "get-sol-network-package-descriptor",
+        }
+    ),
+    "workmailmessageflow": frozenset({"get-raw-message-content"}),
+}
 #: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.
 CLOUD_PATH_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "gcloud": (
@@ -967,7 +1019,10 @@ XARGS_INPUT = "XARGS_INPUT_"
 #: Programs that only read: where a wrapper's operands reach one of these, the rest are
 #: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).
 #: Options that give an interpreter its code inline.
-INLINE_CODE_OPTIONS = frozenset({"--eval", "--print", "-p", "-E", "-r"})
+INLINE_CODE_OPTIONS = frozenset({"--eval", "--print", "-p", "-E"})
+#: Options that preload a library (node, ruby): code still comes from the script or the
+#: input (``curl ... | node -r fs`` runs the input; #289 review).
+_PRELOAD_OPTIONS = frozenset({"-r", "--require", "--import", "--loader"})
 INTERPRETERS = frozenset(
     {
         "python",
@@ -2102,9 +2157,13 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             return ""  # `command -v rm` looks a name up; it runs nothing
         if name == "env" and (split := _env_split_command(args)):
             if split == "\x00":
-                return "env -S with escapes that cannot be read"
+                return "env -S with escapes or later options that cannot be read"
             if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
-                return _command_effect(["env", *shlex.split(split)], depth=depth + 1)
+                try:
+                    words = shlex.split(split)
+                except ValueError:
+                    return "unparseable"
+                return _command_effect(["env", *words], depth=depth + 1)
             return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
         if name == "xargs":
             args = _xargs_operands(args)
@@ -2815,10 +2874,12 @@ def _env_split_command(args: Sequence[str]) -> str:
     ('', '')
     """
     options, end = _env_options(args)
-    for option, value in options:
+    for at, (option, value) in enumerate(options):
         if option in ("-S", "--split-string"):
-            if "\\" in value:
-                return "\x00"  # env's own escapes (`\_` splits a word): not readable
+            if "\\" in value or at != len(options) - 1:
+                # env's own escapes (`\_` splits a word), or options after the split
+                # string (`-S '-i' -S 'touch x'`): not readable
+                return "\x00"
             return " ".join([value, *map(shlex.quote, args[end:])]).strip()
     return ""
 
@@ -2941,13 +3002,18 @@ def _interpreter_reads_stdin(args: Sequence[str], *, python: bool = False) -> bo
         return False
     if python:
         inline = inline_code.python_code(args) is not None or bool(_python_m(args))
-    else:
-        inline = any(
-            a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
-        )
+        at = _script_at(args)  # skips the values of `-X dev`, `-W ignore`
+        return not inline and (at is None or args[at] == "-")
+    inline = any(
+        a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
+    )
     if not inline and (at := _script_at(args)) is not None and args[at] == "-":
         return True  # `python3 - ARG <<EOF`: the script `-` is the input (#289)
-    has_script = any(not a.startswith("-") for a in args)
+    # `-r LIB` / `--require LIB` preloads a library: its value is not a script
+    values = {i + 1 for i, a in enumerate(args) if a in _PRELOAD_OPTIONS}
+    has_script = any(
+        not a.startswith("-") for i, a in enumerate(args) if i not in values
+    )
     return not inline and not has_script
 
 
@@ -3166,39 +3232,9 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
         return f"{name} {verb} {args[sub_at]}"
     if name == "aws" and args[sub_at] in AWS_OPERATION_WRITES:
         return f"aws {verb} {args[sub_at]} (writes a file or creates something)"
-    if name == "aws" and _aws_streams(verb, args[sub_at]):
+    if name == "aws" and args[sub_at] in AWS_STREAMING_OPERATIONS.get(verb, ()):
         return f"aws {verb} {args[sub_at]} (writes its output to a file)"
     return ""
-
-
-def _aws_streams(service: str, operation: str) -> bool:
-    """Does aws *service* *operation* write its output to a file (streaming output: the
-    file is a positional operand)? Asked of botocore's service models when botocore can
-    be imported (no network); else only :data:`AWS_OPERATION_WRITES` says so (#289).
-
-    >>> _aws_streams("sts", "get-caller-identity")
-    False
-    """
-    return bool(_botocore_streaming(service, operation))
-
-
-@functools.lru_cache(maxsize=256)
-def _botocore_streaming(service: str, operation: str) -> bool | None:
-    """botocore's ``has_streaming_output`` for a CLI service and operation, or ``None``
-    when botocore is missing or does not know them."""
-    try:
-        from botocore.session import get_session
-        from botocore import xform_name
-    except ImportError:
-        return None
-    try:
-        model = get_session().get_service_model({"s3api": "s3"}.get(service, service))
-        names = {xform_name(name, "-"): name for name in model.operation_names}
-        if operation not in names:
-            return None
-        return bool(model.operation_model(names[operation]).has_streaming_output)
-    except Exception:  # noqa: BLE001 - an unknown service or a broken install: no opinion
-        return None
 
 
 def _sub_reads(sub: str, subs: frozenset[str]) -> bool:
