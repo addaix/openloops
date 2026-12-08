@@ -118,9 +118,10 @@ def store_text(value: Any, *, one_line: bool = False) -> str:
 
 def words_key(text: Any) -> str:
     """Sixteen hex characters naming the words an item shows, for an edit's ``base_key``:
-    zero-width spaces and byte-order marks dropped, whitespace runs as one space. The
-    board page computes the same key (``pileKey``), so an edit can say which words it
-    was made from.
+    zero-width spaces and byte-order marks dropped, whitespace runs as one space. Only
+    Python computes it (the page never hashes): ``pile.json`` carries each item's key
+    (:func:`shown_key`), an edit's receipt the key of its new words, and the page sends
+    one of them back with an edit.
 
     >>> words_key("a  b\\n c") == words_key("a\u200b b c")
     True
@@ -131,6 +132,18 @@ def words_key(text: Any) -> str:
         r"\s+", " ", str(text or "").replace(_ZWSP, "").replace("\ufeff", "")
     )
     return hashlib.sha256(words.strip().encode("utf-8")).hexdigest()[:16]
+
+
+def shown_key(words: Any) -> str | None:
+    """The key of *words* as the board shows them: scrubbed first, so the key published
+    in ``pile.json`` says nothing about what scrubbing removed. ``None`` when the words
+    cannot be scrubbed (a credential: such an item is never on the board)."""
+    from openloops.egress import scrub
+
+    try:
+        return words_key(scrub(str(words or "")))
+    except Exception:  # egress refuses: no key, so no edit can name these words
+        return None
 
 
 def event_plan(
@@ -245,7 +258,7 @@ def event_plan(
         base = event.get("base_key")  # the words the edit was made from (#302)
         if base is not None and not (isinstance(base, str) and _KEY.match(base)):
             return ctx.refuse("bad base_key")
-        if base and not resumed and base != words_key(item.said or item.title):
+        if base and not resumed and base != shown_key(item.said or item.title):
             return ctx.refuse(
                 f"#{number} was edited elsewhere since the board showed it: reload the "
                 "board and edit it again"
@@ -255,7 +268,11 @@ def event_plan(
         note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "
                 f"before:\n\n{quoted}")  # fmt: skip
         steps = [] if resumed else [ctx.comment(number, note)]
-        return ctx.plan(steps + [_edit_step(item, text, repo=repo)])
+        # the key of the new words, so the page can name them before pile.json catches up
+        new = shown_key(text)
+        return ctx.plan(
+            steps + [_edit_step(item, text, repo=repo)], **({"key": new} if new else {})
+        )
 
     close = {"op": "close", "repo": repo, "number": number, "reason": "not planned",
              "rest_reason": "not_planned"}  # fmt: skip

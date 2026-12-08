@@ -478,7 +478,7 @@ def test_a_half_run_undo_is_not_finished_after_the_item_was_closed_again():
 
 
 def test_an_edit_made_from_words_changed_since_is_refused():
-    from openloops.pile_events import words_key
+    from openloops.pile_events import shown_key as words_key
 
     raw = _issue(4, "old words")
     ok = _plan(_ev("pile_edit", "pile:4", text="new", base_key=words_key("old  words")),
@@ -496,18 +496,36 @@ def test_an_edit_made_from_words_changed_since_is_refused():
 def test_a_resumed_edit_is_not_refused_by_its_own_first_step():
     from openloops.pile_events import words_key
 
-    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key=words_key("before")),
+    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key="0" * 16),
                 issues=[_marked(4)])  # fmt: skip
     assert [s["op"] for s in out["steps"]] == ["edit"]
 
 
 def test_the_board_key_names_the_words_github_holds_not_the_scrubbed_ones():
     from openloops.board import pile_records
-    from openloops.pile_events import words_key
+    from openloops.pile_events import shown_key, words_key
 
     said = "fix " + "/".join(["", "Users", "someone", "x"]) + "  today"
     got = pile_records([{"number": 4, "title": "t", "said": said}], repo=REPO)["items"]
-    assert got[0]["key"] == words_key(said) and got[0]["words"] != said
+    assert got[0]["words"] != said  # scrubbed
+    # the published key names the scrubbed words: it tells nothing about what was removed
+    assert got[0]["key"] == shown_key(said) == words_key(got[0]["words"])
+    assert got[0]["key"] != words_key(said)
+
+
+def test_an_edit_s_receipt_names_its_new_words_as_the_next_plan_will_read_them():
+    from openloops.pile import parse_item
+    from openloops.pile_events import shown_key
+
+    text = "new words @someone #12\nsecond  line"
+    out = _plan(_ev("pile_edit", "pile:4", text=text), issues=[_issue(4, "old")])
+    edit = out["steps"][-1]
+    after = parse_item({"number": 4, "title": edit["title"], "body": edit["body"],
+                        "labels": [{"name": "pile"}], "createdAt": "2026-12-08T10:00:00Z"})  # fmt: skip
+    assert out["result"]["key"] == shown_key(after.said)
+    again = _plan(_ev("pile_edit", "pile:4", text="newer", base_key=out["result"]["key"]),
+                  issues=[{**_issue(4, "old"), "body": edit["body"], "title": edit["title"]}])  # fmt: skip
+    assert again["outcome"] == "plan"
 
 
 # ------------------------------------------------- take back a capture (#301)
