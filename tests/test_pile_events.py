@@ -596,3 +596,9 @@ def test_the_shown_key_is_the_same_on_every_machine(monkeypatch, tmp_path):
     here = shown_key(words)
     monkeypatch.setenv("HOME", str(tmp_path))
     assert shown_key(words) == here
+
+
+def test_a_batch_id_on_an_event_changes_nothing_in_its_plan():
+    plain = _plan(_ev("pile_delete", "pile:4"), issues=[_issue(4, "w")])
+    batched = _plan(_ev("pile_delete", "pile:4", batch="b1"), issues=[_issue(4, "w")])
+    assert batched["steps"] == plain["steps"] and batched["outcome"] == "plan"

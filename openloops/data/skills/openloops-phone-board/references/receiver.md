@@ -67,7 +67,7 @@ Comment template. Before filling it, **sanitise every piece of store text** (not
 
 ## 2b. Pile-tab events (ADR-023, #268)
 
-The board's Pile tab writes the owner's capture pile: Capture (`task_id` `pile:new`, the words in `text`), Edit (`pile:<N>`, the new words in `text`), Drop (`pile:<N>`, a `reason`), Delete (`pile:<N>`), `undo` of a drop or delete, and Take back (an `undo` of a capture, `task_id` `pile:new`: once the capture was filed, its item is closed as not planned; #301). **You never decide what such an event means:** one command does, deterministically, and you run what it prints.
+The board's Pile tab writes the owner's capture pile: Capture (`task_id` `pile:new`, the words in `text`), Edit (`pile:<N>`, the new words in `text`), Drop (`pile:<N>`, a `reason`), Delete (`pile:<N>`), `undo` of a drop or delete, and Take back (an `undo` of a capture, `task_id` `pile:new`: once the capture was filed, its item is closed as not planned; #301). A Drop, Delete or Undo picked for several items at once (#300) is one event per item; their shared `batch` field is the page's own and is never used here. **You never decide what such an event means:** one command does, deterministically, and you run what it prints.
 
 1. Claim as in step 1. Same-sweep coalescing still holds: an `undo` whose `undoes` is in the same group cancels both.
 2. Write the event, exactly as listed from the store, to a file in the sweep's backup folder (`event.json`). For an `undo`, also write the event it `undoes` (`target.json`) and that event's receipt (`receipt.json`), as listed; if either is missing, the plan refuses.

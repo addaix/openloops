@@ -19,7 +19,9 @@ def calls(monkeypatch):
 
     monkeypatch.setattr(_refresh, "refresh_board", fake_refresh)
     monkeypatch.setattr(tools, "_owner_checks_reader", lambda: "checks-reader")
-    monkeypatch.setattr(tools, "_owner_stale_reader", lambda verify=False: "stale-reader")
+    monkeypatch.setattr(
+        tools, "_owner_stale_reader", lambda verify=False: "stale-reader"
+    )
     return seen
 
 
