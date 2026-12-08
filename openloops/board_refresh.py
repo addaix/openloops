@@ -204,6 +204,12 @@ def merge_refresh(
     kept, updated = [], []
     for i in raw.kept:
         fresh_fields = {k: by_id[i][k] for k in REFRESHED_FIELDS if by_id[i].get(k)}
+        if (
+            "body" in by_id[i]
+        ):  # read from the body afresh: a line lost or put back (#299)
+            fresh_fields["run_line_missing"] = _tasks._run_line_missing(
+                by_id[i]["body"] or "", i
+            )
         record = {**earlier[i], **fresh_fields}
         if record != earlier[i]:
             updated.append(i)

@@ -364,7 +364,9 @@ def run_line_fix(ref: str, *, issue_source: Any = None) -> dict[str, Any]:
     body = str(issue.get("body") or "")
     missing = run_line_missing(body, ref)
     fixed = with_run_line(body, ref) if missing else body
-    return {"ref": ref, "missing": missing, "changed": fixed != body, "body": fixed}
+    state = str(issue.get("state") or "").lower()
+    return {"ref": ref, "state": state, "missing": missing, "changed": fixed != body,
+            "body": fixed}  # fmt: skip
 
 
 def _view_issue(ref: str) -> dict[str, Any]:

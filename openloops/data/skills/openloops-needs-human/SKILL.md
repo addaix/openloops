@@ -451,7 +451,7 @@ URL=$(gh issue create --repo "$REPO" --label manual-task \
   --title "$(cat "$D/title.txt")" --body-file "$D/body.md") && echo "$URL" || exit 1
 
 # A command in the body: the runbook line goes first (it needs the issue's number).
-if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell)' "$D/body.md"; then
+if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell|console)' "$D/body.md"; then
   { printf '**Run it:** `cd ~ && ol runbook-issue %s#%s` (checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes this issue). Or paste the command below.\n\n' "$REPO" "${URL##*/}"
     cat "$D/body.md"; } > "$D/run.md" && gh issue edit "$URL" --body-file "$D/run.md"
 fi

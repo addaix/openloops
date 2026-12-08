@@ -84,3 +84,64 @@ def test_the_board_card_says_the_body_lost_its_run_line():
 def test_nothing_to_fix_is_said_plainly(body):
     out = tools.run_line_fix(REF, issue_source=lambda ref: {"body": body})
     assert not out["missing"] and out["body"] == body
+
+
+def test_a_run_line_for_another_issue_is_replaced_not_kept():
+    copied = with_run_line(LOST, "acme/widget#8")
+    fixed = with_run_line(copied, REF)
+    assert has_run_line(fixed, REF) and not has_run_line(fixed, "acme/widget#8")
+    assert fixed.count("**Run it:**") == 1
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "Do not use ol runbook-issue acme/widget#7 for this.\n\n",  # prose
+        "<details>\n**Run it:** `cd ~ && ol runbook-issue acme/widget#7`\n</details>\n\n",
+        "```text\n**Run it:** `cd ~ && ol runbook-issue acme/widget#7`\n```\n\n",
+    ],
+)
+def test_a_mention_out_of_sight_is_not_the_run_line(where):
+    assert run_line_missing(where + LOST, REF)
+
+
+def test_a_crlf_body_is_repaired_with_one_kind_of_line_end():
+    fixed = with_run_line(LOST.replace("\n", "\r\n"), REF)
+    assert "\r" not in fixed and not run_line_missing(fixed, REF)
+
+
+def test_ol_owed_prints_the_flag(monkeypatch):
+    from openloops.__main__ import _owed_report
+
+    row = {"state": "open", "age_days": 3, "repo": "acme/widget", "number": 7,
+           "title": "Set the secret", "run_line_missing": True,
+           "predicate": "", "evidence": ""}  # fmt: skip
+    report = {"listed": True, "rows": [row], "checked": True, "truncated": False,
+              "owners": ["acme"], "counts": {"open": 1, "discharged": 0, "unknown": 0,
+              "with_predicate": 1, "total": 1}}  # fmt: skip
+    assert "ol run-line-fix acme/widget#7" in _owed_report(report)
+
+
+def test_a_board_refresh_reads_the_flag_afresh_both_ways():
+    from openloops.board_refresh import merge_refresh
+
+    url = "https://github.com/acme/widget/issues/7"
+    live = [{"id": REF, "title": "t", "url": url, "run_line_missing": False}]
+    lost = [{"id": REF, "title": "t", "url": url, "body": LOST}]
+    records, _, _ = merge_refresh(live, lost)
+    assert records[0]["run_line_missing"] is True
+    back = [{**lost[0], "body": with_run_line(LOST, REF)}]
+    records, _, _ = merge_refresh(records, back)
+    assert records[0]["run_line_missing"] is False
+
+
+def test_the_cli_says_a_closed_issue_has_nothing_to_fix(monkeypatch, capsys):
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(
+        cli.tools, "run_line_fix",
+        lambda ref: {"ref": REF, "state": "closed", "missing": True, "body": "x"},
+    )  # fmt: skip
+    with pytest.raises(SystemExit) as exit_:
+        cli.run_line_fix(REF)
+    assert exit_.value.code == 1 and "closed" in capsys.readouterr().err

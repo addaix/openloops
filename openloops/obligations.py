@@ -1044,7 +1044,9 @@ def _label_names(issue: Mapping[str, Any]) -> set[str]:
     }
 
 
-def lint_task(body: str, labels: Iterable[str] = ()) -> list[str]:
+def lint_task(
+    body: str, labels: Iterable[str] = (), *, ref: str | None = None
+) -> list[str]:
     """What is wrong with one manual-task issue, as one line each (empty: nothing). Pure.
 
     A task with no ``**Verify:**`` field, or a Verify command the write guard refuses, can
@@ -1064,8 +1066,10 @@ def lint_task(body: str, labels: Iterable[str] = ()) -> list[str]:
         problems.append("no **Verify:** field")
     elif command and (effect := write_effect(command)):
         problems.append(f"the Verify command is refused as a check: {effect}")
-    if run_line_missing(body or ""):
-        problems.append("a command but no **Run it:** line (ol run-line-fix REF)")
+    if run_line_missing(body or "", ref):
+        problems.append(
+            f"a command but no **Run it:** line (ol run-line-fix {ref or 'OWNER/REPO#N'})"
+        )
     expected = set(labels_of(parse_task_body(_lf(body))))
     actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
     if expected != actual:
@@ -1101,9 +1105,13 @@ def lint_issues(
         return {"listed": False, "error": str(exc), "checked": 0, "rows": []}
     rows = []
     for issue in raw:
-        problems = lint_task(issue.get("body") or "", _label_names(issue))
+        repo = _repo_of(issue)
+        problems = lint_task(
+            issue.get("body") or "",
+            _label_names(issue),
+            ref=f"{repo}#{int(issue.get('number') or 0)}",
+        )
         if problems:
-            repo = _repo_of(issue)
             rows.append(
                 {
                     "ref": f"{repo}#{int(issue.get('number') or 0)}",
@@ -1336,6 +1344,8 @@ RUN_LINE_TAIL = (
     "your terminal, then checks and closes this issue). Or paste the command below."
 )
 _RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
+#: A ``**Run it:**`` line: one that opens with the field, wherever its text goes on.
+_RUN_FIELD = re.compile(r"^[ \t]*\*\*Run it:\*\*.*$", re.MULTILINE | re.IGNORECASE)
 
 
 def run_line_text(ref: str) -> str:
@@ -1348,15 +1358,29 @@ def run_line_text(ref: str) -> str:
 
 
 def has_run_line(body: str, ref: str | None = None) -> bool:
-    """Whether *body* carries an ``ol runbook-issue`` line (for *ref*, when given).
+    """Whether *body* carries a ``**Run it:**`` line naming ``ol runbook-issue`` (for *ref*,
+    when given), outside fenced code and ``<details>``: a mention in prose or in a code
+    block is not the line a reader on GitHub sees first.
 
     >>> has_run_line("**Run it:** `cd ~ && ol runbook-issue a/b#3` ...", "a/b#3")
     True
     >>> has_run_line("**Run it:** `cd ~ && ol runbook-issue a/b#3`", "a/b#4")
     False
+    >>> has_run_line("Do not use ol runbook-issue a/b#3 here.", "a/b#3")
+    False
     """
-    refs = {f"{repo}#{n}".lower() for repo, n in _RUN_LINE.findall(_lf(body))}
+    refs = {
+        f"{repo}#{n}".lower()
+        for line in _run_fields(body)
+        for repo, n in _RUN_LINE.findall(line)
+    }
     return bool(refs) if ref is None else ref.lower() in refs
+
+
+def _run_fields(body: str) -> list[str]:
+    """The ``**Run it:**`` lines of *body* outside fenced code and ``<details>``."""
+    visible = _FENCE.sub("", _DETAILS.sub("", _lf(body)))
+    return _RUN_FIELD.findall(visible)
 
 
 def run_line_missing(body: str, ref: str | None = None) -> bool:
@@ -1387,7 +1411,12 @@ def with_run_line(body: str, ref: str) -> str:
     """
     if has_run_line(body, ref):
         return body
-    return f"{run_line_text(ref)}\n\n{body.lstrip(chr(10))}"
+    text = _lf(body)
+    # a Run it line for another issue (a copied body, a moved repo) would run and close
+    # that one: it is replaced, never kept under the right one
+    stale = set(_run_fields(text))
+    kept = "\n".join(x for x in text.split("\n") if x not in stale)
+    return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"
 
 
 def is_runnable(body: str) -> bool:

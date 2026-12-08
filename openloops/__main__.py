@@ -237,6 +237,11 @@ def _owed_report(report: dict) -> str:
         tags = [
             *(["attempted"] if row.get("attempted") else []),
             *([f"blocks {len(row['blocks'])}"] if row.get("blocks") else []),
+            *(
+                [f"lost its Run it line: ol run-line-fix {where}"]
+                if row.get("run_line_missing")
+                else []
+            ),
         ]
         if tags:
             lines.append(f"          [{', '.join(tags)}]")
@@ -1347,15 +1352,27 @@ def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
     `ol owed` flags an open manual task that asks for a command and names its check but
     lost the line (`run_line_missing`). This reads REF and prints its body with the line
     put back at the top, or writes it to `--body-out FILE`; it never changes the issue.
-    Write it back with gh's `--body-file FILE` (the needs-human skill gives the command). Running it again on the
-    repaired body changes nothing. Exit 1 when the line is not missing.
+    Write it back with gh's `--body-file FILE` (the needs-human skill gives the command).
+    Running it again on the repaired body changes nothing. Exit 1 when there is nothing
+    to fix (the issue is closed, or the line is there), 3 when the issue could not be read.
     """
+    import sys
     from pathlib import Path
 
-    result = tools.run_line_fix(ref)
+    from openloops.obligations import GhUnavailable
+
+    try:
+        result = tools.run_line_fix(ref)
+    except GhUnavailable as exc:
+        print(f"could not read {ref}: {exc}", file=sys.stderr)
+        raise SystemExit(3) from exc
+    if result["state"] not in ("", "open"):
+        print(f"{result['ref']} is {result['state']}: nothing to fix", file=sys.stderr)
+        raise SystemExit(1)
     if not result["missing"]:
         print(
-            f"{result['ref']}: the Run it line is there (or no command and check): nothing to do"
+            f"{result['ref']}: the Run it line is there (or no command and check): nothing to do",
+            file=sys.stderr,
         )
         raise SystemExit(1)
     if body_out:
