@@ -482,3 +482,28 @@ def test_the_page_names_an_edit_s_base_words_as_the_receiver_does():
 pileKey({json.dumps(text)}).then(k => console.log(JSON.stringify(k)));
 """)
     assert got == words_key(text)
+
+
+def test_a_capture_taken_back_leaves_the_list_with_the_item_it_filed():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const cap = {id: "1", task_id: "pile:new", action: "pile_capture", text: "milk", createdAt: "2026-12-08T09:59:00Z"};
+const back = {id: "2", task_id: "pile:new", action: "undo", undoes: "1", createdAt: "2026-12-08T09:59:30Z"};
+const items = [{number: 9, words: "milk", created: "2026-12-08T09:59:10Z"}, {number: 3, words: "old", created: "2026-12-01T00:00:00Z"}];
+const filed = {"1": {status: "posted", result: {number: 9}}};
+const view = (evs, receipts, its = []) => { const r = pileRows(its, now, evs, receipts); return [r.map(x => x.number), r.captures.map(c => [c.status, c.canTakeBack])] };
+console.log(JSON.stringify([
+  view([cap], {}),
+  view([cap], {"1": {status: "recorded", result: {number: 3}}}),
+  view([cap, back], {}),
+  view([cap, back], filed, items),
+  view([cap, back], {...filed, "2": {status: "recorded"}}, items),
+  view([cap, back], {...filed, "2": {status: "failed", result: {error: "still being filed"}}}, items),
+]));
+""")
+    assert got[0] == [[], [["waiting for the Mac", True]]] or got[0][1][0][1] is True
+    assert got[1][1][0][1] is False  # found on the pile already: nothing to take back
+    assert got[2] == [[], []]
+    assert got[3] == [[3], []]
+    assert got[4] == [[9, 3], []]  # the receiver kept it (changed since)
+    assert got[5] == [[9, 3], []]  # the undo failed: the item stays

@@ -1147,9 +1147,15 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
   // An Undo the receiver refused undoes nothing: its target stays removed, and the refusal shows on it.
   const undone = new Set(sorted.filter(e => e.action === "undo" && e.undoes && pileStatus(e, receipts).st !== "failed").map(e => e.undoes));
   const numbers = new Set(items.map(x => x.number));
-  const captures = sorted.filter(e => e.action === "pile_capture").map(e => ({ e, ...pileStatus(e, receipts) }))
-    .filter(c => c.st !== "cancelled" && !(c.number != null && numbers.has(c.number)) && !((c.st === "done" || c.st === "already") && now - Date.parse(c.at) > PILE_REMOVED_H * 3600e3))
-    .map(c => ({ id: c.e.id, first: String(c.e.text || "").split("\n")[0], status: c.st === "done" || c.st === "already" ? (c.number != null ? "#" + c.number : "filed") : PILE_SAID[c.st] + (c.why ? ": " + c.why : ""), failed: c.st === "failed" })).reverse();
+  // A capture taken back (#301) leaves the list, and so does the item it filed, unless the receiver kept it (changed since).
+  const takeBacks = sorted.filter(e => e.action === "undo" && e.task_id === "pile:new" && undone.has(e.undoes));
+  const allCaptures = sorted.filter(e => e.action === "pile_capture").map(e => ({ e, ...pileStatus(e, receipts) }));
+  const taken = new Set(takeBacks.filter(u => pileStatus(u, receipts).st !== "already")
+    .map(u => allCaptures.find(c => c.e.id === u.undoes)).filter(c => c && c.number != null).map(c => c.number));
+  const captures = allCaptures
+    .filter(c => c.st !== "cancelled" && !undone.has(c.e.id) && !(c.number != null && numbers.has(c.number)) && !((c.st === "done" || c.st === "already") && now - Date.parse(c.at) > PILE_REMOVED_H * 3600e3))
+    // Only a capture that filed (or will file) a new item can be taken back: "already" found the words on the pile.
+    .map(c => ({ id: c.e.id, first: String(c.e.text || "").split("\n")[0], status: c.st === "done" || c.st === "already" ? (c.number != null ? "#" + c.number : "filed") : PILE_SAID[c.st] + (c.why ? ": " + c.why : ""), failed: c.st === "failed", canTakeBack: c.st !== "failed" && c.st !== "already" })).reverse();
   const live = {}, edits = {};
   for (const e of sorted) {
     const n = Number(String(e.task_id).slice(5));
@@ -1162,6 +1168,7 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
   }
   const rows = [], removed = [];
   for (const x of [...items].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))) {
+    if (taken.has(x.number)) continue;
     const gone = live[x.number];
     if (gone) { removed.push({ number: x.number, first: String(x.words || x.title || "").split("\n")[0], action: gone.e.action, ev: gone.e, status: PILE_SAID[gone.st] || "" }); continue }
     const ed = edits[x.number];
@@ -1221,7 +1228,9 @@ function viewPile(m) {
       el("button", { class: "btn primary", disabled: !w, onclick: send }, "Capture"))));
   }
   for (const c of rows.captures) kids.push(el("section", { class: "card pile" },
-    el("div", { class: "meta" }, el("span", {}, c.status)), el("p", { class: "ask" }, c.first)));
+    el("div", { class: "meta" }, el("span", {}, c.status)), el("p", { class: "ask" }, c.first),
+    c.canTakeBack ? el("div", { class: "actions" }, el("button", { class: "btn", disabled: !w, title: "Takes this capture back: once filed, its item is closed as not planned",
+      onclick: () => pileWrite("pile:new", "undo", { undoes: c.id, undoes_action: "pile_capture" }, "Taken back.") }, "Take back")) : null));
   if (rows.length > 1) kids.push(el("div", { class: "actions pile-copyall" }, el("button", { class: "btn", style: "grid-column: span 2", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`)));
   for (const r of rows) {
     const open = pileOpen.has(r.number), mode = pileMode[r.number], task = "pile:" + r.number;

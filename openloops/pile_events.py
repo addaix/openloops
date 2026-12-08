@@ -203,6 +203,9 @@ def event_plan(
         step = capture_step(text, repo=repo, source=BOARD_SOURCE, key=key)
         return ctx.plan([step])
 
+    if action == "undo" and task == NEW:
+        return _take_back(ctx, target, target_receipt, run_gh=run_gh)
+
     hit = _TASK.match(task)
     if not hit:
         return ctx.refuse("a pile item's task_id is pile:<number>")
@@ -281,8 +284,70 @@ def event_plan(
     # pile_delete: closed as not planned, its labels kept, so an Undo puts it back as it was
     note = (f"**Deleted by the owner on the phone board ({ctx.when}).** Closed as not "
             "planned; Undo on the board reopens it.")  # fmt: skip
+    return _close(ctx, number, note, resumed=resumed)
+
+
+def _close(ctx: _Ctx, number: int, note: str, *, resumed: bool) -> dict[str, Any]:
+    """A signed comment (unless an earlier sweep posted it), then a close as not planned."""
+    close = {"op": "close", "repo": ctx.repo, "number": number, "reason": "not planned",
+             "rest_reason": "not_planned"}  # fmt: skip
     steps = [] if resumed else [ctx.comment(number, note)]
     return ctx.plan(steps + [close], closed=True)
+
+
+def _take_back(ctx: _Ctx, target: Any, receipt: Any, *, run_gh) -> dict[str, Any]:
+    """Take back a board capture (#301): once filed, a delete of the item it filed.
+
+    A capture and its Undo in the same sweep never reach here (the receiver cancels
+    both). Later, only the capture's receipt, which the receiver alone writes, names
+    the item, and only a capture this board filed (``posted``, not ``recorded``: those
+    words were on the pile already) is taken back, and only while the item still holds
+    the capture's words. An item edited, closed or routed since is left as it is.
+    """
+    from openloops import pile
+    from openloops.capture import capture_key
+
+    if not isinstance(target, Mapping) or target.get("id") != ctx.event.get("undoes"):
+        return ctx.refuse("an Undo needs the event it undoes")
+    if target.get("action") != "pile_capture" or target.get("task_id") != NEW:
+        return ctx.refuse("the Undo and its target name different items")
+    status = receipt.get("status") if isinstance(receipt, Mapping) else None
+    result = receipt.get("result") if isinstance(receipt, Mapping) else None
+    if status in (None, "processing", "queued"):
+        return ctx.refuse(
+            "the capture is still being filed: take it back once it shows its number"
+        )
+    if status != "posted":
+        return ctx.already("the capture filed nothing to take back")
+    number = result.get("number") if isinstance(result, Mapping) else None
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        return ctx.refuse("no receipt names the item this capture filed")
+    ctx.row["number"] = number
+    ctx.row["result"] = {"number": number}
+    item = pile.show(number, repo=ctx.repo, run_gh=run_gh)
+    resumed = ctx.resume(item, reverted="closed")
+    if resumed not in ("", "resume"):
+        return ctx.already(f"#{number}: {resumed}")
+    resumed = resumed == "resume"
+    if item.state != "open":
+        return (
+            ctx.plan([], closed=True)
+            if resumed
+            else ctx.already(f"#{number} is {item.state}")
+        )
+    if not resumed:
+        words, problem = _words(target.get("text"))
+        if (
+            problem
+            or item.source != BOARD_SOURCE
+            or capture_key(words) != capture_key(item.said or item.title)
+        ):
+            return ctx.already(f"#{number} has changed since it was captured")
+        if pile.PILE_LABEL not in item.labels:
+            return ctx.already(f"#{number} is no longer on the pile (routed)")
+    note = (f"**Taken back by the owner on the phone board ({ctx.when}).** The capture is "
+            "closed as not planned.")  # fmt: skip
+    return _close(ctx, number, note, resumed=resumed)
 
 
 class _Ctx:
