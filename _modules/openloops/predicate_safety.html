@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
+    <script src="../../_static/documentation_options.js?v=9bd086bd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.176" />
+  <meta name="docsearch:version" content="0.1.178" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -998,6 +998,17 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--max-time"</span><span class="p">,</span> <span class="s2">"--connect-timeout"</span><span class="p">,</span> <span class="s2">"--cookie"</span><span class="p">,</span> <span class="s2">"--cookie-jar"</span><span class="p">,</span> <span class="s2">"--proxy"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--dump-header"</span><span class="p">,</span> <span class="s2">"--trace"</span><span class="p">,</span> <span class="s2">"--trace-ascii"</span><span class="p">,</span> <span class="s2">"--stderr"</span><span class="p">,</span> <span class="s2">"--etag-save"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--libcurl"</span><span class="p">,</span> <span class="s2">"--output-dir"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--url-query"</span><span class="p">,</span> <span class="s2">"--variable"</span><span class="p">,</span> <span class="s2">"--referer"</span><span class="p">,</span> <span class="s2">"--oauth2-bearer"</span><span class="p">,</span> <span class="s2">"--proxy-user"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--proxy-header"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--expand-url"</span><span class="p">,</span> <span class="s2">"--expand-data"</span><span class="p">,</span> <span class="s2">"--expand-header"</span><span class="p">,</span> <span class="s2">"--expand-user"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--expand-cookie"</span><span class="p">,</span> <span class="s2">"--expand-referer"</span><span class="p">,</span> <span class="s2">"--expand-user-agent"</span><span class="p">,</span> <span class="s2">"--expand-json"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: ``curl`` options whose value goes to the server as a header or credentials: a command's</span>
+<span class="c1">#: output or a file in one is sent (#295).</span>
+<span class="n">CURL_SENT_VALUES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"-H"</span><span class="p">,</span> <span class="s2">"--header"</span><span class="p">,</span> <span class="s2">"--proxy-header"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">,</span> <span class="s2">"-b"</span><span class="p">,</span> <span class="s2">"--cookie"</span><span class="p">,</span> <span class="s2">"-A"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--user-agent"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"--referer"</span><span class="p">,</span> <span class="s2">"--oauth2-bearer"</span><span class="p">,</span> <span class="s2">"--proxy-user"</span><span class="p">,</span> <span class="s2">"-U"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="c1">#: ``curl`` options that write a local file (the value may be ``/dev/null``).</span>
 <span class="n">CURL_WRITES_FILE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
@@ -2618,6 +2629,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    case-insensitive file system (a Mac's default) ``Rm`` runs ``rm``.</span>
 <span class="sd">    """</span>
     <span class="n">stripped</span> <span class="o">=</span> <span class="n">_strip_prefix</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">stripped</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stripped</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isascii</span><span class="p">():</span>
+        <span class="c1"># APFS folds `ſ` to `s`: `ſed -i` runs sed, `/bin/ſh` runs sh (#295)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stripped</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">: a program name that is not ASCII (a file system may fold it)"</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">stripped</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">stripped</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">others</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()}</span> <span class="o">-</span> <span class="p">{</span><span class="n">name</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"g"</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()[</span><span class="mi">1</span><span class="p">:]</span> <span class="ow">in</span> <span class="n">GNU_PREFIXED</span><span class="p">:</span>
@@ -4682,9 +4696,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">yield</span> <span class="n">arg</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">or</span> <span class="nb">next</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
 
 
-<span class="c1">#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``).</span>
+<span class="c1">#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``,</span>
+<span class="c1">#: ``$GITHUB_PAT``, ``$DATABASE_URL``, ``$SENTRY_DSN``, ``$ID_JWT``; #295).</span>
 <span class="n">_CREDENTIAL_VAR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION)\w*"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+    <span class="sa">r</span><span class="s2">"\$\{?(?:\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|DATABASE_URL|DB_URL"</span>
+    <span class="sa">r</span><span class="s2">"|CONN\w*STR)\w*|(?:\w*_)?(?:PAT|DSN|JWT)(?:_\w*)?\b)"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -4692,14 +4709,16 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: are a read (``.../commits/$(git rev-parse HEAD)/status``).</span>
 <span class="n">_NAMING_SUBST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"\s*(?:git\s+(?:rev-parse|branch\s+--show-current|describe)|basename|dirname|date|pwd)"</span>
-    <span class="sa">r</span><span class="s2">"\b(?:[^`$;&amp;|&lt;&gt;()]|\$\{?(?:PWD|HOME)\}?)*"</span>
+    <span class="sa">r</span><span class="s2">"\b(?:[^`$;&amp;|&lt;&gt;()\n\r]|\$\{?(?:PWD|HOME)\}?)*"</span>
 <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_url_carries_data</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_url_carries_data</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">credentials</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Does a URL the shell expanded carry what a command printed or a credential (#292)?</span>
 <span class="sd">    A plain GET sends its URL to any host, so ``?k=$(cat ~/.netrc)`` is an upload. A</span>
-<span class="sd">    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read.</span>
+<span class="sd">    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read. With</span>
+<span class="sd">    ``credentials=False`` (a header, ``-u``: where a token is sent to the host it is meant</span>
+<span class="sd">    for) a credential's name alone does not count, only a command's output.</span>
 
 <span class="sd">    &gt;&gt;&gt; _url_carries_data("https://h/?k=$(cat f)"), _url_carries_data("https://h/$GH_TOKEN")</span>
 <span class="sd">    (True, True)</span>
@@ -4716,14 +4735,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">bodies</span> <span class="o">=</span> <span class="p">(</span><span class="n">_substitutions</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">if</span> <span class="n">at</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">[])</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">""</span><span class="p">]</span>
     <span class="k">elif</span> <span class="ow">not</span> <span class="n">_expanded_by_shell</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">if</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">url</span> <span class="ow">or</span> <span class="n">_CREDENTIAL_VAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
+    <span class="k">if</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">url</span> <span class="ow">or</span> <span class="p">(</span><span class="n">credentials</span> <span class="ow">and</span> <span class="n">_CREDENTIAL_VAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">url</span><span class="p">)):</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_NAMING_SUBST</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">for</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_curl_effect</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">method</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">upload</span><span class="p">,</span> <span class="n">writes</span><span class="p">,</span> <span class="n">as_query</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
-    <span class="n">sends</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">sends</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">query</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># `--url-query`, and `-d` ones when `-G` is given</span>
+    <span class="n">data_values</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">options</span> <span class="o">=</span> <span class="n">_options</span><span class="p">(</span>
         <span class="n">args</span><span class="p">,</span> <span class="n">short_values</span><span class="o">=</span><span class="n">CURL_SHORT_VALUES</span><span class="p">,</span> <span class="n">long_values</span><span class="o">=</span><span class="n">CURL_LONG_VALUES</span>
     <span class="p">)</span>
@@ -4746,12 +4767,37 @@ window.runMermaid = runMermaid;</script>
             <span class="n">writes</span> <span class="o">=</span> <span class="n">writes</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> %output"</span>
         <span class="k">elif</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"-d"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">option</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--data"</span><span class="p">):</span>
             <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="ow">or</span> <span class="n">option</span>
+            <span class="n">data_values</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">option</span><span class="p">,</span> <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"--url-query"</span><span class="p">:</span>
+            <span class="n">query</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">option</span><span class="p">,</span> <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"--variable"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">option</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--expand-"</span><span class="p">):</span>
+            <span class="c1"># `--variable x@FILE` reads a file or the environment into the request (#295)</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">sends</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> (a file or a variable, expanded into the request)"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">option</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"--url"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_url_carries_data</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
-            <span class="n">sends</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="n">sends</span> <span class="ow">or</span> <span class="s2">"its URL"</span>
+        <span class="k">elif</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">CURL_SENT_VALUES</span> <span class="ow">and</span> <span class="n">_url_carries_data</span><span class="p">(</span>
+            <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">credentials</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">):</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="n">sends</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> (a header or credentials)"</span>
+        <span class="k">elif</span> <span class="n">option</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-H"</span><span class="p">,</span> <span class="s2">"--header"</span><span class="p">,</span> <span class="s2">"--proxy-header"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+            <span class="s2">"@"</span>
+        <span class="p">):</span>  <span class="c1"># curl 7.55+ reads the headers from a file, `@-` from the input</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="n">sends</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> (headers read from a file)"</span>
+    <span class="k">for</span> <span class="n">option</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">query</span> <span class="o">+</span> <span class="p">(</span><span class="n">data_values</span> <span class="k">if</span> <span class="n">as_query</span> <span class="k">else</span> <span class="p">[]):</span>
+        <span class="k">if</span> <span class="n">_curl_reads_file</span><span class="p">(</span><span class="n">option</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="n">sends</span> <span class="ow">or</span> <span class="s2">"its query, from a file (@)"</span>
+        <span class="k">elif</span> <span class="n">_url_carries_data</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="n">sends</span> <span class="o">=</span> <span class="n">sends</span> <span class="ow">or</span> <span class="s2">"its query"</span>
     <span class="k">if</span> <span class="n">method</span> <span class="ow">and</span> <span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">READ_METHODS</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"curl -X </span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">sends</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"curl sending data in its URL (a command's output or a credential, #292)"</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"curl sending data in </span><span class="si">{</span><span class="n">sends</span><span class="si">}</span><span class="s2">: a command's output, a file or a credential"</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">writes</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"curl writing a local file (</span><span class="si">{</span><span class="n">writes</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">if</span> <span class="n">upload</span><span class="p">:</span>
@@ -4759,6 +4805,28 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">data</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">as_query</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"curl with a request body (</span><span class="si">{</span><span class="n">data</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_curl_reads_file</span><span class="p">(</span><span class="n">option</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does curl read a file for this data *value*, by *option*'s own rule? ``-d`` and its</span>
+<span class="sd">    kin read one for ``@F``; ``--data-raw`` never; ``--data-urlencode`` and</span>
+<span class="sd">    ``--url-query`` split at the first ``@`` or ``=``, and an ``@`` there names a file.</span>
+
+<span class="sd">    &gt;&gt;&gt; _curl_reads_file("--data-urlencode", "a@b=c"), _curl_reads_file("-d", "a@b")</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; _curl_reads_file("--data-raw", "@x"), _curl_reads_file("--url-query", "+@f")</span>
+<span class="sd">    (False, True)</span>
+<span class="sd">    &gt;&gt;&gt; _curl_reads_file("--data-urlencode", "k=a@b"), _curl_reads_file("-d", "@f")</span>
+<span class="sd">    (False, True)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"--data-raw"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">option</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"--data-urlencode"</span><span class="p">,</span> <span class="s2">"--url-query"</span><span class="p">):</span>
+        <span class="n">split</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="s2">"[@=]"</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="k">if</span> <span class="n">option</span> <span class="o">==</span> <span class="s2">"--url-query"</span> <span class="k">else</span> <span class="n">value</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">split</span><span class="p">)</span> <span class="ow">and</span> <span class="n">split</span><span class="o">.</span><span class="n">group</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"@"</span>
+    <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
 </pre></div>
 
                 </article>

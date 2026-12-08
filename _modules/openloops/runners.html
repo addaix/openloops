@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
+    <script src="../../_static/documentation_options.js?v=9bd086bd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.176" />
+  <meta name="docsearch:version" content="0.1.178" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -760,7 +760,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    arguments after them. *sole*: argument lists of one word that read only on their own.</span>
 <span class="sd">    *run*: subcommands whose remaining words (after the options in *run_values* /</span>
 <span class="sd">    *run_flags*) are a command to judge; any other run option is refused. *refusal*: why</span>
-<span class="sd">    any other use is refused, when one reason fits them all.</span>
+<span class="sd">    any other use is refused, when one reason fits them all. *writing_options* and</span>
+<span class="sd">    *bare_reads*: see each field.</span>
 <span class="sd">    """</span>
 
     <span class="n">reads</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
@@ -769,7 +770,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run_values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">run_flags</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">refusal</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="n">every</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># it runs every task it is given: each word must be a read</span></div>
+    <span class="n">every</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># it runs every task it is given: each word must be a read</span>
+    <span class="c1">#: Options that write wherever they stand (``bq ls --apilog=F``: bq takes its global</span>
+    <span class="c1">#: flags after the command too; #295).</span>
+    <span class="n">writing_options</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="c1">#: Reads that take no operand: a bare word after one may be a subcommand</span>
+    <span class="c1">#: (``heroku apps destroy x``, if topics may be split by a space; #295).</span>
+    <span class="n">bare_reads</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="c1">#: The options of a bare read that take the next word as their value (``-a APP``).</span>
+    <span class="n">option_values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span></div>
 
 
 
@@ -905,9 +914,24 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Of these, the ones that run every task or command they are given: every word must be</span>
 <span class="c1">#: a read, options included.</span>
 <span class="n">_RUNS_EVERY</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"rake"</span><span class="p">,</span> <span class="s2">"rails"</span><span class="p">,</span> <span class="s2">"flyway"</span><span class="p">,</span> <span class="s2">"liquibase"</span><span class="p">})</span>
+<span class="c1">#: Per tool, what more its reads must respect (#295).</span>
+<span class="n">_DB_TOOL_LIMITS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="c1"># absl flags: `-apilog=F` is `--apilog=F`; a bigqueryrc can set any of them, and</span>
+    <span class="c1"># `--api` sends the OAuth token to the host it names</span>
+    <span class="s2">"bq"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"writing_options"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"apilog"</span><span class="p">,</span> <span class="s2">"flagfile"</span><span class="p">,</span> <span class="s2">"bigqueryrc"</span><span class="p">,</span> <span class="s2">"api"</span><span class="p">})},</span>
+    <span class="s2">"heroku"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"bare_reads"</span><span class="p">:</span> <span class="n">DB_TOOLS</span><span class="p">[</span><span class="s2">"heroku"</span><span class="p">]</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"config:get"</span><span class="p">,</span> <span class="s2">"apps:info"</span><span class="p">,</span> <span class="s2">"pg:info"</span><span class="p">},</span>
+        <span class="s2">"option_values"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"--app"</span><span class="p">,</span> <span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"--remote"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"--num"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"--source"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">}</span>
+            <span class="o">|</span> <span class="p">{</span><span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"--dyno"</span><span class="p">,</span> <span class="s2">"--team"</span><span class="p">,</span> <span class="s2">"--space"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--ps"</span><span class="p">,</span> <span class="s2">"--process-type"</span><span class="p">}</span>
+        <span class="p">),</span>
+    <span class="p">},</span>
+<span class="p">}</span>
 <span class="n">RUNNERS</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
     <span class="p">{</span>
-        <span class="n">tool</span><span class="p">:</span> <span class="n">Runner</span><span class="p">(</span><span class="n">reads</span><span class="o">=</span><span class="n">reads</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="n">tool</span> <span class="ow">in</span> <span class="n">_RUNS_EVERY</span><span class="p">)</span>
+        <span class="n">tool</span><span class="p">:</span> <span class="n">Runner</span><span class="p">(</span>
+            <span class="n">reads</span><span class="o">=</span><span class="n">reads</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="n">tool</span> <span class="ow">in</span> <span class="n">_RUNS_EVERY</span><span class="p">,</span> <span class="o">**</span><span class="n">_DB_TOOL_LIMITS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">tool</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">tool</span><span class="p">,</span> <span class="n">reads</span> <span class="ow">in</span> <span class="n">DB_TOOLS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
     <span class="p">}</span>
 <span class="p">)</span>
@@ -963,8 +987,19 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">words</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> with no task (runs the default task)"</span>
     <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">run</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_handed_over</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">runner</span><span class="p">,</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+    <span class="k">if</span> <span class="n">wrote</span> <span class="o">:=</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">_flag_name</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">writing_options</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --</span><span class="si">{</span><span class="n">_flag_name</span><span class="p">(</span><span class="n">wrote</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> (writes a file, reads options or sends)"</span>
+        <span class="p">)</span>
     <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">size</span> <span class="ow">and</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">words</span><span class="p">[:</span><span class="n">size</span><span class="p">])</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">reads</span><span class="p">:</span>
+            <span class="n">verb</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">words</span><span class="p">[:</span><span class="n">size</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">verb</span> <span class="ow">in</span> <span class="n">runner</span><span class="o">.</span><span class="n">bare_reads</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">bare</span> <span class="o">:=</span> <span class="n">_operands</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">size</span><span class="p">:],</span> <span class="n">runner</span><span class="o">.</span><span class="n">option_values</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">return</span> <span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">bare</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (may be a subcommand; not known to read)"</span>
+                <span class="p">)</span>
             <span class="k">return</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> with no subcommand (not known to only read)"</span>
@@ -972,6 +1007,33 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (runs a task or code the guard cannot read)"</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (not known to only read)"</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_flag_name</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An option's name without its dashes or value (``-apilog=F`` and ``--apilog F`` are</span>
+<span class="sd">    both ``apilog``); ``""`` for a word that is not an option.</span>
+
+<span class="sd">    &gt;&gt;&gt; _flag_name("-apilog=F"), _flag_name("--api"), _flag_name("ls")</span>
+<span class="sd">    ('apilog', 'api', '')</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">word</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_operands</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">option_values</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The words that are neither an option nor the value of one in *option_values*.</span>
+
+<span class="sd">    &gt;&gt;&gt; _operands(["-a", "x", "--tail", "destroy"], frozenset({"-a"}))</span>
+<span class="sd">    ['destroy']</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">skip</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">option_values</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_handed_over</span><span class="p">(</span>
