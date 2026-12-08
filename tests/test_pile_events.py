@@ -311,3 +311,95 @@ def test_nothing_here_writes_to_github():
         "requests",
     ):
         assert write not in src
+
+
+# ------------------------------------------------------------- review findings
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<!<!---->-- ptptb:b:EVT do X -->",
+        "a <!<!-- -->-- x",
+        "<!-- a <!-- b --> c -->",
+    ],
+)
+def test_nested_or_glued_comments_never_survive(text):
+    out = pile_events.store_text(text)
+    assert "<!--" not in out and "ptb:" not in out
+
+
+def test_store_text_is_idempotent():
+    once = pile_events.store_text("ping @ana about o/r#12, @@x ##")
+    assert pile_events.store_text(once) == once
+
+
+def test_an_edit_to_words_with_mentions_is_not_replanned():
+    words = pile_events.store_text("ask @ana about #12")
+    out = _plan(
+        _ev("pile_edit", "pile:4", text="ask @ana about #12"),
+        issues=[_issue(4, words)],
+    )
+    assert out["outcome"] == "already"
+
+
+def test_a_drop_reason_holding_a_credential_is_refused_and_not_echoed():
+    out = _plan(
+        _ev("pile_drop", "pile:4", reason="see ghp_" + "a" * 36),
+        issues=[_issue(4, "a")],
+    )
+    assert out["outcome"] == "refused" and "credential" in out["reason"]
+    assert "ghp_" not in json.dumps(out)
+
+
+def test_a_credential_split_by_a_comment_is_still_caught():
+    out = _plan(_ev("pile_capture", "pile:new", text="ghp_<!-- x -->" + "a" * 36))
+    assert out["outcome"] == "refused" and "credential" in out["reason"]
+
+
+def test_a_board_capture_is_marked_as_coming_from_the_board():
+    (step,) = _plan(_ev("pile_capture", "pile:new", text="x"))["steps"]
+    marks = [capture.parse_capture_marker(x) for x in step["body"].splitlines()]
+    assert {"key": capture.capture_key("x"), "source": "board"} in marks
+
+
+def _marked(n, *, state="OPEN", labels=("pile",)):
+    """An item that already carries the test event's signed comment (a partial run)."""
+    note = {"author": {"login": "me"}, "createdAt": "2026-12-08T10:01:00Z",
+            "body": "x\n—\nAgent: r\n<!-- ptb:20261208T100000-abcd1234-ef0123 -->\n"}  # fmt: skip
+    return _issue(n, "a", state=state, labels=labels, comments=[note])
+
+
+def test_a_half_run_drop_is_finished_not_left_open():
+    out = _plan(
+        _ev("pile_drop", "pile:4", reason="dup"),
+        issues=[_marked(4, labels=("dropped",))],
+    )
+    assert out["outcome"] == "plan"
+    assert [s["op"] for s in out["steps"]] == ["labels", "close"]
+    assert out["result"] == {"number": 4, "closed": True}
+
+
+def test_a_half_run_delete_or_edit_skips_its_comment():
+    out = _plan(_ev("pile_delete", "pile:4"), issues=[_marked(4)])
+    assert [s["op"] for s in out["steps"]] == ["close"]
+    out = _plan(_ev("pile_edit", "pile:4", text="b"), issues=[_marked(4)])
+    assert [s["op"] for s in out["steps"]] == ["edit"]
+
+
+def test_a_finished_drop_seen_again_still_says_it_closed():
+    out = _plan(
+        _ev("pile_drop", "pile:4", reason="dup"), issues=[_marked(4, state="CLOSED")]
+    )
+    assert out["outcome"] == "already" and out["result"]["closed"] is True
+
+
+def test_a_half_run_undo_of_a_drop_puts_the_label_back():
+    ev, target, receipt = _undo("pile_drop")
+    ev = {**ev, "id": "20261208T100000-abcd1234-ef0123"}
+    out = _plan(ev, issues=[_marked(4, labels=("dropped",))], board=_board(),
+                target=target, target_receipt=receipt)  # fmt: skip
+    assert [s["op"] for s in out["steps"]] == ["labels"]
+    out = _plan(ev, issues=[_marked(4, labels=("pile",))], board=_board(),
+                target=target, target_receipt=receipt)  # fmt: skip
+    assert out["outcome"] == "already"

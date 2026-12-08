@@ -21,10 +21,12 @@ so an event only *selects*, and every rule is checked here, not on the page:
 
 The outcome is ``plan`` (run the steps), ``already`` (the world already shows it: the
 receipt is ``recorded``) or ``refused`` (receipt ``failed``, not transient). A capture is
-the owner's own words, so like every capture it is not signed (ADR-022); every comment is
-signed, and ends with the receiver's ``<!-- ptb:<event id> -->`` marker, so a retried
-sweep never posts it twice. An edit keeps the words it replaces in that comment: the
-pile's source is never lost.
+not signed, like every capture (ADR-022), but its key's source is ``board``
+(:data:`BOARD_SOURCE`): the outbox is not the owner's Mac. Every comment is signed, and
+ends with the receiver's ``<!-- ptb:<event id> -->`` marker, so a retried
+sweep never posts it twice, and a half-run plan is finished by the next one (only the
+steps still to do). An edit keeps the words it replaces in that comment: the pile's
+source is never lost.
 
 >>> store_text("ping @ana about #12 <!-- x -->")
 'ping @\\u200bana about \\u200b#12'
@@ -40,6 +42,7 @@ __all__ = [
     "PILE_ACTIONS",
     "UNDOABLE",
     "NEW",
+    "BOARD_SOURCE",
     "MAX_TEXT",
     "MAX_REASON",
     "is_pile_event",
@@ -53,6 +56,9 @@ PILE_ACTIONS = ("pile_capture", "pile_edit", "pile_drop", "pile_delete")
 UNDOABLE = ("pile_drop", "pile_delete")
 #: The ``task_id`` of a capture: it selects no item.
 NEW = "pile:new"
+#: The capture source of words that came through the board's store (not typed on the
+#: Mac): anyone who can write the outbox could have written them.
+BOARD_SOURCE = "board"
 #: Longest capture or edit, in characters (a store document is at most 64 KiB).
 MAX_TEXT = 8000
 #: Longest drop reason, in characters: one line.
@@ -79,18 +85,28 @@ def is_pile_event(event: Mapping[str, Any]) -> bool:
 
 def store_text(value: Any, *, one_line: bool = False) -> str:
     """Store text made safe to post, as the receiver's comment rule says: hidden comments
-    (and an unclosed one) and ``ptb:`` removed, control characters dropped, a zero-width
-    space after ``@`` and before ``#`` so it pings and links no one. ``one_line`` joins
+    (nested or unclosed ones too) and ``ptb:`` removed until none is left, control
+    characters dropped, one zero-width space after ``@`` and before ``#`` so it pings and
+    links no one. Idempotent: sanitised text comes back unchanged. ``one_line`` joins
     lines with spaces. Anything but a string is ``""``.
 
     >>> store_text("a\\r\\n b <!-- ptb:x --> c", one_line=True)
     'a b c'
+    >>> store_text("<!<!---->-- ptptb:b:x hidden -->") == ""
+    True
+    >>> store_text(store_text("@a #1")) == store_text("@a #1")
+    True
     """
     if not isinstance(value, str):
         return ""
     text = value.replace("\r\n", "\n").replace("\r", "\n")
-    text = _COMMENT.sub("", text).replace("ptb:", "")
     text = _CONTROL.sub("", text).replace("\t", " ")
+    while True:  # removing one comment or marker can glue another together
+        cleaned = _COMMENT.sub("", text).replace("ptb:", "")
+        if cleaned == text:
+            break
+        text = cleaned
+    text = text.replace(_ZWSP + "#", "#").replace("@" + _ZWSP, "@")
     text = text.replace("@", "@" + _ZWSP).replace("#", _ZWSP + "#")
     if one_line:
         text = " ".join(text.split())
@@ -116,187 +132,232 @@ def event_plan(
     :func:`openloops.pile.agent_identity`). Returns ``{event, action, outcome, reason,
     repo, number, steps, result}``: run ``steps`` when ``outcome`` is ``plan``; ``result``
     is what the receipt records (for ``already``, the item that already holds a capture).
+
+    A sweep that ran part of a plan is finished, not refused: an item that already
+    carries this event's signed comment gets the remaining steps (labels, close, edit,
+    reopen), each planned only if the item does not show it done yet.
     """
     from openloops import pile
 
     action = event.get("action")
-    row: dict[str, Any] = {"event": event.get("id"), "action": action, "outcome": "refused",
-                           "reason": "", "repo": None, "number": None, "steps": [],
-                           "result": {}}  # fmt: skip
-
-    def refuse(reason: str) -> dict[str, Any]:
-        return {**row, "outcome": "refused", "reason": reason, "steps": []}
-
-    def already(reason: str, **result: Any) -> dict[str, Any]:
-        return {**row, "outcome": "already", "reason": reason, "steps": [],
-                "result": {**row["result"], **result}}  # fmt: skip
-
+    ctx = _Ctx(event=event, row={"event": event.get("id"), "action": action,
+               "outcome": "refused", "reason": "", "repo": None, "number": None,
+               "steps": [], "result": {}})  # fmt: skip
     if not is_pile_event(event):
-        return refuse(f"not a pile action: {action!r}")
+        return ctx.refuse(f"not a pile action: {action!r}")
     if not _EVENT_ID.match(str(event.get("id") or "")):
-        return refuse("bad event id")
+        return ctx.refuse("bad event id")
     who = pile.agent_identity(by, session)
     if not who["by"]:
-        return refuse("the receiver must name itself (--by)")
+        return ctx.refuse("the receiver must name itself (--by)")
+    ctx.who = who
     repo = pile.pile_repo(repo, run_gh=run_gh)
-    row["repo"] = repo
+    ctx.repo = ctx.row["repo"] = repo
     if str(pile_file.get("repo") or "").lower() != repo.lower():
-        return refuse("the board's pile.json is for another pile repo")
+        return ctx.refuse("the board's pile.json is for another pile repo")
     try:
         pile._private_pile(repo, run_gh=run_gh)
     except ValueError as exc:
-        return refuse(str(exc))
+        return ctx.refuse(str(exc))
     task = str(event.get("task_id") or "")
-    when = str(event.get("createdAt") or "")
-    when = when[:16].replace("T", " ") + " UTC" if _WHEN.match(when) else "a moment ago"
-    marker = f"<!-- ptb:{event['id']} -->"
-
-    def comment(number: int, text: str) -> dict[str, Any]:
-        sig = pile.signature(who["by"], who["session"])
-        return {"op": "comment", "repo": repo, "number": number,
-                "body": f"{text}\n{sig}\n{marker}\n"}  # fmt: skip
 
     if action == "pile_capture":
         if task != NEW:
-            return refuse(f"a capture's task_id is {NEW}")
+            return ctx.refuse(f"a capture's task_id is {NEW}")
         text, problem = _words(event.get("text"))
         if problem:
-            return refuse(problem)
+            return ctx.refuse(problem)
         from openloops.capture import capture_key, capture_step, captured_keys
 
         key = capture_key(text)
         found = captured_keys(repo=repo, run_gh=run_gh).get(key)
         if found:
-            return already("these words are already on the pile", url=found,
-                           number=_number(found))  # fmt: skip
-        return {**row, "outcome": "plan",
-                "steps": [capture_step(text, repo=repo, source="typed", key=key)]}  # fmt: skip
+            return ctx.already("these words are already on the pile", url=found,
+                               number=_number(found))  # fmt: skip
+        step = capture_step(text, repo=repo, source=BOARD_SOURCE, key=key)
+        return ctx.plan([step])
 
     hit = _TASK.match(task)
     if not hit:
-        return refuse("a pile item's task_id is pile:<number>")
+        return ctx.refuse("a pile item's task_id is pile:<number>")
     number = int(hit.group(1))
-    row["number"] = number
-    row["result"] = {"number": number}
+    ctx.row["number"] = number
+    ctx.row["result"] = {"number": number}
 
     if action == "undo":
-        return _undo_plan(event, row, number, target, target_receipt, comment=comment,
-                          when=when, refuse=refuse, already=already, run_gh=run_gh)  # fmt: skip
+        return _undo_plan(ctx, number, target, target_receipt, run_gh=run_gh)
 
     on_board = {
         x.get("number") for x in pile_file.get("items") or () if isinstance(x, Mapping)
     }
     if number not in on_board:
-        return refuse(f"#{number} is not on the board's pile")
+        return ctx.refuse(f"#{number} is not on the board's pile")
     item = pile.show(number, repo=repo, run_gh=run_gh)
+    resumed = ctx.marked(item)  # an earlier sweep posted this event's comment
     if item.state != "open":
-        return already(f"#{number} is {item.state}")
-    if pile.PILE_LABEL not in item.labels:
-        return already(f"#{number} is no longer on the pile (routed)")
+        if action in UNDOABLE and resumed:
+            return ctx.already(f"#{number} is {item.state}", closed=True)
+        return ctx.already(f"#{number} is {item.state}")
+    if pile.PILE_LABEL not in item.labels and not resumed:
+        return ctx.already(f"#{number} is no longer on the pile (routed)")
 
     if action == "pile_edit":
         text, problem = _words(event.get("text"))
         if problem:
-            return refuse(problem)
-        if " ".join(store_text(item.said).split()) == " ".join(text.split()):
-            return already(f"#{number} already says this")
+            return ctx.refuse(problem)
+        same = " ".join(store_text(item.said).split()) == " ".join(text.split())
+        if same:
+            return ctx.already(f"#{number} already says this")
         before = store_text(item.said) or "(nothing)"
         quoted = "\n".join("> " + line for line in before.splitlines())
-        note = (f"**Edited by the owner on the phone board ({when}).** The words "
+        note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "
                 f"before:\n\n{quoted}")  # fmt: skip
-        return {**row, "outcome": "plan",
-                "steps": [comment(number, note), _edit_step(item, text, repo=repo)]}  # fmt: skip
+        steps = [] if resumed else [ctx.comment(number, note)]
+        return ctx.plan(steps + [_edit_step(item, text, repo=repo)])
 
+    close = {"op": "close", "repo": repo, "number": number, "reason": "not planned",
+             "rest_reason": "not_planned"}  # fmt: skip
     if action == "pile_drop":
-        reason = store_text(event.get("reason"), one_line=True)
-        if not reason:
-            return refuse("a drop needs a reason")
-        if len(reason) > MAX_REASON:
-            return refuse(f"the reason is over {MAX_REASON} characters")
+        reason, problem = _words(event.get("reason"), one_line=True, limit=MAX_REASON)
+        if problem:
+            return ctx.refuse(
+                "a drop needs a reason" if problem == "no words" else problem
+            )
+        if resumed:
+            remove = [x for x in (pile.PILE_LABEL, pile.NEEDS_OWNER, pile.WORKING)
+                      if x in item.labels]  # fmt: skip
+            labels = {"op": "labels", "repo": repo, "number": number,
+                      "add": [pile.DROPPED], "remove": remove}  # fmt: skip
+            return ctx.plan([labels, close], closed=True)
         planned = pile.plan(number, "drop", reason=reason, by=who["by"],
                             session=who["session"] or "none", repo=repo, run_gh=run_gh,
-                            reading=f"Dropped by the owner on the phone board ({when}).")  # fmt: skip
+                            reading=f"Dropped by the owner on the phone board ({ctx.when}).")  # fmt: skip
         steps = [
-            {**s, "body": s["body"].rstrip("\n") + f"\n{marker}\n"}
+            {**s, "body": s["body"].rstrip("\n") + f"\n{ctx.marker}\n"}
             if s["op"] == "comment" else s
             for s in planned["steps"]
         ]  # fmt: skip
-        return {**row, "outcome": "plan", "steps": steps, "result": {**row["result"],
-                "closed": True}}  # fmt: skip
+        return ctx.plan(steps, closed=True)
 
     # pile_delete: closed as not planned, its labels kept, so an Undo puts it back as it was
-    note = (f"**Deleted by the owner on the phone board ({when}).** Closed as not "
+    note = (f"**Deleted by the owner on the phone board ({ctx.when}).** Closed as not "
             "planned; Undo on the board reopens it.")  # fmt: skip
-    close = {"op": "close", "repo": repo, "number": number, "reason": "not planned",
-             "rest_reason": "not_planned"}  # fmt: skip
-    return {**row, "outcome": "plan", "steps": [comment(number, note), close],
-            "result": {**row["result"], "closed": True}}  # fmt: skip
+    steps = [] if resumed else [ctx.comment(number, note)]
+    return ctx.plan(steps + [close], closed=True)
 
 
-def _undo_plan(event, row, number, target, receipt, *, comment, when, refuse, already,
-               run_gh):  # fmt: skip
+class _Ctx:
+    """One event's planning context: the row being built and how to sign a comment."""
+
+    def __init__(self, *, event: Mapping[str, Any], row: dict[str, Any]) -> None:
+        self.event, self.row = event, row
+        self.who: dict[str, Any] = {}
+        self.repo = ""
+        when = str(event.get("createdAt") or "")
+        self.when = (
+            when[:16].replace("T", " ") + " UTC"
+            if _WHEN.match(when)
+            else "a moment ago"
+        )
+        self.marker = f"<!-- ptb:{event.get('id')} -->"
+
+    def refuse(self, reason: str) -> dict[str, Any]:
+        return {**self.row, "outcome": "refused", "reason": reason, "steps": []}
+
+    def already(self, reason: str, **result: Any) -> dict[str, Any]:
+        return {**self.row, "outcome": "already", "reason": reason, "steps": [],
+                "result": {**self.row["result"], **result}}  # fmt: skip
+
+    def plan(self, steps: list[dict[str, Any]], **result: Any) -> dict[str, Any]:
+        return {**self.row, "outcome": "plan", "steps": steps,
+                "result": {**self.row["result"], **result}}  # fmt: skip
+
+    def comment(self, number: int, text: str) -> dict[str, Any]:
+        from openloops.pile import signature
+
+        sig = signature(self.who["by"], self.who["session"])
+        return {"op": "comment", "repo": self.repo, "number": number,
+                "body": f"{text}\n{sig}\n{self.marker}\n"}  # fmt: skip
+
+    def marked(self, item: Any) -> bool:
+        """Whether a comment on *item* ends with this event's marker (a partial run)."""
+        return any(
+            (c.get("body") or "").rstrip().splitlines()[-1:] == [self.marker]
+            for c in item.comments
+        )
+
+
+def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> dict:
     """Reopen an item a drop or delete of this board closed. Only the receipt, which the
     receiver alone writes, can name what was closed; the store's events only point."""
     from openloops import pile
 
-    if not isinstance(target, Mapping) or target.get("id") != event.get("undoes"):
-        return refuse("an Undo needs the event it undoes")
+    if not isinstance(target, Mapping) or target.get("id") != ctx.event.get("undoes"):
+        return ctx.refuse("an Undo needs the event it undoes")
     if target.get("action") not in UNDOABLE:
-        return refuse(f"only {' and '.join(UNDOABLE)} can be undone here")
-    if target.get("task_id") != event.get("task_id"):
-        return refuse("the Undo and its target name different items")
-    result = (receipt or {}).get("result") if isinstance(receipt, Mapping) else None
+        return ctx.refuse(f"only {' and '.join(UNDOABLE)} can be undone here")
+    if target.get("task_id") != ctx.event.get("task_id"):
+        return ctx.refuse("the Undo and its target name different items")
+    result = receipt.get("result") if isinstance(receipt, Mapping) else None
     if (
         not isinstance(result, Mapping)
-        or (receipt or {}).get("status") != "posted"
+        or receipt.get("status") != "posted"
         or result.get("number") != number
         or result.get("closed") is not True
     ):
-        return refuse("no receipt says this board closed that item")
-    item = pile.show(number, repo=row["repo"], run_gh=run_gh)
-    if item.state == "open":
-        return already(f"#{number} is open already")
+        return ctx.refuse("no receipt says this board closed that item")
+    item = pile.show(number, repo=ctx.repo, run_gh=run_gh)
     what = "drop" if target["action"] == "pile_drop" else "delete"
-    note = (
-        f"**Restored by the owner on the phone board ({when}):** the {what} is undone."
-    )
-    steps = [comment(number, note),
-             {"op": "reopen", "repo": row["repo"], "number": number}]  # fmt: skip
+    steps: list[dict[str, Any]] = []
+    if item.state != "open":
+        if not ctx.marked(item):
+            note = f"**Restored by the owner on the phone board ({ctx.when}):** the {what} is undone."
+            steps.append(ctx.comment(number, note))
+        steps.append({"op": "reopen", "repo": ctx.repo, "number": number})
+    elif not ctx.marked(item):
+        return ctx.already(f"#{number} is open already")
     if what == "drop":
-        steps.append({"op": "labels", "repo": row["repo"], "number": number,
-                      "add": [pile.PILE_LABEL],
-                      "remove": [x for x in (pile.DROPPED, pile.ROUTED) if x in item.labels]})  # fmt: skip
-    return {**row, "outcome": "plan", "steps": steps,
-            "result": {**row["result"], "reopened": True}}  # fmt: skip
+        remove = [x for x in (pile.DROPPED, pile.ROUTED) if x in item.labels]
+        if remove or pile.PILE_LABEL not in item.labels:
+            steps.append({"op": "labels", "repo": ctx.repo, "number": number,
+                          "add": [pile.PILE_LABEL], "remove": remove})  # fmt: skip
+    if not steps:
+        return ctx.already(f"#{number} is back on the pile", reopened=True)
+    return ctx.plan(steps, reopened=True)
 
 
-def _words(value: Any) -> tuple[str, str]:
-    """``(text, "")`` for a capture's or an edit's words, or ``("", why not)``."""
+def _words(
+    value: Any, *, one_line: bool = False, limit: int = MAX_TEXT
+) -> tuple[str, str]:
+    """``(text, "")`` for a capture's or an edit's words (or a drop's reason), or
+    ``("", why not)``: empty, too long, or looking like it holds a credential."""
     from openloops.egress import find_credentials
 
-    text = store_text(value)
-    if not text:
-        return "", "no words"
-    if len(text) > MAX_TEXT:
-        return "", f"over {MAX_TEXT} characters"
-    names = sorted({name for name, _ in find_credentials(text)})
-    if names:
+    if isinstance(value, str) and find_credentials(value):
+        names = sorted({name for name, _ in find_credentials(value)})
         return "", (f"looks like it holds a credential ({', '.join(names)}): not filed; "
                     "capture it on the Mac")  # fmt: skip
+    text = store_text(value, one_line=one_line)
+    if not text:
+        return "", "no words"
+    if len(text) > limit:
+        return "", f"over {limit} characters"
+    if find_credentials(text):
+        return "", "looks like it holds a credential: not filed; capture it on the Mac"
     return text, ""
 
 
 def _edit_step(item: Any, text: str, *, repo: str) -> dict[str, Any]:
     """The ``edit`` step: the new words as the body, a fresh capture key (the source kept),
     and the Shortcut's hint line when the hint lives only in the body."""
-    from openloops.capture import _title, capture_key, capture_marker
+    from openloops.capture import capture_key, capture_marker, capture_title
 
     body = text
     if item.hint and item.hint not in item.labels:
         body += f"\n\n— pile: {item.hint}"
     body += "\n\n" + capture_marker(capture_key(text), source=item.source or "typed")
-    return {"op": "edit", "repo": repo, "number": item.number, "title": _title(text),
-            "body": body + "\n"}  # fmt: skip
+    return {"op": "edit", "repo": repo, "number": item.number,
+            "title": capture_title(text), "body": body + "\n"}  # fmt: skip
 
 
 def _number(url: str) -> int | None:

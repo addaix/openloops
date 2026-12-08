@@ -453,3 +453,22 @@ const d = pileData({repo: "me/_pile", items: [], held: 0}), off = pileData({repo
 console.log(JSON.stringify([d.on, pileTabHidden(d.items, d.held, d.on), off.on, pileTabHidden(off.items, off.held, off.on)]));
 """)
     assert got == [True, False, False, True]
+
+
+def test_a_refused_undo_or_an_already_delete_does_not_mislead():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const items = [{number: 4, words: "four", created: "2026-12-07T10:00:00Z"}, {number: 5, words: "five", created: "2026-12-06T10:00:00Z"}];
+const evs = [
+  {id: "1", task_id: "pile:4", action: "pile_delete", createdAt: "2026-12-08T09:00:00Z"},
+  {id: "2", task_id: "pile:4", action: "undo", undoes: "1", createdAt: "2026-12-08T09:10:00Z"},
+  {id: "3", task_id: "pile:5", action: "pile_drop", reason: "dup", createdAt: "2026-12-08T09:00:00Z"},
+];
+const rows = pileRows(items, now, evs, {
+  "1": {status: "posted", result: {number: 4, closed: true}},
+  "2": {status: "failed", result: {error: "no receipt says this board closed that item", transient: false}},
+  "3": {status: "recorded", result: {number: 5, reason: "#5 is closed"}},
+});
+console.log(JSON.stringify({rows: rows.map(r => r.number), removed: rows.removed.map(x => x.number)}));
+""")
+    assert got == {"rows": [5], "removed": [4]}
