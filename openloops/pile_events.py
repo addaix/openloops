@@ -20,9 +20,11 @@ so an event only *selects*, and every rule is checked here, not on the page:
   target event's receipt (written only by the receiver) must name that item.
 
 The outcome is ``plan`` (run the steps), ``already`` (the world already shows it: the
-receipt is ``recorded``) or ``refused`` (receipt ``failed``, not transient). A capture is
-not signed, like every capture (ADR-022), but its key's source is ``board``
-(:data:`BOARD_SOURCE`): the outbox is not the owner's Mac. Every comment is signed, and
+receipt is ``recorded``), ``retry`` (not yet: receipt ``failed``, transient, planned again
+next sweep) or ``refused`` (receipt ``failed``, not transient). A capture is not signed,
+like every capture (ADR-022), but its key's source is ``board`` (:data:`BOARD_SOURCE`):
+the outbox is not the owner's Mac. Its key also names the event that filed it, so a run
+that lost its receipt finds its own item and is ``posted``, not ``already`` (#307). Every comment is signed, and
 ends with the receiver's ``<!-- ptb:<event id> -->`` marker, so a retried
 sweep never posts it twice, and a half-run plan is finished by the next one (only the
 steps still to do). An edit keeps the words it replaces in that comment: the pile's
@@ -37,6 +39,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from typing import Any
+
+from openloops.capture import EVENT_ID as _EVENT_ID  # one definition of an event id
 
 __all__ = [
     "PILE_ACTIONS",
@@ -67,7 +71,6 @@ MAX_REASON = 280
 _PTB = re.compile(r"^<!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} -->$")
 _KEY = re.compile(r"^[0-9a-f]{16}$")
 _TASK = re.compile(r"^pile:([1-9][0-9]{0,8})$")
-_EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
 _COMMENT = re.compile(r"<!--.*?(-->|$)", re.S)
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -208,14 +211,21 @@ def event_plan(
         text, problem = _words(event.get("text"))
         if problem:
             return ctx.refuse(problem)
-        from openloops.capture import capture_key, capture_step, captured_keys
+        from openloops.capture import capture_key, capture_step, captured
 
         key = capture_key(text)
-        found = captured_keys(repo=repo, run_gh=run_gh).get(key)
+        marks = captured(repo=repo, run_gh=run_gh)
+        mine = next((m for m in marks.values() if m.get("event") == event["id"]), None)
+        if (
+            mine
+        ):  # this event filed it in a run that lost its receipt (#307), maybe edited
+            return ctx.plan([], url=mine["url"], number=_number(mine["url"]))  # since
+        found = marks.get(key)
         if found:
-            return ctx.already("these words are already on the pile", url=found,
-                               number=_number(found))  # fmt: skip
-        step = capture_step(text, repo=repo, source=BOARD_SOURCE, key=key)
+            return ctx.already("these words are already on the pile", url=found["url"],
+                               number=_number(found["url"]))  # fmt: skip
+        step = capture_step(text, repo=repo, source=BOARD_SOURCE, key=key,
+                            event=event["id"])  # fmt: skip
         return ctx.plan([step])
 
     if action == "undo" and task == NEW:
@@ -335,10 +345,10 @@ def _take_back(ctx: _Ctx, target: Any, receipt: Any, *, run_gh) -> dict[str, Any
         return ctx.refuse("the Undo and its target name different items")
     status = receipt.get("status") if isinstance(receipt, Mapping) else None
     result = receipt.get("result") if isinstance(receipt, Mapping) else None
-    if status in (None, "processing", "queued"):
-        return ctx.refuse(
-            "the capture is still being filed: take it back once it shows its number"
-        )
+    if status in (None, "processing", "queued") or (
+        status == "failed" and isinstance(result, Mapping) and result.get("transient")
+    ):  # the capture is still being filed: plan again in the next sweep (#307)
+        return ctx.retry("the capture is still being filed")
     if status != "posted":
         return ctx.already("the capture filed nothing to take back")
     number = result.get("number") if isinstance(result, Mapping) else None
@@ -362,6 +372,8 @@ def _take_back(ctx: _Ctx, target: Any, receipt: Any, *, run_gh) -> dict[str, Any
         if (
             problem
             or item.source != BOARD_SOURCE
+            or item.capture_event
+            not in (None, target.get("id"))  # filed by another event
             or capture_key(words) != capture_key(item.said or item.title)
         ):
             return ctx.already(f"#{number} has changed since it was captured")
@@ -391,6 +403,10 @@ class _Ctx:
 
     def refuse(self, reason: str) -> dict[str, Any]:
         return {**self.row, "outcome": "refused", "reason": reason, "steps": []}
+
+    def retry(self, reason: str) -> dict[str, Any]:
+        """Not yet: the receiver records a transient failure and plans again next sweep."""
+        return {**self.row, "outcome": "retry", "reason": reason, "steps": []}
 
     def already(self, reason: str, **result: Any) -> dict[str, Any]:
         return {**self.row, "outcome": "already", "reason": reason, "steps": [],
@@ -526,7 +542,11 @@ def _edit_step(item: Any, text: str, *, repo: str) -> dict[str, Any]:
     body = text
     if item.hint and item.hint not in item.labels:
         body += f"\n\n— pile: {item.hint}"
-    body += "\n\n" + capture_marker(capture_key(text), source=item.source or "typed")
+    marker = capture_marker(capture_key(text), source=item.source or "typed",
+                            event=getattr(item, "capture_event", None))  # fmt: skip
+    body += (
+        "\n\n" + marker
+    )  # the event that filed it is kept: a lost receipt still finds it
     return {"op": "edit", "repo": repo, "number": item.number,
             "title": capture_title(text), "body": body + "\n"}  # fmt: skip
 

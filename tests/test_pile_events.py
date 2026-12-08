@@ -22,8 +22,10 @@ REPO = "me/_pile"
 WHO = {"by": "board-receiver@mac", "session": "none"}
 
 
-def _issue(n, words, *, state="OPEN", labels=("pile",), source="voice", comments=()):
-    marker = capture.capture_marker(capture.capture_key(words), source=source)
+def _issue(n, words, *, state="OPEN", labels=("pile",), source="voice", comments=(),
+           event=None):  # fmt: skip
+    marker = capture.capture_marker(capture.capture_key(words), source=source,
+                                    event=event)  # fmt: skip
     return {"number": n, "title": words.splitlines()[0], "body": f"{words}\n\n{marker}",
             "labels": [{"name": x} for x in labels], "createdAt": "2026-12-06T10:00:00Z",
             "url": f"https://github.com/{REPO}/issues/{n}", "state": state,
@@ -364,9 +366,14 @@ def test_a_credential_split_by_a_comment_is_still_caught():
 
 
 def test_a_board_capture_is_marked_as_coming_from_the_board():
-    (step,) = _plan(_ev("pile_capture", "pile:new", text="x"))["steps"]
+    ev = _ev("pile_capture", "pile:new", text="x")
+    (step,) = _plan(ev)["steps"]
     marks = [capture.parse_capture_marker(x) for x in step["body"].splitlines()]
-    assert {"key": capture.capture_key("x"), "source": "board"} in marks
+    assert {
+        "key": capture.capture_key("x"),
+        "source": "board",
+        "event": ev["id"],
+    } in marks
 
 
 def _marked(n, *, state="OPEN", labels=("pile",)):
@@ -552,10 +559,16 @@ def test_a_filed_capture_taken_back_is_closed_as_not_planned():
 
 
 def test_a_capture_still_being_filed_or_that_filed_nothing_is_not_taken_back():
-    for status in ("processing", None):
+    for status in (
+        "processing",
+        None,
+    ):  # not yet: planned again in the next sweep (#307)
         ev, target, receipt = _take_back(status=status)
         out = _taken(ev, target, receipt if status else None, [])
-        assert out["outcome"] == "refused" and not out["steps"]
+        assert out["outcome"] == "retry" and not out["steps"]
+    ev, target, receipt = _take_back(status="failed")
+    receipt["result"]["transient"] = True
+    assert _taken(ev, target, receipt, [])["outcome"] == "retry"
     for status in (
         "recorded",
         "failed",
@@ -602,3 +615,67 @@ def test_a_batch_id_on_an_event_changes_nothing_in_its_plan():
     plain = _plan(_ev("pile_delete", "pile:4"), issues=[_issue(4, "w")])
     batched = _plan(_ev("pile_delete", "pile:4", batch="b1"), issues=[_issue(4, "w")])
     assert batched["steps"] == plain["steps"] and batched["outcome"] == "plan"
+
+
+# ------------------------------------------------- a capture that lost its receipt (#307)
+
+
+def test_a_board_capture_names_its_event_in_its_hidden_key():
+    ev = _ev("pile_capture", "pile:new", text="call Ana")
+    (step,) = _plan(ev)["steps"]
+    marks = capture.marks_in([(step["body"], "u", "OPEN")])
+    assert marks[capture.capture_key("call Ana")]["event"] == ev["id"]
+    from openloops.pile import parse_item
+
+    item = parse_item({"number": 1, "title": "t", "body": step["body"]})
+    assert item.capture_event == ev["id"] and item.said == "call Ana"
+
+
+def test_a_capture_filed_by_a_run_that_lost_its_receipt_is_posted_not_already():
+    ev = _ev("pile_capture", "pile:new", text="call Ana")
+    ours = _issue(9, "call Ana", source="board", event=ev["id"])
+    out = _plan(ev, issues=[ours])
+    assert out["outcome"] == "plan" and out["steps"] == []
+    assert out["result"]["number"] == 9  # its receipt is posted: it can be taken back
+    other = _issue(9, "call Ana", source="board", event="20261201T000000-zzzz-000000")
+    assert _plan(ev, issues=[other])["outcome"] == "already"
+
+
+def test_take_back_leaves_an_item_another_event_filed():
+    ev, target, receipt = _take_back()
+    mine = _issue(9, "buy milk", source="board", event=target["id"])
+    assert _taken(ev, target, receipt, [mine])["outcome"] == "plan"
+    theirs = _issue(9, "buy milk", source="board", event="20261201T000000-zzzz-000000")
+    assert _taken(ev, target, receipt, [theirs])["outcome"] == "already"
+
+
+def test_a_marker_with_a_bad_event_keeps_its_key_and_drops_the_event():
+    import json
+
+    line = (
+        "<!-- openloops-capture "
+        + json.dumps(
+            {"v": 1, "key": "0123456789abcdef", "source": "board", "event": "a b<"}
+        )
+        + " -->"
+    )
+    assert capture.parse_capture_marker(line) == {
+        "key": "0123456789abcdef",
+        "source": "board",
+    }
+    with pytest.raises(ValueError):
+        capture.capture_marker("0123456789abcdef", source="board", event="a b")
+
+
+def test_an_edited_capture_that_lost_its_receipt_is_still_found_by_its_event():
+    ev = _ev("pile_capture", "pile:new", text="call Ana")
+    filed = _issue(9, "call Ana", source="board", event=ev["id"])
+    edit = _plan(_ev("pile_edit", "pile:9", text="call Ana at 5"), issues=[filed],
+                 board=_board(9))["steps"][-1]  # fmt: skip
+    edited = {**filed, "title": edit["title"], "body": edit["body"]}
+    out = _plan(
+        ev, issues=[edited]
+    )  # its words changed: found by the event, not the key
+    assert (
+        out["outcome"] == "plan" and out["steps"] == [] and out["result"]["number"] == 9
+    )

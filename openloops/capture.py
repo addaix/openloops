@@ -78,6 +78,8 @@ _INVISIBLE = "​‌‍⁠﻿"
 SEPARATOR = re.compile(rf"^[\s{_INVISIBLE}]*[—–―⸺⸻]+[\s{_INVISIBLE}]*$")
 MARKER = "openloops-capture"
 MARKER_VERSION = 1
+#: A board event id (the phone board writes them; pile_events checks them with this).
+EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 #: Longest issue title made from a capture's first line.
 MAX_TITLE = 80
 DFLT_BACKUPS_DIR = Path("~/.local/share/openloops/notes-backups")
@@ -179,13 +181,19 @@ def split_notes(
     return notes
 
 
-def capture_marker(key: str, *, source: str) -> str:
-    """The hidden last line of a capture's pile body."""
+def capture_marker(key: str, *, source: str, event: str | None = None) -> str:
+    """The hidden last line of a capture's pile body. *event* names the board event that
+    filed it (a phone-board capture), so a run that lost its receipt finds its own item.
+    """
     if source not in SOURCES:
         raise ValueError(f"source {source!r}: one of {', '.join(SOURCES)}")
     if not _KEY.match(key):
         raise ValueError(f"key {key!r}: sixteen hex characters")
+    if event is not None and not EVENT_ID.match(event):
+        raise ValueError(f"event {event!r}: not an event id")
     record = {"v": MARKER_VERSION, "key": key, "source": source}
+    if event:
+        record["event"] = event
     return f"<!-- {MARKER} {json.dumps(record)} -->"
 
 
@@ -205,7 +213,10 @@ def parse_capture_marker(line: str) -> dict[str, str] | None:
         or record.get("source") not in SOURCES
     ):
         return None
-    return {"key": record["key"], "source": record["source"]}
+    found = {"key": record["key"], "source": record["source"]}
+    if isinstance(record.get("event"), str) and EVENT_ID.match(record["event"]):
+        found["event"] = record["event"]
+    return found
 
 
 def strip_markers(body: str) -> str:
@@ -218,11 +229,16 @@ def keys_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, str]:
     """``{key: url}`` from ``(body, url, state)`` of pile issues: each body's last valid
     marker line counts, wherever it is (a signature or an edit after it does not hide
     it)."""
-    found: dict[str, str] = {}
+    return {key: mark["url"] for key, mark in marks_in(issues).items()}
+
+
+def marks_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, dict[str, str]]:
+    """``{key: {url, source, event?}}``: :func:`keys_in` with each marker's record."""
+    found: dict[str, dict[str, str]] = {}
     for body, url, _state in issues:
         marks = [m for m in map(parse_capture_marker, (body or "").splitlines()) if m]
         if marks:
-            found.setdefault(marks[-1]["key"], url)
+            found.setdefault(marks[-1]["key"], {**marks[-1], "url": url})
     return found
 
 
@@ -235,7 +251,12 @@ def capture_title(text: str) -> str:
 
 
 def capture_step(
-    text: str, *, repo: str, source: str, key: str | None = None
+    text: str,
+    *,
+    repo: str,
+    source: str,
+    key: str | None = None,
+    event: str | None = None,
 ) -> dict[str, Any]:
     """The step that puts *text* on the pile *repo* as one issue labelled ``pile``.
     Changes nothing: the caller runs it as the skill's ``create_issue`` op, with the label."""
@@ -243,7 +264,7 @@ def capture_step(
     if not text:
         raise ValueError("a capture needs words")
     key = key or capture_key(text)
-    body = f"{text}\n\n{capture_marker(key, source=source)}\n"
+    body = f"{text}\n\n{capture_marker(key, source=source, event=event)}\n"
     return {
         "op": "create_issue",
         "repo": repo,
@@ -383,6 +404,16 @@ def captured_keys(
 ) -> dict[str, str]:
     """``{key: url}`` of every capture on an open pile issue. Raises on any read failure
     (an empty answer is never assumed)."""
+    return {
+        key: mark["url"] for key, mark in captured(repo=repo, run_gh=run_gh).items()
+    }
+
+
+def captured(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
+) -> dict[str, dict[str, str]]:
+    """``{key: {url, source, event?}}`` of every capture on an open pile issue (see
+    :func:`marks_in`). Raises on any read failure."""
     from openloops.pile import _run, pile_repo
 
     repo = pile_repo(repo, run_gh=run_gh)
@@ -398,7 +429,7 @@ def captured_keys(
         issues += [
             (n.get("body") or "", n.get("url") or "", n.get("state")) for n in nodes
         ]
-    return keys_in(issues)
+    return marks_in(issues)
 
 
 def _pages(out: str) -> list[dict[str, Any]]:
