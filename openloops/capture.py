@@ -78,7 +78,8 @@ _INVISIBLE = "​‌‍⁠﻿"
 SEPARATOR = re.compile(rf"^[\s{_INVISIBLE}]*[—–―⸺⸻]+[\s{_INVISIBLE}]*$")
 MARKER = "openloops-capture"
 MARKER_VERSION = 1
-_EVENT = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")  # a board event id (pile_events)
+#: A board event id (the phone board writes them; pile_events checks them with this).
+EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 #: Longest issue title made from a capture's first line.
 MAX_TITLE = 80
 DFLT_BACKUPS_DIR = Path("~/.local/share/openloops/notes-backups")
@@ -188,7 +189,7 @@ def capture_marker(key: str, *, source: str, event: str | None = None) -> str:
         raise ValueError(f"source {source!r}: one of {', '.join(SOURCES)}")
     if not _KEY.match(key):
         raise ValueError(f"key {key!r}: sixteen hex characters")
-    if event is not None and not _EVENT.match(event):
+    if event is not None and not EVENT_ID.match(event):
         raise ValueError(f"event {event!r}: not an event id")
     record = {"v": MARKER_VERSION, "key": key, "source": source}
     if event:
@@ -213,7 +214,7 @@ def parse_capture_marker(line: str) -> dict[str, str] | None:
     ):
         return None
     found = {"key": record["key"], "source": record["source"]}
-    if isinstance(record.get("event"), str) and _EVENT.match(record["event"]):
+    if isinstance(record.get("event"), str) and EVENT_ID.match(record["event"]):
         found["event"] = record["event"]
     return found
 

@@ -1793,7 +1793,8 @@ def pile_event_plan(
     board's folder (its `pile.json` says which items the board offered). For an Undo,
     `--target-file` is the event it undoes and `--receipt-file` that event's receipt.
     `outcome` is `plan` (run `steps` as the openloops-pile skill says), `already` (the
-    world already shows it) or `refused` (never retried). `--by` names the receiver.
+    world already shows it), `retry` (not yet: planned again next sweep) or `refused`
+    (never retried). `--by` names the receiver.
     """
     from pathlib import Path
 

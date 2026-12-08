@@ -40,6 +40,8 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from openloops.capture import EVENT_ID as _EVENT_ID  # one definition of an event id
+
 __all__ = [
     "PILE_ACTIONS",
     "UNDOABLE",
@@ -69,7 +71,6 @@ MAX_REASON = 280
 _PTB = re.compile(r"^<!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} -->$")
 _KEY = re.compile(r"^[0-9a-f]{16}$")
 _TASK = re.compile(r"^pile:([1-9][0-9]{0,8})$")
-_EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
 _COMMENT = re.compile(r"<!--.*?(-->|$)", re.S)
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -213,10 +214,13 @@ def event_plan(
         from openloops.capture import capture_key, capture_step, captured
 
         key = capture_key(text)
-        found = captured(repo=repo, run_gh=run_gh).get(key)
-        if found and found.get("event") == event["id"]:
-            # this event filed it in a run that lost its receipt (#307): nothing left to do
-            return ctx.plan([], url=found["url"], number=_number(found["url"]))
+        marks = captured(repo=repo, run_gh=run_gh)
+        mine = next((m for m in marks.values() if m.get("event") == event["id"]), None)
+        if (
+            mine
+        ):  # this event filed it in a run that lost its receipt (#307), maybe edited
+            return ctx.plan([], url=mine["url"], number=_number(mine["url"]))  # since
+        found = marks.get(key)
         if found:
             return ctx.already("these words are already on the pile", url=found["url"],
                                number=_number(found["url"]))  # fmt: skip
@@ -538,7 +542,11 @@ def _edit_step(item: Any, text: str, *, repo: str) -> dict[str, Any]:
     body = text
     if item.hint and item.hint not in item.labels:
         body += f"\n\n— pile: {item.hint}"
-    body += "\n\n" + capture_marker(capture_key(text), source=item.source or "typed")
+    marker = capture_marker(capture_key(text), source=item.source or "typed",
+                            event=getattr(item, "capture_event", None))  # fmt: skip
+    body += (
+        "\n\n" + marker
+    )  # the event that filed it is kept: a lost receipt still finds it
     return {"op": "edit", "repo": repo, "number": item.number,
             "title": capture_title(text), "body": body + "\n"}  # fmt: skip
 

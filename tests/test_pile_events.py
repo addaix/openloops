@@ -665,3 +665,17 @@ def test_a_marker_with_a_bad_event_keeps_its_key_and_drops_the_event():
     }
     with pytest.raises(ValueError):
         capture.capture_marker("0123456789abcdef", source="board", event="a b")
+
+
+def test_an_edited_capture_that_lost_its_receipt_is_still_found_by_its_event():
+    ev = _ev("pile_capture", "pile:new", text="call Ana")
+    filed = _issue(9, "call Ana", source="board", event=ev["id"])
+    edit = _plan(_ev("pile_edit", "pile:9", text="call Ana at 5"), issues=[filed],
+                 board=_board(9))["steps"][-1]  # fmt: skip
+    edited = {**filed, "title": edit["title"], "body": edit["body"]}
+    out = _plan(
+        ev, issues=[edited]
+    )  # its words changed: found by the event, not the key
+    assert (
+        out["outcome"] == "plan" and out["steps"] == [] and out["result"]["number"] == 9
+    )
