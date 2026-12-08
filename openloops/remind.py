@@ -21,7 +21,9 @@ Three seams, each one keyword argument with a default that works:
   :class:`NtfyDelivery`, through correspond's ntfy channel (``pip install
   openloops[remind]``). Another one is named without code: ``module:factory`` in
   ``OPENLOOPS_REMIND_DELIVER`` or in the ``remind.deliver`` key of the openloops settings
-  file (:func:`load_deliver`). Two optional parts of that protocol: ``redacts = True``
+  file (:func:`load_deliver`); ``notices`` names the ``notices`` facade's delivery
+  (the ``openloops[notices]`` extra: ntfy, Apple Reminders and Calendar, macOS, Slack,
+  as ``notices`` is configured, #135). Two optional parts of that protocol: ``redacts = True``
   (it decides per channel what a push may show, so it is handed the real title and
   ``loop.reveal``), and ``replies()`` / ``ack(keys)`` (what the person tapped on a push:
   Done, Snooze, Drop), which :func:`tick` applies to the loops (:func:`apply_replies`).
@@ -77,6 +79,7 @@ __all__ = [
     "engage",
     "UNCANCELLABLE_NOTE",
     "load_deliver",
+    "DELIVER_ALIASES",
     "configured_deliver",
     "apply_replies",
     "REPLY_TYPES",
@@ -400,6 +403,10 @@ def configured_deliver(*, path: Path | None = None) -> str | None:
         raise ValueError(f"{path}: cannot read the remind settings ({exc})") from exc
 
 
+#: Short names for a ``deliver`` reference (``OPENLOOPS_REMIND_DELIVER=notices``).
+DELIVER_ALIASES = {"notices": "notices.openloops:delivery"}
+
+
 def load_deliver(ref: str) -> Any:
     """The ``deliver`` a ``module:factory`` reference names: the factory, called with no
     arguments. The module is imported only here, so openloops depends on none of them.
@@ -413,6 +420,7 @@ def load_deliver(ref: str) -> Any:
     """
     import importlib
 
+    ref = DELIVER_ALIASES.get(ref, ref)
     module, sep, name = ref.partition(":")
     if not (sep and module and name):
         raise ValueError(f"a deliver reference is module:factory, not {ref!r}")
