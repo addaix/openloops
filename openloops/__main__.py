@@ -2419,6 +2419,57 @@ def check_record(
     return text
 
 
+def decide_record(
+    items_file: str,
+    *,
+    batch: str = "",
+    dry_run: bool = False,
+    json_out: bool = False,
+) -> str:
+    """Record a batch of accepted decisions: ITEMS_FILE is JSON, a list of {"id":
+    "owner/repo#N", "decision": "...", "next": "...", "public": "..."?}. Posts one comment
+    per issue saying what was decided and what happens next, ending in a hidden marker for
+    BATCH, so running it again posts nothing twice. Only open issues in your trusted,
+    unshared repositories (as `ol done`); `public` replaces the text on a repository that
+    is not private. --dry-run prints each comment instead. Exit 1 if any was refused or
+    skipped for a reason other than already recorded, 3 if gh failed (retry)."""
+    from pathlib import Path
+
+    from openloops.closer import record_decisions
+
+    if not batch:
+        raise SystemExit(
+            "--batch NAME is required: it is what makes a rerun post nothing twice"
+        )
+
+    try:
+        items = json.loads(Path(items_file).expanduser().read_text(encoding="utf-8"))
+        if not isinstance(items, list):
+            raise ValueError("ITEMS_FILE holds a JSON list of decisions")
+        rows = record_decisions(items, batch=batch, dry_run=dry_run)
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from None
+    text = (
+        json.dumps(rows, indent=1)
+        if json_out
+        else "\n".join(
+            f"{r['action']}: {r['id']} ({r.get('reason', '')})"
+            + (f"\n{r['comment']}" if r.get("comment") else "")
+            for r in rows
+        )
+    )
+    if any(r["action"] == "error" for r in rows):
+        print(text)
+        sys.exit(3)
+    if any(
+        r["action"] == "skipped" and r.get("reason") != "already recorded in this batch"
+        for r in rows
+    ):
+        print(text)
+        sys.exit(1)
+    return text
+
+
 def last_check(ref: str, *, json_out: bool = False) -> str:
     """When owed task REF was last checked, and the verdict ("last checked 2 h ago: still
     needed"), read from your own `openloops-check` comments on it."""
@@ -2513,6 +2564,7 @@ _commands = [
     close_issue,
     check_brief,
     check_record,
+    decide_record,
     last_check,
     voice_log,
     sync,
