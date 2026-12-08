@@ -4384,6 +4384,10 @@ _SET_ARGS = re.compile(
     r"(?:^|[\s;&|(])set\s+(?:[-+][A-Za-z]+\s+)*"
     r"(?:--?(?:\s+|$)([^;&|\n]*)|([^-+;&|\n][^;&|\n]*))"
 )
+#: A shell function's definition: ``f() {``, ``function f {``, ``function f() {``.
+_FUNCTION_DEF = re.compile(
+    r"(?:\bfunction\s+([A-Za-z_][\w-]*)|\b([A-Za-z_][\w-]*)\s*\(\s*\))"
+)
 #: A glob character outside quotes (a word list's ``~/.ssh/*``).
 _UNQUOTED_GLOB = re.compile(r"""^(?:[^'"*?\[]|'[^']*'|"[^"]*")*[*?\[]""")
 #: A reference to a positional parameter (``$1``, ``$@``, ``${*}``).
@@ -4409,7 +4413,7 @@ def _tainted_names(text: str) -> frozenset[str]:
     ['BASH_REMATCH', 'T', '_', 'line']
     """
     if "=" not in text and not re.search(
-        r"\b(?:read|mapfile|readarray|printf|for|select|set)\b", text
+        r"\b(?:read|mapfile|readarray|printf|for|select|set|function)\b|\(\s*\)", text
     ):
         return frozenset()
     tainted: set[str] = set()
@@ -4442,6 +4446,10 @@ def _tainted_names(text: str) -> frozenset[str]:
     pairs += words
     pairs += [(m.group(1), m.group(2)) for m in _DEFAULT_ASSIGN.finditer(text)]
     pairs += [(m.group(1), '"$@"') for m in _FOR_POSITIONAL.finditer(text)]
+    # a call to a function defined here sets its positional parameters (#333)
+    for name in {a or b for a, b in _FUNCTION_DEF.findall(text)}:
+        call = re.compile(rf"(?:^|[\s;&|(){{]){re.escape(name)}[ \t]+([^;&|\n}}]*)")
+        pairs += [("@", m.group(1)) for m in call.finditer(text)]
     # a glob in a word list is a listing of files, sent with each word (#330 review)
     tainted |= {name for name, value in words if _UNQUOTED_GLOB.search(value)}
     # `$_` is the last word of the command before, BASH_REMATCH what `=~` matched: both
