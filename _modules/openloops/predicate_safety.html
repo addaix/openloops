@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cdc10c8d"></script>
+    <script src="../../_static/documentation_options.js?v=69b98894"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.180" />
+  <meta name="docsearch:version" content="0.1.181" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1313,6 +1313,46 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"destroy"</span><span class="p">,</span> <span class="s2">"suspend"</span><span class="p">,</span> <span class="s2">"resume"</span><span class="p">,</span> <span class="s2">"pull"</span><span class="p">,</span> <span class="s2">"push"</span><span class="p">,</span> <span class="s2">"undelete"</span><span class="p">,</span> <span class="s2">"restore"</span><span class="p">,</span> <span class="s2">"migrate"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
 <span class="n">CLOUD_PATH_MAX_DEPTH</span> <span class="o">=</span> <span class="mi">6</span>
+<span class="c1">#: The command groups a read verb may follow (#289): a word before it that is not one is</span>
+<span class="c1">#: a verb this guard does not know (``gcloud storage rsync gs://b list-files``,</span>
+<span class="c1">#: ``gcloud sql instances failover list``), so the command is refused.</span>
+<span class="n">CLOUD_PATH_GROUPS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"gcloud"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="s2">"alpha beta compute instances disks images zones regions networks subnets "</span>
+        <span class="s2">"firewall-rules addresses snapshots machine-types instance-groups managed "</span>
+        <span class="s2">"unmanaged instance-templates routers routes forwarding-rules backend-services "</span>
+        <span class="s2">"target-pools health-checks ssl-certificates url-maps projects config "</span>
+        <span class="s2">"configurations auth storage buckets objects sql databases users backups "</span>
+        <span class="s2">"operations tiers flags container clusters node-pools run services revisions "</span>
+        <span class="s2">"jobs executions functions iam service-accounts roles keys policies secrets "</span>
+        <span class="s2">"versions logging logs sinks metrics pubsub topics subscriptions dns "</span>
+        <span class="s2">"managed-zones record-sets artifacts repositories docker tags packages builds "</span>
+        <span class="s2">"triggers app organizations folders billing accounts kms keyrings locations "</span>
+        <span class="s2">"scheduler tasks queues redis memcache filestore dataproc bigtable spanner "</span>
+        <span class="s2">"firestore indexes ai endpoints models ml-engine components source repos "</span>
+        <span class="s2">"certificate-manager workflows eventarc composer environments "</span>
+        <span class="s2">"access-context-manager resource-manager recommender monitoring dashboards "</span>
+        <span class="s2">"channels uptime project-info ssl-policies security-policies "</span>
+        <span class="s2">"target-https-proxies target-http-proxies os-inventory dataflow certificates "</span>
+        <span class="s2">"network-services network-endpoint-groups os-login ssh-keys fleet "</span>
+        <span class="s2">"memberships"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="p">),</span>
+    <span class="s2">"az"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="s2">"account subscription group vm vmss disk snapshot image webapp functionapp "</span>
+        <span class="s2">"appservice plan storage blob container share queue table file acr repository "</span>
+        <span class="s2">"aks nodepool keyvault secret certificate key network vnet subnet nsg rule "</span>
+        <span class="s2">"public-ip nic lb application-gateway dns zone record-set private-dns sql server "</span>
+        <span class="s2">"db mysql postgres flexible-server cosmosdb monitor log-analytics workspace "</span>
+        <span class="s2">"metrics alert activity-log resource role assignment definition ad sp user app "</span>
+        <span class="s2">"signed-in-user deployment sub extension provider cognitiveservices redis "</span>
+        <span class="s2">"eventhubs eventhub servicebus namespace topic identity policy tag lock apim "</span>
+        <span class="s2">"signalr containerapp env logs revision replica staticwebapp spring "</span>
+        <span class="s2">"devops repos pipelines boards artifacts universal ml config appsettings "</span>
+        <span class="s2">"connection-string slot firewall-rule database diagnostic-settings "</span>
+        <span class="s2">"app-insights component private-endpoint front-door pr runs project "</span>
+        <span class="s2">"web hostname ssl backup keys route-table job"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="p">),</span>
+<span class="p">}</span>
 <span class="c1">#: The options a package manager takes before its verb or sub-verb: those taking a value</span>
 <span class="c1">#: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option</span>
 <span class="c1">#: followed by a word is refused: its value could be read as the verb, and a write would</span>
@@ -1433,6 +1473,64 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"get-credentials-for-identity"</span><span class="p">,</span> <span class="s2">"get-open-id-token"</span><span class="p">,</span> <span class="s2">"get-sdk"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"get-open-id-token-for-developer-identity"</span><span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: aws operations the CLI lets through as reads (``get-*``, ``describe-*``...) that write</span>
+<span class="c1">#: their output to a file named by a positional operand, per service: botocore's</span>
+<span class="c1">#: ``has_streaming_output`` (``tests/test_predicate_safety_289_cloud.py`` checks this list</span>
+<span class="c1">#: covers it when botocore is installed), plus the CLI's own ``--save-as`` (#289).</span>
+<span class="n">AWS_STREAMING_OPERATIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"apigateway"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-export"</span><span class="p">,</span> <span class="s2">"get-sdk"</span><span class="p">}),</span>
+    <span class="s2">"appconfig"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-configuration"</span><span class="p">,</span> <span class="s2">"get-hosted-configuration-version"</span><span class="p">}),</span>
+    <span class="s2">"appconfigdata"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-latest-configuration"</span><span class="p">}),</span>
+    <span class="s2">"appsync"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-introspection-schema"</span><span class="p">}),</span>
+    <span class="s2">"cloudfront"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-connection-function"</span><span class="p">,</span> <span class="s2">"get-function"</span><span class="p">}),</span>
+    <span class="s2">"codeartifact"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-package-version-asset"</span><span class="p">}),</span>
+    <span class="s2">"codeguru-profiler"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-profile"</span><span class="p">}),</span>
+    <span class="s2">"codeguruprofiler"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-profile"</span><span class="p">}),</span>
+    <span class="s2">"datazone"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-lineage-event"</span><span class="p">}),</span>
+    <span class="s2">"ebs"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-snapshot-block"</span><span class="p">}),</span>
+    <span class="s2">"gamelift"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-game-session-log"</span><span class="p">}),</span>
+    <span class="s2">"geo-maps"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"get-glyphs"</span><span class="p">,</span>
+            <span class="s2">"get-sprites"</span><span class="p">,</span>
+            <span class="s2">"get-static-map"</span><span class="p">,</span>
+            <span class="s2">"get-style-descriptor"</span><span class="p">,</span>
+            <span class="s2">"get-tile"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"glacier"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-job-output"</span><span class="p">}),</span>
+    <span class="s2">"iot-data"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-thing-shadow"</span><span class="p">}),</span>
+    <span class="s2">"iotwireless"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-position-estimate"</span><span class="p">,</span> <span class="s2">"get-resource-position"</span><span class="p">}),</span>
+    <span class="s2">"kinesis-video-archived-media"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"get-clip"</span><span class="p">,</span> <span class="s2">"get-media-for-fragment-list"</span><span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"kinesis-video-media"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-media"</span><span class="p">}),</span>
+    <span class="s2">"lakeformation"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-work-unit-results"</span><span class="p">}),</span>
+    <span class="s2">"location"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"get-map-glyphs"</span><span class="p">,</span>
+            <span class="s2">"get-map-sprites"</span><span class="p">,</span>
+            <span class="s2">"get-map-style-descriptor"</span><span class="p">,</span>
+            <span class="s2">"get-map-tile"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"medialive"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"describe-input-device-thumbnail"</span><span class="p">}),</span>
+    <span class="s2">"mediastore-data"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-object"</span><span class="p">}),</span>
+    <span class="s2">"medical-imaging"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-image-frame"</span><span class="p">,</span> <span class="s2">"get-image-set-metadata"</span><span class="p">}),</span>
+    <span class="s2">"omics"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-read-set"</span><span class="p">,</span> <span class="s2">"get-reference"</span><span class="p">}),</span>
+    <span class="s2">"s3api"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-object"</span><span class="p">,</span> <span class="s2">"get-object-torrent"</span><span class="p">}),</span>
+    <span class="s2">"sagemaker-geospatial"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-tile"</span><span class="p">}),</span>
+    <span class="s2">"schemas"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-code-binding-source"</span><span class="p">}),</span>
+    <span class="s2">"tnb"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"get-sol-function-package-content"</span><span class="p">,</span>
+            <span class="s2">"get-sol-function-package-descriptor"</span><span class="p">,</span>
+            <span class="s2">"get-sol-network-package-content"</span><span class="p">,</span>
+            <span class="s2">"get-sol-network-package-descriptor"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">),</span>
+    <span class="s2">"workmailmessageflow"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"get-raw-message-content"</span><span class="p">}),</span>
+<span class="p">}</span>
 <span class="c1">#: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.</span>
 <span class="n">CLOUD_PATH_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"gcloud"</span><span class="p">:</span> <span class="p">(</span>
@@ -1635,7 +1733,10 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Programs that only read: where a wrapper's operands reach one of these, the rest are</span>
 <span class="c1">#: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).</span>
 <span class="c1">#: Options that give an interpreter its code inline.</span>
-<span class="n">INLINE_CODE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--eval"</span><span class="p">,</span> <span class="s2">"--print"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">,</span> <span class="s2">"-r"</span><span class="p">})</span>
+<span class="n">INLINE_CODE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--eval"</span><span class="p">,</span> <span class="s2">"--print"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">})</span>
+<span class="c1">#: Options that preload a library (node, ruby): code still comes from the script or the</span>
+<span class="c1">#: input (``curl ... | node -r fs`` runs the input; #289 review).</span>
+<span class="n">_PRELOAD_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"--require"</span><span class="p">,</span> <span class="s2">"--import"</span><span class="p">,</span> <span class="s2">"--loader"</span><span class="p">})</span>
 <span class="n">INTERPRETERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"python"</span><span class="p">,</span>
@@ -2779,7 +2880,13 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># `command -v rm` looks a name up; it runs nothing</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"env"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">split</span> <span class="o">:=</span> <span class="n">_env_split_command</span><span class="p">(</span><span class="n">args</span><span class="p">)):</span>
             <span class="k">if</span> <span class="n">split</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">:</span>
-                <span class="k">return</span> <span class="s2">"env -S with escapes that cannot be read"</span>
+                <span class="k">return</span> <span class="s2">"env -S with escapes or later options that cannot be read"</span>
+            <span class="k">if</span> <span class="n">split</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>  <span class="c1"># `env -S '-i rm x'`: env's own options again</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">words</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">split</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="s2">"unparseable"</span>
+                <span class="k">return</span> <span class="n">_command_effect</span><span class="p">([</span><span class="s2">"env"</span><span class="p">,</span> <span class="o">*</span><span class="n">words</span><span class="p">],</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">_reparsed</span><span class="p">(</span><span class="n">split</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>  <span class="c1"># `env -S "npm install x"`</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"xargs"</span><span class="p">:</span>
             <span class="n">args</span> <span class="o">=</span> <span class="n">_xargs_operands</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
@@ -2845,7 +2952,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_rebinds_a_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">reason</span>
     <span class="n">unversioned</span> <span class="o">=</span> <span class="n">_unversioned</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">INTERPRETERS</span> <span class="ow">and</span> <span class="n">_interpreter_reads_stdin</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">INTERPRETERS</span> <span class="ow">and</span> <span class="n">_interpreter_reads_stdin</span><span class="p">(</span>
+        <span class="n">args</span><span class="p">,</span> <span class="n">python</span><span class="o">=</span><span class="n">unversioned</span> <span class="ow">in</span> <span class="n">inline_code</span><span class="o">.</span><span class="n">PYTHONS</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> runs code from its input"</span>
 
     <span class="k">if</span> <span class="n">unversioned</span> <span class="ow">in</span> <span class="n">INTERPRETERS</span> <span class="ow">and</span> <span class="p">(</span><span class="n">module</span> <span class="o">:=</span> <span class="n">_module_run</span><span class="p">(</span><span class="n">args</span><span class="p">)):</span>
@@ -2896,6 +3005,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">remote</span> <span class="o">=</span> <span class="n">remote</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
         <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">remote</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_computed</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_reparsed</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">remote</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"for"</span><span class="p">,</span> <span class="s2">"select"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span> <span class="ow">and</span> <span class="n">RUNS_PROGRAM_ENV</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
+        <span class="c1"># `for PATH in .; do git status; done`: the loop assigns it (#289 review)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> (the loop assigns a variable that runs a program)"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">SHELL_BUILTINS</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">BUILTIN_READS</span> <span class="o">|</span> <span class="n">BUILTIN_JUDGED</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (a shell builtin not known to only read)"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"trap"</span><span class="p">:</span>
@@ -3485,10 +3597,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ('', '')</span>
 <span class="sd">    """</span>
     <span class="n">options</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">_env_options</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">option</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">options</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">at</span><span class="p">,</span> <span class="p">(</span><span class="n">option</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">options</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">option</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-S"</span><span class="p">,</span> <span class="s2">"--split-string"</span><span class="p">):</span>
-            <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
-                <span class="k">return</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span>  <span class="c1"># env's own escapes (`\_` splits a word): not readable</span>
+            <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">value</span> <span class="ow">or</span> <span class="n">at</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">options</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="c1"># env's own escapes (`\_` splits a word), or options after the split</span>
+                <span class="c1"># string (`-S '-i' -S 'touch x'`): not readable</span>
+                <span class="k">return</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span>
             <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="n">end</span><span class="p">:])])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">return</span> <span class="s2">""</span>
 
@@ -3598,18 +3712,61 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_interpreter_reads_stdin</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_interpreter_reads_stdin</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">python</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``python3`` or ``node`` with no script, no ``-c``/``-e``/``-m``: code comes in on</span>
-<span class="sd">    the input (``curl ... | python3``). ``--version`` and the like run nothing."""</span>
+<span class="sd">    the input (``curl ... | python3``). ``--version`` and the like run nothing. For python</span>
+<span class="sd">    only ``-c`` and ``-m`` give the code (``-E`` is perl's inline flag but python's</span>
+<span class="sd">    ignore-environment: ``curl ... | python3 -E`` runs the input; #289 review).</span>
+
+<span class="sd">    &gt;&gt;&gt; _interpreter_reads_stdin(['-E'], python=True), _interpreter_reads_stdin(['-E'])</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_shell_reads_only</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">python</span><span class="p">:</span>
+        <span class="n">inline</span> <span class="o">=</span> <span class="n">inline_code</span><span class="o">.</span><span class="n">python_code</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_python_m</span><span class="p">(</span><span class="n">args</span><span class="p">))</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">_script_at</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>  <span class="c1"># skips the values of `-X dev`, `-W ignore`</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="p">(</span><span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">)</span>
     <span class="n">inline</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">a</span> <span class="ow">in</span> <span class="n">INLINE_CODE_OPTIONS</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="p">(</span><span class="n">at</span> <span class="o">:=</span> <span class="n">_script_at</span><span class="p">(</span><span class="n">args</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">at</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># `python3 - ARG &lt;&lt;EOF`: the script `-` is the input (#289)</span>
-    <span class="n">has_script</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">)</span>
+    <span class="c1"># `-r LIB` / `--require LIB` preloads a library: its value is not a script</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_PRELOAD_OPTIONS</span><span class="p">}</span>
+    <span class="n">has_script</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">values</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="ow">not</span> <span class="n">inline</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_script</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_python_m</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The module of ``python ... -m MODULE`` (``-Im mod`` too), or ``""``.</span>
+
+<span class="sd">    &gt;&gt;&gt; _python_m(['-Im', 'json.tool']), _python_m(['-c', 'x']), _python_m(['f.py', '-m', 'x'])</span>
+<span class="sd">    ('json.tool', '', '')</span>
+<span class="sd">    """</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="s2">"--check-hash-based-pycs"</span><span class="p">:</span>
+            <span class="n">skip</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">arg</span> <span class="o">!=</span> <span class="s2">"--"</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">return</span> <span class="s2">""</span>
+        <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">letter</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">arg</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="o">==</span> <span class="s2">"c"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s2">""</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="o">==</span> <span class="s2">"m"</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">arg</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="ow">or</span> <span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"-"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">letter</span> <span class="ow">in</span> <span class="s2">"XW"</span><span class="p">:</span>
+                <span class="n">skip</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">arg</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+                <span class="k">break</span>
+    <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_script_at</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -3798,6 +3955,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"aws"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span> <span class="ow">in</span> <span class="n">AWS_OPERATION_WRITES</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"aws </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2"> (writes a file or creates something)"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"aws"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span> <span class="ow">in</span> <span class="n">AWS_STREAMING_OPERATIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">verb</span><span class="p">,</span> <span class="p">()):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"aws </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">args</span><span class="p">[</span><span class="n">sub_at</span><span class="p">]</span><span class="si">}</span><span class="s2"> (writes its output to a file)"</span>
     <span class="k">return</span> <span class="s2">""</span>
 
 
@@ -3825,6 +3984,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    'gcloud compute instances delete'</span>
 <span class="sd">    &gt;&gt;&gt; _cloud_path_effect('az', ['group', 'delete', '-n', 'x'])</span>
 <span class="sd">    'az group delete'</span>
+<span class="sd">    &gt;&gt;&gt; _cloud_path_effect('gcloud', ['sql', 'instances', 'failover', 'list'])</span>
+<span class="sd">    'gcloud sql instances failover (not a command group this guard knows)'</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">PACKAGE_READ_FLAGS</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
@@ -3853,6 +4014,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">operands</span><span class="p">[:</span><span class="w"> </span><span class="n">depth</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">CLOUD_PATH_READ_VERBS</span> <span class="ow">or</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">CLOUD_PATH_READ_PREFIXES</span><span class="p">):</span>
             <span class="k">return</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CLOUD_PATH_GROUPS</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">operands</span><span class="p">[:</span> <span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> (not a command group this guard knows)"</span>
     <span class="k">return</span> <span class="n">shown</span> <span class="o">+</span> <span class="s2">" (no read verb)"</span>
 
 
