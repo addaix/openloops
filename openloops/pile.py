@@ -105,6 +105,9 @@ class PileItem:
     #: Where a capture made through :mod:`openloops.capture` came from (its hidden
     #: key's ``source``: typed, turn, voice, notes); ``None`` for any other item.
     source: str | None = None
+    #: The board event that filed it (its hidden key's ``event``), for a phone-board
+    #: capture made since #307; ``None`` otherwise.
+    capture_event: str | None = None
 
     def age_days(self, now: datetime | None = None) -> float:
         """Days since the item was created, as of ``now`` (default: the present moment)."""
@@ -176,6 +179,7 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
             for c in raw.get("comments") or ()
         ),
         source=marks[-1]["source"] if marks else None,
+        capture_event=marks[-1].get("event") if marks else None,
     )
 
 
