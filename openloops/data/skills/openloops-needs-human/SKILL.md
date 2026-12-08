@@ -451,7 +451,7 @@ URL=$(gh issue create --repo "$REPO" --label manual-task \
   --title "$(cat "$D/title.txt")" --body-file "$D/body.md") && echo "$URL" || exit 1
 
 # A command in the body: the runbook line goes first (it needs the issue's number).
-if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell)' "$D/body.md"; then
+if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell|console)' "$D/body.md"; then
   { printf '**Run it:** `cd ~ && ol runbook-issue %s#%s` (checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes this issue). Or paste the command below.\n\n' "$REPO" "${URL##*/}"
     cat "$D/body.md"; } > "$D/run.md" && gh issue edit "$URL" --body-file "$D/run.md"
 fi
@@ -487,7 +487,7 @@ retrying, so you do not file the same ask twice.
 
 ## Refreshing an issue that is already filed
 
-**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body with `gh issue edit N -R OWNER/REPO --body-file <file>`: the runbook line first (``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` ``), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it. Keep the marker line last in both.
+**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body with `gh issue edit N -R OWNER/REPO --body-file <file>`: the runbook line first (``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` ``), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
 
 ## After filing
 

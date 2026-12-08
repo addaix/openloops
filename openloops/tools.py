@@ -347,6 +347,40 @@ def status(
     }
 
 
+def run_line_fix(ref: str, *, issue_source: Any = None) -> dict[str, Any]:
+    """A manual task's body with its lost ``**Run it:**`` line put back (#299), as data.
+
+    Reads the issue (``issue_source=``, ``(ref) -> {body, state, labels}``, is the seam;
+    default ``gh issue view``) and returns ``{ref, missing, body, changed}``: ``body`` is
+    the repaired body (the same body when nothing is missing), for the caller to write
+    back with ``gh`` (``--body-file``). Writes nothing (ADR-014: openloops plans, the
+    caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`.
+    """
+    from openloops.obligations import run_line_missing, with_run_line
+    from openloops.runbook import normal_ref
+
+    ref = normal_ref(ref)
+    issue = (issue_source or _view_issue)(ref)
+    body = str(issue.get("body") or "")
+    missing = run_line_missing(body, ref)
+    fixed = with_run_line(body, ref) if missing else body
+    state = str(issue.get("state") or "").lower()
+    return {"ref": ref, "state": state, "missing": missing, "changed": fixed != body,
+            "body": fixed}  # fmt: skip
+
+
+def _view_issue(ref: str) -> dict[str, Any]:
+    from openloops.obligations import DFLT_LIST_TIMEOUT, _gh
+
+    repo, _, number = ref.partition("#")
+    return json.loads(
+        _gh(
+            ["issue", "view", number, "-R", repo, "--json", "body,state,labels"],
+            timeout=DFLT_LIST_TIMEOUT,
+        )  # fmt: skip
+    )
+
+
 def owed_lint(
     *,
     owners: list[str] | None = None,
