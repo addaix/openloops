@@ -72,7 +72,7 @@ ol engage --context @phone --minutes 20 --energy low # what to do now, best firs
 
 ## 3b. Another channel, and taps on the push
 
-By default reminders go out through ntfy. Another channel is named once, without code: `{"remind": {"deliver": "module:factory"}}` in `~/.config/openloops/config.json` (or `OPENLOOPS_REMIND_DELIVER`). With such a channel, Done, Snooze (1h, tomorrow) and Drop tapped on a push are applied by the next `ol remind-tick`, at most a minute later, and show in the loop's log as `by: reply`. Do not also run that channel's own poller: the tick reads the replies, and a second reader would consume them first.
+By default reminders go out through ntfy. Another channel is named once, without code: `{"remind": {"deliver": "module:factory"}}` in `~/.config/openloops/config.json` (or `OPENLOOPS_REMIND_DELIVER`). `"notices"` names the notices facade (the `openloops[notices]` extra), which reaches ntfy, Apple Reminders/Calendar, macOS or Slack as notices is configured. With such a channel, Done, Snooze (1h, tomorrow) and Drop tapped on a push are applied by the next `ol remind-tick`, at most a minute later, and show in the loop's log as `by: reply`. Do not also run that channel's own poller: the tick reads the replies, and a second reader would consume them first.
 
 ## 4. What not to do
 

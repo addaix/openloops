@@ -55,7 +55,10 @@ server = ["fastapi"]
 # `ol remind` delivers through correspond's ntfy channel (ADR-013); the core never
 # imports it. correspond needs Python 3.11+.
 remind = ["correspond>=0.0.54; python_version >= '3.11'", "tzdata; sys_platform == 'win32'"]
-dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.1.0", "fastapi", "httpx"]
+# `ol remind` through the notices facade (`remind.deliver = "notices"`, #135): one
+# reminder reaches ntfy, Apple Reminders/Calendar, macOS or Slack as notices is set up.
+notices = ["notices>=0.0.12"]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.1.0", "fastapi", "httpx", "notices>=0.0.12"]
 
 # The agent-facing surface ships *inside* the package: `openloops/data/skills/` and
 # `openloops/data/agents/` are markdown, not code, and a wheel is the only channel that
