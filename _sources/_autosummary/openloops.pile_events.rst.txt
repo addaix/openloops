@@ -21,5 +21,6 @@ openloops.pile\_events
    
       is_pile_event
       store_text
+      words_key
       event_plan
    

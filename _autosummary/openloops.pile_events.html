@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=2bc3bbc1"></script>
+    <script src="../_static/documentation_options.js?v=8fbb3fd8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.172" />
+  <meta name="docsearch:version" content="0.1.173" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -499,7 +499,10 @@ source is never lost.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile_events.store_text" title="openloops.pile_events.store_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_text</span></code></a>(value, *[, one_line])</p></td>
 <td><p>Store text made safe to post, as the receiver's comment rule says: hidden comments (nested or unclosed ones too) and <code class="docutils literal notranslate"><span class="pre">ptb:</span></code> removed until none is left, control characters dropped, one zero-width space after <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> and before <code class="docutils literal notranslate"><span class="pre">#</span></code> so it pings and links no one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile_events.event_plan" title="openloops.pile_events.event_plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">event_plan</span></code></a>(event, *, pile_file[, target, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile_events.words_key" title="openloops.pile_events.words_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words_key</span></code></a>(text)</p></td>
+<td><p>Sixteen hex characters naming the words an item shows, for an edit's <code class="docutils literal notranslate"><span class="pre">base_key</span></code>: zero-width spaces and byte-order marks dropped, whitespace runs as one space.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile_events.event_plan" title="openloops.pile_events.event_plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">event_plan</span></code></a>(event, *, pile_file[, target, ...])</p></td>
 <td><p>The plan for one Pile-tab event.</p></td>
 </tr>
 </tbody>
@@ -618,6 +621,25 @@ lines with spaces. Anything but a string is <code class="docutils literal notran
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.pile_events.words_key">
+<span class="sig-prename descclassname"><span class="pre">openloops.pile_events.</span></span><span class="sig-name descname"><span class="pre">words_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile_events.html#words_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile_events.words_key" title="Link to this definition">#</a></dt>
+<dd><p>Sixteen hex characters naming the words an item shows, for an edit’s <code class="docutils literal notranslate"><span class="pre">base_key</span></code>:
+zero-width spaces and byte-order marks dropped, whitespace runs as one space. Only
+Python computes it (the page never hashes): <code class="docutils literal notranslate"><span class="pre">pile.json</span></code> carries each item’s key
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">shown_key()</span></code>), an edit’s receipt the key of its new words, and the page sends
+one of them back with an edit.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">words_key</span><span class="p">(</span><span class="s2">"a  b</span><span class="se">\n</span><span class="s2"> c"</span><span class="p">)</span> <span class="o">==</span> <span class="n">words_key</span><span class="p">(</span><span class="s2">"a​ b c"</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -676,6 +698,7 @@ lines with spaces. Anything but a string is <code class="docutils literal notran
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile_events.event_plan"><code class="docutils literal notranslate"><span class="pre">event_plan()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile_events.is_pile_event"><code class="docutils literal notranslate"><span class="pre">is_pile_event()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile_events.store_text"><code class="docutils literal notranslate"><span class="pre">store_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.pile_events.words_key"><code class="docutils literal notranslate"><span class="pre">words_key()</span></code></a></li>
 </ul>
   </nav></div>
 

@@ -50,6 +50,7 @@ source is never lost.
 | [`is_pile_event`](#openloops.pile_events.is_pile_event)(event)                            | True for an event of the Pile tab: a pile action, or an Undo on a `pile:` item.                                                                                                                                                                                 |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`store_text`](#openloops.pile_events.store_text)(value, \*[, one_line])               | Store text made safe to post, as the receiver's comment rule says: hidden comments (nested or unclosed ones too) and `ptb:` removed until none is left, control characters dropped, one zero-width space after `@` and before `#` so it pings and links no one. |
+| [`words_key`](#openloops.pile_events.words_key)(text)                                 | Sixteen hex characters naming the words an item shows, for an edit's `base_key`: zero-width spaces and byte-order marks dropped, whitespace runs as one space.                                                                                                  |
 | [`event_plan`](#openloops.pile_events.event_plan)(event, \*, pile_file[, target, ...]) | The plan for one Pile-tab event.                                                                                                                                                                                                                                |
 
 ### openloops.pile_events.BOARD_SOURCE *= 'board'*
@@ -133,6 +134,22 @@ lines with spaces. Anything but a string is `""`.
 >>> store_text("<!<!---->-- ptptb:b:x hidden -->") == ""
 True
 >>> store_text(store_text("@a #1")) == store_text("@a #1")
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.pile_events.words_key(text)
+
+Sixteen hex characters naming the words an item shows, for an edit’s `base_key`:
+zero-width spaces and byte-order marks dropped, whitespace runs as one space. Only
+Python computes it (the page never hashes): `pile.json` carries each item’s key
+(`shown_key()`), an edit’s receipt the key of its new words, and the page sends
+one of them back with an edit.
+
+```pycon
+>>> words_key("a  b\n c") == words_key("a​ b c")
 True
 ```
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=2bc3bbc1"></script>
+    <script src="../../_static/documentation_options.js?v=8fbb3fd8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.172" />
+  <meta name="docsearch:version" content="0.1.173" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -761,6 +761,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"MAX_REASON"</span><span class="p">,</span>
     <span class="s2">"is_pile_event"</span><span class="p">,</span>
     <span class="s2">"store_text"</span><span class="p">,</span>
+    <span class="s2">"words_key"</span><span class="p">,</span>
     <span class="s2">"event_plan"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -778,6 +779,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Longest drop reason, in characters: one line.</span>
 <span class="n">MAX_REASON</span> <span class="o">=</span> <span class="mi">280</span>
 <span class="n">_PTB</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&lt;!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} --&gt;$"</span><span class="p">)</span>
+<span class="n">_KEY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[0-9a-f]</span><span class="si">{16}</span><span class="s2">$"</span><span class="p">)</span>
 <span class="n">_TASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^pile:([1-9][0-9]{0,8})$"</span><span class="p">)</span>
 <span class="n">_EVENT_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.:@~+-]{1,160}$"</span><span class="p">)</span>
 <span class="n">_WHEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">T\d</span><span class="si">{2}</span><span class="s2">:\d</span><span class="si">{2}</span><span class="s2">"</span><span class="p">)</span>
@@ -832,6 +834,41 @@ window.runMermaid = runMermaid;</script>
         <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
 
+
+
+<div class="viewcode-block" id="words_key">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile_events.html#openloops.pile_events.words_key">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">words_key</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Sixteen hex characters naming the words an item shows, for an edit's ``base_key``:</span>
+<span class="sd">    zero-width spaces and byte-order marks dropped, whitespace runs as one space. Only</span>
+<span class="sd">    Python computes it (the page never hashes): ``pile.json`` carries each item's key</span>
+<span class="sd">    (:func:`shown_key`), an edit's receipt the key of its new words, and the page sends</span>
+<span class="sd">    one of them back with an edit.</span>
+
+<span class="sd">    &gt;&gt;&gt; words_key("a  b\\n c") == words_key("a\u200b b c")</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+
+    <span class="n">words</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+        <span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_ZWSP</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufeff</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">words</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shown_key</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The key of *words* as the board shows them: scrubbed first, so the key published</span>
+<span class="sd">    in ``pile.json`` says nothing about what scrubbing removed, and with no machine's</span>
+<span class="sd">    own home aliased (every home path reads the same on every machine), so a board</span>
+<span class="sd">    refreshed on one machine and a receiver on another agree. ``None`` when the words</span>
+<span class="sd">    cannot be scrubbed (a credential: such an item is never on the board)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">scrub</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">words_key</span><span class="p">(</span><span class="n">scrub</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">words</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">aliases</span><span class="o">=</span><span class="p">{}))</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># egress refuses: no key, so no edit can name these words</span>
+        <span class="k">return</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="event_plan">
@@ -906,6 +943,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">step</span> <span class="o">=</span> <span class="n">capture_step</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">BOARD_SOURCE</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([</span><span class="n">step</span><span class="p">])</span>
 
+    <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"undo"</span> <span class="ow">and</span> <span class="n">task</span> <span class="o">==</span> <span class="n">NEW</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_take_back</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">target_receipt</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+
     <span class="n">hit</span> <span class="o">=</span> <span class="n">_TASK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"a pile item's task_id is pile:&lt;number&gt;"</span><span class="p">)</span>
@@ -942,12 +982,27 @@ window.runMermaid = runMermaid;</script>
         <span class="n">same</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">store_text</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
         <span class="k">if</span> <span class="n">same</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> already says this"</span><span class="p">)</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_key"</span><span class="p">)</span>  <span class="c1"># the words the edit was made from (#302)</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_KEY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">base</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"bad base_key"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resumed</span> <span class="ow">and</span> <span class="n">base</span> <span class="o">!=</span> <span class="n">shown_key</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> was edited elsewhere since the board showed it: reload the "</span>
+                <span class="s2">"board and edit it again"</span>
+            <span class="p">)</span>
         <span class="n">before</span> <span class="o">=</span> <span class="n">store_text</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"(nothing)"</span>
         <span class="n">quoted</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"&gt; "</span> <span class="o">+</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">before</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
         <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"**Edited by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">).** The words "</span>
                 <span class="sa">f</span><span class="s2">"before:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">quoted</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
         <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">)]</span>
-        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">_edit_step</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)])</span>
+        <span class="c1"># the key of the new words as the next plan will read them back (parse_item), so</span>
+        <span class="c1"># the page can name them before pile.json catches up</span>
+        <span class="n">edit</span> <span class="o">=</span> <span class="n">_edit_step</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span>
+        <span class="n">landed</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">parse_item</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="n">edit</span><span class="p">[</span><span class="s2">"title"</span><span class="p">],</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">edit</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]}</span>
+        <span class="p">)</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="n">shown_key</span><span class="p">(</span><span class="n">landed</span><span class="o">.</span><span class="n">said</span> <span class="ow">or</span> <span class="n">landed</span><span class="o">.</span><span class="n">title</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">edit</span><span class="p">],</span> <span class="o">**</span><span class="p">({</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">new</span><span class="p">}</span> <span class="k">if</span> <span class="n">new</span> <span class="k">else</span> <span class="p">{}))</span>
 
     <span class="n">close</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"close"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not planned"</span><span class="p">,</span>
              <span class="s2">"rest_reason"</span><span class="p">:</span> <span class="s2">"not_planned"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
@@ -976,9 +1031,71 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># pile_delete: closed as not planned, its labels kept, so an Undo puts it back as it was</span>
     <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"**Deleted by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">).** Closed as not "</span>
             <span class="s2">"planned; Undo on the board reopens it."</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
-    <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">)]</span>
-    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">close</span><span class="p">],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_close</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">resumed</span><span class="o">=</span><span class="n">resumed</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_close</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">_Ctx</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">note</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">resumed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A signed comment (unless an earlier sweep posted it), then a close as not planned."""</span>
+    <span class="n">close</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"close"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not planned"</span><span class="p">,</span>
+             <span class="s2">"rest_reason"</span><span class="p">:</span> <span class="s2">"not_planned"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">close</span><span class="p">],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_take_back</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">_Ctx</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Take back a board capture (#301): once filed, a delete of the item it filed.</span>
+
+<span class="sd">    A capture and its Undo in the same sweep never reach here (the receiver cancels</span>
+<span class="sd">    both). Later, only the capture's receipt, which the receiver alone writes, names</span>
+<span class="sd">    the item, and only a capture this board filed (``posted``, not ``recorded``: those</span>
+<span class="sd">    words were on the pile already) is taken back, and only while the item still holds</span>
+<span class="sd">    the capture's words. An item edited, closed or routed since is left as it is.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">pile</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_key</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"undoes"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"an Undo needs the event it undoes"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"pile_capture"</span> <span class="ow">or</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">NEW</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"the Undo and its target name different items"</span><span class="p">)</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">receipt</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">receipt</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"processing"</span><span class="p">,</span> <span class="s2">"queued"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span>
+            <span class="s2">"the capture is still being filed: take it back once it shows its number"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"posted"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="s2">"the capture filed nothing to take back"</span><span class="p">)</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">number</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"no receipt names the item this capture filed"</span><span class="p">)</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"number"</span><span class="p">]</span> <span class="o">=</span> <span class="n">number</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">}</span>
+    <span class="n">item</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">resumed</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">reverted</span><span class="o">=</span><span class="s2">"closed"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">resumed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"resume"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">resumed</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">resumed</span> <span class="o">=</span> <span class="n">resumed</span> <span class="o">==</span> <span class="s2">"resume"</span>
+    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">resumed</span>
+            <span class="k">else</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">resumed</span><span class="p">:</span>
+        <span class="n">words</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_words</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">problem</span>
+            <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">source</span> <span class="o">!=</span> <span class="n">BOARD_SOURCE</span>
+            <span class="ow">or</span> <span class="n">capture_key</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">!=</span> <span class="n">capture_key</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> has changed since it was captured"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pile</span><span class="o">.</span><span class="n">PILE_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is no longer on the pile (routed)"</span><span class="p">)</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"**Taken back by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">).** The capture is "</span>
+            <span class="s2">"closed as not planned."</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="n">_close</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">resumed</span><span class="o">=</span><span class="n">resumed</span><span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Ctx</span><span class="p">:</span>

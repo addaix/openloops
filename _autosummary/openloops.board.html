@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=2bc3bbc1"></script>
+    <script src="../_static/documentation_options.js?v=8fbb3fd8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.172" />
+  <meta name="docsearch:version" content="0.1.173" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -468,7 +468,7 @@ data anywhere near the repository: where the board lives is the caller’s choic
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board.pile_records" title="openloops.board.pile_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pile_records</span></code></a>(items, *, repo)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">items,</span> <span class="pre">held}</span></code> for <code class="docutils literal notranslate"><span class="pre">pile.json</span></code>: per open capture (<code class="docutils literal notranslate"><span class="pre">pile.items(...)</span></code> as dicts) its number, title, words (without the hidden key), hint, source, created and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), every text through <a class="reference internal" href="openloops.egress.html#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.egress.scrub()</span></code></a>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">items,</span> <span class="pre">held}</span></code> for <code class="docutils literal notranslate"><span class="pre">pile.json</span></code>: per open capture (<code class="docutils literal notranslate"><span class="pre">pile.items(...)</span></code> as dicts) its number, title, words (without the hidden key), hint, source, created and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), plus <code class="docutils literal notranslate"><span class="pre">key</span></code> (<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.pile_events.shown_key()</span></code> of the scrubbed words, which an edit made on the board sends back as its <code class="docutils literal notranslate"><span class="pre">base_key</span></code>), every text through <a class="reference internal" href="openloops.egress.html#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.egress.scrub()</span></code></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.board.write_pile" title="openloops.board.write_pile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_pile</span></code></a>(board_dir, data)</p></td>
 <td><p>Write <code class="docutils literal notranslate"><span class="pre">pile.json</span></code> into <em>board_dir</em> (atomically) if it differs; True if it did.</p></td>
@@ -599,7 +599,9 @@ into this one, and those runs disappear: two chores done in one session run.</p>
 <span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">pile_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board.html#pile_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board.pile_records" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">{repo,</span> <span class="pre">items,</span> <span class="pre">held}</span></code> for <code class="docutils literal notranslate"><span class="pre">pile.json</span></code>: per open capture (<code class="docutils literal notranslate"><span class="pre">pile.items(...)</span></code>
 as dicts) its number, title, words (without the hidden key), hint, source, created
-and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), every text through
+and <code class="docutils literal notranslate"><span class="pre">copy</span></code> (<a class="reference internal" href="openloops.capture.html#openloops.capture.dispatch_text" title="openloops.capture.dispatch_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.capture.dispatch_text()</span></code></a>), plus <code class="docutils literal notranslate"><span class="pre">key</span></code>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.pile_events.shown_key()</span></code> of the scrubbed words, which an edit made on
+the board sends back as its <code class="docutils literal notranslate"><span class="pre">base_key</span></code>), every text through
 <a class="reference internal" href="openloops.egress.html#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.egress.scrub()</span></code></a>. An item that looks like it holds a credential, or
 that cannot be read or scrubbed, is left out and counted in <code class="docutils literal notranslate"><span class="pre">held</span></code>. No link: the
 copy text names the item.</p>
