@@ -277,14 +277,14 @@ GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
 
 #: ``curl`` short options taking a value (so ``-sXPOST`` and ``-sd x`` parse), and the
 #: long ones whose value may be the next word.
-CURL_SHORT_VALUES = "ABbCcDdEeFHKmoPQrTtUuwXxYyz"
+CURL_SHORT_VALUES = "AbCcDdEeFHKmoPQrTtUuwXxYyz"
 CURL_LONG_VALUES = frozenset(
     {"--request", "--data", "--data-raw", "--data-binary", "--data-urlencode"}
     | {"--data-ascii", "--json", "--form", "--form-string", "--upload-file"}
     | {"--header", "--output", "--user", "--user-agent", "--write-out", "--url"}
     | {"--max-time", "--connect-timeout", "--cookie", "--cookie-jar", "--proxy"}
     | {"--dump-header", "--trace", "--trace-ascii", "--stderr", "--etag-save"}
-    | {"--libcurl", "--output-dir", "--config"}
+    | {"--libcurl", "--output-dir", "--config", "--etag-compare"}
     | {"--url-query", "--variable", "--referer", "--oauth2-bearer", "--proxy-user"}
     | {"--proxy-header", "--quote", "--telnet-option", "--ftp-port", "--range"}
     | {"--netrc-file", "--resolve", "--connect-to", "--cert", "--key", "--cacert"}
@@ -314,8 +314,8 @@ CURL_LOCAL_VALUES = frozenset(
     | {"--stderr", "--etag-save", "--libcurl", "--output-dir", "-K", "--config"}
     | {"-E", "--cert", "--key", "--cacert", "--capath", "--retry", "--retry-delay"}
     | {"--retry-max-time", "--limit-rate", "-Y", "--speed-limit", "-y", "--speed-time"}
-    | {"--max-filesize", "--keepalive-time", "--hsts", "--alt-svc", "-z", "--time-cond"}
-    | {"-C", "--continue-at", "--proxy-cacert", "--proxy-cert", "--proxy-key"}
+    | {"--max-filesize", "--keepalive-time", "--hsts", "--alt-svc"}
+    | {"--proxy-cacert", "--proxy-cert", "--proxy-key"}
     | {"-T", "--upload-file", "-F", "--form", "--form-string", "--json"}  # uploads
 )
 #: ``curl`` options refused whatever their value (#315): ``-Q`` runs FTP/SFTP commands on
@@ -344,7 +344,21 @@ CREDENTIAL_HOSTS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = (
     (re.compile(r"ANTHROPIC_\w*", re.I), ("anthropic.com",)),
     (re.compile(r"SLACK_\w*", re.I), ("slack.com",)),
     (re.compile(r"GITLAB_\w*|GL_\w*", re.I), ("gitlab.com",)),
+    (re.compile(r"CLOUDFLARE_\w*|CF_API_\w*", re.I), ("cloudflare.com",)),
+    (re.compile(r"SENTRY_\w*", re.I), ("sentry.io",)),
 )
+#: ``curl`` options that let a credential be read by someone other than its host when
+#: given with one (#315): certificate checks off or replaced, so a rerouted name
+#: (``--resolve``, ``--connect-to``, a proxy, a DNS server) can be answered by anyone.
+CURL_TRUST_OFF = frozenset(
+    {"-k", "--insecure", "--cacert", "--capath", "--proxy-insecure", "--doh-insecure"}
+    | {"--proxy-cacert", "--proxy-capath", "--ssl-no-revoke", "--pinnedpubkey"}
+)
+#: ``curl`` options whose value goes to the proxy, not to the URL's host.
+CURL_PROXY_SENT = frozenset({"--proxy-user", "-U", "--proxy-header"})
+#: Headers curl drops when ``-L`` follows a redirect to another host; any other header
+#: (an ``X-Api-Key``) goes on to it.
+CURL_REDIRECT_DROPPED = frozenset({"authorization", "cookie"})
 
 #: ``curl`` options that write a local file (the value may be ``/dev/null``).
 CURL_WRITES_FILE = frozenset(
@@ -4418,9 +4432,31 @@ def _curl_transfer(args: Sequence[str]) -> str:
         _options(args, short_values=CURL_SHORT_VALUES, long_values=CURL_LONG_VALUES)
     )
     urls = [v or "" for o, v in options if o is None or o == "--url"]
+    given = {o for o, _ in options}
+    credentials = [
+        (o, v or "")
+        for o, v in options
+        if o in CURL_SENT_VALUES and _credential_names(v or "")
+    ]
+    if credentials and (off := sorted(given & CURL_TRUST_OFF)):
+        return (
+            f"curl sending a credential with {off[0]} (anyone may answer for its host)"
+        )
+    for option, value in credentials:
+        if option in CURL_PROXY_SENT:
+            return f"curl sending a credential to a proxy ({option})"
+        header = value.split(":", 1)[0].strip().lower() if ":" in value else ""
+        if (
+            option in ("-H", "--header")
+            and header not in CURL_REDIRECT_DROPPED
+            and given & {"-L", "--location"}
+        ):
+            return f"curl -L with a credential in {header or 'a header'} (kept on redirects)"
     for option, value in options:
         if option in CURL_REFUSED:
             return f"curl {option} ({CURL_REFUSED[option]})"
+        if option == "--etag-compare":
+            sends = sends or f"{option} (a file, sent as a header)"
         if option in ("-b", "--cookie") and value and "=" not in value:
             sends = sends or f"{option} (cookies read from a file)"
         if option in CURL_SENT_VALUES and _credential_off_host(value or "", urls):
@@ -4490,6 +4526,16 @@ def _curl_transfer(args: Sequence[str]) -> str:
     return ""
 
 
+def _credential_names(value: str) -> list[str]:
+    """The credential variables a header or ``-u`` *value* names (``${!n}`` counts).
+
+    >>> _credential_names("Authorization: Bearer $GH_TOKEN"), _credential_names("Accept: x")
+    (['GH_TOKEN'], [])
+    """
+    names = [n for n in _VAR_REF.findall(value) if _CREDENTIAL_VAR.match("$" + n)]
+    return names + (["${!}"] if "${!" in value else [])
+
+
 def _credential_off_host(value: str, urls: Sequence[str]) -> bool:
     """Does a header or ``-u`` *value* name a credential that may reach a host it is not
     meant for (:data:`CREDENTIAL_HOSTS`): an unknown credential, an indirect ``${!n}``, or
@@ -4504,7 +4550,7 @@ def _credential_off_host(value: str, urls: Sequence[str]) -> bool:
     """
     if "${!" in value:
         return True
-    names = [n for n in _VAR_REF.findall(value) if _CREDENTIAL_VAR.match("$" + n)]
+    names = _credential_names(value)
     if not names:
         return False
     for name in names:
@@ -4512,10 +4558,19 @@ def _credential_off_host(value: str, urls: Sequence[str]) -> bool:
         if not hosts or not urls:
             return True
         for url in urls:
-            if _expanded_by_shell(url):
+            # only the scheme and the host must be literal: `.../repos/$REPO` is fine
+            head = re.match(r"[^/?#]*//[^/?#]*", url)
+            if (
+                not head
+                or _expanded_by_shell(head.group())
+                or re.search(r"[\[\]{}\\]", head.group())
+            ):
                 return True
-            parts = urllib.parse.urlsplit(url)
-            host = (parts.hostname or "").lower()
+            try:
+                parts = urllib.parse.urlsplit(url)
+                host = (parts.hostname or "").lower()
+            except ValueError:  # `https://api.github.co[m-n]/`: not a URL we can read
+                return True
             if parts.scheme != "https" or not any(
                 host == h or host.endswith("." + h) for h in hosts
             ):
