@@ -22,9 +22,11 @@ so an event only *selects*, and every rule is checked here, not on the page:
   target event’s receipt (written only by the receiver) must name that item.
 
 The outcome is `plan` (run the steps), `already` (the world already shows it: the
-receipt is `recorded`) or `refused` (receipt `failed`, not transient). A capture is
-not signed, like every capture (ADR-022), but its key’s source is `board`
-([`BOARD_SOURCE`](#openloops.pile_events.BOARD_SOURCE)): the outbox is not the owner’s Mac. Every comment is signed, and
+receipt is `recorded`), `retry` (not yet: receipt `failed`, transient, planned again
+next sweep) or `refused` (receipt `failed`, not transient). A capture is not signed,
+like every capture (ADR-022), but its key’s source is `board` ([`BOARD_SOURCE`](#openloops.pile_events.BOARD_SOURCE)):
+the outbox is not the owner’s Mac. Its key also names the event that filed it, so a run
+that lost its receipt finds its own item and is `posted`, not `already` (#307). Every comment is signed, and
 ends with the receiver’s `<!-- ptb:<event id> -->` marker, so a retried
 sweep never posts it twice, and a half-run plan is finished by the next one (only the
 steps still to do). An edit keeps the words it replaces in that comment: the pile’s

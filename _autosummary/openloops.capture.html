@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=4432af15"></script>
+    <script src="../_static/documentation_options.js?v=e04a2b0c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.174" />
+  <meta name="docsearch:version" content="0.1.175" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -494,7 +494,7 @@ the source still holds what was read; a file’s old text is kept, 0600, under
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.capture.split_notes" title="openloops.capture.split_notes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_notes</span></code></a>(text, *[, separator, keep_head])</p></td>
 <td><p>The non-empty items of a notes file, in order (front matter and, with <em>keep_head</em>, the text above the first separator are not items).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.capture.capture_marker" title="openloops.capture.capture_marker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_marker</span></code></a>(key, *, source)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.capture.capture_marker" title="openloops.capture.capture_marker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_marker</span></code></a>(key, *, source[, event])</p></td>
 <td><p>The hidden last line of a capture's pile body.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.capture.parse_capture_marker" title="openloops.capture.parse_capture_marker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_capture_marker</span></code></a>(line)</p></td>
@@ -509,7 +509,7 @@ the source still holds what was read; a file’s old text is kept, 0600, under
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.capture.capture_title" title="openloops.capture.capture_title"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_title</span></code></a>(text)</p></td>
 <td><p>The issue title made from a capture: its first line, cut at <a class="reference internal" href="#openloops.capture.MAX_TITLE" title="openloops.capture.MAX_TITLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_TITLE</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.capture.capture_step" title="openloops.capture.capture_step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_step</span></code></a>(text, *, repo, source[, key])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.capture.capture_step" title="openloops.capture.capture_step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_step</span></code></a>(text, *, repo, source[, key, event])</p></td>
 <td><p>The step that puts <em>text</em> on the pile <em>repo</em> as one issue labelled <code class="docutils literal notranslate"><span class="pre">pile</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.capture.import_plan" title="openloops.capture.import_plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">import_plan</span></code></a>(notes, *, captured, repo[, source])</p></td>
@@ -611,8 +611,9 @@ space, so re-wrapping a note does not make it new.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.capture.capture_marker">
-<span class="sig-prename descclassname"><span class="pre">openloops.capture.</span></span><span class="sig-name descname"><span class="pre">capture_marker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/capture.html#capture_marker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.capture.capture_marker" title="Link to this definition">#</a></dt>
-<dd><p>The hidden last line of a capture’s pile body.</p>
+<span class="sig-prename descclassname"><span class="pre">openloops.capture.</span></span><span class="sig-name descname"><span class="pre">capture_marker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/capture.html#capture_marker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.capture.capture_marker" title="Link to this definition">#</a></dt>
+<dd><p>The hidden last line of a capture’s pile body. <em>event</em> names the board event that
+filed it (a phone-board capture), so a run that lost its receipt finds its own item.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -622,7 +623,7 @@ space, so re-wrapping a note does not make it new.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.capture.capture_step">
-<span class="sig-prename descclassname"><span class="pre">openloops.capture.</span></span><span class="sig-name descname"><span class="pre">capture_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/capture.html#capture_step"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.capture.capture_step" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.capture.</span></span><span class="sig-name descname"><span class="pre">capture_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/capture.html#capture_step"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.capture.capture_step" title="Link to this definition">#</a></dt>
 <dd><p>The step that puts <em>text</em> on the pile <em>repo</em> as one issue labelled <code class="docutils literal notranslate"><span class="pre">pile</span></code>.
 Changes nothing: the caller runs it as the skill’s <code class="docutils literal notranslate"><span class="pre">create_issue</span></code> op, with the label.</p>
 <dl class="field-list simple">

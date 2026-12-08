@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=4432af15"></script>
+    <script src="../_static/documentation_options.js?v=e04a2b0c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.174" />
+  <meta name="docsearch:version" content="0.1.175" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -455,9 +455,11 @@ text used: hidden comments and <code class="docutils literal notranslate"><span 
 target event’s receipt (written only by the receiver) must name that item.</p></li>
 </ul>
 <p>The outcome is <code class="docutils literal notranslate"><span class="pre">plan</span></code> (run the steps), <code class="docutils literal notranslate"><span class="pre">already</span></code> (the world already shows it: the
-receipt is <code class="docutils literal notranslate"><span class="pre">recorded</span></code>) or <code class="docutils literal notranslate"><span class="pre">refused</span></code> (receipt <code class="docutils literal notranslate"><span class="pre">failed</span></code>, not transient). A capture is
-not signed, like every capture (ADR-022), but its key’s source is <code class="docutils literal notranslate"><span class="pre">board</span></code>
-(<a class="reference internal" href="#openloops.pile_events.BOARD_SOURCE" title="openloops.pile_events.BOARD_SOURCE"><code class="xref py py-data docutils literal notranslate"><span class="pre">BOARD_SOURCE</span></code></a>): the outbox is not the owner’s Mac. Every comment is signed, and
+receipt is <code class="docutils literal notranslate"><span class="pre">recorded</span></code>), <code class="docutils literal notranslate"><span class="pre">retry</span></code> (not yet: receipt <code class="docutils literal notranslate"><span class="pre">failed</span></code>, transient, planned again
+next sweep) or <code class="docutils literal notranslate"><span class="pre">refused</span></code> (receipt <code class="docutils literal notranslate"><span class="pre">failed</span></code>, not transient). A capture is not signed,
+like every capture (ADR-022), but its key’s source is <code class="docutils literal notranslate"><span class="pre">board</span></code> (<a class="reference internal" href="#openloops.pile_events.BOARD_SOURCE" title="openloops.pile_events.BOARD_SOURCE"><code class="xref py py-data docutils literal notranslate"><span class="pre">BOARD_SOURCE</span></code></a>):
+the outbox is not the owner’s Mac. Its key also names the event that filed it, so a run
+that lost its receipt finds its own item and is <code class="docutils literal notranslate"><span class="pre">posted</span></code>, not <code class="docutils literal notranslate"><span class="pre">already</span></code> (#307). Every comment is signed, and
 ends with the receiver’s <code class="docutils literal notranslate"><span class="pre">&lt;!--</span> <span class="pre">ptb:&lt;event</span> <span class="pre">id&gt;</span> <span class="pre">--&gt;</span></code> marker, so a retried
 sweep never posts it twice, and a half-run plan is finished by the next one (only the
 steps still to do). An edit keeps the words it replaces in that comment: the pile’s

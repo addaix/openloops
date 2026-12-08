@@ -85,7 +85,7 @@ one per pile, found again by this.
 
 The label every untriaged capture carries.
 
-### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple(), source=None)
+### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple(), source=None, capture_event=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -104,6 +104,11 @@ The item as a JSON-ready dict, with `age_days` rounded to a tenth.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### capture_event *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+The board event that filed it (its hidden key’s `event`), for a phone-board
+capture made since #307; `None` otherwise.
 
 #### source *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
