@@ -74,3 +74,58 @@ Run the design-lead skill's `ui_probe.py` on the served page (and again with `--
 | 2026-12-07 | Direction `quiet-pro`, layout `reader`, system fonts | A reading page beside a terminal; no request allowed, so no web font |
 | 2026-12-07 | Approval stays in the terminal | A page that approves needs a local server: the owner's call (addaix/openloops#254) |
 | 2026-12-07 | Approve and Decline on the served page | Decided on addaix/openloops#254; the written file stays control-free |
+
+---
+
+# The phone board (`openloops/data/board/index.html`): design brief
+
+*Written 2026-12-08 with the design-lead skill (#336), after a visual-designer and a ux-expert read of the measured page. It covers the Tasks view; the Run, Decide, Runs, Pile and Phone kit views follow it when next touched.*
+
+## B1. What it is, and for whom
+
+- **Kind:** a personal work queue (list of items to act on). **Who, where:** the owner, mostly on an iPhone away from a terminal, sometimes at a desktop. About 500 tasks are on the board.
+- **Top three tasks:** 1. Find one task he knows exists (title words, repo, a ref like `_private-issues#275`, a pasted issue link). 2. Narrow to what he can do now. 3. Act on one card with one tap.
+- **The trust rule:** no default hides a task still to do, and the page always says how many tasks are shown of how many, and how many the board holds by status (including the ones it leaves out as not for him).
+
+## B2. Look and feel
+
+Unchanged from the board's existing identity: Atkinson Hyperlegible Next for text, Familjen Grotesk for headings, JetBrains Mono for refs and commands, the existing light and dark palettes. Icons: a small inline Lucide sprite (ISC), one set, every icon-only control named (`aria-label`). Tier badges are a coloured dot and a sentence-case word on a neutral pill, so filled accent means only "the primary action".
+
+## B3. Layout (Tasks view)
+
+- **The bar (sticky):** the view switcher, the search field ("Search N tasks", 16 px so iOS does not zoom), the Filter-and-sort button with a count badge. `/` or Cmd/Ctrl-K focuses the search.
+- **Above the list (scrolls away):** the status segment (To do, Maybe, Snoozed, Done, Skipped, each with its count under the current search and filters); then "N of M to do", the applied filters as removable pills joined by "and", and Clear all.
+- **The list:** 60 cards, then "Show 60 more (k not shown yet)"; the board total line closes the list.
+- **At 1000 px and wider:** two columns of cards in a 1180 px wrap. A list-and-detail layout is the next step (a follow-up issue), not this one.
+
+## B4. The card
+
+- **Always visible:** one meta line (tier, minutes, the ref as the link to GitHub, age, unblocks, flags), the title (two lines at most), one line of the ask, the type's content (a decision's options as answer buttons, the recommended one filled and captioned; a run line on one line; a prompt's first three lines), and one footer row.
+- **The footer:** the one primary action for the card's type (Copy run line, Copy prompt, Do what's recommended, Open), Done, and `⋯`. A decision's options are its primary action, so its footer holds only `⋯`.
+- **`⋯` More:** a dialog (a bottom sheet on a phone) titled with the ref: Done (for decisions), Skip, Snooze… (whose times replace the list, with Back), Add note, Have an agent do it, Copy prompt or run line, Open on GitHub, Ask the session, Check it, Copy reference, and last, apart and in the warning colour, Close anyway / Done & close issue.
+- **The note:** hidden until "Add note"; a saved draft keeps it open (a hidden draft would ride along with the next tap unseen). Post note or Discard note.
+- **Details:** tapping the title opens everything else the card knows (the full ask, the decision in full, the run line and command, review, unblocks, stale-body warnings, last check, labels, links).
+
+## B5. Filters, search and order
+
+- **Filter and sort** opens a sheet: the order (Suggested, Quickest first, Newest, Oldest, Unblocks most, Repo), then Kind, How it is done, Opened, Time, Org, and under "More groups" the board's other facet families. Within a group a task may match any ticked value, across groups it must match every group: said in words in the sheet, and the pills say "or" and "and". Counts are conjunctive and recomputed on every change.
+- **Search** covers every status: words must all match (id and repo hits rank above title, title above body); a ref or pasted link that names one task shows it first whatever the status and filters ("Found by its ref: it is in Snoozed"); other matches in other statuses are offered as "2 in Done".
+- **The address holds the view** (`#tasks?q=&st=&s=&f=family:v~v|…`): typing and ticking replace the entry, a committed change pushes one, so Back undoes a filter. Old `?opened=week` links still open that view.
+
+## B6. Acceptance checks
+
+- [ ] Phone: controls end and the first card starts within the top 30%; no control under 44 px except the inline ref link; no sideways scroll.
+- [ ] A non-decision card shows at most three controls; no always-open note field.
+- [ ] The default view's count equals the number of tasks to do on the board.
+- [ ] Back after closing the sheet returns to the unfiltered view.
+- [ ] Both modes at 4.5:1 or better for enabled text.
+
+## B7. Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-08 | Status is a segment, not a filter in the sheet | The stage he is in is the one choice he makes every visit (ux-expert); one row is within the phone budget |
+| 2026-12-08 | Default: To do, every tier | The old default left out `mac-only` (61 tasks) and said no filter was on |
+| 2026-12-08 | "Runnable by command" becomes Kind = Command; picking for a run plan stays in the Run view | Two surfaces for one list (SF-31) |
+| 2026-12-08 | Impact sort is named "Unblocks most" | `impact` on a task means reversibility; the sort counts what closing it frees |
+| 2026-12-08 | Desktop list-and-detail and a selection mode are follow-ups | They change the view's structure; this change keeps it |

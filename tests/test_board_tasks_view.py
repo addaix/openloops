@@ -1,0 +1,268 @@
+"""The board's Tasks view (#336): search, filters, sort and the address, run under node.
+
+The page's pure block (between its two markers) is executed as it ships, with the page's
+own constants; only ``stOf`` (the status derived from the store's events) and the facet
+families are given here.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from openloops import board
+from openloops.facets import families_payload
+
+PAGE = (board.board_dir() / "index.html").read_text(encoding="utf-8")
+START = "/* ---------- the Tasks view: find, narrow, order (#336)"
+END = "/* ---------- end of the Tasks view's pure part ---------- */"
+
+
+def _line(prefix: str) -> str:
+    """The page's one-line definition starting with *prefix*."""
+    m = re.search("^" + re.escape(prefix) + ".*$", PAGE, re.M)
+    assert m, prefix
+    return m.group(0)
+
+
+def _run(tasks, body: str):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    consts = "\n".join(
+        _line(p)
+        for p in (
+            "const SHOWS =",
+            "const TIERS =",
+            "const TIER_LABEL =",
+            "const openedDay =",
+            "const NEVER_BULK =",
+            "const bulkAcceptable =",
+            "function score(t)",
+        )
+    )
+    script = (
+        consts
+        + f"\nconst FAMILIES = {json.dumps(families_payload())};"
+        + "\nconst facetVals = (t, k) => t.facets?.[k] || [];"
+        + "\nconst stOf = t => t._st || 'todo';"
+        + f"\nconst TASKS = {json.dumps(tasks)};"
+        + "\n"
+        + PAGE[PAGE.index(START) : PAGE.index(END)]
+        + "\nconst ids = v => v.shown.map(t => t.id);"
+        + "\nconst out = {};\n"
+        + body
+        + "\nconsole.log(JSON.stringify(out));"
+    )
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+
+def _t(n, **kw):
+    base = {
+        "id": f"o/r{n % 3}#{n}",
+        "org": "o",
+        "repo": f"r{n % 3}",
+        "title": f"Task {n}",
+        "ask": f"Do thing {n}",
+        "tier": "tap",
+        "minutes": n,
+        "created": "2026-11-01",
+        "facets": {"org": ["o"], "time": ["short"]},
+    }
+    return {**base, **kw}
+
+
+TASKS = [
+    _t(1, title="Rotate the deploy key", tier="mac-only", minutes=30),
+    _t(
+        2,
+        decision={
+            "question": "Publish?",
+            "options": ["Yes", "No"],
+            "recommendation": "Yes",
+        },
+        unblocks=["o/r0#9", "o/r1#8"],
+    ),
+    _t(3, prompt="Do it in Chrome", created="2026-12-07"),
+    _t(4, run="cd ~ && ol runbook-issue o/r1#4", command="make x", _st="done"),
+    _t(
+        275,
+        id="thorwhalen/_private-issues#275",
+        repo="_private-issues",
+        org="thorwhalen",
+        title="Enrol in the Apple developer programme",
+        _st="snoozed",
+        facets={"org": ["thorwhalen"], "time": ["long"]},
+    ),
+]
+
+
+def test_the_default_view_hides_nothing_still_to_do():
+    """The old default left the mac-only tier out and said nothing: every to-do task shows."""
+    out = _run(
+        TASKS,
+        "const v = tasksView(TASKS, TASKS_DEFAULT); out.ids = ids(v); out.n = v.inStatus;"
+        " out.hash = tasksToHash(TASKS_DEFAULT);",
+    )
+    assert out["ids"] == ["o/r1#1", "o/r2#2", "o/r0#3"] or set(out["ids"]) == {
+        "o/r1#1",
+        "o/r2#2",
+        "o/r0#3",
+    }
+    assert out["n"] == 3 and out["hash"] == "#tasks"
+
+
+def test_search_matches_words_refs_and_pasted_links_whatever_the_status():
+    out = _run(
+        TASKS,
+        """
+        const q = s => tasksView(TASKS, { ...TASKS_DEFAULT, q: s });
+        out.word = ids(q("deploy"));
+        out.both = ids(q("deploy rotate"));
+        out.none = ids(q("deploy publish"));
+        const r = q("_private-issues#275"); out.ref = [ids(r), r.pinned && r.pinned.id];
+        out.hash = q("#275").pinned?.id;
+        out.url = q("https://github.com/thorwhalen/_private-issues/issues/275#issuecomment-1").pinned?.id;
+        const e = q("make"); out.elsewhere = [ids(e), e.otherStatus];
+        out.ranked = ids(q("r1"));
+        """,
+    )
+    assert out["word"] == ["o/r1#1"]
+    assert out["both"] == ["o/r1#1"] and out["none"] == []
+    # A ref names one task: it is shown although it is snoozed and the view is To do.
+    assert out["ref"] == [
+        ["thorwhalen/_private-issues#275"],
+        "thorwhalen/_private-issues#275",
+    ]
+    assert out["hash"] == out["url"] == "thorwhalen/_private-issues#275"
+    # A word match in another status is counted, not shown.
+    assert out["elsewhere"] == [[], {"done": 1}]
+    # An id or repo hit ranks above a title hit.
+    assert out["ranked"][0] == "o/r1#1"
+
+
+def test_filters_are_or_within_a_family_and_and_across_with_conjunctive_counts():
+    out = _run(
+        TASKS,
+        """
+        const v = f => ids(tasksView(TASKS, { ...TASKS_DEFAULT, f }));
+        out.or = v({ kind: ["decision", "prompt"] });
+        out.and = v({ kind: ["decision", "prompt"], tier: ["mac-only"] });
+        out.counts = familyCounts(TASKS, { ...TASKS_DEFAULT, f: { kind: ["prompt"] } }, "kind");
+        out.status = familyCounts(TASKS, TASKS_DEFAULT, "status");
+        out.kinds = KINDS.map(k => k.value);
+        """,
+    )
+    assert sorted(out["or"]) == ["o/r0#3", "o/r2#2"]
+    assert out["and"] == []
+    # The kind family's own counts ignore its own selection (what ticking another value would add).
+    assert out["counts"]["decision"] == 1 and out["counts"]["prompt"] == 1
+    assert out["status"] == {"todo": 3, "done": 1, "snoozed": 1}
+    assert {"decision", "manual", "prompt", "command", "pr"} <= set(out["kinds"])
+
+
+def test_each_order_sorts_as_named():
+    out = _run(
+        TASKS,
+        """
+        const by = s => ids(tasksView(TASKS, { ...TASKS_DEFAULT, s }));
+        for (const s of ["quickest", "newest", "oldest", "impact", "repo"]) out[s] = by(s);
+        """,
+    )
+    assert out["quickest"] == ["o/r2#2", "o/r0#3", "o/r1#1"]
+    assert out["newest"][0] == "o/r0#3"
+    assert out["impact"][0] == "o/r2#2"
+    assert out["repo"] == ["o/r0#3", "o/r1#1", "o/r2#2"]
+
+
+def test_the_view_round_trips_through_the_address_and_old_links_still_work():
+    out = _run(
+        TASKS,
+        """
+        const v = { q: "deploy key", st: "done", s: "quickest", f: { kind: ["decision", "prompt"], tier: [] } };
+        const h = tasksToHash(v); out.h = h; out.back = tasksFromHash(h);
+        out.junk = tasksFromHash("#tasks?f=nosuch:x|kind:pr&st=bogus&s=bogus");
+        out.legacy = legacyTasksHash("?opened=week&show=snoozed");
+        out.legacy7 = tasksFromHash(legacyTasksHash("?opened=7d"));
+        out.none = legacyTasksHash("?x=1");
+        """,
+    )
+    assert out["back"] == {
+        "q": "deploy key",
+        "st": "done",
+        "s": "quickest",
+        "f": {"kind": ["decision", "prompt"]},
+    }
+    assert out["junk"] == {
+        "q": "",
+        "st": "todo",
+        "s": "suggested",
+        "f": {"kind": ["pr"]},
+    }
+    assert tuple(out["legacy"].split("?")) == (
+        "#tasks",
+        "st=snoozed&s=newest&f=opened%3Aweek",
+    )
+    assert out["legacy7"]["f"] == {"opened": ["7d"]} and out["legacy7"]["st"] == "todo"
+    assert out["none"] is None
+
+
+def test_opened_windows_start_on_a_local_monday_and_count_back():
+    out = _run(
+        [],
+        """
+        const now = new Date(2026, 11, 9, 15, 0);   // a Wednesday afternoon
+        out.week = openedSince("week", now).toString();
+        out.d7 = openedSince("7d", now).getDate();
+        out.inn = openedIn({ created: "2026-12-07" }, now);
+        out.old = openedIn({ created: "2026-10-01" }, now);
+        """,
+    )
+    assert out["week"].startswith("Mon Dec 07 2026 00:00")
+    assert out["d7"] == 2
+    assert out["inn"] == ["week", "7d", "30d"] and out["old"] == []
+
+
+def test_each_card_type_gets_one_primary_action():
+    out = _run(
+        [],
+        """
+        out.k = [
+          { decision: { options: ["a", "b"], recommendation: "a" } },
+          { decision: { recommendation: "free text" } },
+          { run: "ol runbook-issue x", prompt: "p" },
+          { prompt: "p" },
+          {},
+        ].map(primaryAction);
+        """,
+    )
+    assert out["k"] == ["answer", "accept", "run", "prompt", "open"]
+
+
+def test_the_card_keeps_its_secondary_actions_in_more_and_the_note_on_demand():
+    """Static checks of the card: one footer row, the rest in the More dialog, no
+    always-open note field (a draft keeps it open, so it is never sent unseen)."""
+    card = PAGE[PAGE.index("function card(t) {") : PAGE.index("function cardDetails(")]
+    assert 'el("div", { class: "foot" }' in card
+    assert "noteOpen.has(key) || draftOf(key).trim()" in card
+    assert "Copy reference" not in card and "Snooze" not in card
+    more = PAGE[
+        PAGE.index("function drawMore() {") : PAGE.index("function tasksSheet()")
+    ]
+    for label in (
+        "Skip",
+        "Snooze…",
+        "Add note",
+        "Ask the session about it",
+        "Copy reference",
+    ):
+        assert f'"{label}"' in more
+    assert '<dialog id="more"' in PAGE
+    # Every icon the page draws exists in the sprite.
+    used = set(re.findall(r'ico\("([a-z0-9-]+)"\)', PAGE))
+    defined = set(re.findall(r'<symbol id="i-([a-z0-9-]+)"', PAGE))
+    assert used <= defined, used - defined

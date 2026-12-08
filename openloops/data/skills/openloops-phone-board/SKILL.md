@@ -72,7 +72,7 @@ For decisions that state options but no recommendation, run the deep decider ([r
 
 ## What the owner can filter by
 
-The Tasks view's chips filter by status (To do, Maybe done, Snoozed, Done, Skipped), by when the item was opened ("Opened this week", from Monday on the phone's clock; newest first while on), by tier, minutes needed and organisation. A link can pre-select the opened filter and To do with it: `<board address>?opened=week` is the answer to "what was opened this week and is still open"; `?opened=7d` counts back seven days instead, and `&show=snoozed` picks another status. The filter only sees what the last rebuild gathered, so rebuild first when the board is older than the window asked about.
+The Tasks view has a search field in its bar (title, ask, repo, a ref like `repo#N`, a pasted issue link; a ref that names one task shows it whatever its status), a status segment (To do, Maybe done, Snoozed, Done, Skipped), and a Filter-and-sort sheet: kind (decision, manual task, prompt, command, PR), how it is done, opened (this week from Monday, last 7 or 30 days), time, org and the other facet families, ordered Suggested, Quickest first, Newest, Oldest, Unblocks most or Repo. The view lives in the address, so a link reproduces it: `<board address>#tasks?f=opened:week&s=newest` is "what was opened this week and is still to do", and `#tasks?q=ssh&st=done` searches the done list. Old links (`?opened=week`, `&show=snoozed`) still open that view. The page says how many tasks it shows of how many, and closes the list with every task on the board by status. The filter only sees what the last rebuild gathered, so rebuild first when the board is older than the window asked about.
 
 ## Rebuilding
 
