@@ -327,9 +327,10 @@ def _env_program(args: Sequence[str]) -> int | None:
 
 #: Shell words that run no program: the keywords and closing words of loops and groups,
 #: and the builtins that only read or steer the shell's flow (#297), as the write guard
-#: judges them. ``read`` sets a variable from its input and writes nothing (the guard
-#: judges its ``-u``/``-e`` forms; this runs only when it found no write).
-_SHELL_READS = BUILTIN_READS | {"read"}
+#: judges them. ``read``, ``unset`` and ``wait`` only set or clear a variable: the guard
+#: judges which (``read PATH``, ``unset PATH``, ``wait -p PATH`` are writes), and this
+#: runs only when it found none.
+_SHELL_READS = BUILTIN_READS | {"read", "unset", "wait"}
 #: Words that close a loop, a test or a group: only ever alone.
 _CLOSERS = frozenset({"done", "fi", "esac", "}", "]]"})
 
