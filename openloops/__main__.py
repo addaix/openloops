@@ -1341,6 +1341,29 @@ def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     return out
 
 
+def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
+    """Put a manual task's lost `**Run it:**` line back (#299): prints the repaired body.
+
+    `ol owed` flags an open manual task that asks for a command and names its check but
+    lost the line (`run_line_missing`). This reads REF and prints its body with the line
+    put back at the top, or writes it to `--body-out FILE`; it never changes the issue.
+    Write it back with gh's `--body-file FILE` (the needs-human skill gives the command). Running it again on the
+    repaired body changes nothing. Exit 1 when the line is not missing.
+    """
+    from pathlib import Path
+
+    result = tools.run_line_fix(ref)
+    if not result["missing"]:
+        print(
+            f"{result['ref']}: the Run it line is there (or no command and check): nothing to do"
+        )
+        raise SystemExit(1)
+    if body_out:
+        Path(body_out).write_text(result["body"], encoding="utf-8")
+        return f"{result['ref']}: wrote the repaired body to {body_out}"
+    return result["body"]
+
+
 def do(
     ref: str,
     *command: str,
@@ -2445,6 +2468,7 @@ _commands = [
     snooze,
     unblocks,
     lint_body,
+    run_line_fix,
     in_flight,
     unsnooze,
     until_done,

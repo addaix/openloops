@@ -263,6 +263,9 @@ class Obligation:
     attempted: bool = False
     #: The issues the body's ``**Blocks:**`` line names (``owner/repo#N``), unverified.
     blocks: tuple[str, ...] = ()
+    #: The body asks for a command and names its check but lost its ``**Run it:**`` line
+    #: (#299): ``ol run-line-fix REF`` gives the body back with it.
+    run_line_missing: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -1061,6 +1064,8 @@ def lint_task(body: str, labels: Iterable[str] = ()) -> list[str]:
         problems.append("no **Verify:** field")
     elif command and (effect := write_effect(command)):
         problems.append(f"the Verify command is refused as a check: {effect}")
+    if run_line_missing(body or ""):
+        problems.append("a command but no **Run it:** line (ol run-line-fix REF)")
     expected = set(labels_of(parse_task_body(_lf(body))))
     actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
     if expected != actual:
@@ -1255,6 +1260,9 @@ def owed(
                 else "",
                 attempted="attempted" in _label_names(issue),
                 blocks=tuple(blocks_line_refs(issue.get("body") or "", repo=repo)),
+                run_line_missing=run_line_missing(
+                    issue.get("body") or "", f"{repo}#{int(issue.get('number') or 0)}"
+                ),
             )
         )
 
@@ -1319,6 +1327,67 @@ def runbook_line(ref: str) -> str:
     'cd ~ && ol runbook-issue acme/widget#7'
     """
     return f"cd ~ && ol runbook-issue {ref}"
+
+
+#: The ``**Run it:**`` line's text after the command (the needs-human skill's filing block
+#: writes the same words): what the runbook line does, then the plain fallback.
+RUN_LINE_TAIL = (
+    "(checks it is still needed, has the command reviewed, asks your yes, runs it at "
+    "your terminal, then checks and closes this issue). Or paste the command below."
+)
+_RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
+
+
+def run_line_text(ref: str) -> str:
+    """The ``**Run it:**`` line an issue body opens with (#299).
+
+    >>> run_line_text("acme/widget#7").startswith("**Run it:** `cd ~ && ol runbook-issue acme/widget#7`")
+    True
+    """
+    return f"**Run it:** `{runbook_line(ref)}` {RUN_LINE_TAIL}"
+
+
+def has_run_line(body: str, ref: str | None = None) -> bool:
+    """Whether *body* carries an ``ol runbook-issue`` line (for *ref*, when given).
+
+    >>> has_run_line("**Run it:** `cd ~ && ol runbook-issue a/b#3` ...", "a/b#3")
+    True
+    >>> has_run_line("**Run it:** `cd ~ && ol runbook-issue a/b#3`", "a/b#4")
+    False
+    """
+    refs = {f"{repo}#{n}".lower() for repo, n in _RUN_LINE.findall(_lf(body))}
+    return bool(refs) if ref is None else ref.lower() in refs
+
+
+def run_line_missing(body: str, ref: str | None = None) -> bool:
+    """A manual task that asks for a command and names its check, but whose body lost the
+    ``**Run it:**`` line (#299): it would be handed over as a raw shell block, skipping
+    the re-check, the review, the verify and the close.
+
+    >>> run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")
+    True
+    >>> run_line_missing("Click Save.\\n**Verify:** `test -f x`", "a/b#3")
+    False
+    """
+    return (
+        bool(command_blocks(body))
+        and bool(parse_verify(body or "")[1])
+        and not (has_run_line(body, ref))
+    )
+
+
+def with_run_line(body: str, ref: str) -> str:
+    """*body* with its ``**Run it:**`` line put back at the top; unchanged when it has
+    one for *ref* already (idempotent). Pure: the caller writes it back (``gh``,
+    ``--body-file``).
+
+    >>> b = with_run_line("**Ask:** run it", "a/b#3")
+    >>> b.splitlines()[0].startswith("**Run it:**") and with_run_line(b, "a/b#3") == b
+    True
+    """
+    if has_run_line(body, ref):
+        return body
+    return f"{run_line_text(ref)}\n\n{body.lstrip(chr(10))}"
 
 
 def is_runnable(body: str) -> bool:

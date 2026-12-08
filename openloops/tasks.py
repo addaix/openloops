@@ -217,6 +217,9 @@ class Task:
     confidence: str = ""
     impact: str = ""
     task_labels: list[str] = field(default_factory=list)
+    #: The issue asks for a command and names its check but its body lost the ``**Run
+    #: it:**`` line (#299); the card says so (``ol run-line-fix``).
+    run_line_missing: bool = False
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -1148,8 +1151,16 @@ def heuristic_classify(
             "confidence": record.confidence if record else "",
             "impact": record.impact if record else "",
             "task_labels": list(labels_of(record)) if record else [],
+            "run_line_missing": kind == "issue"
+            and _run_line_missing(body, candidate.get("id") or _id_of(url)),
         }
     ).as_dict()
+
+
+def _run_line_missing(body: str, ref: str | None) -> bool:
+    from openloops.obligations import run_line_missing
+
+    return bool(ref) and run_line_missing(body, ref)
 
 
 _SETTINGS_WORDS = (
@@ -1181,6 +1192,7 @@ def classify(
 
 
 _BODY_FIELDS = (
+    "run_line_missing",
     "manual_task",
     "confidence",
     "impact",
@@ -1191,6 +1203,7 @@ _BODY_FIELDS = (
     "newer_verify",
 )
 _BODY_DEFAULTS: dict[str, Any] = {
+    "run_line_missing": False,
     "manual_task": False,
     "confidence": "",
     "impact": "",

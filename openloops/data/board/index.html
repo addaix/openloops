@@ -491,7 +491,9 @@ function runLine(t) {
   return el("div", { class: "runline" },
     el("pre", { class: "prompt cmd", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run),
     el("button", { class: "btn", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, "Copy the run line"),
-    el("details", {}, el("summary", { class: "small" }, "What the issue says to run"), el("pre", { class: "prompt cmd" }, t.command)));
+    el("details", {}, el("summary", { class: "small" }, "What the issue says to run"), el("pre", { class: "prompt cmd" }, t.command)),
+    // #299: on GitHub the issue shows only the raw command, so whoever opens it there skips the re-check and the close
+    t.run_line_missing ? el("p", { class: "small" }, "The issue's body lost its Run it line. Put it back: ol run-line-fix " + t.id) : null);
 }
 
 async function copy(text, done) {
