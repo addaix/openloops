@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c3b31ab"></script>
+    <script src="../../_static/documentation_options.js?v=2bc3bbc1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.171" />
+  <meta name="docsearch:version" content="0.1.172" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1617,7 +1617,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run_extras</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">publish_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">pile</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Rebuild the phone board in ``work_dir/board`` if any item opened or closed.</span>
@@ -1631,9 +1631,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The scope arguments, when given, are saved in ``work_dir/refresh.json`` and read</span>
 <span class="sd">    from it when not, as is the scope the environment sets. ``publish_to`` (a directory or ``host:dir``) receives the files</span>
 <span class="sd">    whenever they differ from what was last published there. ``pile`` (saved) also</span>
-<span class="sd">    writes the open captures for the page's read-only Pile tab (off by default). Reads</span>
-<span class="sd">    GitHub; writes into ``work_dir`` and ``publish_to``.</span>
+<span class="sd">    writes the open captures for the page's read-only Pile tab (off by default).</span>
+<span class="sd">    ``checks`` (saved too, off by default) also reads each manual task's last check and</span>
+<span class="sd">    stale-command flag for its card, so a timer keeps them once a run turned them on.</span>
+<span class="sd">    Reads GitHub; writes into ``work_dir`` and ``publish_to``.</span>
 <span class="sd">    """</span>
+    <span class="n">checks</span> <span class="o">=</span> <span class="n">_refresh</span><span class="o">.</span><span class="n">remember_scope</span><span class="p">(</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">checks</span><span class="o">=</span><span class="n">checks</span><span class="p">)[</span><span class="s2">"checks"</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">_refresh</span><span class="o">.</span><span class="n">refresh_board</span><span class="p">(</span>
         <span class="n">work_dir</span><span class="p">,</span>
         <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c3b31ab"></script>
+    <script src="../../_static/documentation_options.js?v=2bc3bbc1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.171" />
+  <meta name="docsearch:version" content="0.1.172" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -824,6 +824,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"run_extras"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="s2">"publish_to"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="s2">"pile"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="s2">"checks"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="c1">#: Scope values that are local paths, saved absolute so the timer (another cwd) finds them.</span>
 <span class="n">_PATH_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"run_specs"</span><span class="p">,</span> <span class="s2">"run_extras"</span><span class="p">)</span>
@@ -1084,7 +1085,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_STR_KEYS</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">wrong</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"a string (or null)"</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"review_prs"</span><span class="p">,</span> <span class="s2">"pile"</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"review_prs"</span><span class="p">,</span> <span class="s2">"pile"</span><span class="p">,</span> <span class="s2">"checks"</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">wrong</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"true or false"</span><span class="p">)</span>
 
