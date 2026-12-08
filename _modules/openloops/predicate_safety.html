@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ee523f82"></script>
+    <script src="../../_static/documentation_options.js?v=4a2abb9b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.188" />
+  <meta name="docsearch:version" content="0.1.189" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -5107,6 +5107,10 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?:^|[\s;&amp;|(])set\s+(?:[-+][A-Za-z]+\s+)*"</span>
     <span class="sa">r</span><span class="s2">"(?:--?(?:\s+|$)([^;&amp;|\n]*)|([^-+;&amp;|\n][^;&amp;|\n]*))"</span>
 <span class="p">)</span>
+<span class="c1">#: A shell function's definition: ``f() {``, ``function f {``, ``function f() {``.</span>
+<span class="n">_FUNCTION_DEF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:\bfunction\s+([A-Za-z_][\w-]*)|\b([A-Za-z_][\w-]*)\s*\(\s*\))"</span>
+<span class="p">)</span>
 <span class="c1">#: A glob character outside quotes (a word list's ``~/.ssh/*``).</span>
 <span class="n">_UNQUOTED_GLOB</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"""^(?:[^'"*?\[]|'[^']*'|"[^"]*")*[*?\[]"""</span><span class="p">)</span>
 <span class="c1">#: A reference to a positional parameter (``$1``, ``$@``, ``${*}``).</span>
@@ -5132,7 +5136,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ['BASH_REMATCH', 'T', '_', 'line']</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
-        <span class="sa">r</span><span class="s2">"\b(?:read|mapfile|readarray|printf|for|select|set)\b"</span><span class="p">,</span> <span class="n">text</span>
+        <span class="sa">r</span><span class="s2">"\b(?:read|mapfile|readarray|printf|for|select|set|function)\b|\(\s*\)"</span><span class="p">,</span> <span class="n">text</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">tainted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
@@ -5165,6 +5169,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">pairs</span> <span class="o">+=</span> <span class="n">words</span>
     <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_DEFAULT_ASSIGN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
     <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="s1">'"$@"'</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FOR_POSITIONAL</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="c1"># a call to a function defined here sets its positional parameters (#333)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span><span class="n">a</span> <span class="ow">or</span> <span class="n">b</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_FUNCTION_DEF</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)}:</span>
+        <span class="n">call</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?:^|[\s;&amp;|()</span><span class="se">{{</span><span class="s2">])</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">[ \t]+([^;&amp;|\n</span><span class="se">}}</span><span class="s2">]*)"</span><span class="p">)</span>
+        <span class="n">pairs</span> <span class="o">+=</span> <span class="p">[(</span><span class="s2">"@"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">call</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
     <span class="c1"># a glob in a word list is a listing of files, sent with each word (#330 review)</span>
     <span class="n">tainted</span> <span class="o">|=</span> <span class="p">{</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">_UNQUOTED_GLOB</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
     <span class="c1"># `$_` is the last word of the command before, BASH_REMATCH what `=~` matched: both</span>
