@@ -7,6 +7,8 @@ metadata:
 
 # needs-human: file the blocker before you hand the work back
 
+**Before filing, run `ol task-lint --body-file BODY`; after filing, `ol task-lint OWNER/REPO#N --fix` adds the Run line. A hook (`task_lint_guard`) enforces both: a manual-task body with no Verify line, or a console step with no Browser prompt, is refused.** The shared filing rules (body fields, Browser prompt, lint) have one SSOT: openloops-lab's `needs-human` skill (`gate/instrument/skills/needs-human/SKILL.md`). This copy ships in the openloops wheel; when the two differ on those rules, the lab copy wins and this one is brought into line.
+
 When you stop and say "I need you to do X", that obligation exists only in a transcript
 the human may never re-read, in a session that is about to end. Nothing tracks it. It is
 found again weeks later, or not at all.
@@ -213,6 +215,8 @@ Four fields are required, and a fifth is optional (`**Session:**`). Put them at 
 **Evidence:** <a plain URL, or a commit sha>
 
 **Blocks:** <one line: what stops until this is done. "Nothing" is a valid answer.>
+
+**Browser prompt:** <ONLY when a step is a click or form in a web console: a fenced block the owner pastes into Claude in Chrome: start at the deepest https:// URL, give the exact field values (never a secret) and the button to press, and say to stop and wait when the site asks for a password, a 2FA code, a security key or a payment. If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
 
 **Session:** <optional: your session id, so the owner can tie the ask to the session that opened it. Private repos only: a session link never goes in a public issue.>
 
@@ -447,14 +451,15 @@ for name, text in clean.items():   # nothing is overwritten until every check ha
     tmp.replace(d / name)
 PY
 
+# Lint the draft first (a hook refuses a manual-task body that fails this anyway).
+ol task-lint --body-file "$D/body.md" || exit 1
+
 URL=$(gh issue create --repo "$REPO" --label manual-task \
   --title "$(cat "$D/title.txt")" --body-file "$D/body.md") && echo "$URL" || exit 1
 
-# A command in the body: the runbook line goes first (it needs the issue's number).
-if grep -qE '^ *(```|~~~) *(bash|sh|zsh|shell|console)' "$D/body.md"; then
-  { printf '**Run it:** `cd ~ && ol runbook-issue %s#%s` (checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes this issue). Or paste the command below.\n\n' "$REPO" "${URL##*/}"
-    cat "$D/body.md"; } > "$D/run.md" && gh issue edit "$URL" --body-file "$D/run.md"
-fi
+# The issue has a number now: task-lint --fix writes the Run line (a command in the body),
+# the marker last, and a drafted Browser prompt, under the closer's own trust rules.
+ol task-lint "$REPO#${URL##*/}" --fix
 ```
 
 **Commenting on a duplicate instead (step 3)?** Same block, one line different: put the
