@@ -147,3 +147,59 @@ def test_the_cli_reads_a_list(tmp_path, monkeypatch, capsys):
     path.write_text(json.dumps(_items(1)), encoding="utf-8")
     out = cli.decide_record(str(path), batch="b", dry_run=True)
     assert seen["batch"] == "b" and seen["dry_run"] and "would-post" in out
+
+
+def test_a_public_repository_without_its_own_line_gets_a_neutral_one():
+    gh = FakeGh({"me/r#1": _issue()}, public={"me/r"})
+    items = [
+        {"id": "me/r#1", "decision": "client Acme refused; take B", "next": "ship B"}
+    ]
+    closer.record_decisions(items, batch="b", gh=gh, **KW)
+    body = gh.issues["me/r#1"]["comments"][-1]
+    assert "Acme" not in body and "ship B" not in body
+    assert body.startswith(closer.DFLT_DECISION_PUBLIC)
+
+
+def test_no_login_writes_nothing():
+    gh = _gh()
+    gh.issues["me/r#1"]["comments"].append("x\n<!-- openloops-decision b -->")
+    gh.issues["me/r#1"]["commenters"] = {0: "stranger"}
+    rows = closer.record_decisions(_items(1), batch="b", gh=gh, **{**KW, "login": ""})
+    assert rows[0]["action"] == "error" and gh.writes == []
+
+
+def test_mentions_markers_and_controls_are_defused():
+    gh = _gh()
+    items = [
+        {"id": "me/r#1", "decision": "ask @bob\u202e <!-- hide", "next": "x" * 5000}
+    ]
+    closer.record_decisions(items, batch="b", gh=gh, **KW)
+    body = gh.issues["me/r#1"]["comments"][-1]
+    assert "`@bob`" in body and "\u202e" not in body and "<!-- hide" not in body
+    assert len(body) < 2 * closer.MAX_DECISION_TEXT + 200
+
+
+def test_the_same_issue_twice_is_named_not_dropped():
+    gh = _gh()
+    rows = closer.record_decisions(_items(1) + _items(1), batch="b", gh=gh, **KW)
+    assert [r["action"] for r in rows] == ["posted", "skipped"]
+    assert "twice" in rows[1]["reason"]
+
+
+def test_the_command_line_takes_batch_as_an_option(tmp_path, monkeypatch, capsys):
+    from openloops.__main__ import main
+
+    seen = {}
+
+    def fake(items, *, batch, dry_run):
+        seen.update(batch=batch, dry_run=dry_run)
+        return [{"id": "me/r#1", "action": "would-post", "reason": "dry run"}]
+
+    monkeypatch.setattr(closer, "record_decisions", fake)
+    path = tmp_path / "items.json"
+    path.write_text(json.dumps(_items(1)), encoding="utf-8")
+    main(["decide-record", str(path), "--batch", "b1", "--dry-run"])
+    assert seen == {"batch": "b1", "dry_run": True}
+    assert "would-post" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["decide-record", str(path)])

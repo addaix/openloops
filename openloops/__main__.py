@@ -2422,7 +2422,7 @@ def check_record(
 def decide_record(
     items_file: str,
     *,
-    batch: str,
+    batch: str = "",
     dry_run: bool = False,
     json_out: bool = False,
 ) -> str:
@@ -2436,6 +2436,11 @@ def decide_record(
     from pathlib import Path
 
     from openloops.closer import record_decisions
+
+    if not batch:
+        raise SystemExit(
+            "--batch NAME is required: it is what makes a rerun post nothing twice"
+        )
 
     try:
         items = json.loads(Path(items_file).expanduser().read_text(encoding="utf-8"))

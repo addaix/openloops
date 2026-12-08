@@ -344,16 +344,40 @@ def refusal(
     ...         shared_repos=('me/r',))
     ''
     """
-    if str(issue.get("state", "")).upper() != "OPEN":
-        return "the issue is not open"
-    if MANUAL_TASK_LABEL not in _label_names(issue):
-        return f"no `{MANUAL_TASK_LABEL}` label"
+    return (
+        _not_open(issue)
+        or (
+            ""
+            if MANUAL_TASK_LABEL in _label_names(issue)
+            else f"no `{MANUAL_TASK_LABEL}` label"
+        )
+        or _untrusted_owner(issue, owners)
+        or _not_filed_by(issue, login)
+        or _shared(issue, shared_repos)
+    )
+
+
+def _not_open(issue: Mapping[str, Any]) -> str:
+    return (
+        "" if str(issue.get("state", "")).upper() == "OPEN" else "the issue is not open"
+    )
+
+
+def _untrusted_owner(issue: Mapping[str, Any], owners: Sequence[str]) -> str:
     owner = str(issue.get("ref", "")).split("/", 1)[0]
     if owner not in owners:
         return f"owner {owner!r} is not one this module may write to (closer.owners)"
+    return ""
+
+
+def _not_filed_by(issue: Mapping[str, Any], login: str) -> str:
     author = (issue.get("author") or {}).get("login", "")
     if not login or author != login:
         return f"filed by {author!r}, not by the person's own login {login!r}"
+    return ""
+
+
+def _shared(issue: Mapping[str, Any], shared_repos: Sequence[str]) -> str:
     repo = str(issue.get("ref", "")).split("#", 1)[0]
     outside = issue.get("outside_collaborators", 0)
     if outside != 0 and repo not in shared_repos:
@@ -903,10 +927,14 @@ _DECISION_BATCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 DECISION_MARKER_PREFIX = "openloops-decision "
 #: How a decision reads on a private repository (``{decision}``, ``{next}``).
 DFLT_DECISION_PRIVATE = "**Decision recorded:** {decision}\n\n**Next:** {next}"
-#: How it reads on any other: the same two lines, unless the item brings its own
-#: ``public`` text (no private rationale on a public tracker). Both pass through
-#: :func:`openloops.egress.scrub`; a credential withholds the comment.
-DFLT_DECISION_PUBLIC = "**Decision:** {decision}\n\n**Next:** {next}"
+#: How it reads on any other repository: a neutral line that names no decision and no
+#: rationale (a public tracker), unless the item brings its own ``public`` text. All
+#: text passes through :func:`openloops.egress.scrub`; a credential withholds it.
+DFLT_DECISION_PUBLIC = (
+    "A decision on this issue was recorded; it is followed up elsewhere."
+)
+#: The longest a decision, its next step or its public line may be, in characters.
+MAX_DECISION_TEXT = 2000
 
 
 def decision_refusal(
@@ -924,27 +952,56 @@ def decision_refusal(
     >>> decision_refusal({**ok, 'outside_collaborators': None}, owners=('me',))
     'me/r is shared (unknown outside collaborators): add it to closer.shared_repos to allow'
     """
-    probe = {**issue, "labels": [{"name": MANUAL_TASK_LABEL}], "author": {"login": "_"}}
-    return refusal(probe, owners=owners, login="_", shared_repos=shared_repos)
+    return (
+        _not_open(issue)
+        or _untrusted_owner(issue, owners)
+        or _shared(issue, shared_repos)
+    )
+
+
+def _plain(text: str, *, lines: bool = False) -> str:
+    r"""Someone's text for a comment: no control or format characters, no live mention,
+    no comment marker, cut to :data:`MAX_DECISION_TEXT`; one line unless *lines*.
+
+    >>> _plain("ask @bob\u202e <!-- x -->\nnow")
+    'ask `@bob` &lt;!-- x --> now'
+    >>> _plain("a\n\nb", lines=True)
+    'a\n\nb'
+    """
+    kept = "".join(
+        c
+        for c in str(text or "")
+        if unicodedata.category(c) not in ("Cc", "Cf") or c in "\n "
+    )
+    rows = kept.split("\n") if lines else [kept]
+    out = "\n".join(" ".join(row.split()) for row in rows).strip()
+    out = _MENTION.sub(r"`\1`", out.replace("<!--", "&lt;!--"))
+    if len(out) > MAX_DECISION_TEXT:
+        out = out[: MAX_DECISION_TEXT - 1] + "…"
+    return out
+
+
+#: A GitHub @mention (not an email address): put in code so it notifies nobody.
+_MENTION = re.compile(r"(?<![\w`])(@[A-Za-z0-9][A-Za-z0-9-]*(?:/[\w.-]+)?)")
 
 
 def _decision_comment(
     item: Mapping[str, Any], *, batch: str, private: bool, template: str
 ) -> str:
-    decision = " ".join(str(item.get("decision") or "").split())
-    after = (
-        " ".join(str(item.get("next") or "").split()) or "nothing more on this issue"
-    )
+    decision = _plain(item.get("decision"))
+    after = _plain(item.get("next")) or "nothing more on this issue"
     own = item.get("public")
     text = (
-        str(own).strip()
+        _plain(own, lines=True)
         if (not private and isinstance(own, str) and own.strip())
         else template.format(decision=decision, next=after)
     )
     try:
         text = scrub(text)
-    except (CredentialFound, AssertionError) as exc:
+    except CredentialFound as exc:
         raise ValueError("the decision text looks like it holds a credential") from exc
+    except AssertionError as exc:
+        raise ValueError("a path in the decision text could not be rewritten") from exc
     return f"{text}\n\n<!-- {DECISION_MARKER_PREFIX}{batch} -->\n"
 
 
@@ -988,6 +1045,7 @@ def record_decisions(
         shared_repos = settings.shared_repos if shared_repos is None else shared_repos
     marker = f"<!-- {DECISION_MARKER_PREFIX}{batch} -->"
     rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for raw in items:
         item = dict(raw) if isinstance(raw, Mapping) else {}
         if "decision" not in item and "decision_line" in item:
@@ -997,8 +1055,15 @@ def record_decisions(
         if not str(item.get("decision") or "").strip():
             row["reason"] = "no decision given"
             continue
+        if row["id"] in seen:
+            row["reason"] = "the same issue twice in this batch"
+            continue
+        seen.add(row["id"])
+        if not login:  # without it anyone's marker would silence the decision
+            row.update(action="error", reason="no gh login: run `gh auth login`")
+            continue
         try:
-            issue = read_issue(row["id"], gh=gh, login=login or None)
+            issue = read_issue(row["id"], gh=gh, login=login)
         except ValueError as exc:
             row["reason"] = str(exc)
             continue
