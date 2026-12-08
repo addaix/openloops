@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,10 @@ REMIND_INTERVAL = 3600
 PILE_NUDGE_LABEL = "openloops.pile-nudge"
 #: Every six hours: the nudge is idempotent, and a pending one is never duplicated.
 PILE_NUDGE_INTERVAL = 21600
+#: The blocking nudge (#84): one count-only reminder while a manual task blocks work.
+#: Every six hours, like the pile nudge: it is idempotent and keeps one pending.
+BLOCKING_NUDGE_LABEL = "openloops.blocking-nudge"
+BLOCKING_NUDGE_INTERVAL = 21600
 REFRESH_LABEL = "openloops.board-refresh"
 REFRESH_INTERVAL = 21600
 
@@ -173,6 +178,7 @@ WHENTHEN_TIMEOUTS = {
     "openloops.sync": "30m",
     "openloops.remind-tick": "10m",
     "openloops.pile-nudge": "10m",
+    "openloops.blocking-nudge": "10m",
     "openloops.board-refresh": "1h",
     "openloops.board-receiver": "30m",
 }
@@ -887,14 +893,36 @@ def pile_nudge_job_spec(
     >>> spec["program_args"][-3:]
     ['pile-nudge', '--stale-days', '2']
     """
-    args = [
-        sys.executable,
-        "-m",
-        "openloops",
-        "pile-nudge",
-        "--stale-days",
-        f"{stale_days:g}",
-    ]
+    return _ol_job_spec(
+        label, interval, "pile-nudge", "--stale-days", f"{stale_days:g}"
+    )
+
+
+def blocking_nudge_job_spec(
+    *,
+    interval: int = BLOCKING_NUDGE_INTERVAL,
+    at: str = "09:00",
+    label: str = BLOCKING_NUDGE_LABEL,
+) -> dict[str, object]:
+    """The blocking nudge as data: ``python -m openloops blocking-nudge`` every
+    ``interval`` s (#84). It reads manual tasks through ``gh`` and makes one reminder
+    through the reminder runner, so it needs both in the job, as the pile nudge does.
+
+    >>> blocking_nudge_job_spec(at="08:30")["program_args"][-3:]
+    ['blocking-nudge', '--at', '08:30']
+    """
+    if not _HHMM.match(at):
+        raise ValueError(f"--at is a time of day as HH:MM, not {at!r}")
+    return _ol_job_spec(label, interval, "blocking-nudge", "--at", at)
+
+
+#: A time of day, ``HH:MM`` (24 h).
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _ol_job_spec(label: str, interval: int, *command: str) -> dict[str, object]:
+    """``python -m openloops <command>`` every ``interval`` s, as data (pure)."""
+    args = [sys.executable, "-m", "openloops", *command]
     env = job_environment()
     log_path = _log_path(label)
     return {
@@ -940,6 +968,44 @@ def install_pile_nudge(
         str(spec["xml"]),
         smoke=[
             [sys.executable, "-m", "openloops", "pile-nudge", "--help"],
+            [sys.executable, "-c", "import correspond.channels.ntfy"],
+        ],
+        env=dict(spec["env"]),  # type: ignore[arg-type]
+    )
+    return {
+        "plist": str(spec["plist"]),
+        "log": str(spec["log"]),
+        "interval": str(spec["interval"]),
+    }
+
+
+def install_blocking_nudge(
+    *,
+    dry_run: bool = False,
+    use_whenthen: bool | None = None,
+    source: str = "ol install-blocking-nudge-job",
+    quote: str = "",
+    **kwargs: object,
+) -> dict[str, str]:
+    """Install (or replace) the blocking nudge job (#84). ``kwargs`` are
+    :func:`blocking_nudge_job_spec`'s."""
+    spec = blocking_nudge_job_spec(**kwargs)  # type: ignore[arg-type]
+    if _use_whenthen(use_whenthen):
+        at = spec["program_args"][-1]  # type: ignore[index]
+        return _install_whenthen(
+            spec, intent="openloops-blocking-nudge", params={"at": str(at)},
+            source=source, quote=quote, dry_run=dry_run,
+        )  # fmt: skip
+    if dry_run:
+        return {k: str(v) for k, v in spec.items() if k in ("plist", "log", "xml")}
+    _require_macos()
+    _bootstrap(
+        str(spec["label"]),
+        Path(str(spec["plist"])),
+        Path(str(spec["log"])),
+        str(spec["xml"]),
+        smoke=[
+            [sys.executable, "-m", "openloops", "blocking-nudge", "--help"],
             [sys.executable, "-c", "import correspond.channels.ntfy"],
         ],
         env=dict(spec["env"]),  # type: ignore[arg-type]

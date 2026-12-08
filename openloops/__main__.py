@@ -1936,6 +1936,45 @@ def uninstall_pile_nudge_job() -> str:
     return f"removed {result.get('plist', _job.PILE_NUDGE_LABEL)}"
 
 
+def install_blocking_nudge_job(
+    *,
+    interval: int = _job.BLOCKING_NUDGE_INTERVAL,
+    at: str = "09:00",
+    dry_run: bool = False,
+    use_whenthen: bool = None,
+    asked_by: str = "ol install-blocking-nudge-job",
+    quote: str = "",
+) -> str:
+    """Install the blocking nudge: `ol blocking-nudge` every six hours, as a whenthen job
+    when whenthen is installed (the launchd agent is then removed), else a macOS launchd
+    agent. The reminder it keeps says only how many tasks block how many issues."""
+    try:
+        result = _job.install_blocking_nudge(
+            interval=interval,
+            at=at,
+            dry_run=dry_run,
+            use_whenthen=use_whenthen,
+            source=asked_by,
+            quote=quote,
+        )
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    if (text := _whenthen_text(result)) is not None:
+        return text
+    if dry_run:
+        return result["xml"]
+    return (
+        f"installed {_job.BLOCKING_NUDGE_LABEL} every {result['interval']}s\n"
+        f"  plist: {result['plist']}\n  log:   {result['log']}"
+    )
+
+
+def uninstall_blocking_nudge_job() -> str:
+    """Unload and remove the blocking nudge job."""
+    result = _job.uninstall(label=_job.BLOCKING_NUDGE_LABEL)
+    return f"removed {result.get('plist', _job.BLOCKING_NUDGE_LABEL)}"
+
+
 def page(session: str, *, focus: str = None, out: str = None) -> str:
     """Render one session as a single readable page (ADR-016); nothing is ever uploaded.
 
@@ -2585,6 +2624,8 @@ _commands = [
     uninstall_remind_job,
     install_pile_nudge_job,
     uninstall_pile_nudge_job,
+    install_blocking_nudge_job,
+    uninstall_blocking_nudge_job,
     receiver_job_status,
 ]
 
