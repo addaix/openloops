@@ -33,7 +33,7 @@ header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 h1 { font: 700 1.35rem/1.1 var(--f-display); margin: 0; letter-spacing: -.01em }
 h2 { font: 700 1.15rem/1.2 var(--f-display); margin: 0; text-wrap: balance }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px }
-.navtoggle { min-height: 44px; font: 700 1.05rem var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 40px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.navtoggle { min-height: 44px; font: 700 1.05rem var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 44px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .navtoggle[aria-expanded="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 #navpanel { padding-top: 4px }
 .tally { font: 400 .85rem var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums }
@@ -94,7 +94,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .kit a { color: var(--accent) }
 .kit .refs { font-size: .82rem; color: var(--muted) }
 .small { font-size: .8rem; color: var(--muted) }
-.sync { font: 600 .74rem var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
+.sync { font: 600 .78rem var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
 .sync::-webkit-scrollbar { display: none }
 .sync .ok { color: var(--done) } .sync .bad { color: var(--warn) } .sync .err { color: #c0362c }
 .sync button { font: 600 .78rem var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
@@ -156,8 +156,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .conn { font: 400 .78rem var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
 .sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
-.fam { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: grid; gap: 2px }
-.fam legend { font: 700 .95rem var(--f-display); padding: 0 4px }
+.fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
+.fam legend { font: 700 .95rem var(--f-display); padding: 0 8px 0 0 }
 .pick.zero { color: var(--muted) }
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 .85rem var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
@@ -175,6 +175,76 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 .85rem var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .openlink { display: inline-flex; align-items: center; justify-content: center; text-decoration: none }
+/* ---------- the Tasks view (#336): search in the bar, status segment, compact cards, the More dialog; docs/DESIGN.md § Board ---------- */
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted) }
+.find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent-soft) }
+.find input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: 400 16px var(--f-body); padding: 0; outline: none }
+.iconbtn { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer }
+.iconbtn .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 .75rem/20px var(--f-body) }
+.iconbtn:focus-visible, .cardhead:focus-visible, .mrow:focus-visible, .ref:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.seg.status .segb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px; line-height: 1.15 }
+.seg.status .segb .n { margin: 0 }
+.summary { display: grid; gap: 6px }
+.summary .count { margin: 0; font: 600 .95rem var(--f-body); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px }
+.summary .count .linkbtn { min-height: 32px; font-size: .85rem }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px }
+.pill .ico { width: 14px; height: 14px }
+.boardtotal { text-align: center; padding: 8px 4px }
+.showmore { width: 100% }
+.found { margin: 0; color: var(--accent) }
+.grouphead { margin: 6px 0 0; font: 700 .95rem var(--f-display); display: flex; gap: 8px; align-items: baseline }
+.grouphead .n { font: 400 .8rem var(--f-mono); color: var(--muted) }
+/* the card */
+.card .meta { font: 400 .82rem var(--f-body); gap: 4px 10px }
+.tier { font: 600 .8rem var(--f-body); text-transform: none; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; background: transparent; color: var(--fg); border: 1px solid var(--line) }
+.tier::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted) }
+.tier.tap::before { background: var(--tap) } .tier.browser::before { background: var(--browser) } .tier.session::before { background: var(--session) }
+.tier.physical::before { background: var(--physical) } .tier.mac-only::before { background: var(--mac) }
+.tier.tap, .tier.browser, .tier.session, .tier.physical, .tier.mac-only { background: transparent }
+.ref { display: inline-flex; align-items: center; gap: 3px; font: 600 .82rem var(--f-mono); color: var(--accent); text-decoration: none; min-height: 32px }
+.ref .ico { width: 13px; height: 13px }
+@media (pointer: coarse) { .ref { min-height: 44px } }
+.cardhead { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: start; text-align: left; background: none; border: 0; padding: 0; margin: 0; color: var(--fg); font: inherit; cursor: pointer; min-height: 44px }
+.cardhead .ask { grid-column: 1; font: 700 1.05rem/1.3 var(--f-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.cardhead .sub1 { grid-column: 1; color: var(--muted); font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.cardhead .ico { grid-column: 2; grid-row: 1; margin-top: 3px; color: var(--muted); transition: transform .15s }
+.cardhead[aria-expanded="true"] .ico { transform: rotate(180deg) }
+.cardhead[aria-expanded="true"] .ask, .cardhead[aria-expanded="true"] .sub1 { -webkit-line-clamp: unset }
+.opts { display: grid; gap: 6px }
+.opts .q { margin: 0; font-size: .92rem; flex: 1; min-width: 0 }
+.qrow { display: flex; gap: 8px; align-items: center }
+.qrow .btn.more { flex: none; width: 48px; min-height: 44px; padding: 0 }
+.opts .btn { min-height: 44px; flex-direction: column; gap: 0; padding: 6px 12px; font-weight: 600; text-align: center }
+.opts .btn .cap { font: 600 .78rem var(--f-body) }
+.card .rec { margin: 0; font-size: .92rem }
+pre.prompt.one { max-height: none; white-space: pre; overflow: hidden; text-overflow: ellipsis }
+pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; max-height: none; overflow: hidden }
+.foot { display: flex; gap: 6px }
+.foot .btn { min-height: 44px; flex: 1; gap: 6px; padding: 0 12px }
+.foot .btn.more { flex: none; width: 48px; padding: 0; margin-left: auto }
+.composer { display: grid; gap: 6px }
+.details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
+.details .orig { color: var(--fg); font-size: .92rem }
+/* More: a dialog, a bottom sheet on a phone */
+.moredlg { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--fg) }
+.moredlg::backdrop { background: rgb(0 0 0 / .45) }
+.morebody { display: grid; gap: 2px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)) }
+.morewhat { margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.mrow { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: 600 1rem var(--f-body); text-align: left; text-decoration: none; cursor: pointer }
+.mrow:hover { background: var(--surface) }
+.mrow[disabled] { opacity: .45; cursor: not-allowed }
+.mrow.warn { color: var(--warn) }
+.moredlg hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100% }
+@media (min-width: 840px) { .moredlg { margin: auto; width: 520px; border-radius: 16px; max-height: 80vh } }
+/* a wide window: two columns of cards in the Tasks view */
+@media (min-width: 1000px) {
+  .v-tasks .wrap { max-width: 1180px }
+  main.tasks { grid-template-columns: 1fr 1fr; align-items: start }
+  main.tasks > :not(.card) { grid-column: 1 / -1 }
+  main.tasks > .seg.status { max-width: 720px }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
 
@@ -182,6 +252,8 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
   <header class="bar">
     <div class="top">
       <button class="navtoggle" id="navtoggle" aria-expanded="false" aria-controls="navpanel"><span id="navlabel">Tasks</span> <span aria-hidden="true">▾</span></button>
+      <label class="find" id="find" hidden><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search tasks" placeholder="Search"></label>
+      <button class="iconbtn" id="fbtn" type="button" hidden aria-label="Filter and sort"><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg><span class="badge" id="fbadge" hidden></span></button>
       <span class="tally" id="tally">loading…</span>
     </div>
     <div class="sync" id="sync" role="status" aria-live="polite">Starting…</div>
@@ -189,13 +261,34 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
       <nav class="views">
         <a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="#pile" id="v-pile" hidden>Pile</a>
       </nav>
-      <div class="filters" id="filters" aria-label="Filters"></div>
     </div>
     <div id="banner" class="banner" hidden></div>
   </header>
   <main id="main"><p class="empty">Loading the task list…</p></main>
 </div>
 <div class="toast" id="toast" hidden></div>
+<dialog id="more" class="moredlg" aria-label="More actions"></dialog>
+<!-- Icons: Lucide (https://lucide.dev), ISC licence. One <symbol> per icon the page draws with ico(name). -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-message-square-plus" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6"/><path d="M9 10h6"/></symbol>
+<symbol id="i-alarm-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+<symbol id="i-message-circle-question" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-search-check" viewBox="0 0 24 24"><path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+</svg>
 
 <script>
 /* Persistence model, schema 3 (read before changing anything):
@@ -210,15 +303,8 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 const SCHEMA = 3;
 const TIERS = ["tap", "browser", "session", "physical", "mac-only"];
 const TIER_LABEL = { tap: "Tap", browser: "Browser", session: "Session", physical: "Physical", "mac-only": "Mac only" };
-const TIMES = [{ k: "2", label: "≤ 2 min", max: 2 }, { k: "5", label: "≤ 5 min", max: 5 }, { k: "15", label: "≤ 15 min", max: 15 }];
-/* "Opened" filter: key, label, and the first day (local midnight) a task may have been opened on. A week starts on Monday, on this phone's clock.
-   One chip offers "this week"; "7d" is reached by a link (`?opened=7d`) or from the empty state, for the days when the week has only just begun. */
-const OPENED = [
-  { k: "week", label: "Opened this week", since: () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d } },
-  { k: "7d", label: "Opened in the last 7 days", since: () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 7); return d } }];
 /* A task's `created` is a day with no time (YYYY-MM-DD). Read it as a local day: `new Date("2026-01-05")` is UTC midnight, which west of UTC is the day before. */
 const openedDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null };
-const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 const SHOWS = [{ k: "todo", label: "To do" }, { k: "maybe", label: "Maybe done" }, { k: "snoozed", label: "Snoozed" }, { k: "done", label: "Done" }, { k: "skipped", label: "Skipped" }];
 /* Deployment settings come from board.json, written by `ol board build` next to this page. */
 let SESSION = "the board session", READ_ONLY_ORGS = [], RUN_MACHINE = null, CONFIG_OK = false, MOVED_TO = null;
@@ -270,15 +356,12 @@ const inflight = new Set(), draftTimers = {}, acted = new Set(), armed = {};
 /* ---------- browser journal ---------- */
 function load(k, d) { try { const v = localStorage.getItem("ptb:" + k); return v == null ? d : JSON.parse(v) } catch { storageOk = false; return d } }
 function save(k, v) { try { localStorage.setItem("ptb:" + k, JSON.stringify(v)); return true } catch { storageOk = false; return false } }
-const ui = load("ui", { tiers: ["tap", "browser", "session", "physical"], orgs: [], time: null, opened: null, show: "todo", cmd: false, bulk: false });
 /* "Runnable by command" (ADR-018): the tasks whose issue carries a shell command (`command` in tasks.json), picked here for one run plan.
    The pick lives on this phone only; "Make a run plan" sends the ids as one event, and an agent plans, has the commands reviewed and asks once. */
 /* Selection state lives here and only here, behind the commands below, so a shared select module (or the in-app assistant, through a
-   command registry) can drive it: setCmdFilter(on), selectTasks(ids), unselectTasks(ids), makeRunPlan(ids). */
+   command registry) can drive it: selectTasks(ids), unselectTasks(ids), makeRunPlan(ids). */
 const picked = new Set(load("picked", []));
 const savePicked = () => save("picked", [...picked]);
-/* The chip composes with the tier chips: turning it on also shows the Mac-only tier, where most command tasks sit, and turning it off leaves the tiers as they are. */
-function setCmdFilter(on) { ui.cmd = !!on; if (ui.cmd && !ui.tiers.includes("mac-only")) ui.tiers = [...ui.tiers, "mac-only"]; acted.clear(); save("ui", ui); render() }
 function selectTasks(ids) { for (const id of ids) if (TASKS.some(t => t.id === id && t.command)) picked.add(id); savePicked(); render() }
 function unselectTasks(ids) { for (const id of ids) picked.delete(id); savePicked(); render() }
 /* Ask for a run plan over `ids` (tasks that carry a command). Returns the event, or null when nothing was sent. Nothing runs from here. */
@@ -290,15 +373,6 @@ function makeRunPlan(ids, extra = {}) {
   savePicked(); evCache = null;
   toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render();
   return ev;
-}
-/* A link can pre-select the "Opened" filter: `?opened=week` or `?opened=7d`. It means "opened then and still to do", so it also
-   selects To do unless the link names a status (`&show=snoozed`). Changing the filter rewrites the address (setOpened), so a
-   reload, or a home-screen icon made from the link, never brings back a filter that was switched off. */
-{ const q = new URLSearchParams(location.search), o = q.get("opened"); if (OPENED.some(x => x.k === o)) { ui.opened = o; ui.show = SHOWS.some(x => x.k === q.get("show")) ? q.get("show") : "todo" } }
-function setOpened(k) {
-  ui.opened = k;
-  const u = new URL(location.href); if (k) u.searchParams.set("opened", k); else u.searchParams.delete("opened");
-  u.searchParams.delete("show"); history.replaceState(null, "", u);
 }
 let pending = load("pending3", {});   // path -> body, waiting for the store to confirm
 let stuck = load("stuck3", {});       // path -> {body, code}: the store refused it for good
@@ -576,115 +650,499 @@ function receipt(taskId) {
 function score(t) { return TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
 
 /* ---------- views ---------- */
-function filtersBar() {
-  const f = $("#filters"); f.replaceChildren();
-  const count = k => TASKS.filter(t => stOf(t) === k).length;
-  const chip = (label, on, fn, n) => el("button", { class: "chip", "aria-pressed": String(on), onclick: () => { fn(); acted.clear(); save("ui", ui); render() } }, label, n != null ? el("span", { class: "n" }, n) : null);
-  for (const s of SHOWS) f.append(chip(s.label, ui.show === s.k, () => ui.show = s.k, count(s.k)));
-  f.append(el("span", { class: "sep" }));
-  f.append(el("button", { class: "chip", "aria-pressed": String(!!ui.cmd), onclick: () => setCmdFilter(!ui.cmd) }, "Runnable by command", el("span", { class: "n" }, TASKS.filter(t => t.command && stOf(t) === "todo").length)));
-  f.append(el("button", { class: "chip", "aria-pressed": String(!!ui.bulk), title: "Manual tasks whose recommendation is reversible and held with high or moderate confidence; never one labelled irreversible or needs/money", onclick: () => { ui.bulk = !ui.bulk; acted.clear(); save("ui", ui); render() } }, "Reversible, sure", el("span", { class: "n" }, TASKS.filter(t => bulkAcceptable(t) && stOf(t) === "todo").length)));
-  f.append(el("span", { class: "sep" }));
-  { const o = OPENED.find(x => x.k === ui.opened) || OPENED[0]; f.append(chip(o.label, !!ui.opened, () => setOpened(ui.opened ? null : o.k))) }
-  f.append(el("span", { class: "sep" }));
-  for (const tier of TIERS) f.append(chip(TIER_LABEL[tier], ui.tiers.includes(tier), () => ui.tiers = ui.tiers.includes(tier) ? ui.tiers.filter(x => x !== tier) : [...ui.tiers, tier]));
-  f.append(el("span", { class: "sep" }));
-  for (const tm of TIMES) f.append(chip(tm.label, ui.time === tm.k, () => ui.time = ui.time === tm.k ? null : tm.k));
-  f.append(el("span", { class: "sep" }));
-  for (const o of [...new Set(TASKS.map(t => t.org))].sort()) f.append(chip(o, ui.orgs.includes(o), () => ui.orgs = ui.orgs.includes(o) ? ui.orgs.filter(x => x !== o) : [...ui.orgs, o]));
+/* ---------- the Tasks view: find, narrow, order (#336). Pure: TASKS and stOf in, lists out; the page and its tests share it ----------
+   The view's state lives in the address only: #tasks?q=<text>&st=<status>&s=<sort>&f=<family>:<v>~<v>|…  A bare #tasks is the
+   default: status To do and nothing else, so no default hides a task still to do. Status is one choice (a segment); the other
+   families are filters: within a family a task may match any ticked value, across families it must match every one (said in
+   words in the sheet). Counts are conjunctive, recomputed on every change. The search covers every status: a ref or a pasted
+   issue link that names one task shows it whatever the status and filters, and other matches the view leaves out are counted. */
+const TASK_SORTS = [{ k: "suggested", label: "Suggested" }, { k: "quickest", label: "Quickest first" }, { k: "newest", label: "Newest" },
+  { k: "oldest", label: "Oldest" }, { k: "impact", label: "Unblocks most" }, { k: "repo", label: "Repo" }];
+const KINDS = [{ value: "decision", label: "Decision" }, { value: "manual", label: "Manual task" }, { value: "prompt", label: "Agent prompt" },
+  { value: "command", label: "Command" }, { value: "pr", label: "Pull request" }, { value: "acceptable", label: "Safe to accept as recommended" },
+  { value: "other", label: "Other" }];
+const OPENED_IN = [{ value: "week", label: "This week" }, { value: "7d", label: "Last 7 days" }, { value: "30d", label: "Last 30 days" }];
+/* The Tasks view's own families, then the board's (board.json `facets`, from openloops/facets.py). `open`: in the sheet without "More". */
+const TASK_OWN = [
+  { key: "kind", label: "Kind", values: () => KINDS, open: true },
+  { key: "tier", label: "How it is done", values: () => TIERS.map(x => ({ value: x, label: TIER_LABEL[x] })), open: true },
+  { key: "opened", label: "Opened", values: () => OPENED_IN, open: true }];
+const TASK_OPEN_FACETS = ["time", "org"];
+function taskFamilies() {
+  return [...TASK_OWN.map(f => ({ ...f, values: f.values() })),
+    ...FAMILIES.filter(f => !TASK_OWN.some(o => o.key === f.key)).map(f => ({ ...f, open: TASK_OPEN_FACETS.includes(f.key) }))];
+}
+const taskFam = k => taskFamilies().find(f => f.key === k);
+function kindsOf(t) {
+  const k = [];
+  if (t.decision) k.push("decision");
+  if (t.manual_task) k.push("manual");
+  if (t.prompt) k.push("prompt");
+  if (t.command) k.push("command");
+  if (t.kind === "pr") k.push("pr");
+  if (bulkAcceptable(t)) k.push("acceptable");
+  return k.length ? k : ["other"];
+}
+/* The local midnight that starts each "Opened" window, on this device's clock; a week starts on Monday. */
+function openedSince(v, now = new Date()) {
+  const d = new Date(now); d.setHours(0, 0, 0, 0);
+  if (v === "week") d.setDate(d.getDate() - (d.getDay() + 6) % 7); else d.setDate(d.getDate() - (v === "7d" ? 7 : 30));
+  return d;
+}
+function openedIn(t, now = new Date()) { const d = openedDay(t.created); return d ? OPENED_IN.map(x => x.value).filter(v => d >= openedSince(v, now)) : [] }
+function taskVals(t, k) {
+  if (k === "kind") return kindsOf(t);
+  if (k === "tier") return [t.tier];
+  if (k === "opened") return openedIn(t);
+  return facetVals(t, k);
 }
 
+/* --- search --- */
+/* A pasted issue or PR link becomes its ref (owner/repo#N); everything is lower-cased words, all of which must match. */
+function queryTokens(q) {
+  const s = String(q || "").trim().replace(/https?:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/(?:issues|pull)\/(\d+)\S*/gi, "$1/$2#$3");
+  return fold(s).split(/\s+/).filter(Boolean);
+}
+/* Lower case, compatibility forms unified, accents dropped: what search compares. */
+function fold(x) { return String(x || "").normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase() }
+const _hay = new WeakMap();
+function hayOf(t) {
+  let h = _hay.get(t);
+  if (!h) {
+    const lo = fold, d = t.decision || {};
+    h = { id: lo(t.id), repo: lo([t.org, t.repo].join(" ")), head: lo([t.title, t.ask].join("\n")),
+      body: lo([d.question, d.recommendation, ...(d.options || []), t.note, t.prompt, t.command, t.run, ...(t.task_labels || [])].join("\n")) };
+    _hay.set(t, h);
+  }
+  return h;
+}
+const _escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/* How well one token matches: 0 it names the task (the full id, or its end from a `/` or `#`: `_private-issues#275`, `#275`),
+   1 inside the id or the repo, 2 a word of the title or ask starts with it, 3 inside the title or ask, 4 elsewhere (the decision,
+   prompt, command, labels); -1 no match. */
+function tokenTier(h, tok) {
+  if (h.id === tok || /^[#/_\w.-]*#\d+$/.test(tok) && (h.id.endsWith("/" + tok) || h.id.endsWith(tok) && /^[#/]/.test(tok))) return 0;
+  if (h.id.includes(tok) || h.repo.includes(tok)) return 1;
+  if (h.head.includes(tok)) return new RegExp("(^|[^\\p{L}\\p{N}])" + _escRe(tok), "u").test(h.head) ? 2 : 3;
+  return h.body.includes(tok) ? 4 : -1;
+}
+/* A task's rank for a query: lower is better, null when a token does not match. No query: 0. */
+function matchRank(t, tokens) {
+  let sum = 0;
+  for (const tok of tokens) { const r = tokenTier(hayOf(t), tok); if (r < 0) return null; sum += r }
+  return sum;
+}
+
+/* --- filters, counts and order --- */
+/* t passes every family's selection, except `skip` (for that family's own counts). */
+function taskPasses(t, f, skip) {
+  for (const [k, vals] of Object.entries(f)) {
+    if (k === skip || !vals.length) continue;
+    if (!taskVals(t, k).some(v => vals.includes(v))) return false;
+  }
+  return true;
+}
+const _day = t => +(openedDay(t.created) || 0);
+const TASK_ORDER = {
+  suggested: (a, b) => score(a) - score(b),
+  quickest: (a, b) => (a.minutes ?? 99) - (b.minutes ?? 99) || score(a) - score(b),
+  newest: (a, b) => _day(b) - _day(a) || score(a) - score(b),
+  oldest: (a, b) => _day(a) - _day(b) || score(a) - score(b),
+  impact: (a, b) => (b.unblocks?.length || 0) - (a.unblocks?.length || 0) || (a.minutes ?? 99) - (b.minutes ?? 99),
+  repo: (a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true })};
+/* The view: the tasks shown, in order; `pinned`, the one task a ref or link names; how many of this status the filters hide; the
+   matches in other statuses; this status's size. With a query and the Suggested order, the best matches come first. A task acted
+   on in this visit (`keep`) stays until the view changes. */
+function tasksView(tasks, v, keep = new Set()) {
+  const tokens = queryTokens(v.q), order = TASK_ORDER[v.s] || TASK_ORDER.suggested, inStatus = t => stOf(t) === v.st;
+  const ranked = tasks.map(t => [t, matchRank(t, tokens)]).filter(([, r]) => r !== null);
+  const named = tokens.length === 1 ? ranked.filter(([t]) => tokenTier(hayOf(t), tokens[0]) === 0) : [];
+  const pinned = named.length === 1 ? named[0][0] : null;
+  const shown = ranked.filter(([t]) => t === pinned || keep.has(t.id) || inStatus(t) && taskPasses(t, v.f))
+    .sort((a, b) => (b[0] === pinned) - (a[0] === pinned) || (tokens.length && v.s === "suggested" ? a[1] - b[1] : 0) || order(a[0], b[0]))
+    .map(([t]) => t);
+  const on = new Set(shown), otherStatus = {};
+  let filtered = 0;
+  for (const [t] of ranked) if (!on.has(t)) { if (inStatus(t)) filtered++; else { const s = stOf(t); otherStatus[s] = (otherStatus[s] || 0) + 1 } }
+  const matching = shown.filter(t => inStatus(t) && taskPasses(t, v.f)).length;
+  return { shown, matching, pinned, filtered, otherStatus, inStatus: tasks.filter(inStatus).length };
+}
+/* Conjunctive counts: for each value of family `key` (or each status, `key` "status"), how many tasks the view would show with it. */
+function familyCounts(tasks, v, key) {
+  const tokens = queryTokens(v.q), n = {};
+  for (const t of tasks) {
+    if (matchRank(t, tokens) === null || !taskPasses(t, v.f, key === "status" ? undefined : key)) continue;
+    if (key === "status") { const s = stOf(t); n[s] = (n[s] || 0) + 1; continue }
+    if (stOf(t) !== v.st) continue;
+    for (const x of new Set(taskVals(t, key))) n[x] = (n[x] || 0) + 1;
+  }
+  return n;
+}
+
+/* --- the address --- */
+const TASKS_DEFAULT = Object.freeze({ q: "", st: "todo", s: "suggested", f: Object.freeze({}) });
+function tasksToHash(v) {
+  const q = new URLSearchParams();
+  if (v.q) q.set("q", v.q);
+  if (v.st !== "todo") q.set("st", v.st);
+  if (v.s !== "suggested") q.set("s", v.s);
+  const f = Object.entries(v.f).filter(([, x]) => x.length).map(([k, x]) => k + ":" + x.join("~")).join("|");
+  if (f) q.set("f", f);
+  const s = q.toString();
+  return "#tasks" + (s ? "?" + s : "");
+}
+function tasksFromHash(hash, known = k => !!taskFam(k)) {
+  const q = new URLSearchParams(String(hash || "").split("?")[1] || ""), f = {};
+  for (const part of (q.get("f") || "").split("|").filter(Boolean)) {
+    const [k, x] = part.split(":");
+    if (known(k)) f[k] = (x || "").split("~").filter(Boolean);
+  }
+  return { q: q.get("q") || "", st: SHOWS.some(x => x.k === q.get("st")) ? q.get("st") : "todo",
+    s: TASK_SORTS.some(x => x.k === q.get("s")) ? q.get("s") : "suggested", f };
+}
+/* Links made before #336 (`?opened=week|7d`, `&show=…`) still open that view, as an address of the new form, newest first. */
+function legacyTasksHash(search) {
+  const q = new URLSearchParams(search || ""), o = q.get("opened");
+  if (!["week", "7d"].includes(o)) return null;
+  return tasksToHash({ q: "", st: SHOWS.some(x => x.k === q.get("show")) ? q.get("show") : "todo", s: "newest", f: { opened: [o] } });
+}
+/* The option a recommendation names: equal, or equal once refs, brackets and punctuation are dropped, or one starts with the
+   other ("Publish under MIT once the hold (_equerry#13) lifts" names "Publish under MIT once the hold lifts"); null if none or several. */
+function recOption(rec, opts) {
+  if (!rec || !opts?.length) return null;
+  if (opts.includes(rec)) return rec;
+  const norm = x => String(x).toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/[\w.-]*\/?[\w.-]*#\d+/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const r = norm(rec);
+  if (!r) return null;
+  const hits = opts.filter(o => { const n = norm(o); return n && (n === r || r.startsWith(n + " ") || n.startsWith(r + " ")) });
+  return hits.length === 1 ? hits[0] : null;
+}
+/* The card's one visible action, by what moves the loop: answer (its options are the buttons), accept (a free-text
+   recommendation), run (copy the run line), prompt (copy the prompt), open (do it where the issue says). */
+function primaryAction(t) {
+  if (t.decision?.options?.length) return "answer";
+  if (t.decision?.recommendation) return "accept";
+  if (t.run) return "run";
+  if (t.prompt) return "prompt";
+  return "open";
+}
+/* ---------- end of the Tasks view's pure part ---------- */
+
+/* ---------- the Tasks view (#336): the bar's search and filter button, the status segment, what is shown, the cards, the sheet ----------
+   Named commands (for an assistant): setTasksQuery(q), setTasksStatus(st), setTasksFilter(family, values), setTasksSort(k),
+   clearTasksFilters(). Typing replaces the address entry; a committed change (a status, a sort, closing the sheet, removing a
+   pill, Clear) pushes one, so Back undoes it. */
+let TV = { ...TASKS_DEFAULT, f: {} };
+let LEFT_OUT = 0, GATHERED = null;          // tasks the board leaves out (status not-for-user), and when tasks.json was written
+const tq = { sheet: false, more: false, limit: 0 };
+const PAGE = 60;
+const expanded = new Set(), noteOpen = new Set();
+function tasksGo(next, push) {
+  const url = tasksToHash(next);
+  if (push) { acted.clear(); tq.limit = 0 }
+  TV = next;
+  viewToUrl(url, push);
+  render();
+}
+function setTasksQuery(q, push = false) { tq.limit = 0; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
+function setTasksStatus(st) { if (SHOWS.some(x => x.k === st)) tasksGo({ ...TV, st }, true) }
+function setTasksFilter(k, values, push = true) { if (taskFam(k)) tasksGo({ ...TV, f: { ...TV.f, [k]: [...new Set(values)] } }, push) }
+function setTasksSort(k) { if (TASK_SORTS.some(x => x.k === k)) tasksGo({ ...TV, s: k }, true) }
+function clearTasksFilters() { tasksGo({ ...TV, q: "", f: {} }, true) }
+/* "Runnable by command" is the Kind filter now; the run-plan selection lives in the Run view. Kept as a named command. */
+function setCmdFilter(on) { setTasksFilter("kind", on ? ["command"] : []) }
+
+/* Icons: a few Lucide shapes (ISC licence, lucide.dev), drawn from the sprite at the top of the page. */
+function ico(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + name); s.append(u);
+  return s;
+}
+const shortRef = id => String(id || "").replace(/^[^/]+\//, "");
+const famLabel = (k, x) => taskFam(k)?.values.find(y => y.value === x)?.label || x;
+const applied = () => Object.entries(TV.f).filter(([k, x]) => x.length && taskFam(k));
+
+/* --- the bar: search field and the Filter-and-sort button, shown in the Tasks view only --- */
+function tasksBar(on) {
+  $("#find").hidden = !on; $("#fbtn").hidden = !on; $("#tally").hidden = on;
+  if (!on) return;
+  const q = $("#q");
+  if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
+  q.placeholder = `Search ${TASKS.length} tasks`;
+  const n = applied().length + (TV.s !== "suggested" ? 1 : 0);
+  $("#fbadge").hidden = !n; $("#fbadge").textContent = n;
+  $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
+}
+$("#q").addEventListener("input", e => setTasksQuery(e.target.value));
+$("#q").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); tasksGo(TV, true) }
+  else if (e.key === "Escape" && (TV.q || e.target.value)) { e.preventDefault(); e.target.value = ""; setTasksQuery("", true) }
+});
+$("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || !location.hash) viewToUrl(tasksToHash(TV), true) });
+function openTasksSheet() {
+  tq.sheet = true; tq.sheetFrom = tasksToHash(TV);
+  history.pushState(null, "", location.hash || tq.sheetFrom); committedUrl = location.hash;
+  render();
+}
+function closeTasksSheet() {
+  if (!tq.sheet) return;
+  tq.sheet = false;
+  const url = tasksToHash(TV);
+  if (url === tq.sheetFrom) { history.back(); return }      // popstate renders
+  if (location.hash !== url) history.replaceState(null, "", url);
+  committedUrl = url; acted.clear(); tq.limit = 0; render();
+}
+$("#fbtn").addEventListener("click", openTasksSheet);
+addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
+  if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
+  e.preventDefault();
+  const focus = () => { $("#q").focus(); $("#q").select() };
+  if (location.hash && !location.hash.startsWith("#tasks")) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
+});
+
+/* --- the status segment: one choice, each with its count under the current search and filters --- */
+const SHOW_SHORT = { todo: "To do", maybe: "Maybe", snoozed: "Snoozed", done: "Done", skipped: "Skipped" };
+function statusSegment() {
+  const n = familyCounts(TASKS, TV, "status");
+  return el("div", { class: "seg status", role: "group", "aria-label": "Status" },
+    ...SHOWS.map(s => el("button", { class: "segb", "aria-pressed": String(TV.st === s.k), title: s.label, onclick: () => setTasksStatus(s.k) },
+      el("span", {}, SHOW_SHORT[s.k] || s.label), el("span", { class: "n" }, n[s.k] || 0))));
+}
+
+/* --- what is shown: "N of M", the applied filters as removable pills (the connective in words), what the search found elsewhere --- */
+function tasksSummary(view) {
+  const label = (SHOWS.find(s => s.k === TV.st)?.label || "").toLowerCase();
+  const said = `${view.matching} of ${view.inStatus} ${label}` + (TV.q ? ` match “${TV.q}”` : "");
+  const pills = [];
+  for (const [k, vals] of applied()) {
+    const fam = taskFam(k);
+    const pill = el("button", { class: "pill", "aria-label": `Remove the ${fam.label} filter`, onclick: () => setTasksFilter(k, []) },
+      `${fam.label}: ${vals.map(x => famLabel(k, x)).join(" or ")}`, ico("x"));
+    pills.push(pills.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
+  }
+  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": "Back to the suggested order", onclick: () => setTasksSort("suggested") },
+    "Sort: " + TASK_SORTS.find(x => x.k === TV.s).label, ico("x")));
+  const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
+    el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
+  return el("div", { class: "summary" },
+    el("p", { class: "count", role: "status", "aria-live": "polite" }, said,
+      LEFT_OUT ? el("a", { class: "linkbtn", href: "#boardtotal", onclick: e => { e.preventDefault(); document.getElementById("boardtotal")?.scrollIntoView({ behavior: "smooth" }) } }, `· ${LEFT_OUT} not for you`) : null,
+      TV.q && view.filtered && applied().length ? el("button", { class: "linkbtn", onclick: () => tasksGo({ ...TV, f: {} }, true) }, `${view.filtered} more outside your filters`) : null,
+      elsewhere.length ? el("span", { class: "small" }, " · also ") : null, ...elsewhere),
+    pills.length ? el("div", { class: "pills" }, ...pills,
+      el("button", { class: "linkbtn", onclick: () => tasksGo({ ...TV, f: {}, s: "suggested" }, true) }, "Clear all")) : null);
+}
+/* An empty list names what to relax, each with what it would show. */
+function tasksEmpty(view) {
+  const ways = [];
+  for (const [k, vals] of applied()) {
+    const without = tasksView(TASKS, { ...TV, f: { ...TV.f, [k]: [] } }).shown.length;
+    ways.push(el("button", { class: "btn", onclick: () => setTasksFilter(k, []) }, `Remove ${taskFam(k).label}: ${vals.map(x => famLabel(k, x)).join(" or ")} (${without})`));
+  }
+  if (TV.q) ways.push(el("button", { class: "btn", onclick: () => setTasksQuery("", true) }, `Clear the search “${TV.q}”`));
+  for (const [s, n] of Object.entries(view.otherStatus)) if (TV.q || applied().length) ways.push(el("button", { class: "btn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
+  return el("div", { class: "empty" }, el("p", {}, ways.length ? "Nothing here matches. Widen it:" : `Nothing is ${(SHOWS.find(s => s.k === TV.st)?.label || "").toLowerCase()}.`),
+    ways.length ? el("div", { class: "sub" }, ...ways) : null);
+}
+/* The line that proves nothing is missing: every task on the board, by status, plus what the board leaves out. */
+function boardFooter() {
+  const n = familyCounts(TASKS, { q: "", st: TV.st, f: {} }, "status");
+  return el("p", { class: "small boardtotal", id: "boardtotal" }, `${TASKS.length + LEFT_OUT} on this board${GATHERED ? `, gathered ${ago(GATHERED)}` : ""}: `,
+    SHOWS.map(s => `${n[s.k] || 0} ${(SHOW_SHORT[s.k] || s.label).toLowerCase()}`).join(" · "),
+    LEFT_OUT ? ` · ${LEFT_OUT} left out as not for you` : "", ".");
+}
+
+/* --- the card: what it is, one line of the ask, the one action that moves it; the rest behind Details and More --- */
+function tierChips(t) {
+  const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
+  return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
+}
 function noteBox(key, taskId, label) {
   const ta = el("textarea", { id: "note-" + key, placeholder: "Your answer or note. Saved as you type; posted to GitHub only when you press a button.", "aria-label": label });
   ta.value = draftOf(key);
   const status = el("div", { class: "draft" });
   const sent = lastSentNote(taskId);
-  status.textContent = ta.value.trim() ? "Draft, saved, not posted yet" : sent ? "Last note sent: " + sent.slice(0, 80) : "";
-  ta.addEventListener("input", () => { if (!ta.isConnected) return; setDraft(key, ta.value, false); status.textContent = "Draft, saved, not posted yet"; syncLine() });
+  status.textContent = ta.value.trim() ? "Draft, saved, not posted yet. Your next tap on this card posts it with that tap." : sent ? "Last note sent: " + sent.slice(0, 80) : "";
+  ta.addEventListener("input", () => { if (!ta.isConnected) return; setDraft(key, ta.value, false); status.textContent = "Draft, saved, not posted yet. Your next tap on this card posts it with that tap."; syncLine() });
   ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) setTimeout(render, 0) });
   return [ta, status];
 }
-
-/* A task whose body gave it do/* labels shows them in place of its tier; any other task keeps the tier chip. */
-function tierChips(t) {
-  const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
-  return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
-}
+const askLine = t => `${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`;
+const refText = t => t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n");
 function card(t) {
-  const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite();
-  const open = t.links?.[0]?.url || t.url;
-  const isIssue = t.kind === "issue", readOnlyOrg = readOnly(t.org);
-  const kids = [
-    el("div", { class: "meta" },
-      ...tierChips(t), el("span", {}, `${t.minutes ?? "?"} min`), el("span", {}, t.id),
-      t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
-      ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l)),
-      t.created ? el("span", { title: "opened " + t.created }, "opened " + (age(t.created) === "today" ? "today" : age(t.created) + " ago")) : null,
-      t.unblocks?.length ? el("span", { class: "flag ok" }, `unblocks ${t.unblocks.length}`) : null,
-      t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
-      st === "snoozed" ? el("span", { class: "flag" }, "until " + (d.until || "").slice(0, 10)) : null,
-      d.answered ? el("span", { class: "flag ok" }, "answered: " + d.answered.slice(0, 40)) : null,
-      receipt(t.id), planChip(t)),
-    el("p", { class: "ask" }, t.ask), el("p", { class: "orig" }, t.title)];
-  if (t.note) kids.push(el("p", { class: "note-src" }, t.note));
-  if (ui.cmd && t.command) kids.unshift(el("label", { class: "pick" },
-    el("input", { type: "checkbox", checked: picked.has(t.id) ? "" : null, disabled: inLiveRequest(t.id) && !picked.has(t.id) ? "" : null, onchange: e => e.target.checked ? selectTasks([t.id]) : unselectTasks([t.id]) }),
-    inLiveRequest(t.id) ? "Already in a run-plan request" : "Include in the run plan"));
-  /* A task whose issue gives a command offers the run plan first (ADR-018): one line that re-checks the task, has the command
-     reviewed, asks your yes, runs it at your terminal and closes the issue when its Verify passes. The bare command is the fallback. */
+  const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
+  const readOnlyOrg = readOnly(t.org), isOn = st === "done" || st === "skipped" || st === "snoozed";
+  const kind = primaryAction(t), rec = t.decision?.recommendation, opts = t.decision?.options || [], recOpt = recOption(rec, opts);
+  /* One line of the ask, unless it only repeats the title's first words (the full ask stays in Details). */
+  const head = t.title || t.ask, words = s => String(s || "").toLowerCase().split(/\s+/).slice(0, 4).join(" ");
+  const sub = t.ask && t.ask !== t.title && words(t.ask) !== words(t.title) ? t.ask : null, isOpen = expanded.has(t.id);
+  const stale = t.newer_verify || t.newer_command;
+  const meta = el("div", { class: "meta" },
+    ...tierChips(t), el("span", {}, `${t.minutes ?? "?"} min`),
+    open ? el("a", { class: "ref", href: open, target: "_blank", rel: "noopener", title: "Open " + t.id + " on GitHub" }, shortRef(t.id), ico("external-link")) : el("span", { class: "ref" }, shortRef(t.id)),
+    t.created ? el("span", { title: "opened " + t.created, "aria-label": "opened " + (age(t.created) === "today" ? "today" : age(t.created) + " ago") }, age(t.created) === "today" ? "today" : age(t.created)) : null,
+    t.unblocks?.length ? el("span", { class: "flag ok" }, `unblocks ${t.unblocks.length}`) : null,
+    stale ? el("span", { class: "flag", title: "The issue's body is out of date: see Details" }, "body stale") : null,
+    t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
+    st === "snoozed" ? el("span", { class: "flag" }, "until " + (d.until || "").slice(0, 10)) : null,
+    d.answered ? el("span", { class: "flag ok" }, "answered: " + d.answered.slice(0, 40)) : null,
+    receipt(t.id), planChip(t));
+  const kids = [meta,
+    el("button", { class: "cardhead", "aria-expanded": String(isOpen), onclick: () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render() } },
+      el("span", { class: "ask" }, head), sub ? el("span", { class: "sub1" }, sub) : null, ico("chevron-down"))];
   if (requestedLine(t)) kids.push(requestedLine(t));
-  if (t.run) kids.push(runLineOrFolded(t));
-  if (ui.cmd && t.command && !t.run) kids.push(el("pre", { class: "prompt cmd" }, t.command));
-  const isOn = st === "done" || st === "skipped" || st === "snoozed";
-  const rec = t.decision?.recommendation, opts = t.decision?.options || [];
-  // A task's own options are its answers: each one is a tap, and the receiver matches it against these same options.
-  // Answered (or read-only) cards show the options as a list: changing an answer is Undo, then a new tap.
+  /* the one action that moves the loop */
   const pickOpt = o => act(t, "answer", { answer: o, question: t.decision.question || t.ask, recommendation: rec || null });
-  if (t.decision) kids.push(el("div", { class: "decision" },
-    t.decision.question ? el("div", {}, t.decision.question) : null,
-    opts.length && !isOn && !readOnlyOrg ? el("div", { class: "opts", style: "display:grid;gap:6px" }, opts.map(o =>
-      el("button", { class: "btn" + (o === rec ? " good" : ""), disabled: !w, onclick: () => pickOpt(o) }, (o === rec ? "★ " : "") + o)))
-      : opts.length ? el("ul", {}, opts.map(o => el("li", {}, o))) : null,
-    el("div", { class: "rec" }, rec ? "Recommended: " + rec : "No recommendation in the issue"),
-    reviewLines(t.review)));
-  else if (t.review) kids.push(reviewLines(t.review));
-  if (t.prompt) kids.push(el("pre", { class: "prompt" }, t.prompt), el("div", { class: "sub" },
-    el("button", { class: "btn primary", disabled: !w || d.ran, onclick: () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }) }, d.ran ? "Agent asked" : "Have an agent do it"),
-    el("button", { class: "btn", onclick: () => copy(t.prompt, "Prompt copied") }, "Copy prompt")));
-  if (t.unblocks?.length) kids.push(el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")));
-  if (t.newer_verify) kids.push(el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)));
-  if (t.newer_command) kids.push(el("div", { class: "small stale" }, el("p", {}, "Body stale: the command was updated in a comment (yours). Current command:"), el("pre", { class: "prompt cmd" }, t.newer_command)));
-  if (t.manual_task) kids.push(el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked"));
-  if (t.links?.length > 1) kids.push(el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))));
-  kids.push(...noteBox(key, t.id, "Note for " + t.id));
-  // Only when the options are not already buttons: the recommendation is free text, so the
-  // receiver reads ACCEPT as "the task's own decision.recommendation".
-  if (rec && !isOn && !opts.includes(rec)) kids.push(el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended"));
-  kids.push(el("div", { class: "actions" },
-    open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, "Open") : el("span", { class: "btn" }, "No link"),
-    el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, st === "done" ? "Undo" : "Done"),
-    el("button", { class: "btn", disabled: !w, onclick: () => st === "skipped" ? undo(t) : act(t, "skip") }, st === "skipped" ? "Unskip" : "Skip"),
-    el("button", { class: "btn", onclick: () => copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") }, "Ask"),
-    t.manual_task && !isOn ? el("button", { class: "btn", disabled: !w, title: "Asks an agent to look at this task again: still needed? done? needs an edit? It records a verdict and never closes or edits", onclick: () => act(t, "check") }, d.checkAsked ? "Check asked" : "Check it") : null,
-    el("button", { class: "btn", title: "Copies a short reference (what it is, and its link) to paste into a session", onclick: () => copy(t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n"), "Reference copied: paste it into a session") }, "Copy reference")));
-  kids.push(el("div", { class: "sub" },
-    el("button", { class: "btn", disabled: !w, onclick: () => act(t, "note") }, "Post note only"),
-    isIssue && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn) ? el("button", { class: "btn warn", disabled: !w, onclick: () => act(t, "done_close") }, t.manual_task ? "Close anyway" : "Done & close issue") : null,
-    st === "snoozed" ? el("button", { class: "btn", disabled: !w, onclick: () => undo(t) }, "Unsnooze") : null,
-    !isOn ? el("button", { class: "btn", disabled: !w, "aria-expanded": String(snoozeOpen.has(t.id)), onclick: () => { if (guard()) return; snoozeOpen.has(t.id) ? snoozeOpen.delete(t.id) : snoozeOpen.add(t.id); render() } }, "Snooze ▾") : null));
-  const snoozed = snoozeCount(eventsByTask()[t.id] || []);
-  if (!isOn && snoozeOpen.has(t.id)) kids.push(snoozed >= SNOOZE_LIMIT
-    ? el("div", { class: "picker", role: "group", "aria-label": "Snoozed too often" },
-      el("p", { class: "small" }, `Snoozed ${snoozed} times already. Do it now, drop it, or decide it.`),
-      el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, "Do it now"),
-      el("button", { class: "btn", disabled: !w, onclick: () => { snoozeOpen.delete(t.id); act(t, "skip") } }, "Drop it"),
-      el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); copy(`${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`, "Question copied: paste it into the session") } }, "Decide"),
-      el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); render() } }, "Cancel"))
-    : el("div", { class: "picker", role: "group", "aria-label": "Snooze until" },
-    ...SNOOZES.map(([label, until]) => el("button", { class: "btn", disabled: !w, onclick: () => { snoozeOpen.delete(t.id); act(t, "snooze", { until: until().toISOString() }) } }, label)),
-    el("button", { class: "btn", onclick: () => { snoozeOpen.delete(t.id); render() } }, "Cancel")));
-  if (readOnlyOrg) kids.push(el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so closing is off. Reload the page."));
-  return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : "") }, kids);
+  const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
+  const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered;
+  if (answering) kids.push(el("div", { class: "opts" },
+    /* A decision's options are its action, so More sits at the end of its question line, not on a row of its own. */
+    el("div", { class: "qrow" }, el("p", { class: "q" }, t.decision.question && t.decision.question !== head ? t.decision.question : ""), moreBtn),
+    /* The recommendation is free text that names no option (!opts.includes(rec), and no close match): the receiver reads ACCEPT as
+       the task's own decision.recommendation. It comes first, as the recommended choice. */
+    rec && !recOpt ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended", el("span", { class: "cap" }, rec)) : null,
+    ...opts.map(o => el("button", { class: "btn" + (o === recOpt ? " primary" : ""), disabled: !w, onclick: () => pickOpt(o) }, o, o === recOpt ? el("span", { class: "cap" }, "Recommended") : null))));
+  if (kind === "accept" && !isOn) kids.push(el("p", { class: "rec" }, "Recommended: " + rec));
+  if (kind === "run") kids.push(el("pre", { class: "prompt cmd one", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run));
+  if (kind === "prompt") kids.push(el("pre", { class: "prompt three" }, t.prompt));
+  if (noteOpen.has(key) || draftOf(key).trim()) {
+    const [ta, status] = noteBox(key, t.id, "Note for " + t.id);
+    const label = () => ta.value.trim() ? "Clear note" : "Close";
+    const clear = el("button", { class: "btn", onclick: e => {
+      if (!ta.value.trim()) { noteOpen.delete(key); render(); return }
+      if (armed.clear !== key || Date.now() - armed.clearAt > 6000) { armed.clear = key; armed.clearAt = Date.now(); e.currentTarget.textContent = "Tap again to clear it"; return }
+      armed.clear = null; setDraft(key, "", true); noteOpen.delete(key); toast("Note cleared"); render();
+    } }, label());
+    ta.addEventListener("input", () => { armed.clear = null; clear.textContent = label() });
+    kids.push(el("div", { class: "composer" }, ta, status, el("div", { class: "sub" },
+      el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"), clear)));
+  }
+  const primary = {
+    answer: null,
+    accept: !isOn ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
+    run: el("button", { class: "btn primary", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
+    prompt: el("button", { class: "btn primary", onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
+    open: open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
+  const doneBtn = kind === "answer" ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, ico("circle-check"), st === "done" ? "Undo" : "Done");
+  if (!answering) kids.push(el("div", { class: "foot" }, primary, doneBtn, moreBtn));
+  if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
+  return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
+}
+/* Everything else a card knows, behind its heading. */
+function cardDetails(t, d, readOnlyOrg) {
+  const rec = t.decision?.recommendation, opts = t.decision?.options || [];
+  return el("div", { class: "details" },
+    t.title && t.ask && t.title !== t.ask ? el("p", { class: "orig" }, t.ask) : null,
+    t.note ? el("p", { class: "note-src" }, t.note) : null,
+    t.decision ? el("div", { class: "decision" }, t.decision.question ? el("div", {}, t.decision.question) : null,
+      opts.length ? el("ul", {}, opts.map(o => el("li", {}, o))) : null,
+      el("div", { class: "rec" }, rec ? "Recommended: " + rec : "No recommendation in the issue"), reviewLines(t.review)) : t.review ? reviewLines(t.review) : null,
+    t.run ? runLineOrFolded(t) : t.command ? el("pre", { class: "prompt cmd" }, t.command) : null,
+    t.prompt ? el("pre", { class: "prompt" }, t.prompt) : null,
+    t.unblocks?.length ? el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")) : null,
+    t.newer_verify ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)) : null,
+    t.newer_command ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the command was updated in a comment (yours). Current command:"), el("pre", { class: "prompt cmd" }, t.newer_command)) : null,
+    t.manual_task ? el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked") : null,
+    t.confidence || t.impact || (t.task_labels || []).length ? el("div", { class: "meta" },
+      t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
+      ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l))) : null,
+    t.links?.length > 1 ? el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))) : null,
+    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so closing is off. Reload the page.") : null);
+}
+
+/* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
+let moreTask = null, moreStep = "menu", moreOpener = null;
+function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) dl.showModal() }
+function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
+$("#more").addEventListener("close", () => {
+  const key = moreTask && docId(moreTask.id); moreTask = null;
+  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.();
+});
+$("#more").addEventListener("click", e => { if (e.target === e.currentTarget) closeMore() });
+function drawMore() {
+  const t = moreTask; if (!t) return;
+  const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
+  const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
+  const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+  const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; drawMore() } }, ico("chevron-left"), "Back");
+  let rows;
+  if (moreStep === "snooze") {
+    const snoozed = snoozeCount(eventsByTask()[t.id] || []);
+    rows = snoozed >= SNOOZE_LIMIT
+      ? [el("p", { class: "small" }, `Snoozed ${snoozed} times already. Do it now, drop it, or decide it.`),
+        open ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Do it now") : null,
+        row("ban", "Drop it", () => act(t, "skip"), { write: true }), row("message-circle-question", "Decide: ask the session", () => copy(askLine(t), "Question copied: paste it into the session")), back]
+      : [...SNOOZES.map(([label, until]) => row("alarm-clock", label, () => act(t, "snooze", { until: until().toISOString() }), { write: true })), back];
+  } else rows = [
+    kind === "answer" ? row(st === "done" ? "undo-2" : "circle-check", st === "done" ? (d.answered ? "Undo the answer" : "Undo done") : "Done", () => st === "done" ? undo(t) : act(t, "done"), { write: true }) : null,
+    row("ban", st === "skipped" ? "Unskip" : "Skip", () => st === "skipped" ? undo(t) : act(t, "skip"), { write: true }),
+    st === "snoozed" ? row("alarm-clock", "Unsnooze", () => undo(t), { write: true })
+      : !isOn ? el("button", { class: "mrow", disabled: !w ? true : null, onclick: () => { moreStep = "snooze"; drawMore() } }, ico("alarm-clock"), "Snooze…") : null,
+    row("message-square-plus", "Add note", () => { noteOpen.add(key); render(); setTimeout(() => document.getElementById("note-" + key)?.focus(), 0) }),
+    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }), { write: true, disabled: d.ran }) : null,
+    t.prompt && kind !== "prompt" ? row("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
+    t.run && kind !== "run" ? row("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null,
+    open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
+    row("message-circle-question", "Ask the session about it", () => copy(askLine(t), "Question copied: paste it into the session")),
+    t.manual_task && !isOn ? row("search-check", d.checkAsked ? "Check asked" : "Check it", () => act(t, "check"), { write: true }) : null,
+    row("link", "Copy reference", () => copy(refText(t), "Reference copied: paste it into a session")),
+    t.kind === "issue" && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn)
+      ? [el("hr"), row("circle-x", t.manual_task ? "Close anyway" : "Done & close issue", () => act(t, "done_close"), { write: true, warn: true })] : null];
+  $("#more").replaceChildren(el("div", { class: "morebody" },
+    el("div", { class: "sheethead" }, el("h2", {}, shortRef(t.id)), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
+    el("p", { class: "small morewhat" }, t.title || t.ask),
+    ...rows.flat()));
+}
+
+/* --- Filter and sort: a sheet with the order, then one section per family, with conjunctive counts --- */
+function tasksSheet() {
+  const fams = taskFamilies().filter(f => f.open || tq.more);
+  const section = fam => {
+    let vals = fam.values.map(x => x.value);
+    if (!vals.length) vals = [...new Set(TASKS.flatMap(t => taskVals(t, fam.key)))].sort();
+    const sel = TV.f[fam.key] || [], n = familyCounts(TASKS, TV, fam.key);
+    return el("fieldset", { class: "fam" },
+      el("legend", {}, fam.label, el("span", { class: "small" }, " · any of these")),
+      fam.help ? el("p", { class: "small" }, fam.help) : null,
+      ...vals.map(x => el("label", { class: "pick" + (n[x] || sel.includes(x) ? "" : " zero") },
+        el("input", { type: "checkbox", checked: sel.includes(x) ? "" : null, onchange: e => setTasksFilter(fam.key, e.target.checked ? [...sel, x] : sel.filter(y => y !== x), false) }),
+        famLabel(fam.key, x), el("span", { class: "n" }, n[x] || 0))));
+  };
+  const result = tasksView(TASKS, TV, acted).shown.length;
+  const close = closeTasksSheet;
+  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filter and sort", onclick: e => { if (e.target === e.currentTarget) close() } },
+    el("div", { class: "sheetbody" },
+      el("div", { class: "sheethead" }, el("h2", {}, "Filter and sort"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, ico("x"))),
+      el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
+        TASK_SORTS.map(x => el("option", { value: x.k, selected: TV.s === x.k ? "" : null }, x.label)))),
+      el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
+      ...fams.map(section),
+      el("button", { class: "btn", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)"),
+      el("div", { class: "sub sheetfoot" },
+        el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset"),
+        el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`))));
+}
+
+function viewTasks(m) {
+  const view = tasksView(TASKS, TV, acted);
+  const limit = tq.limit || PAGE, list = view.shown.slice(0, limit);
+  const head = [statusSegment(), tasksSummary(view)];
+  if ((TV.f.kind || []).length === 1 && TV.f.kind[0] === "acceptable") head.push(bulkBar(list));
+  const cards = [];
+  let repo = null;
+  for (const t of list) {
+    if (TV.s === "repo" && t.id.split("#")[0] !== repo) { repo = t.id.split("#")[0]; cards.push(el("h3", { class: "grouphead" }, repo, el("span", { class: "n" }, view.shown.filter(x => x.id.split("#")[0] === repo).length))) }
+    if (t === view.pinned && (stOf(t) !== TV.st || !taskPasses(t, TV.f))) cards.push(el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(t)] || stOf(t)}${stOf(t) === TV.st ? ", outside your filters" : ""}.`));
+    cards.push(card(t));
+  }
+  const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
+  m.classList.toggle("tasks", true);
+  m.replaceChildren(...head, ...(list.length ? cards : [tasksEmpty(view)]),
+    rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null,
+    boardFooter(), tq.sheet ? tasksSheet() : null);
+  if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+  if (moreTask) drawMore();
 }
 
 /* Accept the recommendation of every card in view, in one tap that has to be repeated (the clean-up run's guard). Only the set bulkAcceptable allows is ever offered. */
@@ -699,28 +1157,21 @@ function bulkBar(list) {
       evCache = null; toast(`Saved: ${targets.length} recommendations accepted`); render();
     } }, !targets.length ? "Nothing to accept" : isArmed ? `Tap again to accept ${targets.length}` : `Accept the ${targets.length} recommendations`));
 }
-function viewTasks(m) {
-  const tm = TIMES.find(x => x.k === ui.time);
-  const op = OPENED.find(x => x.k === ui.opened), since = op?.since();
-  const onOrAfter = t => { const d = openedDay(t.created); return !!d && d >= since };
-  const list = TASKS.filter(t => (stOf(t) === ui.show || acted.has(t.id)) && (!ui.cmd || !!t.command) && (!ui.bulk || bulkAcceptable(t)) && ui.tiers.includes(t.tier) && (!ui.orgs.length || ui.orgs.includes(t.org)) && (!tm || (t.minutes ?? 99) <= tm.max) && (!since || onOrAfter(t)))
-    .sort(since ? (a, b) => openedDay(b.created) - openedDay(a.created) : ui.cmd ? sortOrder() : (a, b) => score(a) - score(b));
-  const head = ui.cmd ? [planRequestsCard(), runPlanBar(list)] : ui.bulk ? [bulkBar(list)] : [];
-  if (!since) { m.replaceChildren(...head, ...(list.length ? list.map(card) : [el("p", { class: "empty" }, "Nothing matches these filters. Tap a tier or a status above to widen them.")])); return }
-  /* With the "Opened" filter on, the page says which day it counts from and that the order changed; an empty list names the date as the cause. */
-  const widen = k => el("button", { class: "btn", onclick: () => { setOpened(k); acted.clear(); save("ui", ui); render() } }, k ? "Show the last 7 days" : "Show all dates");
-  const label = SHOWS.find(x => x.k === ui.show)?.label || "this list";
-  m.replaceChildren(...head, ...(list.length
-    ? [el("p", { class: "small" }, `Opened since ${fmtDay(since)} · ${list.length} · newest first`), ...list.map(card)]
-    : [el("div", { class: "empty" }, el("p", {}, `Nothing opened since ${fmtDay(since)} is in ${label}.`), el("p", {}, op.k === "week" ? widen("7d") : null, " ", widen(null)))]));
-}
 
 /* ---------- run-plan requests: their status, per request and per task (ADR-018) ----------
    A request is a `runbook` event; its receipt moves requested → planning (dispatched) → ready (a plan waits for your
    approval) → approved → ran, or failed. The board receiver's tick on the Mac writes ready/approved/ran from the plans it
    finds there (receiver_tick.plan_receipts), with each plan's page and the one command that approves and runs it. */
+let reqCache = { by: null, list: [], ofTask: new Map() };
 function planRequests() {
-  return Object.values(allEvents()).filter(e => e.action === "runbook").sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const by = eventsByTask();
+  if (reqCache.by !== by) {
+    const list = Object.values(by).flat().filter(e => e.action === "runbook").sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    const ofTask = new Map();
+    for (const e of list) for (const id of e.task_ids || []) if (!ofTask.has(id)) ofTask.set(id, e);   // newest first
+    reqCache = { by, list, ofTask };
+  }
+  return reqCache.list;
 }
 const clock = d => new Date(d).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 /* "12 min ago", "3 h ago", "2 d ago"; a date past 6 days, so a 14-day list never shows two Saturdays alike. */
@@ -744,8 +1195,9 @@ function requestState(e) {
 }
 /* The newest request that includes task `id`, with its state; null when none. */
 function requestOf(id) {
-  for (const e of planRequests()) if ((e.task_ids || []).includes(id)) return { e, ...requestState(e) };
-  return null;
+  planRequests();
+  const e = reqCache.ofTask.get(id);
+  return e ? { e, ...requestState(e) } : null;
 }
 /* The chip on a task card: where its run-plan request stands. */
 function planChip(t) {
@@ -754,7 +1206,10 @@ function planChip(t) {
   const say = q.st === "ready" ? "Run plan ready: approve it above" : "Run plan " + q.say.charAt(0).toLowerCase() + q.say.slice(1);
   return el("span", { class: q.cls, title: q.worker || "" }, say);
 }
-const toRequests = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+const toRequests = () => {
+  const go = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (document.getElementById("requests")) go(); else { location.hash = "#run"; setTimeout(go, 50) }
+};
 /* A task in a live request says so in words and points at it; its own run line folds away, its checkbox is off. */
 function requestedLine(t) {
   const q = requestOf(t.id);
@@ -812,19 +1267,20 @@ function planRequestsCard() {
 
 /* The selection bar of "Runnable by command": select all / clear, and one button that asks an agent for a run plan over the picked tasks.
    Nothing runs from here: the agent re-checks each issue, has the commands reviewed and rewritten, and asks you once to approve the plan (ADR-018). */
-function runPlanBar(list) {
-  const w = canWrite(), ids = list.map(t => t.id), inList = ids.filter(id => picked.has(id));
-  return el("section", { class: "card runbar" },
-    el("p", { class: "small" }, `${inList.length} of ${ids.length} picked. `),
-    el("details", {}, el("summary", { class: "small" }, "How a run plan works"), el("p", { class: "small" }, "Tasks whose issue gives a command. Pick some, then ask for a run plan: an agent checks each is still needed, orders them, has the commands reviewed and made safer, and asks you once before anything runs.")),
-    el("div", { class: "sub" },
-      el("button", { class: "btn", onclick: () => selectTasks(ids.filter(id => !inLiveRequest(id))) }, "Select all"),
-      el("button", { class: "btn", disabled: !inList.length, onclick: () => unselectTasks(ids) }, "Clear"),
-      sortSelect()),
-    el("button", { class: "btn primary", disabled: !w || !inList.length, onclick: () => { if (!guard()) makeRunPlan(inList) } }, `Make a run plan (${inList.length})`),
-    skippedNote(ids));
+/* ---------- the address as history: a view's state is written with replaceState while it is being composed (typing, ticking
+   boxes in a sheet) and committed with one pushState when the person would call it a new view (closing the sheet, a status,
+   removing a pill), so Back returns to the last committed view. Committing after replaces first puts the committed address
+   back, then pushes the new one: pushing the address the replaces already wrote would add no entry and Back would leave. */
+let committedUrl = null;
+function viewToUrl(url, push) {
+  const here = location.hash;
+  if (!push) { if (here !== url) history.replaceState(null, "", url); return }
+  const base = committedUrl ?? here;
+  /* An empty address is the page with no fragment: replaceState("") would keep the fragment it has. */
+  if (base !== url) { if (here !== base) history.replaceState(null, "", base || location.href.split("#")[0]); history.pushState(null, "", url) }
+  else if (here !== url) history.replaceState(null, "", url);
+  committedUrl = url;
 }
-
 /* ---------- the Run view: command tasks by facet, a selection, and a plan in two halves ----------
    Families come from board.json `facets` (openloops/facets.py, the SSOT); each task carries its own `facets`.
    Presence is a split, not a checkbox facet: the owner launches what runs without him, and does the rest later.
@@ -879,7 +1335,7 @@ function runToUrl(push) {
   const f = Object.entries(runFilters()).filter(([, v]) => v.length).map(([k, v]) => k + ":" + v.join("~")).join("|");
   q.set("f", f);
   const url = "#run?" + q.toString();
-  if (location.hash !== url) (push ? history.pushState : history.replaceState).call(history, null, "", url);
+  viewToUrl(url, push);
 }
 function runFromUrl() {
   const h = location.hash; if (!h.startsWith("#run")) return;
@@ -1358,21 +1814,21 @@ function render() {
   const v = (location.hash || "#tasks").slice(1).split("?")[0];
   if (v === "run") runFromUrl();
   for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
-  $("#filters").hidden = v !== "tasks";
+  if (v === "tasks") TV = tasksFromHash(location.hash);
+  document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks");
   const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
-  const nf = (ui.tiers.length !== 4 ? 1 : 0) + ui.orgs.length + (ui.time ? 1 : 0) + (ui.opened ? 1 : 0) + (ui.cmd ? 1 : 0) + (ui.bulk ? 1 : 0);
-  $("#navlabel").textContent = v === "tasks" ? `${VIEW} · ${SHOWS.find(x => x.k === ui.show)?.label || ""}${nf ? ` · ${nf} filter${nf > 1 ? "s" : ""}` : ""}` : VIEW;
+  $("#navlabel").textContent = VIEW;
   $("#tally").textContent = v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
-  syncLine(); filtersBar();
+  syncLine();
   const m = $("#main");
   if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else viewTasks(m);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
-addEventListener("popstate", () => { run.sheet = false; run.review = false; render() });
-addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } });
-addEventListener("hashchange", () => { setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
+addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); render() });
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet() });
+addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
 const byId = docs => Object.fromEntries(docs.map(d => [d.id, d.data()]));
@@ -1392,9 +1848,9 @@ function subscribe(path, onDocs, attempt = 0) {
 async function boot() {
   let c = null;
   try {
-    const [t, r, k, c_, p] = await Promise.all([fetch("tasks.json").then(x => x.json()), fetch("runs.json").then(x => x.json()), fetch("kit.html").then(x => x.text()), fetch("board.json").then(x => x.ok ? x.json() : null).catch(() => null), fetch("pile.json").then(x => x.ok ? x.json() : null).catch(() => null)]);
+    const [t, r, k, c_, p] = await Promise.all([fetch("tasks.json").then(x => { GATHERED = x.headers.get("last-modified"); return x.json() }), fetch("runs.json").then(x => x.json()), fetch("kit.html").then(x => x.text()), fetch("board.json").then(x => x.ok ? x.json() : null).catch(() => null), fetch("pile.json").then(x => x.ok ? x.json() : null).catch(() => null)]);
     c = c_;
-    TASKS = t.filter(x => x.status !== "not-for-user"); RUNS = r; KIT = k;
+    TASKS = t.filter(x => x.status !== "not-for-user"); LEFT_OUT = t.length - TASKS.length; RUNS = r; KIT = k;
     if (c && Array.isArray(c.read_only_orgs)) {
       CONFIG_OK = true;
       READ_ONLY_ORGS = c.read_only_orgs.map(o => String(o).toLowerCase());
@@ -1407,6 +1863,8 @@ async function boot() {
     ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
     $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD, PILE_ON);
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
+  { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }
+  committedUrl = location.hash;
   render();
   const store = c?.store;
   if (store?.kind === "http" && store.api) db = httpStore(store.api, { pollMs: store.poll_ms || undefined });
