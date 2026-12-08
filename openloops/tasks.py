@@ -117,6 +117,7 @@ PATTERNS = (
     "other",
 )
 KINDS = ("issue", "pr")
+NEEDS = ("question", "decision")
 #: What a task asks of the human, as an A2A state name (:data:`openloops.loops.STATES`).
 #: Every task is ``input-required``: ``status`` carries the classifier's guess that it is
 #: done or moot, which is advisory, while the loop states ``completed``/``canceled``/
@@ -220,6 +221,9 @@ class Task:
     #: The issue asks for a command and names its check but its body lost the ``**Run
     #: it:**`` line (#299); the card says so (``ol run-line-fix``).
     run_line_missing: bool = False
+    #: What the owner is asked besides doing: ``"question"`` or ``"decision"`` (a label or
+    #: the ``needs-human`` marker, :data:`ASK_LABELS_BY_NEED`), ``""`` for none.
+    need: str = ""
 
     @classmethod
     def from_mapping(cls, record: Mapping[str, Any]) -> Task:
@@ -242,6 +246,7 @@ class Task:
         task = cls(**values)
         task.minutes = _int_or_none(task.minutes)
         task.manual_task = bool(task.manual_task)
+        task.need = task.need if task.need in NEEDS else ""
         task.confidence = task.confidence if task.confidence in CONFIDENCES else ""
         task.impact = task.impact if task.impact in IMPACTS else ""
         task.task_labels = [
@@ -500,11 +505,25 @@ DFLT_RATE_LIMIT_BACKOFF = 65.0
 DFLT_RATE_LIMIT_RETRIES = 2
 #: The label an agent files a decision it made itself under (ADR-010).
 AGENT_DECIDED_LABEL = "agent-decided"
+#: Labels that mark an owner's question or decision (not a manual task), and the kind each
+#: gives the card (``Task.need``). ``<!-- needs-human -->`` in a body is a question.
+ASK_LABELS_BY_NEED = {
+    "question": "question",
+    "decision": "decision",
+    "needs-decision": "decision",
+    "do/decide": "decision",
+}
+ASK_LABELS = tuple(ASK_LABELS_BY_NEED)
+NEEDS_HUMAN_MARKER = "<!-- needs-human -->"
 #: Extra searches beyond the label, by name: (search terms, the field they match).
 #: A ``label`` match is a label name rather than text: ``agent-decided`` issues are the
 #: record of a decision an agent made and the owner can veto (ADR-010).
 DFLT_SEARCHES = {
     "decide": ("Decide", "title"),
+    # `label:a,b` in the query is an OR in GitHub search: one query for all the labels.
+    "asks": ("label:" + ",".join(ASK_LABELS), "query"),
+    # The marker is HTML-comment text, so the search is loose and `gather` checks it.
+    "needs-human-marker": ('"needs-human"', "body"),
     "needs-user": ('"Needs the user"', "body"),
     AGENT_DECIDED_LABEL: (AGENT_DECIDED_LABEL, "label"),
 }
@@ -658,7 +677,13 @@ def gather(
         )
         for name in searches:
             terms, match = DFLT_SEARCHES[name]
-            by = ["--label", terms] if match == "label" else ["--match", match]
+            by = (
+                ["--label", terms]
+                if match == "label"
+                else []
+                if match == "query"
+                else ["--match", match]
+            )
             tail = [] if match == "label" else ["--", terms]
             queries.append(
                 (
@@ -708,6 +733,10 @@ def gather(
         for row in rows:
             candidate = _candidate(row, src=name)
             if not candidate["url"] or candidate["url"] in seen:
+                continue
+            if name == "needs-human-marker" and (
+                NEEDS_HUMAN_MARKER not in candidate["body"]
+            ):
                 continue
             repo = candidate["repo"].lower()
             if repo.split("/")[0] in excluded or any(
@@ -1153,8 +1182,27 @@ def heuristic_classify(
             "task_labels": list(labels_of(record)) if record else [],
             "run_line_missing": kind == "issue"
             and _run_line_missing(body, candidate.get("id") or _id_of(url)),
+            "need": _need_of(candidate.get("labels") or (), body)
+            if kind == "issue"
+            else "",
         }
     ).as_dict()
+
+
+def _need_of(labels: Iterable[Any], body: str) -> str:
+    """``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.
+
+    >>> _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')
+    ('question', 'decision')
+    >>> _need_of([], 'x ' + NEEDS_HUMAN_MARKER), _need_of(['bug'], '')
+    ('question', '')
+    """
+    found = {ASK_LABELS_BY_NEED.get(str(lab).lower()) for lab in labels}
+    if "decision" in found:
+        return "decision"
+    if "question" in found or NEEDS_HUMAN_MARKER in (body or ""):
+        return "question"
+    return ""
 
 
 def _run_line_missing(body: str, ref: str | None) -> bool:

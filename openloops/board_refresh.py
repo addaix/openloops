@@ -165,6 +165,41 @@ def plan_refresh(current: Iterable[str], previous: Iterable[str]) -> RefreshPlan
     )
 
 
+#: Fields read from the labels or body a sweep returns, so a kept card takes them afresh
+#: each run. A text one the fresh heuristic leaves empty keeps the earlier (classifier's) value.
+_KEEP_IF_EMPTY = ("confidence", "impact", "task_labels")
+
+
+def _derived_fields(candidate: Mapping[str, Any], earlier: Mapping[str, Any]) -> dict:
+    """What the candidate's labels and body say, for a kept card. No I/O.
+
+    ``manual_task`` and ``need`` follow the labels, the rest the body (a line lost or put
+    back, #299); a value the fresh read lacks never erases one the earlier record has.
+
+    >>> c = {'id': 'a/b#1', 'labels': ['manual-task', 'question'], 'body': 'x'}
+    >>> got = _derived_fields(c, {'confidence': 'high'})
+    >>> got['manual_task'], got['need'], got['confidence']
+    (True, 'question', 'high')
+    >>> _derived_fields({'id': 'a/b#1'}, {})
+    {}
+    """
+    out: dict[str, Any] = {}
+    if "labels" in candidate or "body" in candidate:
+        fresh = _tasks.heuristic_classify({"url": "", "repo": "", **candidate})
+        if "labels" in candidate:
+            out["manual_task"] = fresh["manual_task"]
+            out["need"] = fresh["need"]
+        if "body" in candidate:
+            out["run_line_missing"] = _tasks._run_line_missing(
+                candidate["body"] or "", candidate["id"]
+            )
+            out.update({k: fresh[k] for k in ("confidence", "impact", "task_labels")})
+        for key in _KEEP_IF_EMPTY:
+            if key in out and not out[key] and earlier.get(key):
+                out[key] = earlier[key]
+    return out
+
+
 def merge_refresh(
     live: Sequence[Mapping[str, Any]],
     candidates: Sequence[Mapping[str, Any]],
@@ -204,12 +239,7 @@ def merge_refresh(
     kept, updated = [], []
     for i in raw.kept:
         fresh_fields = {k: by_id[i][k] for k in REFRESHED_FIELDS if by_id[i].get(k)}
-        if (
-            "body" in by_id[i]
-        ):  # read from the body afresh: a line lost or put back (#299)
-            fresh_fields["run_line_missing"] = _tasks._run_line_missing(
-                by_id[i]["body"] or "", i
-            )
+        fresh_fields.update(_derived_fields(by_id[i], earlier[i]))
         record = {**earlier[i], **fresh_fields}
         if record != earlier[i]:
             updated.append(i)
