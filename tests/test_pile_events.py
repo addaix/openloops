@@ -679,3 +679,52 @@ def test_an_edited_capture_that_lost_its_receipt_is_still_found_by_its_event():
     assert (
         out["outcome"] == "plan" and out["steps"] == [] and out["result"]["number"] == 9
     )
+
+
+# ------------------------------------------------------------- review of #304 (#314)
+
+
+def test_an_undo_never_unroutes_an_item_routed_since():
+    ev, target, receipt = _undo("pile_drop")
+    out = _plan(ev, issues=[_issue(4, "a", state="CLOSED", labels=("routed",))],
+                board=_board(), target=target, target_receipt=receipt)  # fmt: skip
+    assert out["outcome"] == "already" and out["steps"] == []
+
+
+def test_an_undo_leaves_an_item_closed_again_since_this_board_closed_it():
+    ev, target, receipt = _undo()
+    receipt = {**receipt, "at": "2026-12-08T10:00:00Z"}
+    run = _gh([_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T11:00:00Z")])
+    out = _plan(ev, board=_board(), target=target, target_receipt=receipt, run_gh=run)
+    assert out["outcome"] == "already" and out["steps"] == []
+    run = _gh([_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T09:59:00Z")])
+    out = _plan(ev, board=_board(), target=target, target_receipt=receipt, run_gh=run)
+    assert [s["op"] for s in out["steps"]] == ["comment", "reopen"]
+
+
+def test_an_undo_of_a_drop_reopened_by_hand_still_puts_it_back_on_the_pile():
+    ev, target, receipt = _undo("pile_drop")
+    out = _plan(ev, issues=[_issue(4, "a", labels=("dropped",))], board=_board(),
+                target=target, target_receipt=receipt)  # fmt: skip
+    assert out["steps"] == [{"op": "labels", "repo": REPO, "number": 4, "add": ["pile"],
+                             "remove": ["dropped"]}]  # fmt: skip
+
+
+def test_an_edit_of_a_title_only_item_quotes_the_title():
+    item = {**_issue(4, "call Ana"), "body": _issue(4, "call Ana")["body"].split("\n\n", 1)[1]}
+    out = _plan(_ev("pile_edit", "pile:4", text="call Ana on Friday"), issues=[item])
+    assert "> call Ana" in out["steps"][0]["body"]
+
+
+@pytest.mark.parametrize("event", [[], "x", 3, None])
+def test_an_event_that_is_not_an_object_is_refused(event):
+    out = event_plan(event, pile_file=_board(4), repo=REPO, run_gh=_gh(), **WHO)
+    assert out["outcome"] == "refused" and out["reason"] == "not an event"
+
+
+def test_a_close_in_the_same_second_as_the_comment_is_seen_by_a_resume():
+    ctx = pile_events._Ctx(event=_ev("pile_drop", "pile:4"), row={})
+    ctx.repo, ctx.run_gh = REPO, _gh(events=[("closed", "2026-12-08T10:00:00Z")])
+    item = type("I", (), {"number": 4})()
+    assert ctx._since(item, "closed", "2026-12-08T10:00:00Z")
+    assert not ctx._since(item, "closed", "2026-12-08T10:00:00Z", same_second=False)
