@@ -47,12 +47,18 @@ def _gh(issues=(), *, visibility="PRIVATE", outside=0, events=()):
         if args[0] == "api" and "collaborators" in " ".join(args):
             return f"{outside}\n"
         if args[:2] == ["api", "graphql"]:
+            every = "CLOSED" in " ".join(args)  # the since-query: closed issues too
             nodes = [{"body": i["body"], "url": i["url"], "state": i["state"]}
-                     for i in issues if i["state"] == "OPEN"]  # fmt: skip
+                     for i in issues if every or i["state"] == "OPEN"]  # fmt: skip
             return json.dumps({"data": {"repository": {"issues": {"nodes": nodes}}}})
         if args[0] == "api" and str(args[1]).endswith("/events"):
             kind = "reopened" if '"reopened"' in args[-1] else "closed"
-            return "".join(f"{at}\n" for k, at in events if k == kind)
+            if "actor" in args[-1]:  # who closed it and why
+                return "".join(
+                    f"{e[1]} {(e[2:] + ('me',))[0]} {(e[3:] + ('not_planned',))[0]}\n"
+                    for e in events if e[0] == kind
+                )  # fmt: skip
+            return "".join(f"{e[1]}\n" for e in events if e[0] == kind)
         if args[:2] == ["issue", "view"]:
             return json.dumps(by_number[int(args[2])])
         raise AssertionError(f"unexpected gh call {args}")
@@ -403,9 +409,8 @@ def test_a_half_run_delete_or_edit_skips_its_comment():
 def test_a_finished_drop_seen_again_still_says_it_closed():
     """The close ran, the receipt was lost: nothing is left to do, and the receipt (a
     plan with no steps is ``posted``) still says this board closed it, so its Undo works."""
-    out = _plan(
-        _ev("pile_drop", "pile:4", reason="dup"), issues=[_marked(4, state="CLOSED")]
-    )
+    run = _gh([_marked(4, state="CLOSED")], events=[("closed", "2026-12-08T10:01:00Z")])
+    out = _plan(_ev("pile_drop", "pile:4", reason="dup"), run_gh=run)
     assert out["outcome"] == "plan" and out["steps"] == []
     assert out["result"] == {"number": 4, "closed": True}
     ev, target, _ = _undo("pile_drop")
@@ -501,9 +506,46 @@ def test_an_edit_made_from_words_changed_since_is_refused():
 
 
 def test_a_resumed_edit_is_not_refused_by_its_own_first_step():
-    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key="0" * 16),
+    from openloops.pile_events import shown_key
+
+    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key=shown_key("a")),
                 issues=[_marked(4)])  # fmt: skip
     assert [s["op"] for s in out["steps"]] == ["edit"]
+
+
+def test_a_resumed_edit_of_an_item_edited_by_hand_since_is_refused():
+    """#321: the comment ran, the edit failed, the item was edited by hand: a resume must
+    not put the board's words over the hand edit."""
+    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key="0" * 16),
+                issues=[_marked(4)])  # fmt: skip
+    assert out["outcome"] == "refused" and "edited elsewhere" in out["reason"]
+
+
+def test_a_resumed_close_by_someone_else_is_not_claimed_by_the_board():
+    """#321: the close step failed, then the item was closed by hand (or as completed):
+    the receipt must not say the board closed it, or its Undo would reopen it."""
+    for closer in [
+        ("closed", "2026-12-08T10:02:00Z", "someone", "not_planned"),
+        ("closed", "2026-12-08T10:02:00Z", "me", "completed"),
+        ("closed", "2026-12-08T09:00:00Z"),
+    ]:  # before the comment
+        run = _gh([_marked(4, state="CLOSED")], events=[closer])
+        out = _plan(_ev("pile_delete", "pile:4"), run_gh=run)
+        assert out["outcome"] == "already", closer
+        ev, target, receipt = _take_back(number=4)
+        out = _taken(ev, target, receipt, [_marked(4, state="CLOSED")], events=[closer])
+        assert out["outcome"] == "already", closer
+
+
+def test_an_undo_is_allowed_when_its_close_shares_a_second_with_the_receipt():
+    """The receipt's time has microseconds, GitHub's whole seconds (#321)."""
+    from openloops.pile_events import _second
+
+    assert _second("2026-12-08T10:00:00.500000+00:00") == _second(
+        "2026-12-08T10:00:00Z"
+    )
+    assert _second("2026-12-08T11:00:00+01:00") == _second("2026-12-08T10:00:00Z")
+    assert _second("not a time") is None
 
 
 def test_the_board_key_names_the_scrubbed_words_so_it_tells_nothing_of_what_was_removed():
@@ -544,8 +586,8 @@ def _take_back(status="posted", number=9, text="buy milk"):
     return ev, target, receipt
 
 
-def _taken(ev, target, receipt, issues):
-    return _plan(ev, issues=issues, board=_board(), target=target,
+def _taken(ev, target, receipt, issues, events=()):
+    return _plan(ev, run_gh=_gh(issues, events=events), board=_board(), target=target,
                  target_receipt=receipt)  # fmt: skip
 
 
@@ -598,7 +640,8 @@ def test_a_half_run_take_back_finishes_its_close():
     ev, target, receipt = _take_back(number=4)
     out = _taken(ev, target, receipt, [_marked(4)])
     assert [s["op"] for s in out["steps"]] == ["close"]
-    out = _taken(ev, target, receipt, [_marked(4, state="CLOSED")])
+    out = _taken(ev, target, receipt, [_marked(4, state="CLOSED")],
+                 events=[("closed", "2026-12-08T10:01:01Z")])  # fmt: skip
     assert out["outcome"] == "plan" and out["steps"] == [] and out["result"]["closed"]
 
 
@@ -735,3 +778,32 @@ def test_a_close_in_the_same_second_as_the_comment_is_seen_by_a_resume():
     item = type("I", (), {"number": 4})()
     assert ctx._since(item, "closed", "2026-12-08T10:00:00Z")
     assert not ctx._since(item, "closed", "2026-12-08T10:00:00Z", same_second=False)
+
+
+# ------------------------------------------------- lost receipts (#321)
+
+
+def test_a_lost_receipt_finds_its_capture_closed_since_and_files_nothing_again():
+    ev = _ev("pile_capture", "pile:new", text="buy milk")
+    closed = _issue(9, "buy milk", source="board", event=ev["id"], state="CLOSED")
+    out = _plan(ev, issues=[closed])
+    assert out["outcome"] == "already" and out["result"]["number"] == 9
+    assert out["steps"] == []
+
+
+def test_a_lost_receipt_is_not_hidden_by_another_item_with_the_same_words():
+    ev = _ev("pile_capture", "pile:new", text="buy milk")
+    other = _issue(9, "buy milk", source="voice")
+    mine = _issue(10, "buy milk", source="board", event=ev["id"])
+    out = _plan(ev, issues=[other, mine])
+    assert out["outcome"] == "plan" and out["steps"] == []
+    assert out["result"]["number"] == 10
+
+
+def test_the_board_ids_differ_without_random_uuid():
+    from pathlib import Path
+
+    page = (
+        Path(pile_events.__file__).parent / "data" / "board" / "index.html"
+    ).read_text(encoding="utf-8")
+    assert "crypto.getRandomValues" in page and "ridSeq" in page

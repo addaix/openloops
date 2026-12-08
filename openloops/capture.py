@@ -242,6 +242,49 @@ def marks_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, dict[str, str]
     return found
 
 
+def events_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, dict[str, str]]:
+    """``{event: {url, state}}``: every capture marker of every issue that names a board
+    event, so another item with the same words never hides the one an event filed (#321).
+    """
+    found: dict[str, dict[str, str]] = {}
+    for body, url, state in issues:
+        for mark in filter(None, map(parse_capture_marker, (body or "").splitlines())):
+            if mark.get("event"):
+                found.setdefault(mark["event"], {"url": url, "state": str(state or "")})
+    return found
+
+
+#: Issues open or closed and updated since a time: where a capture an event filed is,
+#: whatever happened to it since (#321).
+_SINCE_QUERY = """
+query($owner: String!, $name: String!, $since: DateTime!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, after: $endCursor, states: [OPEN, CLOSED],
+           filterBy: {since: $since}) {
+      nodes { body url state }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+"""
+
+
+def capture_events(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None, since: str
+) -> dict[str, dict[str, str]]:
+    """``{event: {url, state}}`` over the pile's issues, open or closed, updated since
+    *since* (an event's ``createdAt``: what it filed was updated after it). Raises on any
+    read failure."""
+    return events_in(_issues(_SINCE_QUERY, repo=repo, run_gh=run_gh, since=since))
+
+
+def events_by_id(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
+) -> dict[str, dict[str, str]]:
+    """``{event: {url, state}}`` over the pile's open issues (no time to start from)."""
+    return events_in(_issues(_OPEN_QUERY, repo=repo, run_gh=run_gh))
+
+
 def capture_title(text: str) -> str:
     """The issue title made from a capture: its first line, cut at :data:`MAX_TITLE`."""
     first = text.strip().splitlines()[0].strip() if text.strip() else ""
@@ -414,14 +457,22 @@ def captured(
 ) -> dict[str, dict[str, str]]:
     """``{key: {url, source, event?}}`` of every capture on an open pile issue (see
     :func:`marks_in`). Raises on any read failure."""
+    return marks_in(_issues(_OPEN_QUERY, repo=repo, run_gh=run_gh))
+
+
+def _issues(
+    query: str, *, repo: str | None, run_gh: Callable[..., str] | None, **variables: str
+) -> list[tuple[str, str, str]]:
+    """``(body, url, state)`` of the pile's issues one GraphQL *query* lists."""
     from openloops.pile import _run, pile_repo
 
     repo = pile_repo(repo, run_gh=run_gh)
     owner, name = repo.split("/", 1)
+    extra = [x for k, v in variables.items() for x in ("-F", f"{k}={v}")]
     out = _run(
         run_gh,
-        ["api", "graphql", "--paginate", "-f", f"query={_OPEN_QUERY}",
-         "-F", f"owner={owner}", "-F", f"name={name}"],
+        ["api", "graphql", "--paginate", "-f", f"query={query}",
+         "-F", f"owner={owner}", "-F", f"name={name}", *extra],
     )  # fmt: skip
     issues = []
     for page in _pages(out):
@@ -429,7 +480,7 @@ def captured(
         issues += [
             (n.get("body") or "", n.get("url") or "", n.get("state")) for n in nodes
         ]
-    return marks_in(issues)
+    return issues
 
 
 def _pages(out: str) -> list[dict[str, Any]]:

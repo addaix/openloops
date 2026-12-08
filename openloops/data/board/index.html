@@ -303,7 +303,14 @@ function setOpened(k) {
 let pending = load("pending3", {});   // path -> body, waiting for the store to confirm
 let stuck = load("stuck3", {});       // path -> {body, code}: the store refused it for good
 let drafts = load("drafts3", {});     // key -> {text, at}
-function rid() { try { return crypto.randomUUID() } catch { return Date.now().toString(36) + Math.random().toString(36).slice(2) } }
+// randomUUID needs a secure context; over plain http getRandomValues still works, and the
+// last fallback starts with a counter, so ids made in one millisecond differ (#321).
+let ridSeq = 0;
+function rid() {
+  try { return crypto.randomUUID() } catch { }
+  try { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("") } catch { }
+  return (++ridSeq % 1296).toString(36).padStart(2, "0") + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
 const DEVICE = load("device", null) || (() => { const d = rid().slice(0, 8); save("device", d); return d })();
 const docId = id => id.replace(/\//g, "~").replace(/#/g, "@").replace(/[^A-Za-z0-9_\-.~:@+]/g, "_");
 const now = () => new Date().toISOString();
