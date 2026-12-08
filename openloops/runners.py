@@ -199,11 +199,13 @@ DB_TOOLS: dict[str, frozenset[str]] = {
 _RUNS_EVERY = frozenset({"rake", "rails", "flyway", "liquibase"})
 #: Per tool, what more its reads must respect (#295).
 _DB_TOOL_LIMITS: dict[str, dict[str, frozenset[str]]] = {
-    "bq": {"writing_options": frozenset({"--apilog", "--flagfile"})},
+    # absl flags: `-apilog=F` is `--apilog=F`; a bigqueryrc can set any of them, and
+    # `--api` sends the OAuth token to the host it names
+    "bq": {"writing_options": frozenset({"apilog", "flagfile", "bigqueryrc", "api"})},
     "heroku": {
         "bare_reads": DB_TOOLS["heroku"] - {"config:get", "apps:info", "pg:info"},
         "option_values": frozenset(
-            {"-a", "--app", "-r", "--remote", "-n", "--num", "-s", "--source"}
+            {"-a", "--app", "-r", "--remote", "-n", "--num", "-s", "--source", "-t"}
             | {"-d", "--dyno", "--team", "--space", "-p", "--ps", "--process-type"}
         ),
     },
@@ -266,9 +268,9 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
         return "" if words else f"{name} with no task (runs the default task)"
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
-    if wrote := [w for w in words if w.split("=", 1)[0] in runner.writing_options]:
+    if wrote := [w for w in words if _flag_name(w) in runner.writing_options]:
         return (
-            f"{name} {wrote[0].split('=', 1)[0]} (writes a file or reads its options)"
+            f"{name} --{_flag_name(wrote[0])} (writes a file, reads options or sends)"
         )
     for size in (2, 1):
         if len(words) >= size and " ".join(words[:size]) in runner.reads:
@@ -285,6 +287,16 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
     if words[0] in _RUNS:
         return f"{name} {words[0]} (runs a task or code the guard cannot read)"
     return f"{name} {words[0]} (not known to only read)"
+
+
+def _flag_name(word: str) -> str:
+    """An option's name without its dashes or value (``-apilog=F`` and ``--apilog F`` are
+    both ``apilog``); ``""`` for a word that is not an option.
+
+    >>> _flag_name("-apilog=F"), _flag_name("--api"), _flag_name("ls")
+    ('apilog', 'api', '')
+    """
+    return word.lstrip("-").split("=", 1)[0] if word.startswith("-") else ""
 
 
 def _operands(words: Sequence[str], option_values: frozenset[str]) -> list[str]:

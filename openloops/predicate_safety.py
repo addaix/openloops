@@ -285,13 +285,15 @@ CURL_LONG_VALUES = frozenset(
     | {"--dump-header", "--trace", "--trace-ascii", "--stderr", "--etag-save"}
     | {"--libcurl", "--output-dir", "--config"}
     | {"--url-query", "--variable", "--referer", "--oauth2-bearer", "--proxy-user"}
+    | {"--proxy-header"}
     | {"--expand-url", "--expand-data", "--expand-header", "--expand-user"}
     | {"--expand-cookie", "--expand-referer", "--expand-user-agent", "--expand-json"}
 )
 #: ``curl`` options whose value goes to the server as a header or credentials: a command's
 #: output or a file in one is sent (#295).
 CURL_SENT_VALUES = frozenset(
-    {"-H", "--header", "-u", "--user", "-b", "--cookie", "-A", "--user-agent"}
+    {"-H", "--header", "--proxy-header", "-u", "--user", "-b", "--cookie", "-A"}
+    | {"--user-agent"}
     | {"-e", "--referer", "--oauth2-bearer", "--proxy-user", "-U"}
 )
 #: ``curl`` options that write a local file (the value may be ``/dev/null``).
@@ -3974,8 +3976,8 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
 #: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``,
 #: ``$GITHUB_PAT``, ``$DATABASE_URL``, ``$SENTRY_DSN``, ``$ID_JWT``; #295).
 _CREDENTIAL_VAR = re.compile(
-    r"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|PAT|DSN|JWT"
-    r"|DATABASE_URL|DB_URL|CONN\w*STR)\w*",
+    r"\$\{?(?:\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|DATABASE_URL|DB_URL"
+    r"|CONN\w*STR)\w*|(?:\w*_)?(?:PAT|DSN|JWT)(?:_\w*)?\b)",
     re.IGNORECASE,
 )
 
@@ -3984,7 +3986,7 @@ _CREDENTIAL_VAR = re.compile(
 #: are a read (``.../commits/$(git rev-parse HEAD)/status``).
 _NAMING_SUBST = re.compile(
     r"\s*(?:git\s+(?:rev-parse|branch\s+--show-current|describe)|basename|dirname|date|pwd)"
-    r"\b(?:[^`$;&|<>()]|\$\{?(?:PWD|HOME)\}?)*"
+    r"\b(?:[^`$;&|<>()\n\r]|\$\{?(?:PWD|HOME)\}?)*"
 )
 
 
@@ -4018,8 +4020,8 @@ def _url_carries_data(url: str, *, credentials: bool = True) -> bool:
 def _curl_effect(args: Sequence[str]) -> str:
     method, data, upload, writes, as_query = "", "", "", "", False
     sends = ""
-    query: list[str] = []  # `--url-query` values, and `-d` ones when `-G` is given
-    data_values: list[str] = []
+    query: list[tuple[str, str]] = []  # `--url-query`, and `-d` ones when `-G` is given
+    data_values: list[tuple[str, str]] = []
     options = _options(
         args, short_values=CURL_SHORT_VALUES, long_values=CURL_LONG_VALUES
     )
@@ -4042,9 +4044,9 @@ def _curl_effect(args: Sequence[str]) -> str:
             writes = writes or f"{option} %output"
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
-            data_values.append(value or "")
+            data_values.append((option, value or ""))
         elif option == "--url-query":
-            query.append(value or "")
+            query.append((option, value or ""))
         elif option == "--variable" or (option or "").startswith("--expand-"):
             # `--variable x@FILE` reads a file or the environment into the request (#295)
             sends = (
@@ -4056,8 +4058,14 @@ def _curl_effect(args: Sequence[str]) -> str:
             value or "", credentials=False
         ):
             sends = sends or f"{option} (a header or credentials)"
-    for value in query + (data_values if as_query else []):
-        if _curl_reads_file(value):
+        elif option in ("-H", "--header", "--proxy-header") and (
+            value or ""
+        ).startswith(
+            "@"
+        ):  # curl 7.55+ reads the headers from a file, `@-` from the input
+            sends = sends or f"{option} (headers read from a file)"
+    for option, value in query + (data_values if as_query else []):
+        if _curl_reads_file(option, value):
             sends = sends or "its query, from a file (@)"
         elif _url_carries_data(value):
             sends = sends or "its query"
@@ -4076,12 +4084,23 @@ def _curl_effect(args: Sequence[str]) -> str:
     return ""
 
 
-def _curl_reads_file(value: str) -> bool:
-    """Does a ``-d``/``--url-query`` value read a file (``@F``, ``name@F``, ``+@F``)?
+def _curl_reads_file(option: str, value: str) -> bool:
+    """Does curl read a file for this data *value*, by *option*'s own rule? ``-d`` and its
+    kin read one for ``@F``; ``--data-raw`` never; ``--data-urlencode`` and
+    ``--url-query`` split at the first ``@`` or ``=``, and an ``@`` there names a file.
 
-    >>> _curl_reads_file("@secret"), _curl_reads_file("k@f"), _curl_reads_file("k=a@b")
-    (True, True, False)
+    >>> _curl_reads_file("--data-urlencode", "a@b=c"), _curl_reads_file("-d", "a@b")
+    (True, False)
+    >>> _curl_reads_file("--data-raw", "@x"), _curl_reads_file("--url-query", "+@f")
+    (False, True)
+    >>> _curl_reads_file("--data-urlencode", "k=a@b"), _curl_reads_file("-d", "@f")
+    (False, True)
     """
-    text = value.lstrip("+")
-    name, eq, _ = text.partition("=")
-    return text.startswith("@") or (not eq and "@" in name)
+    if option == "--data-raw":
+        return False
+    if option in ("--data-urlencode", "--url-query"):
+        split = re.search(
+            "[@=]", value.lstrip("+") if option == "--url-query" else value
+        )
+        return bool(split) and split.group() == "@"
+    return value.startswith("@")
