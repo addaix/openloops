@@ -266,3 +266,30 @@ def test_the_card_keeps_its_secondary_actions_in_more_and_the_note_on_demand():
     used = set(re.findall(r'ico\("([a-z0-9-]+)"\)', PAGE))
     defined = set(re.findall(r'<symbol id="i-([a-z0-9-]+)"', PAGE))
     assert used <= defined, used - defined
+
+
+def test_a_recommendation_written_a_little_differently_still_fills_its_option():
+    """The recommended option is filled and captioned when the recommendation names it with a
+    ref or brackets added; a free-text one that names no option gets its own button."""
+    out = _run(
+        [],
+        """
+        const o = ["Publish under MIT once the hold lifts", "Keep private"];
+        out.r = [
+          recOption("Publish under MIT once the hold (_equerry#13) lifts", o),
+          recOption("Keep private", o),
+          recOption("keep private.", o),
+          recOption("Ask the client first", o),
+          recOption("Keep", ["Keep it", "Keep the old one"]),
+          recOption("", o),
+        ];
+        """,
+    )
+    assert out["r"] == [
+        "Publish under MIT once the hold lifts",
+        "Keep private",
+        "Keep private",
+        None,
+        None,
+        None,
+    ]

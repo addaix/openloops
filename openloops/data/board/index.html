@@ -94,7 +94,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .kit a { color: var(--accent) }
 .kit .refs { font-size: .82rem; color: var(--muted) }
 .small { font-size: .8rem; color: var(--muted) }
-.sync { font: 600 .74rem var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
+.sync { font: 600 .78rem var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
 .sync::-webkit-scrollbar { display: none }
 .sync .ok { color: var(--done) } .sync .bad { color: var(--warn) } .sync .err { color: #c0362c }
 .sync button { font: 600 .78rem var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
@@ -156,8 +156,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .conn { font: 400 .78rem var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
 .sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
-.fam { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: grid; gap: 2px }
-.fam legend { font: 700 .95rem var(--f-display); padding: 0 4px }
+.fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
+.fam legend { font: 700 .95rem var(--f-display); padding: 0 8px 0 0 }
 .pick.zero { color: var(--muted) }
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 .85rem var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
@@ -213,9 +213,11 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .cardhead[aria-expanded="true"] .ico { transform: rotate(180deg) }
 .cardhead[aria-expanded="true"] .ask, .cardhead[aria-expanded="true"] .sub1 { -webkit-line-clamp: unset }
 .opts { display: grid; gap: 6px }
-.opts .q { margin: 0; font-size: .92rem }
+.opts .q { margin: 0; font-size: .92rem; flex: 1; min-width: 0 }
+.qrow { display: flex; gap: 8px; align-items: center }
+.qrow .btn.more { flex: none; width: 48px; min-height: 44px; padding: 0 }
 .opts .btn { min-height: 44px; flex-direction: column; gap: 0; padding: 6px 12px; font-weight: 600; text-align: center }
-.opts .btn .cap { font: 600 .72rem var(--f-body); opacity: .9 }
+.opts .btn .cap { font: 600 .78rem var(--f-body) }
 .card .rec { margin: 0; font-size: .92rem }
 pre.prompt.one { max-height: none; white-space: pre; overflow: hidden; text-overflow: ellipsis }
 pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; max-height: none; overflow: hidden }
@@ -226,7 +228,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
 .details .orig { color: var(--fg); font-size: .92rem }
 /* More: a dialog, a bottom sheet on a phone */
-.moredlg { border: 0; padding: 0; margin: auto auto 0; width: min(520px, 100%); max-height: 85vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--fg) }
+.moredlg { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--fg) }
 .moredlg::backdrop { background: rgb(0 0 0 / .45) }
 .morebody { display: grid; gap: 2px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)) }
 .morewhat { margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
@@ -235,7 +237,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .mrow[disabled] { opacity: .45; cursor: not-allowed }
 .mrow.warn { color: var(--warn) }
 .moredlg hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100% }
-@media (min-width: 840px) { .moredlg { margin: auto; border-radius: 16px; max-height: 80vh } }
+@media (min-width: 840px) { .moredlg { margin: auto; width: 520px; border-radius: 16px; max-height: 80vh } }
 /* a wide window: two columns of cards in the Tasks view */
 @media (min-width: 1000px) {
   .v-tasks .wrap { max-width: 1180px }
@@ -801,6 +803,17 @@ function legacyTasksHash(search) {
   if (!["week", "7d"].includes(o)) return null;
   return tasksToHash({ q: "", st: SHOWS.some(x => x.k === q.get("show")) ? q.get("show") : "todo", s: "newest", f: { opened: [o] } });
 }
+/* The option a recommendation names: equal, or equal once refs, brackets and punctuation are dropped, or one starts with the
+   other ("Publish under MIT once the hold (_equerry#13) lifts" names "Publish under MIT once the hold lifts"); null if none or several. */
+function recOption(rec, opts) {
+  if (!rec || !opts?.length) return null;
+  if (opts.includes(rec)) return rec;
+  const norm = x => String(x).toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/[\w.-]*\/?[\w.-]*#\d+/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const r = norm(rec);
+  if (!r) return null;
+  const hits = opts.filter(o => { const n = norm(o); return n && (n === r || r.startsWith(n + " ") || n.startsWith(r + " ")) });
+  return hits.length === 1 ? hits[0] : null;
+}
 /* The card's one visible action, by what moves the loop: answer (its options are the buttons), accept (a free-text
    recommendation), run (copy the run line), prompt (copy the prompt), open (do it where the issue says). */
 function primaryAction(t) {
@@ -897,6 +910,7 @@ function tasksSummary(view) {
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
   return el("div", { class: "summary" },
     el("p", { class: "count", role: "status", "aria-live": "polite" }, said,
+      LEFT_OUT ? el("a", { class: "linkbtn", href: "#boardtotal", onclick: e => { e.preventDefault(); document.getElementById("boardtotal")?.scrollIntoView({ behavior: "smooth" }) } }, `· ${LEFT_OUT} not for you`) : null,
       TV.q && view.filtered && applied().length ? el("button", { class: "linkbtn", onclick: () => tasksGo({ ...TV, f: {} }, true) }, `${view.filtered} more outside your filters`) : null,
       elsewhere.length ? el("span", { class: "small" }, " · also ") : null, ...elsewhere),
     pills.length ? el("div", { class: "pills" }, ...pills,
@@ -917,8 +931,8 @@ function tasksEmpty(view) {
 /* The line that proves nothing is missing: every task on the board, by status, plus what the board leaves out. */
 function boardFooter() {
   const n = familyCounts(TASKS, { q: "", st: TV.st, f: {} }, "status");
-  return el("p", { class: "small boardtotal" }, `${TASKS.length + LEFT_OUT} on this board${GATHERED ? `, gathered ${ago(GATHERED)}` : ""}: `,
-    SHOWS.map(s => `${n[s.k] || 0} ${s.label.toLowerCase()}`).join(" · "),
+  return el("p", { class: "small boardtotal", id: "boardtotal" }, `${TASKS.length + LEFT_OUT} on this board${GATHERED ? `, gathered ${ago(GATHERED)}` : ""}: `,
+    SHOWS.map(s => `${n[s.k] || 0} ${(SHOW_SHORT[s.k] || s.label).toLowerCase()}`).join(" · "),
     LEFT_OUT ? ` · ${LEFT_OUT} left out as not for you` : "", ".");
 }
 
@@ -942,13 +956,15 @@ const refText = t => t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).
 function card(t) {
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
   const readOnlyOrg = readOnly(t.org), isOn = st === "done" || st === "skipped" || st === "snoozed";
-  const kind = primaryAction(t), rec = t.decision?.recommendation, opts = t.decision?.options || [];
-  const head = t.title || t.ask, sub = t.ask && t.ask !== t.title ? t.ask : null, isOpen = expanded.has(t.id);
+  const kind = primaryAction(t), rec = t.decision?.recommendation, opts = t.decision?.options || [], recOpt = recOption(rec, opts);
+  /* One line of the ask, unless it only repeats the title's first words (the full ask stays in Details). */
+  const head = t.title || t.ask, words = s => String(s || "").toLowerCase().split(/\s+/).slice(0, 4).join(" ");
+  const sub = t.ask && t.ask !== t.title && words(t.ask) !== words(t.title) ? t.ask : null, isOpen = expanded.has(t.id);
   const stale = t.newer_verify || t.newer_command;
   const meta = el("div", { class: "meta" },
     ...tierChips(t), el("span", {}, `${t.minutes ?? "?"} min`),
     open ? el("a", { class: "ref", href: open, target: "_blank", rel: "noopener", title: "Open " + t.id + " on GitHub" }, shortRef(t.id), ico("external-link")) : el("span", { class: "ref" }, shortRef(t.id)),
-    t.created ? el("span", { title: "opened " + t.created }, age(t.created) === "today" ? "opened today" : age(t.created) + " ago") : null,
+    t.created ? el("span", { title: "opened " + t.created, "aria-label": "opened " + (age(t.created) === "today" ? "today" : age(t.created) + " ago") }, age(t.created) === "today" ? "today" : age(t.created)) : null,
     t.unblocks?.length ? el("span", { class: "flag ok" }, `unblocks ${t.unblocks.length}`) : null,
     stale ? el("span", { class: "flag", title: "The issue's body is out of date: see Details" }, "body stale") : null,
     t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
@@ -961,11 +977,15 @@ function card(t) {
   if (requestedLine(t)) kids.push(requestedLine(t));
   /* the one action that moves the loop */
   const pickOpt = o => act(t, "answer", { answer: o, question: t.decision.question || t.ask, recommendation: rec || null });
-  if (kind === "answer" && !isOn && !readOnlyOrg && !d.answered) kids.push(el("div", { class: "opts" },
-    t.decision.question && t.decision.question !== head ? el("p", { class: "q" }, t.decision.question) : null,
-    ...opts.map(o => el("button", { class: "btn" + (o === rec ? " primary" : ""), disabled: !w, onclick: () => pickOpt(o) }, o, o === rec ? el("span", { class: "cap" }, "Recommended") : null)),
-    /* The recommendation is free text, not one of the options: the receiver reads ACCEPT as the task's own decision.recommendation. */
-    rec && !opts.includes(rec) ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended", el("span", { class: "cap" }, rec)) : null));
+  const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
+  const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered;
+  if (answering) kids.push(el("div", { class: "opts" },
+    /* A decision's options are its action, so More sits at the end of its question line, not on a row of its own. */
+    el("div", { class: "qrow" }, el("p", { class: "q" }, t.decision.question && t.decision.question !== head ? t.decision.question : ""), moreBtn),
+    /* The recommendation is free text that names no option (!opts.includes(rec), and no close match): the receiver reads ACCEPT as
+       the task's own decision.recommendation. It comes first, as the recommended choice. */
+    rec && !recOpt ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended", el("span", { class: "cap" }, rec)) : null,
+    ...opts.map(o => el("button", { class: "btn" + (o === recOpt ? " primary" : ""), disabled: !w, onclick: () => pickOpt(o) }, o, o === recOpt ? el("span", { class: "cap" }, "Recommended") : null))));
   if (kind === "accept" && !isOn) kids.push(el("p", { class: "rec" }, "Recommended: " + rec));
   if (kind === "run") kids.push(el("pre", { class: "prompt cmd one", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run));
   if (kind === "prompt") kids.push(el("pre", { class: "prompt three" }, t.prompt));
@@ -982,8 +1002,7 @@ function card(t) {
     prompt: el("button", { class: "btn primary", onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
     open: open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
   const doneBtn = kind === "answer" ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, ico("circle-check"), st === "done" ? "Undo" : "Done");
-  kids.push(el("div", { class: "foot" }, primary, doneBtn,
-    el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"))));
+  if (!answering) kids.push(el("div", { class: "foot" }, primary, doneBtn, moreBtn));
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
 }
