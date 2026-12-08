@@ -1772,6 +1772,44 @@ def pile_plan(
     )  # fmt: skip
 
 
+def pile_event_plan(
+    event_file: str,
+    *,
+    board: str,
+    target_file: str = None,
+    receipt_file: str = None,
+    by: str = None,
+    session: str = None,
+    repo: str = None,
+    login: str = None,
+) -> str:
+    """The plan (JSON) for one Pile-tab event of the phone board (#268, ADR-023). Changes nothing.
+
+    EVENT_FILE is the event as read from the board store's outbox; `--board` is the
+    board's folder (its `pile.json` says which items the board offered). For an Undo,
+    `--target-file` is the event it undoes and `--receipt-file` that event's receipt.
+    `outcome` is `plan` (run `steps` as the openloops-pile skill says), `already` (the
+    world already shows it) or `refused` (never retried). `--by` names the receiver.
+    """
+    from pathlib import Path
+
+    from openloops.pile_events import event_plan
+
+    def read(path):
+        return json.loads(Path(path).read_text(encoding="utf-8")) if path else None
+
+    pile_path = Path(board) / "pile.json"
+    pile_file = read(pile_path) if pile_path.exists() else {}
+    return json.dumps(
+        event_plan(
+            read(event_file), pile_file=pile_file or {}, target=read(target_file),
+            target_receipt=read(receipt_file), by=by, session=session, repo=repo,
+            login=login,
+        ),
+        indent=2,
+    )  # fmt: skip
+
+
 def pile_migrate_status(*, repo: str = None) -> str:
     """The steps (JSON) that give items handed off before the native status the status too. Changes nothing.
 
@@ -2421,6 +2459,7 @@ _commands = [
     pile_show,
     pile_propose,
     pile_plan,
+    pile_event_plan,
     pile_migrate_status,
     pile_sign,
     pile_nudge,

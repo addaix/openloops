@@ -66,6 +66,8 @@ Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step p
 | `comment` | `gh issue comment "$number" -R "$repo" --body-file body.md` |
 | `labels` | `gh issue edit "$number" -R "$repo" --add-label … --remove-label …`; when the step has `status`, also `gh api -X PATCH "repos/$repo/issues/$number" -f status="$status"` (best effort: a repository without native statuses refuses it; carry on) |
 | `close` | `gh issue close "$number" -R "$repo" --reason "$reason"` (`rest_reason` is the REST API's spelling) |
+| `edit` | `gh issue edit "$number" -R "$repo" --title "$title" --body-file body.md` (the phone board's Edit: the old words are kept in the comment step before it) |
+| `reopen` | `gh issue reopen "$number" -R "$repo"` (the phone board's Undo of a drop or delete) |
 
 Report to the owner in a few lines: how many went where, which wait on them (`needs-owner`), and the pile's count now.
 
@@ -97,6 +99,7 @@ ol pile-sign --text-file draft.md --by <your name> --to-repo <routed repo> > c.m
 **Other ways in** (#268), each a plan you run with the table above:
 - `ol pile-capture --text-file words.md --source typed|turn|voice > plan.json` gives one `create_issue` step for words the owner typed or said (a line he picked out of a session turn is `turn`); the words go in a file, never inline in the command. Pile only what he asked to pile.
 - `ol pile-import NOTES.md --json-out > plan.json` gives the steps (`jq -c '.steps[]' plan.json`) for a notes file's items (separated by lines holding only `—`) that no open pile issue holds; `held` lists items that look like they hold a credential (never planned: tell the owner). Run the steps, then `ol pile-import NOTES.md --remove-captured`: it removes from the file only the items it reads back from an open pile issue, and only if the file did not change meanwhile. `--keep-head` keeps a title above the first separator. Never edit the notes file yourself.
+- The phone board's Pile tab (`ol board-refresh WORK --pile on`) can capture, edit, drop (with a reason) and delete (closed as not planned, with Undo): each tap is one outbox event, which the board receiver plans with `ol pile-event-plan` and runs with the table above (ADR-023).
 - `ol pile-copy N` prints an item as paste-ready text for a session (`--clipboard` on macOS); nothing is marked as handed off by copying it.
 
 The Shortcut "Add to My Pile" posts `{title, body, labels: ["pile", <hint>]}` with a token scoped to the pile repo's issues and adds the hint as a last body line (`— pile: <hint>`). Its name is its Siri phrase. A short one ("Pile it") was not recognised by voice (2026-11-20). An agent piles only what the owner said, never its own ideas.

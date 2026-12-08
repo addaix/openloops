@@ -167,7 +167,10 @@ def test_the_tab_is_hidden_until_the_pile_has_items():
     assert re.search(r'<a href="#pile" id="v-pile"[^>]*hidden', page)
 
 
-def test_the_pile_view_only_copies():
+def test_the_pile_view_writes_only_through_one_event_per_tap():
+    """Slice 3 (ADR-023): the view writes, but only through ``newEvent`` inside
+    ``pileWrite`` (one immutable outbox event per tap); it never reaches the store
+    another way."""
     page = _page()
     block = page[
         page.index("/* ---------- pile view") : page.index(
@@ -175,8 +178,15 @@ def test_the_pile_view_only_copies():
         )
     ]
     assert "copy(" in block
-    for write in ("newEvent", "db.", "outbox", "flush("):
+    assert block.count("newEvent(") == 1
+    write_fn = block[
+        block.index("function pileWrite") : block.index("function pileBox")
+    ]
+    assert "newEvent(" in write_fn and "canWrite()" in write_fn
+    for write in ("db.", "outbox/", "flush(", "put("):
         assert write not in block
+    for action in ("pile_capture", "pile_edit", "pile_drop", "pile_delete", '"undo"'):
+        assert action in block
 
 
 def test_the_pile_rows_are_newest_first_with_age_and_source():
@@ -352,3 +362,113 @@ console.log(JSON.stringify({
         ).stdout
     )
     assert out == {"n": 1, "meta": [], "hidden": [True, False, False], "bad": 0}
+
+
+def _run_view(script):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[
+        page.index("/* ---------- pile view") : page.index(
+            "/* ---------- end pile view"
+        )
+    ]
+    stubs = "const el = () => null; const copy = () => null;\n"
+    out = subprocess.run(
+        [node, "-e", stubs + block + script], capture_output=True, text=True, check=True
+    )
+    return json.loads(out.stdout)
+
+
+def test_a_capture_shows_at_once_then_its_number_then_leaves_for_the_row():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const ev = (id, extra) => ({id, task_id: "pile:new", action: "pile_capture", createdAt: "2026-12-08T09:59:00Z", ...extra});
+const st = (evs, receipts, items = []) => pileRows(items, now, evs, receipts).captures.map(c => c.status);
+console.log(JSON.stringify([
+  st([ev("1", {text: "a\\nb", _local: true})], {}),
+  st([ev("1", {text: "a"})], {}),
+  st([ev("1", {text: "a"})], {"1": {status: "processing"}}),
+  st([ev("1", {text: "a"})], {"1": {status: "posted", at: "2026-12-08T09:59:30Z", result: {number: 12}}}),
+  st([ev("1", {text: "a"})], {"1": {status: "posted", at: "2026-12-08T09:59:30Z", result: {number: 12}}}, [{number: 12, words: "a"}]),
+  st([ev("1", {text: "a"})], {"1": {status: "failed", result: {error: "no words", transient: false}}}),
+]));
+""")
+    assert got == [
+        ["on this phone"],
+        ["waiting for the Mac"],
+        ["the Mac is on it"],
+        ["#12"],
+        [],
+        ["failed: no words"],
+    ]
+
+
+def test_an_edit_shows_its_words_and_a_delete_moves_the_row_under_removed():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const items = [{number: 4, words: "old words", created: "2026-12-07T10:00:00Z"}, {number: 5, words: "five", created: "2026-12-06T10:00:00Z"}];
+const evs = [
+  {id: "1", task_id: "pile:4", action: "pile_edit", text: "new words", createdAt: "2026-12-08T09:00:00Z"},
+  {id: "2", task_id: "pile:5", action: "pile_delete", words: "five", createdAt: "2026-12-08T09:00:00Z"},
+];
+const rows = pileRows(items, now, evs, {});
+const undone = pileRows(items, now, [...evs, {id: "3", task_id: "pile:5", action: "undo", undoes: "2"}], {});
+const gone = pileRows([items[0]], now, evs, {"2": {status: "posted", result: {number: 5, closed: true}}});
+console.log(JSON.stringify({
+  rows: rows.map(r => [r.number, r.first, r.meta]),
+  removed: rows.removed.map(x => [x.number, x.action, x.ev.id]),
+  undone: undone.map(r => r.number), undoneRemoved: undone.removed.length,
+  gone: gone.removed.map(x => [x.number, x.first]),
+}));
+""")
+    assert got == {
+        "rows": [[4, "new words", ["captured 1 d ago", "edit waiting for the Mac"]]],
+        "removed": [[5, "pile_delete", "2"]],
+        "undone": [4, 5],
+        "undoneRemoved": 0,
+        "gone": [[5, "five"]],
+    }
+
+
+def test_a_failed_delete_leaves_the_row_and_an_applied_edit_is_dropped_when_caught_up():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const items = [{number: 4, words: "new  words", created: "2026-12-07T10:00:00Z"}];
+const evs = [
+  {id: "1", task_id: "pile:4", action: "pile_edit", text: "new words", createdAt: "2026-12-08T09:00:00Z"},
+  {id: "2", task_id: "pile:4", action: "pile_delete", createdAt: "2026-12-08T09:00:00Z"},
+];
+const rows = pileRows(items, now, evs, {"1": {status: "posted", at: "2026-12-08T09:01:00Z", result: {number: 4}},
+                                         "2": {status: "failed", result: {error: "x", transient: false}}});
+console.log(JSON.stringify(rows.map(r => [r.number, r.meta])));
+""")
+    assert got == [[4, ["captured 1 d ago"]]]
+
+
+def test_the_tab_shows_while_the_pile_is_on_even_when_empty():
+    got = _run_view("""
+const d = pileData({repo: "me/_pile", items: [], held: 0}), off = pileData({repo: null, items: [], held: 0});
+console.log(JSON.stringify([d.on, pileTabHidden(d.items, d.held, d.on), off.on, pileTabHidden(off.items, off.held, off.on)]));
+""")
+    assert got == [True, False, False, True]
+
+
+def test_a_refused_undo_or_an_already_delete_does_not_mislead():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const items = [{number: 4, words: "four", created: "2026-12-07T10:00:00Z"}, {number: 5, words: "five", created: "2026-12-06T10:00:00Z"}];
+const evs = [
+  {id: "1", task_id: "pile:4", action: "pile_delete", createdAt: "2026-12-08T09:00:00Z"},
+  {id: "2", task_id: "pile:4", action: "undo", undoes: "1", createdAt: "2026-12-08T09:10:00Z"},
+  {id: "3", task_id: "pile:5", action: "pile_drop", reason: "dup", createdAt: "2026-12-08T09:00:00Z"},
+];
+const rows = pileRows(items, now, evs, {
+  "1": {status: "posted", result: {number: 4, closed: true}},
+  "2": {status: "failed", result: {error: "no receipt says this board closed that item", transient: false}},
+  "3": {status: "recorded", result: {number: 5, reason: "#5 is closed"}},
+});
+console.log(JSON.stringify({rows: rows.map(r => r.number), removed: rows.removed.map(x => x.number)}));
+""")
+    assert got == {"rows": [5], "removed": [4]}

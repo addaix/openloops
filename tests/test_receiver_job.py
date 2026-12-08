@@ -586,3 +586,27 @@ def test_a_deploy_restart_502_is_waited_out_not_a_failed_tick(board, monkeypatch
     assert receiver_tick.check(board, plans=lambda: []) == [
         "1 event(s) without a receipt"
     ]
+
+
+def test_the_receiver_may_run_each_ol_command_its_procedure_names_and_no_other():
+    """receiver.md runs these `ol` commands itself; the unattended session's allowlist
+    names each one, never `ol` at large (ADR-023 §9)."""
+    from openloops import job
+    from openloops.skills import skills_dir
+
+    procedure = (
+        skills_dir() / "openloops-phone-board" / "references" / "receiver.md"
+    ).read_text(encoding="utf-8")
+    runs = (
+        "done",
+        "snooze",
+        "unsnooze",
+        "last-check",
+        "check-brief",
+        "pile-event-plan",
+    )
+    for cmd in runs:
+        assert f"ol {cmd} " in procedure
+        assert f"Bash(ol {cmd}:*)" in job.RECEIVER_TOOLS
+    assert "Bash(ol:*)" not in job.RECEIVER_TOOLS
+    assert len(job.RECEIVER_TOOLS.split("Bash(ol ")) - 1 == len(runs)

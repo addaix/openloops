@@ -29,6 +29,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-020](020-an-issue-can-close-on-the-owners-spoken-word.md) | An issue can close on the owner's spoken word, relayed by an assistant | accepted |
 | [ADR-021](021-a-check-of-an-owed-task-is-a-dated-verdict-comment.md) | A check of an owed task is a dated verdict comment | accepted |
 | [ADR-022](022-the-capture-inbox-is-the-pile.md) | The capture inbox is the pile, and a notes file empties into it in two passes | accepted |
+| [ADR-023](023-the-board-writes-the-pile-through-signed-plans.md) | The phone board writes the pile: one outbox event, one signed pile plan | accepted |
 
 ## Where these came from
 

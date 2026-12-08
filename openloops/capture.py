@@ -60,6 +60,7 @@ __all__ = [
     "parse_capture_marker",
     "strip_markers",
     "keys_in",
+    "capture_title",
     "capture_step",
     "import_plan",
     "without",
@@ -69,7 +70,7 @@ __all__ = [
 ]
 
 #: Where a capture came from (the marker's ``source``).
-SOURCES = ("typed", "turn", "voice", "notes")
+SOURCES = ("typed", "turn", "voice", "notes", "board")
 _INVISIBLE = "​‌‍⁠﻿"
 #: A line holding only dashes (em, en, horizontal bar, two- and three-em) and whitespace
 #: (no-break spaces and invisible characters included) separates two items. Hyphens do
@@ -225,7 +226,8 @@ def keys_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, str]:
     return found
 
 
-def _title(text: str) -> str:
+def capture_title(text: str) -> str:
+    """The issue title made from a capture: its first line, cut at :data:`MAX_TITLE`."""
     first = text.strip().splitlines()[0].strip() if text.strip() else ""
     if len(first) <= MAX_TITLE:
         return first
@@ -245,7 +247,7 @@ def capture_step(
     return {
         "op": "create_issue",
         "repo": repo,
-        "title": _title(text),
+        "title": capture_title(text),
         "body": body,
         "labels": [_PILE_LABEL],
         "key": key,

@@ -96,7 +96,8 @@ REFRESH_INTERVAL = 21600
 
 #: Tools the unattended receiver session may use without asking. Bash is limited to the
 #: commands the receiver procedure runs (`gh`, `curl`, `python3`, the worker dispatch,
-#: and the shell steps of the sign-in); everything else is refused, not asked about.
+#: the shell steps of the sign-in, and the `ol` commands it names); everything else is
+#: refused, not asked about.
 #: `python3` is still arbitrary code, so the real guard is the prompt's rule that
 #: GitHub and store text is data. Widen with `ol install-receiver-job --allowed-tools`.
 RECEIVER_TOOLS = " ".join(
@@ -119,6 +120,19 @@ RECEIVER_TOOLS = " ".join(
                 "shasum",
                 "vm_stat",
                 "sysctl",
+            )
+        ),
+        # The `ol` commands receiver.md runs itself, each by name: never `ol` at large
+        # (`ol runbook-run` runs commands; `ol remind` pushes to a phone).
+        *(
+            f"Bash(ol {cmd}:*)"
+            for cmd in (
+                "done",
+                "snooze",
+                "unsnooze",
+                "last-check",
+                "check-brief",
+                "pile-event-plan",
             )
         ),
         "Read",
