@@ -122,6 +122,7 @@ def event_plan(
     by: str | None = None,
     session: str | None = None,
     repo: str | None = None,
+    login: str | None = None,
     run_gh: Callable[..., str] | None = None,
 ) -> dict[str, Any]:
     """The plan for one Pile-tab event. Changes nothing.
@@ -134,8 +135,11 @@ def event_plan(
     is what the receipt records (for ``already``, the item that already holds a capture).
 
     A sweep that ran part of a plan is finished, not refused: an item that already
-    carries this event's signed comment gets the remaining steps (labels, close, edit,
-    reopen), each planned only if the item does not show it done yet.
+    carries this event's comment, written by the receiver's own ``login`` (default: the
+    ``gh`` login), gets the remaining steps (labels, close, edit, reopen), each planned
+    only if the item does not show it done yet. Nothing left to do is a ``plan`` with no
+    steps, so the receipt still says what this board did (``closed``, ``reopened``) and
+    an Undo of a closed item still works.
     """
     from openloops import pile
 
@@ -153,6 +157,8 @@ def event_plan(
     ctx.who = who
     repo = pile.pile_repo(repo, run_gh=run_gh)
     ctx.repo = ctx.row["repo"] = repo
+    ctx.login = login
+    ctx.run_gh = run_gh
     if str(pile_file.get("repo") or "").lower() != repo.lower():
         return ctx.refuse("the board's pile.json is for another pile repo")
     try:
@@ -195,8 +201,8 @@ def event_plan(
     item = pile.show(number, repo=repo, run_gh=run_gh)
     resumed = ctx.marked(item)  # an earlier sweep posted this event's comment
     if item.state != "open":
-        if action in UNDOABLE and resumed:
-            return ctx.already(f"#{number} is {item.state}", closed=True)
+        if action in UNDOABLE and resumed:  # this board closed it: nothing left to do
+            return ctx.plan([], closed=True)
         return ctx.already(f"#{number} is {item.state}")
     if pile.PILE_LABEL not in item.labels and not resumed:
         return ctx.already(f"#{number} is no longer on the pile (routed)")
@@ -260,6 +266,8 @@ class _Ctx:
             else "a moment ago"
         )
         self.marker = f"<!-- ptb:{event.get('id')} -->"
+        self.login: str | None = None
+        self.run_gh: Callable[..., str] | None = None
 
     def refuse(self, reason: str) -> dict[str, Any]:
         return {**self.row, "outcome": "refused", "reason": reason, "steps": []}
@@ -280,9 +288,15 @@ class _Ctx:
                 "body": f"{text}\n{sig}\n{self.marker}\n"}  # fmt: skip
 
     def marked(self, item: Any) -> bool:
-        """Whether a comment on *item* ends with this event's marker (a partial run)."""
+        """Whether a comment by the receiver's own login on *item* ends with this event's
+        marker (a partial run). Anyone else's comment never resumes a plan."""
+        if not self.login:
+            from openloops.pile import _run
+
+            self.login = _run(self.run_gh, ["api", "user", "-q", ".login"]).strip()
         return any(
             (c.get("body") or "").rstrip().splitlines()[-1:] == [self.marker]
+            and str(c.get("author") or "").lower() == self.login.lower()
             for c in item.comments
         )
 
@@ -322,7 +336,7 @@ def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> 
             steps.append({"op": "labels", "repo": ctx.repo, "number": number,
                           "add": [pile.PILE_LABEL], "remove": remove})  # fmt: skip
     if not steps:
-        return ctx.already(f"#{number} is back on the pile", reopened=True)
+        return ctx.plan([], reopened=True)  # this board reopened it: nothing left to do
     return ctx.plan(steps, reopened=True)
 
 
@@ -335,15 +349,15 @@ def _words(
 
     if isinstance(value, str) and find_credentials(value):
         names = sorted({name for name, _ in find_credentials(value)})
-        return "", (f"looks like it holds a credential ({', '.join(names)}): not filed; "
-                    "capture it on the Mac")  # fmt: skip
+        return "", (f"looks like it holds a credential ({', '.join(names)}): not "
+                    "posted; do it on the Mac")  # fmt: skip
     text = store_text(value, one_line=one_line)
     if not text:
         return "", "no words"
     if len(text) > limit:
         return "", f"over {limit} characters"
     if find_credentials(text):
-        return "", "looks like it holds a credential: not filed; capture it on the Mac"
+        return "", "looks like it holds a credential: not posted; do it on the Mac"
     return text, ""
 
 

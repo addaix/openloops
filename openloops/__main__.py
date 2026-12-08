@@ -1781,6 +1781,7 @@ def pile_event_plan(
     by: str = None,
     session: str = None,
     repo: str = None,
+    login: str = None,
 ) -> str:
     """The plan (JSON) for one Pile-tab event of the phone board (#268, ADR-023). Changes nothing.
 
@@ -1803,6 +1804,7 @@ def pile_event_plan(
         event_plan(
             read(event_file), pile_file=pile_file or {}, target=read(target_file),
             target_receipt=read(receipt_file), by=by, session=session, repo=repo,
+            login=login,
         ),
         indent=2,
     )  # fmt: skip

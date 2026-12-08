@@ -39,6 +39,8 @@ def _gh(issues=(), *, visibility="PRIVATE", outside=0):
         calls.append(list(args))
         if args[:2] == ["repo", "view"]:
             return visibility + "\n"
+        if args[:2] == ["api", "user"]:
+            return "me\n"
         if args[0] == "api" and "collaborators" in " ".join(args):
             return f"{outside}\n"
         if args[:2] == ["api", "graphql"]:
@@ -388,10 +390,31 @@ def test_a_half_run_delete_or_edit_skips_its_comment():
 
 
 def test_a_finished_drop_seen_again_still_says_it_closed():
+    """The close ran, the receipt was lost: nothing is left to do, and the receipt (a
+    plan with no steps is ``posted``) still says this board closed it, so its Undo works."""
     out = _plan(
         _ev("pile_drop", "pile:4", reason="dup"), issues=[_marked(4, state="CLOSED")]
     )
-    assert out["outcome"] == "already" and out["result"]["closed"] is True
+    assert out["outcome"] == "plan" and out["steps"] == []
+    assert out["result"] == {"number": 4, "closed": True}
+    ev, target, _ = _undo("pile_drop")
+    receipt = {"status": "posted", "result": out["result"]}
+    target = {**target, "id": "20261208T100000-abcd1234-ef0123", "reason": "dup"}
+    ev = {**ev, "undoes": target["id"], "id": "20261208T101000-abcd1234-bbbbbb"}
+    undo = _plan(ev, issues=[_marked(4, state="CLOSED", labels=("dropped",))],
+                 board=_board(), target=target, target_receipt=receipt)  # fmt: skip
+    assert [s["op"] for s in undo["steps"]] == ["comment", "reopen", "labels"]
+
+
+def test_a_marker_comment_by_anyone_else_never_resumes_a_plan():
+    raw = _marked(4, labels=("routed",))
+    raw["comments"][0]["author"]["login"] = "someone-else"
+    out = _plan(_ev("pile_delete", "pile:4"), issues=[raw])
+    assert out["outcome"] == "already" and out["steps"] == []
+    raw = _marked(4, state="CLOSED")
+    raw["comments"][0]["author"]["login"] = "someone-else"
+    out = _plan(_ev("pile_delete", "pile:4"), issues=[raw])
+    assert out["outcome"] == "already" and "closed" not in out["result"]
 
 
 def test_a_half_run_undo_of_a_drop_puts_the_label_back():
@@ -402,4 +425,5 @@ def test_a_half_run_undo_of_a_drop_puts_the_label_back():
     assert [s["op"] for s in out["steps"]] == ["labels"]
     out = _plan(ev, issues=[_marked(4, labels=("pile",))], board=_board(),
                 target=target, target_receipt=receipt)  # fmt: skip
-    assert out["outcome"] == "already"
+    assert out["outcome"] == "plan" and out["steps"] == []
+    assert out["result"] == {"number": 4, "reopened": True}
