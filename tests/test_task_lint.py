@@ -162,7 +162,11 @@ def test_a_console_path_segment_marks_a_console_url():
 def test_the_draft_uses_the_issues_own_steps_inside_fixed_rules():
     draft = browser_prompt_draft(CONSOLE)
     assert "Start at: https://dash.cloudflare.com/profile/api-tokens" in draft
-    assert "1. Go to https://dash.cloudflare.com/profile/api-tokens and click" in draft
+    # step 1 names a token: handed over to the person, not run
+    assert (
+        "1. Stop and hand over to me for: Go to https://dash.cloudflare.com/profile/api-tokens"
+        in draft
+    )
     assert "2. Choose the Edit template" in draft
     assert "Comment done here" not in draft  # "comment done here" is left out
     assert "Stop and hand over to me" in draft and "Never type, paste" in draft
@@ -184,37 +188,155 @@ def test_a_step_followed_by_a_shell_block_is_left_out_of_the_draft():
 # ------------------------------------------------------------------------------ repair
 
 
-def _additive(old, new):
-    kept = {ln.strip() for ln in new.split("\n")}
-    return all(
-        ln.strip() in kept
-        for ln in old.split("\n")
-        if ln.strip() and not ln.startswith("**Run it:**") and "needs-human" not in ln
+ROWS = [
+    SHELL + VERIFY,
+    CONSOLE,
+    CONSOLE + "<!-- needs-human -->\n",
+    VERIFY + "<!-- needs-human -->\nfooter\n",
+    CONSOLE
+    + "**Browser prompt:**\n\n```text\nStart at: https://a.dev/x\nDo it. "
+    + STOP
+    + "\n```\n<details>\nold\n</details>\n<!-- needs-human -->\n",
+    CONSOLE.replace("Verify", "Nope") + SHELL,
+    # an empty Browser prompt field (the blocker: a second prompt each run)
+    CONSOLE + "**Browser prompt:** TODO\n",
+    CONSOLE + "**Browser prompt:** (fill in)\n\nmore text\n",
+    # a fence that holds a <details> line and a marker: nothing is inserted into it
+    CONSOLE + "```text\n<details>\n<!-- needs-human -->\n```\n",
+    # the marker inside a fence, and in inline code, is text, not the marker
+    VERIFY + "```\n<!-- needs-human -->\n```\nlast line\n",
+    VERIFY + "Write `<!-- needs-human -->` last.\nmore\n",
+    # the owner's own Run it prose survives; a stale runbook line is replaced
+    "**Run it:** read the notes first\n" + SHELL + VERIFY,
+    "**Run it:** `cd ~ && ol runbook-issue me/r#9` x\n"
+    + SHELL
+    + VERIFY
+    + "<!-- needs-human -->\nf\n",
+    # duplicated lines are kept as many times as they were
+    VERIFY + "same\nsame\n<!-- needs-human -->\nsame\n",
+    # a step that touches a secret
+    "**Ask:** x\n1. Go to https://dash.cloudflare.com/x and click Create Token, copy the token.\n"
+    + VERIFY,
+    # CRLF
+    "**Ask:** x\r\n" + SHELL.replace("\n", "\r\n") + VERIFY.replace("\n", "\r\n"),
+]
+
+
+@pytest.mark.parametrize("body", ROWS)
+def test_repair_is_additive_idempotent_and_leaves_no_auto_finding(body):
+    r = repair_task(body, REF)
+    assert closer._additive(body, r.body) == ""
+    again = repair_task(r.body, REF)
+    assert again.body == r.body and again.applied == ()  # repair twice == repair once
+    assert not [f for f in check_task(r.body, ref=REF) if f.repair == "auto"]
+    if r.applied and "<!-- needs-human -->" in r.body.split("\n"):
+        assert (
+            r.body.rstrip().endswith("<!-- needs-human -->")
+            or "marker-not-last" not in r.applied
+        )
+
+
+def test_an_empty_field_is_filled_not_duplicated():
+    r = repair_task(CONSOLE + "**Browser prompt:** TODO\n", REF)
+    assert r.body.count("**Browser prompt:**") == 1 and "TODO" in r.body
+    assert r.body.count("```text") == 1
+
+
+def test_nothing_is_inserted_inside_a_fence():
+    body = CONSOLE + "```text\n<details>\n<!-- needs-human -->\n```\n"
+    r = repair_task(body, REF)
+    assert r.body.index("**Browser prompt:**") > body.index(
+        "```text"
+    ) + 3 or r.body.index("**Browser prompt:**") < body.index("```text")
+    # the fence is intact: its three lines still sit together
+    assert "```text\n<details>\n<!-- needs-human -->\n```" in r.body
+
+
+def test_a_marker_in_a_fence_or_inline_code_is_not_the_marker():
+    for body in (
+        VERIFY + "```\n<!-- needs-human -->\n```\nlast\n",
+        VERIFY + "Write `<!-- needs-human -->` last.\nmore\n",
+    ):
+        assert codes(body) == []
+        assert repair_task(body, REF).body == body
+    r = repair_task(VERIFY + "<!-- needs-human -->\nmore\n", REF)
+    assert (
+        r.body.rstrip().endswith("<!-- needs-human -->")
+        and r.body.count("needs-human") == 1
     )
 
 
+def test_owner_run_it_prose_is_kept_and_only_a_runbook_line_is_replaced():
+    r = repair_task("**Run it:** read the notes first\n" + SHELL + VERIFY, REF)
+    assert "**Run it:** read the notes first" in r.body
+    assert r.body.startswith("**Run it:** `cd ~ && ol runbook-issue me/r#1`")
+
+
+def test_additive_is_a_multiset():
+    old = "a\na\nb\n"
+    assert closer._additive(old, "a\nb\n") != ""
+    assert closer._additive(old, "a\na\nb\nc\n") == ""
+    assert closer._additive("**Ask:** x\n", "**Ask:** x\n") == ""
+    # only a runbook Run it line may go; the owner's prose may not
+    assert closer._additive("**Run it:** my words\nx\n", "x\n") != ""
+    assert closer._additive("**Run it:** `ol runbook-issue a/b#1`\nx\n", "x\n") == ""
+
+
 @pytest.mark.parametrize(
-    "body",
+    "line",
     [
-        SHELL + VERIFY,
-        CONSOLE,
-        CONSOLE + "<!-- needs-human -->\n",
-        VERIFY + "<!-- needs-human -->\nfooter\n",
-        CONSOLE
-        + "**Browser prompt:**\n\n```text\nStart at: https://a.dev/x\nDo it. "
-        + STOP
-        + "\n```\n<details>\nold\n</details>\n<!-- needs-human -->\n",
-        CONSOLE.replace("Verify", "Nope") + SHELL,
+        "- See https://dash.cloudflare.com/x and click the button",  # evidence label
+        "- Verify: open https://dash.cloudflare.com/x and click the button",
+        "- Source: https://dash.cloudflare.com/x (click the button)",
     ],
 )
-def test_repair_is_additive_idempotent_and_leaves_no_auto_finding(body):
-    r = repair_task(body, REF)
-    assert _additive(body, r.body)
-    again = repair_task(r.body, REF)
-    assert again.body == r.body and again.applied == ()
-    assert not [f for f in check_task(r.body, ref=REF) if f.repair == "auto"]
-    if "needs-human" in body:
-        assert r.body.rstrip().endswith("<!-- needs-human -->")
+def test_evidence_lines_and_code_spans_are_not_steps(line):
+    assert browser_steps(line) == ()
+
+
+def test_a_url_in_a_code_span_is_not_a_console_url():
+    steps = browser_steps("- Click the Save button at `https://dash.cloudflare.com/x`")
+    assert not any(s.console for s in steps)
+
+
+def test_a_console_url_alone_is_not_a_step_without_a_ui_verb():
+    assert browser_steps("- The key lives at https://dash.cloudflare.com/profile") == ()
+    assert browser_steps("- The API is described at https://pypi.org/project/x") == ()
+    (s,) = browser_steps("- Open https://pypi.org/manage/account/token/ and click Add")
+    assert s.console
+
+
+def test_a_secret_step_is_handed_over_not_run():
+    body = (
+        "**Ask:** x\n1. Go to https://dash.cloudflare.com/x and click Save.\n"
+        "2. Copy the token and paste it into the vault.\n3. Enter the payment card.\n"
+    )
+    draft = browser_prompt_draft(body)
+    assert "1. Go to https://dash.cloudflare.com/x and click Save." in draft
+    assert "2. Stop and hand over to me for: Copy the token" in draft
+    assert "3. Stop and hand over to me for: Enter the payment card" in draft
+
+
+def test_run_line_missing_needs_a_verify_as_the_spec_says():
+    assert codes(SHELL, ref=REF) == ["verify-missing"]
+    assert codes(SHELL + VERIFY, ref=REF) == ["run-line-missing"]
+
+
+def test_prose_condition_operators_need_a_space_and_bare_is_only_warns():
+    assert codes("**Verify:** `echo 3` == 3\n") == ["verify-prose-condition"]
+    assert codes("**Verify:** `test -f x` =~ done\n") == []
+    (f,) = check_task("**Verify:** `cat x` is the version\n")
+    assert (f.code, f.level) == ("verify-prose-condition", "warning")
+
+
+def test_lint_task_keeps_errors_and_label_notes_only():
+    from openloops import obligations
+
+    body = "Run `make deploy` now.\n" + VERIFY  # command-inline is a warning
+    assert obligations.lint_task(body, ()) == []
+    assert obligations.lint_task(VERIFY, ["do/run"])[0].startswith(
+        "labels the body gives"
+    )
 
 
 def test_repair_puts_the_run_line_first_and_replaces_a_stale_one():
@@ -443,3 +565,57 @@ def test_the_cli_writes_the_repaired_body_without_touching_github(tmp_path):
     with pytest.raises(SystemExit):  # the draft itself still has the error
         cli.task_lint(body_file=str(src), ref=REF, body_out=str(out))
     assert out.read_text().startswith("**Run it:**")
+
+
+def test_the_cli_refuses_fix_with_a_body_file(tmp_path):
+    from openloops import __main__ as cli
+
+    f = tmp_path / "b.md"
+    f.write_text(VERIFY)
+    with pytest.raises(ValueError, match="--fix"):
+        cli.task_lint(body_file=str(f), fix=True)
+
+
+def test_all_fix_relints_for_its_exit_code_and_dry_run_writes_nothing(monkeypatch):
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    state = {"body": SHELL + VERIFY}
+
+    def listing(**kw):
+        body = state["body"]
+        found = check_task(body, ref=REF)
+        errors = sum(f.level == "error" for f in found)
+        rows = (
+            [{"ref": REF, "url": "", "errors": errors, "warnings": 0,
+              "findings": [f.as_dict() for f in found]}]
+            if found else []
+        )  # fmt: skip
+        return {
+            "listed": True,
+            "error": "",
+            "checked": 1,
+            "owners": [],
+            "counts": {},
+            "rows": rows,
+        }
+
+    calls = []
+
+    def fake_repair(ref, *, dry_run=False, **kw):
+        calls.append(dry_run)
+        if not dry_run:
+            state["body"] = repair_task(state["body"], ref).body
+        return {
+            "ref": ref,
+            "action": "would-repair" if dry_run else "repaired",
+            "reason": "",
+        }
+
+    monkeypatch.setattr(tools, "task_lint_all", listing)
+    monkeypatch.setattr(closer, "repair_body", fake_repair)
+    with pytest.raises(SystemExit):  # dry run: still an error, nothing written
+        cli.task_lint(all=True, fix=True, dry_run=True)
+    assert calls == [True] and state["body"] == SHELL + VERIFY
+    out = cli.task_lint(all=True, fix=True)  # repaired, so the re-lint finds no error
+    assert calls == [True, False] and "run-line-missing" not in out

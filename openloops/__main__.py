@@ -1353,6 +1353,7 @@ def task_lint(
     json_out: bool = False,
     body_out: str = None,
     fix: bool = False,
+    dry_run: bool = False,
     all: bool = False,
     owners: str = None,
 ) -> str:
@@ -1363,7 +1364,7 @@ def task_lint(
     `--body-out FILE` writes the repaired body (nothing is written to GitHub). `--fix`
     writes the repairs to the issue (the Run line, the marker last, stop rules, a drafted
     Browser prompt): additive, idempotent, under the closer's five conditions, no comment.
-    `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
+    `--dry-run` (with `--fix`) says what would be repaired and writes nothing. `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
     it repairs each one it may. Exit 0: no error-level finding; 1: errors; 2: could not read.
     """
     import sys
@@ -1375,6 +1376,8 @@ def task_lint(
     target = refs[0] if refs else None
     if len(refs) > 1:
         raise ValueError("one issue at a time")
+    if fix and body_file:
+        raise ValueError("--fix repairs an issue on GitHub: give REF, not --body-file")
     owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
     if all:
         report = tools.task_lint_all(owners=owner_list)
@@ -1383,14 +1386,16 @@ def task_lint(
             raise SystemExit(2)
         if fix:
             report["fixed"] = [
-                closer.repair_body(row["ref"]) for row in report["rows"]
+                closer.repair_body(row["ref"], dry_run=dry_run) for row in report["rows"]
                 if any(f["repair"] == "auto" for f in row["findings"])
             ]  # fmt: skip
-        out = (
-            json.dumps(report, indent=1)
-            if json_out
-            else _task_lint_all_lines(report)
-        )
+            if not dry_run and any(r["action"] == "repaired" for r in report["fixed"]):
+                again = tools.task_lint_all(
+                    owners=owner_list
+                )  # the exit code is what is left
+                if again["listed"]:
+                    report = {**again, "fixed": report["fixed"]}
+        out = json.dumps(report, indent=1) if json_out else _task_lint_all_lines(report)
         if any(row["errors"] for row in report["rows"]):
             print(out)
             raise SystemExit(1)
@@ -1416,7 +1421,7 @@ def task_lint(
                 repair_task(source, ref or "").body, encoding="utf-8"
             )
         if fix and not body_file:
-            row = closer.repair_body(ref)
+            row = closer.repair_body(ref, dry_run=dry_run)
             result["fixed"] = row
             if row["action"] == "repaired":
                 result = {**tools.task_lint(ref), "fixed": row}

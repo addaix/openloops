@@ -67,10 +67,7 @@ CONSOLE_HOSTS = frozenset(
         "api.slack.com",
         "console.aws.amazon.com",
         "portal.azure.com",
-        "vercel.com",
         "app.netlify.com",
-        "pypi.org",
-        "www.npmjs.com",
         "play.google.com",
     }
 )
@@ -124,10 +121,25 @@ _COMMENT_DONE = re.compile(r"\bcomment\b[^.\n]*\bdone\b", re.IGNORECASE)
 
 #: Words that, right after a Verify code span, make the answer a printed value.
 _PROSE_CONDITION = re.compile(
-    r"^\s*(?:prints?|returns?|outputs?|shows?|lists?|gives?|reports?|says?|"
-    r"is|are|equals?|==|=|contains?|at least|more than|less than|should (?:be|print|show))\b",
+    r"^\s*(?:(?:prints?|returns?|outputs?|shows?|lists?|gives?|reports?|says?|"
+    r"equals?|contains?|at least|more than|less than|should (?:be|print|show))\b"
+    r"|(?:==|=)(?=\s|$))",
     re.IGNORECASE,
 )
+#: A bare "is"/"are" after the span is often ordinary prose: a warning, not an error.
+_PROSE_BARE = re.compile(r"^\s*(?:is|are)\b", re.IGNORECASE)
+#: A step that handles a secret or a payment: the drafted prompt hands it over, never runs it.
+_SECRET_STEP = re.compile(
+    r"\b(?:password|2fa|two-factor|code|token|key|secret|card|pay\w*|purchase|captcha|sign[ -]?in)\b",
+    re.IGNORECASE,
+)
+#: A line that points at evidence rather than asking for a step.
+_EVIDENCE_LABEL = re.compile(
+    r"^\W*(?:verify|evidence|see|source|sources|reference|ref)\b", re.IGNORECASE
+)
+_CODE_SPAN = re.compile(r"`[^`\n]*`")
+#: The marker alone on its own line (the only form that counts).
+_MARKER_LINE = re.compile(r"^\s*<!--\s*needs-human\s*-->\s*$")
 _MARKER = "<!-- needs-human -->"
 _MARKER_RE = re.compile(r"<!--\s*needs-human\s*-->")
 _URL = re.compile(r"https?://[^\s)>\]`\"']+")
@@ -220,6 +232,33 @@ def _lf(text: str | None) -> str:
     return (text or "").replace("\r\n", "\n").replace("\r", "\n")
 
 
+def fence_mask(lines: list[str]) -> list[bool]:
+    """For each line, whether it is fenced code (a fence line or inside one).
+
+    >>> fence_mask(["a", "```", "b", "```", "c"])
+    [False, True, True, True, False]
+    """
+    out, fence = [], ""
+    for line in lines:
+        st = line.strip()
+        if fence:
+            out.append(True)
+            if st.startswith(fence) and st.strip(fence[0]) == "":
+                fence = ""
+        elif m := _FENCE_LINE.match(line):
+            fence = m.group("fence")
+            out.append(True)
+        else:
+            out.append(False)
+    return out
+
+
+def marker_lines(lines: list[str]) -> list[int]:
+    """Indexes of the marker alone on its own line, outside fenced code."""
+    mask = fence_mask(lines)
+    return [i for i, ln in enumerate(lines) if not mask[i] and _MARKER_LINE.match(ln)]
+
+
 def _ev(*lines: str) -> tuple[str, ...]:
     return tuple(ln.strip()[:120] for ln in lines if ln.strip())[:3]
 
@@ -259,6 +298,9 @@ def _is_console_url(url: str) -> bool:
 
 
 def _step_of(text: str, source: str, line: int) -> BrowserStep | None:
+    if _EVIDENCE_LABEL.match(text):
+        return None
+    text = _CODE_SPAN.sub(" ", text)  # a URL in a code span is quoted, not a step
     low = text.lower()
     if _NEGATED.search(text) or _AGENT_SUBJECT.match(text):
         return None
@@ -266,10 +308,10 @@ def _step_of(text: str, source: str, line: int) -> BrowserStep | None:
         return None
     urls = [u.rstrip(".,;:") for u in _URL.findall(text)]
     consoles = [u for u in urls if _is_console_url(u)]
-    if consoles:
+    verb = any(v in low for v in UI_VERBS)
+    if consoles and verb:
         return BrowserStep(text.strip(), consoles[0], True, source, line)
     others = [u for u in urls if not EVIDENCE_URLS.match(u)]
-    verb = any(v in low for v in UI_VERBS)
     thing = (
         any(n in low for n in CONSOLE_NAMES)
         or any(re.search(rf"\b{n}\b", low) for n in UI_NOUNS)
@@ -303,9 +345,9 @@ def browser_steps(body: str) -> tuple[BrowserStep, ...]:
     return tuple(steps)
 
 
-def _browser_prompt(body: str) -> tuple[str, str]:
-    """``(state, prompt)``: ``absent``, ``none`` (the escape hatch), ``empty`` (a field with
-    no fenced block) or ``present``."""
+def _browser_prompt(body: str) -> tuple[str, str, int]:
+    """``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``
+    (a field with no fenced block) or ``present``."""
     lines = _lf(body).split("\n")
     fence = ""
     for i, line in enumerate(lines):
@@ -320,7 +362,7 @@ def _browser_prompt(body: str) -> tuple[str, str]:
         if not field:
             continue
         if _BP_NONE.match(field.group("text").strip()):
-            return "none", field.group("text").strip()
+            return "none", field.group("text").strip(), i
         for j in range(i + 1, len(lines)):
             if m := _FENCE_LINE.match(lines[j]):
                 end = next(
@@ -332,11 +374,11 @@ def _browser_prompt(body: str) -> tuple[str, str]:
                     ),
                     len(lines),
                 )
-                return "present", "\n".join(lines[j + 1 : end])
+                return "present", "\n".join(lines[j + 1 : end]), i
             if lines[j].strip() and not lines[j].lstrip().startswith("("):
                 break
-        return "empty", ""
-    return "absent", ""
+        return "empty", "", i
+    return "absent", "", -1
 
 
 def _verify_findings(body: str) -> list[Finding]:
@@ -358,11 +400,13 @@ def _verify_findings(body: str) -> list[Finding]:
             )
         )
     span = re.search(r"`([^`]+)`", text)
-    if command and span and _PROSE_CONDITION.match(text[span.end() :]):
+    after = text[span.end() :] if span else ""
+    strong = bool(_PROSE_CONDITION.match(after))
+    if command and span and (strong or _PROSE_BARE.match(after)):
         out.append(
             Finding(
                 "verify-prose-condition",
-                "error",
+                "error" if strong else "warning",
                 "the Verify's answer is in prose, and the command exits 0 whatever it prints: "
                 'make the command fail when not done, e.g. test "$(CMD)" = VALUE or CMD | grep -qx VALUE',
                 "author",
@@ -373,9 +417,9 @@ def _verify_findings(body: str) -> list[Finding]:
 
 
 def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
-    from openloops.obligations import command_blocks, has_run_line
+    from openloops.obligations import run_line_missing
 
-    if ref and command_blocks(body) and not has_run_line(body, ref):
+    if ref and run_line_missing(body, ref):
         return [
             Finding(
                 "run-line-missing",
@@ -415,7 +459,7 @@ def _has_console(steps: Iterable[BrowserStep]) -> bool:
 
 
 def _browser_findings(body: str, ref: str | None) -> list[Finding]:
-    state, prompt = _browser_prompt(body)
+    state, prompt, _ = _browser_prompt(body)
     steps = browser_steps(body)
     out = []
     if steps and state in ("absent", "empty"):
@@ -457,15 +501,17 @@ def _find_credentials(text: str) -> bool:
 
 
 def _marker_findings(body: str) -> list[Finding]:
-    lines = [ln for ln in _lf(body).split("\n") if ln.strip()]
-    if any(_MARKER_RE.search(ln) for ln in lines) and not _MARKER_RE.search(lines[-1]):
+    lines = _lf(body).split("\n")
+    at = marker_lines(lines)
+    last = max((i for i, ln in enumerate(lines) if ln.strip()), default=-1)
+    if at and last not in at:
         return [
             Finding(
                 "marker-not-last",
                 "warning",
                 f"{_MARKER} must be the last line",
                 "auto",
-                _ev(lines[-1]),
+                _ev(lines[last]),
             )
         ]
     return []
@@ -564,17 +610,29 @@ def _draft_steps(body: str) -> list[BrowserStep]:
     return chosen
 
 
+_DRAFT_HEADER = (
+    "**Browser prompt:** (drafted from the steps above by `ol task-lint`; edit freely)"
+)
+
+
 def browser_prompt_draft(body: str, *, title: str = "") -> str:
     """A ``**Browser prompt:**`` field drafted from the body's own step lines, or ``""``
-    when no step holds a console URL to start from. No model: the steps go in verbatim
-    between fixed guard rails.
+    when no step holds a console URL to start from (see :func:`_draft_block`).
 
-    >>> d = browser_prompt_draft("**Ask:** make a key\\n1. Go to https://dash.cloudflare.com/profile and click Save")
+    >>> d = browser_prompt_draft("**Ask:** make a page\\n1. Go to https://dash.cloudflare.com/profile and click Save")
     >>> "Start at: https://dash.cloudflare.com/profile" in d and "Stop and hand over" in d
     True
     >>> browser_prompt_draft("1. click the button")
     ''
     """
+    block = _draft_block(body, title=title)
+    return f"{_DRAFT_HEADER}\n\n{block}" if block else ""
+
+
+def _draft_block(body: str, *, title: str = "") -> str:
+    """The fenced prompt of :func:`browser_prompt_draft`, or ``""``. No model: the issue's
+    own steps go in between fixed guard rails; a step that touches a secret or a payment is
+    handed over to the person instead of being run."""
     body = _lf(body)
     all_steps = browser_steps(body)
     start = next((s.url for s in all_steps if s.console), "")
@@ -586,7 +644,15 @@ def browser_prompt_draft(body: str, *, title: str = "") -> str:
         "",
     )
     goal = (ask or title or "the task below").rstrip(".")
-    numbered = "\n".join(f"{i}. {s.text}" for i, s in enumerate(steps, 1))
+    numbered = "\n".join(
+        f"{i}. "
+        + (
+            f"Stop and hand over to me for: {s.text}"
+            if _SECRET_STEP.search(s.text)
+            else s.text
+        )
+        for i, s in enumerate(steps, 1)
+    )
     prompt = (
         f"Help me with one task in my own browser: {goal}.\n"
         f"Start at: {start}\n"
@@ -594,28 +660,36 @@ def browser_prompt_draft(body: str, *, title: str = "") -> str:
         f"{numbered}\n{STOP_RULES}"
     )
     fence = _fence_for(prompt)
-    return (
-        "**Browser prompt:** (drafted from the steps above by `ol task-lint`; edit freely)\n\n"
-        f"{fence}text\n{prompt}\n{fence}"
-    )
+    return f"{fence}text\n{prompt}\n{fence}"
 
 
 def _insert_field(body: str, field: str) -> str:
-    """*field* before the ``<details>`` block, else before the marker, else at the end."""
+    """*field* before the ``<details>`` block, else before the marker, else at the end;
+    only lines outside fenced code are candidates."""
     lines = body.rstrip("\n").split("\n")
+    mask = fence_mask(lines)
     at = next(
-        (i for i, ln in enumerate(lines) if ln.strip().lower().startswith("<details")),
+        (
+            i
+            for i, ln in enumerate(lines)
+            if not mask[i] and ln.strip().lower().startswith("<details")
+        ),
         None,
     )
     if at is None:
-        at = next(
-            (i for i, ln in enumerate(lines) if _MARKER_RE.search(ln)), len(lines)
-        )
+        at = next(iter(marker_lines(lines)), len(lines))
     head, tail = lines[:at], lines[at:]
     while head and not head[-1].strip():
         head.pop()
     parts = ["\n".join(head), field] if head else [field]
     return "\n\n".join(parts) + ("\n\n" + "\n".join(tail) if tail else "") + "\n"
+
+
+def _fill_empty_field(body: str, block: str, at: int) -> str:
+    """Put *block* under the empty ``**Browser prompt:**`` field on line *at*, keeping the
+    field's own line (the repair is additive, and a second run sees a prompt)."""
+    lines = _lf(body).split("\n")
+    return "\n".join([*lines[: at + 1], "", *block.split("\n"), *lines[at + 1 :]])
 
 
 def _add_stop_rules(body: str) -> str:
@@ -652,11 +726,11 @@ def _add_stop_rules(body: str) -> str:
 
 
 def _marker_last(body: str) -> str:
-    kept = []
-    for ln in _lf(body).split("\n"):
-        rest = _MARKER_RE.sub("", ln)
-        if rest.strip() or not _MARKER_RE.search(ln):
-            kept.append(rest.rstrip() if rest != ln else ln)
+    """The marker moved to the end: only a marker alone on its own line, outside fenced
+    code, is the marker (one in a fence or an inline code span is text)."""
+    lines = _lf(body).split("\n")
+    drop = set(marker_lines(lines))
+    kept = [ln for i, ln in enumerate(lines) if i not in drop]
     return "\n".join(kept).rstrip("\n") + "\n\n" + _MARKER + "\n"
 
 
@@ -694,8 +768,11 @@ def repair_task(
     if has("browser-prompt-unsafe"):
         done("browser-prompt-unsafe", _add_stop_rules(text))
     if has("browser-prompt-missing"):
-        field = browser_prompt_draft(text, title=title)
-        if field:
+        state, _, at = _browser_prompt(text)
+        if state == "empty":
+            if block := _draft_block(text, title=title):
+                done("browser-prompt-missing", _fill_empty_field(text, block, at))
+        elif field := browser_prompt_draft(text, title=title):
             done("browser-prompt-missing", _insert_field(text, field))
     if has("run-line-missing"):
         done("run-line-missing", with_run_line(text, ref))

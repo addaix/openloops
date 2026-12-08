@@ -174,7 +174,6 @@ class GhDeliver:
         status, out = self.gh(["issue", "edit", number, "-R", repo, flag, name])
         return status == 0, out.strip()[:200]
 
-
     def edit_body(self, ref: str, body: str) -> tuple[bool, str]:
         """Replace the body of the issue ``ref`` through ``gh issue edit --body-file -``."""
         repo, number = self._repo(ref)
@@ -1119,25 +1118,47 @@ def record_decisions(
 
 # ------------------------------------------------------- repaired bodies (ADR-024)
 
-#: What a repair may drop from the old body: a stale Run it line, and the marker (moved last).
-_REPLACED_LINE = re.compile(r"^\s*\*\*Run it:\*\*|<!--\s*needs-human\s*-->", re.IGNORECASE)
+
+def _kept_lines(text: str) -> tuple[list[str], list[bool]]:
+    """The stripped, non-empty lines of *text* and, for each, whether a repair may replace
+    it: a ``**Run it:**`` line naming ``ol runbook-issue`` or the marker alone on its line,
+    outside fenced code (nothing else: the owner's own text always survives)."""
+    from openloops.task_lint import fence_mask, marker_lines
+
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    mask, markers = fence_mask(lines), set(marker_lines(lines))
+    out, free = [], []
+    for i, ln in enumerate(lines):
+        if not ln.strip():
+            continue
+        out.append(ln.strip())
+        free.append(i in markers or (not mask[i] and bool(_REPLACED_RUN.search(ln))))
+    return out, free
+
+
+_REPLACED_RUN = re.compile(
+    r"^\s*\*\*Run it:\*\*.*\bol\s+runbook-issue\b", re.IGNORECASE
+)
 
 
 def _additive(old: str, new: str) -> str:
     """Why *new* is not an additive repair of *old*, or ``""``: every old line survives
-    except a ``**Run it:**`` line and the marker, and the marker, if any, is last."""
-    old = old.replace("\r\n", "\n").replace("\r", "\n")
-    kept = {ln.strip() for ln in new.split("\n")}
-    lost = [
-        ln for ln in old.split("\n")
-        if ln.strip() and not _REPLACED_LINE.search(ln) and ln.strip() not in kept
-    ]  # fmt: skip
+    (as a multiset) except a ``**Run it:**`` line naming ``ol runbook-issue`` and the
+    marker, and the marker, if any, is last."""
+    from collections import Counter
+
+    from openloops.task_lint import marker_lines
+
+    old_lines, old_free = _kept_lines(old)
+    new_lines, _ = _kept_lines(new)
+    need = Counter(ln for ln, free in zip(old_lines, old_free) if not free)
+    lost = sum((need - Counter(new_lines)).values())
     if lost:
-        return f"the repair would drop {len(lost)} line(s) of the body"
-    lines = [ln for ln in new.split("\n") if ln.strip()]
-    if re.search(r"<!--\s*needs-human\s*-->", old) and not (
-        lines and re.search(r"<!--\s*needs-human\s*-->", lines[-1])
-    ):
+        return f"the repair would drop {lost} line(s) of the body"
+    had_marker = bool(marker_lines(old.replace("\r\n", "\n").split("\n")))
+    nl = new.replace("\r\n", "\n").split("\n")
+    last = max((i for i, ln in enumerate(nl) if ln.strip()), default=-1)
+    if had_marker and last not in marker_lines(nl):
         return "the marker is not last"
     return ""
 
@@ -1224,9 +1245,16 @@ def repair_body(
     if why := _additive(old, fixed.body):
         result.update(action="refused", reason=why)
         return result
-    added = "\n".join(
-        ln for ln in fixed.body.split("\n") if ln.strip() and ln.strip() not in old
-    )
+    from collections import Counter
+
+    spare = Counter(ln.strip() for ln in old.split("\n"))
+    fresh = []
+    for ln in fixed.body.split("\n"):
+        if ln.strip() and spare[ln.strip()] > 0:
+            spare[ln.strip()] -= 1
+        elif ln.strip():
+            fresh.append(ln)
+    added = "\n".join(fresh)
     try:
         if scrub(added) != added:
             result.update(reason="the added text changes under the egress scrub")
@@ -1242,7 +1270,10 @@ def repair_body(
         + ["--json", "body", "--jq", ".body"]
     )
     if status != 0 or out.rstrip("\n") != old.rstrip("\n"):
-        result.update(action="error", reason="the body changed (or could not be read) meanwhile: nothing written")
+        result.update(
+            action="error",
+            reason="the body changed (or could not be read) meanwhile: nothing written",
+        )
         return result
     ok, detail = deliver.edit_body(issue["ref"], fixed.body)
     if not ok:

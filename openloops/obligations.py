@@ -1060,8 +1060,14 @@ def lint_task(
     """
     from openloops.task_lint import check_task
 
-    found = [f.message for f in check_task(body or "", ref=ref, labels=tuple(labels))]
-    if ref is None and run_line_missing(body or ""):  # a body with no number yet: any line
+    found = [
+        f.message
+        for f in check_task(body or "", ref=ref, labels=tuple(labels))
+        if f.level == "error" or f.code == "labels-differ"
+    ]
+    if ref is None and run_line_missing(
+        body or ""
+    ):  # a body with no number yet: any line
         found.append("a command but no **Run it:** line (ol run-line-fix OWNER/REPO#N)")
     return found
 
@@ -1399,8 +1405,13 @@ def with_run_line(body: str, ref: str) -> str:
     text = _lf(body)
     # a Run it line for another issue (a copied body, a moved repo) would run and close
     # that one: it is replaced, never kept under the right one
-    stale = set(_run_fields(text))
-    kept = "\n".join(x for x in text.split("\n") if x not in stale)
+    # (only a line that names ``ol runbook-issue``: the owner's own Run it prose stays)
+    from openloops.task_lint import fence_mask
+
+    stale = {x for x in _run_fields(text) if _RUN_LINE.search(x)}
+    lines = text.split("\n")
+    mask = fence_mask(lines)
+    kept = "\n".join(x for i, x in enumerate(lines) if mask[i] or x not in stale)
     return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"
 
 
