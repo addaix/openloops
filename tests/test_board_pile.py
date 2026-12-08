@@ -169,8 +169,8 @@ def test_the_tab_is_hidden_until_the_pile_has_items():
 
 def test_the_pile_view_writes_only_through_one_event_per_tap():
     """Slice 3 (ADR-023): the view writes, but only through ``newEvent`` inside
-    ``pileWrite`` (one immutable outbox event per tap); it never reaches the store
-    another way."""
+    ``pileWrite``/``pileWriteMany`` (one immutable outbox event per item, a batch
+    being one per selected item, #300); it never reaches the store another way."""
     page = _page()
     block = page[
         page.index("/* ---------- pile view") : page.index(
@@ -539,3 +539,21 @@ console.log(JSON.stringify([
     assert got[4] == [[9, 3], []]  # the receiver kept it (changed since)
     assert got[5] == [[9, 3], []]  # the undo failed: the item stays
     assert got[6] == [[9, 3], []]  # a failed take-back, then a retry the receiver kept
+
+
+def test_a_batch_is_listed_once_under_removed_and_undone_as_one():
+    got = _run_view("""
+const rm = (n, batch) => ({number: n, first: "w" + n, action: "pile_delete", ev: {id: "e" + n, action: "pile_delete", ...(batch ? {batch} : {})}});
+const g = pileGroups([rm(1, "b1"), rm(2), rm(3, "b1"), rm(4, "b2"), rm(5, ""), rm(6, "b2")]);
+console.log(JSON.stringify(g.map(x => [x.batch, x.items.map(y => y.number)])));
+""")
+    assert got == [["b1", [1, 3]], [None, [2]], ["b2", [4, 6]], [None, [5]]]
+
+
+def test_batch_actions_write_one_event_per_item_with_a_shared_batch():
+    page = _page()
+    block = page[
+        page.index("if (pileSelecting) {") : page.index("for (const r of rows) {")
+    ]
+    assert "batch }]" in block and "pileWriteMany(each(" in block
+    assert "pile_edit" not in block  # Edit stays a single-item action
