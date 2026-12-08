@@ -701,13 +701,15 @@ function taskVals(t, k) {
 /* A pasted issue or PR link becomes its ref (owner/repo#N); everything is lower-cased words, all of which must match. */
 function queryTokens(q) {
   const s = String(q || "").trim().replace(/https?:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/(?:issues|pull)\/(\d+)\S*/gi, "$1/$2#$3");
-  return s.toLowerCase().split(/\s+/).filter(Boolean);
+  return fold(s).split(/\s+/).filter(Boolean);
 }
+/* Lower case, compatibility forms unified, accents dropped: what search compares. */
+function fold(x) { return String(x || "").normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase() }
 const _hay = new WeakMap();
 function hayOf(t) {
   let h = _hay.get(t);
   if (!h) {
-    const lo = x => String(x || "").toLowerCase(), d = t.decision || {};
+    const lo = fold, d = t.decision || {};
     h = { id: lo(t.id), repo: lo([t.org, t.repo].join(" ")), head: lo([t.title, t.ask].join("\n")),
       body: lo([d.question, d.recommendation, ...(d.options || []), t.note, t.prompt, t.command, t.run, ...(t.task_labels || [])].join("\n")) };
     _hay.set(t, h);
@@ -762,7 +764,8 @@ function tasksView(tasks, v, keep = new Set()) {
   const on = new Set(shown), otherStatus = {};
   let filtered = 0;
   for (const [t] of ranked) if (!on.has(t)) { if (inStatus(t)) filtered++; else { const s = stOf(t); otherStatus[s] = (otherStatus[s] || 0) + 1 } }
-  return { shown, pinned, filtered, otherStatus, inStatus: tasks.filter(inStatus).length };
+  const matching = shown.filter(t => inStatus(t) && taskPasses(t, v.f)).length;
+  return { shown, matching, pinned, filtered, otherStatus, inStatus: tasks.filter(inStatus).length };
 }
 /* Conjunctive counts: for each value of family `key` (or each status, `key` "status"), how many tasks the view would show with it. */
 function familyCounts(tasks, v, key) {
@@ -841,7 +844,7 @@ function tasksGo(next, push) {
   viewToUrl(url, push);
   render();
 }
-function setTasksQuery(q, push = false) { tq.limit = 0; tasksGo({ ...TV, q: String(q || "") }, push) }
+function setTasksQuery(q, push = false) { tq.limit = 0; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
 function setTasksStatus(st) { if (SHOWS.some(x => x.k === st)) tasksGo({ ...TV, st }, true) }
 function setTasksFilter(k, values, push = true) { if (taskFam(k)) tasksGo({ ...TV, f: { ...TV.f, [k]: [...new Set(values)] } }, push) }
 function setTasksSort(k) { if (TASK_SORTS.some(x => x.k === k)) tasksGo({ ...TV, s: k }, true) }
@@ -873,15 +876,29 @@ function tasksBar(on) {
 $("#q").addEventListener("input", e => setTasksQuery(e.target.value));
 $("#q").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); tasksGo(TV, true) }
-  else if (e.key === "Escape" && TV.q) { e.preventDefault(); setTasksQuery("", true) }
+  else if (e.key === "Escape" && (TV.q || e.target.value)) { e.preventDefault(); e.target.value = ""; setTasksQuery("", true) }
 });
-$("#fbtn").addEventListener("click", () => { tq.sheet = true; render() });
+$("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || !location.hash) viewToUrl(tasksToHash(TV), true) });
+function openTasksSheet() {
+  tq.sheet = true; tq.sheetFrom = tasksToHash(TV);
+  history.pushState(null, "", location.hash || tq.sheetFrom); committedUrl = location.hash;
+  render();
+}
+function closeTasksSheet() {
+  if (!tq.sheet) return;
+  tq.sheet = false;
+  const url = tasksToHash(TV);
+  if (url === tq.sheetFrom) { history.back(); return }      // popstate renders
+  if (location.hash !== url) history.replaceState(null, "", url);
+  committedUrl = url; acted.clear(); tq.limit = 0; render();
+}
+$("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
-  if (!(e.key === "/" && !typing || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
+  if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
-  if (location.hash && !location.hash.startsWith("#tasks")) location.hash = tasksToHash(TV);
-  $("#q").focus(); $("#q").select();
+  const focus = () => { $("#q").focus(); $("#q").select() };
+  if (location.hash && !location.hash.startsWith("#tasks")) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
 });
 
 /* --- the status segment: one choice, each with its count under the current search and filters --- */
@@ -896,7 +913,7 @@ function statusSegment() {
 /* --- what is shown: "N of M", the applied filters as removable pills (the connective in words), what the search found elsewhere --- */
 function tasksSummary(view) {
   const label = (SHOWS.find(s => s.k === TV.st)?.label || "").toLowerCase();
-  const said = `${view.shown.length} of ${view.inStatus} ${label}` + (TV.q ? ` match “${TV.q}”` : "");
+  const said = `${view.matching} of ${view.inStatus} ${label}` + (TV.q ? ` match “${TV.q}”` : "");
   const pills = [];
   for (const [k, vals] of applied()) {
     const fam = taskFam(k);
@@ -991,13 +1008,19 @@ function card(t) {
   if (kind === "prompt") kids.push(el("pre", { class: "prompt three" }, t.prompt));
   if (noteOpen.has(key) || draftOf(key).trim()) {
     const [ta, status] = noteBox(key, t.id, "Note for " + t.id);
+    const label = () => ta.value.trim() ? "Clear note" : "Close";
+    const clear = el("button", { class: "btn", onclick: e => {
+      if (!ta.value.trim()) { noteOpen.delete(key); render(); return }
+      if (armed.clear !== key || Date.now() - armed.clearAt > 6000) { armed.clear = key; armed.clearAt = Date.now(); e.currentTarget.textContent = "Tap again to clear it"; return }
+      armed.clear = null; setDraft(key, "", true); noteOpen.delete(key); toast("Note cleared"); render();
+    } }, label());
+    ta.addEventListener("input", () => { armed.clear = null; clear.textContent = label() });
     kids.push(el("div", { class: "composer" }, ta, status, el("div", { class: "sub" },
-      el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"),
-      el("button", { class: "btn", onclick: () => { setDraft(key, "", true); noteOpen.delete(key); render() } }, draftOf(key).trim() ? "Discard note" : "Close"))));
+      el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"), clear)));
   }
   const primary = {
     answer: null,
-    accept: !isOn && !readOnlyOrg ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
+    accept: !isOn ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
     run: el("button", { class: "btn primary", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
     prompt: el("button", { class: "btn primary", onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
     open: open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
@@ -1032,13 +1055,16 @@ function cardDetails(t, d, readOnlyOrg) {
 let moreTask = null, moreStep = "menu", moreOpener = null;
 function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) dl.showModal() }
 function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
-$("#more").addEventListener("close", () => { moreTask = null; moreOpener?.focus?.() });
+$("#more").addEventListener("close", () => {
+  const key = moreTask && docId(moreTask.id); moreTask = null;
+  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.();
+});
 $("#more").addEventListener("click", e => { if (e.target === e.currentTarget) closeMore() });
 function drawMore() {
   const t = moreTask; if (!t) return;
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
   const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
-  const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+  const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
   const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; drawMore() } }, ico("chevron-left"), "Back");
   let rows;
   if (moreStep === "snooze") {
@@ -1049,13 +1075,12 @@ function drawMore() {
         row("ban", "Drop it", () => act(t, "skip"), { write: true }), row("message-circle-question", "Decide: ask the session", () => copy(askLine(t), "Question copied: paste it into the session")), back]
       : [...SNOOZES.map(([label, until]) => row("alarm-clock", label, () => act(t, "snooze", { until: until().toISOString() }), { write: true })), back];
   } else rows = [
-    kind === "answer" ? row("circle-check", st === "done" ? "Undo done" : "Done", () => st === "done" ? undo(t) : act(t, "done"), { write: true }) : null,
+    kind === "answer" ? row(st === "done" ? "undo-2" : "circle-check", st === "done" ? (d.answered ? "Undo the answer" : "Undo done") : "Done", () => st === "done" ? undo(t) : act(t, "done"), { write: true }) : null,
     row("ban", st === "skipped" ? "Unskip" : "Skip", () => st === "skipped" ? undo(t) : act(t, "skip"), { write: true }),
     st === "snoozed" ? row("alarm-clock", "Unsnooze", () => undo(t), { write: true })
       : !isOn ? el("button", { class: "mrow", disabled: !w ? true : null, onclick: () => { moreStep = "snooze"; drawMore() } }, ico("alarm-clock"), "Snooze…") : null,
-    d.answered && !isOn ? row("undo-2", "Change the answer (undo it)", () => undo(t), { write: true }) : null,
     row("message-square-plus", "Add note", () => { noteOpen.add(key); render(); setTimeout(() => document.getElementById("note-" + key)?.focus(), 0) }),
-    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }), { write: true }) : null,
+    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }), { write: true, disabled: d.ran }) : null,
     t.prompt && kind !== "prompt" ? row("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
     t.run && kind !== "run" ? row("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null,
     open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
@@ -1085,7 +1110,7 @@ function tasksSheet() {
         famLabel(fam.key, x), el("span", { class: "n" }, n[x] || 0))));
   };
   const result = tasksView(TASKS, TV, acted).shown.length;
-  const close = () => { tq.sheet = false; tasksGo(TV, true) };
+  const close = closeTasksSheet;
   return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filter and sort", onclick: e => { if (e.target === e.currentTarget) close() } },
     el("div", { class: "sheetbody" },
       el("div", { class: "sheethead" }, el("h2", {}, "Filter and sort"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, ico("x"))),
@@ -1103,7 +1128,7 @@ function viewTasks(m) {
   const view = tasksView(TASKS, TV, acted);
   const limit = tq.limit || PAGE, list = view.shown.slice(0, limit);
   const head = [statusSegment(), tasksSummary(view)];
-  if ((TV.f.kind || []).length === 1 && TV.f.kind[0] === "acceptable") head.push(bulkBar(view.shown));
+  if ((TV.f.kind || []).length === 1 && TV.f.kind[0] === "acceptable") head.push(bulkBar(list));
   const cards = [];
   let repo = null;
   for (const t of list) {
@@ -1111,11 +1136,12 @@ function viewTasks(m) {
     if (t === view.pinned && (stOf(t) !== TV.st || !taskPasses(t, TV.f))) cards.push(el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(t)] || stOf(t)}${stOf(t) === TV.st ? ", outside your filters" : ""}.`));
     cards.push(card(t));
   }
-  const rest = view.shown.length - list.length;
+  const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
   m.classList.toggle("tasks", true);
   m.replaceChildren(...head, ...(list.length ? cards : [tasksEmpty(view)]),
     rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null,
     boardFooter(), tq.sheet ? tasksSheet() : null);
+  if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
   if (moreTask) drawMore();
 }
 
@@ -1136,8 +1162,16 @@ function bulkBar(list) {
    A request is a `runbook` event; its receipt moves requested → planning (dispatched) → ready (a plan waits for your
    approval) → approved → ran, or failed. The board receiver's tick on the Mac writes ready/approved/ran from the plans it
    finds there (receiver_tick.plan_receipts), with each plan's page and the one command that approves and runs it. */
+let reqCache = { by: null, list: [], ofTask: new Map() };
 function planRequests() {
-  return Object.values(allEvents()).filter(e => e.action === "runbook").sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const by = eventsByTask();
+  if (reqCache.by !== by) {
+    const list = Object.values(by).flat().filter(e => e.action === "runbook").sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    const ofTask = new Map();
+    for (const e of list) for (const id of e.task_ids || []) if (!ofTask.has(id)) ofTask.set(id, e);   // newest first
+    reqCache = { by, list, ofTask };
+  }
+  return reqCache.list;
 }
 const clock = d => new Date(d).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 /* "12 min ago", "3 h ago", "2 d ago"; a date past 6 days, so a 14-day list never shows two Saturdays alike. */
@@ -1161,8 +1195,9 @@ function requestState(e) {
 }
 /* The newest request that includes task `id`, with its state; null when none. */
 function requestOf(id) {
-  for (const e of planRequests()) if ((e.task_ids || []).includes(id)) return { e, ...requestState(e) };
-  return null;
+  planRequests();
+  const e = reqCache.ofTask.get(id);
+  return e ? { e, ...requestState(e) } : null;
 }
 /* The chip on a task card: where its run-plan request stands. */
 function planChip(t) {
@@ -1171,7 +1206,10 @@ function planChip(t) {
   const say = q.st === "ready" ? "Run plan ready: approve it above" : "Run plan " + q.say.charAt(0).toLowerCase() + q.say.slice(1);
   return el("span", { class: q.cls, title: q.worker || "" }, say);
 }
-const toRequests = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+const toRequests = () => {
+  const go = () => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (document.getElementById("requests")) go(); else { location.hash = "#run"; setTimeout(go, 50) }
+};
 /* A task in a live request says so in words and points at it; its own run line folds away, its checkbox is off. */
 function requestedLine(t) {
   const q = requestOf(t.id);
@@ -1239,7 +1277,7 @@ function viewToUrl(url, push) {
   if (!push) { if (here !== url) history.replaceState(null, "", url); return }
   const base = committedUrl ?? here;
   /* An empty address is the page with no fragment: replaceState("") would keep the fragment it has. */
-  if (base !== url) { if (here !== base) history.replaceState(null, "", base || location.pathname + location.search); history.pushState(null, "", url) }
+  if (base !== url) { if (here !== base) history.replaceState(null, "", base || location.href.split("#")[0]); history.pushState(null, "", url) }
   else if (here !== url) history.replaceState(null, "", url);
   committedUrl = url;
 }
@@ -1789,7 +1827,7 @@ function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttrib
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
 addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); render() });
-addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) { tq.sheet = false; tasksGo(TV, true) } });
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet() });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
@@ -1825,7 +1863,7 @@ async function boot() {
     ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
     $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD, PILE_ON);
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
-  { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.search = ""; u.hash = h; history.replaceState(null, "", u) } }
+  { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }
   committedUrl = location.hash;
   render();
   const store = c?.store;
