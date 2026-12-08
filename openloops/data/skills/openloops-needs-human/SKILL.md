@@ -426,7 +426,7 @@ if "**Verify:**" not in clean["body.md"]:
 #: check and the commonest way a hurried filing goes out empty of content.
 #: A space inside the brackets is what separates a placeholder from `<details>`,
 #: `<summary>` or a type like `Dict<str, int>` (excluded by the lookbehind).
-stub = re.compile(r"(?<!\w)<[a-z][^<>\n]*\s[^<>\n]*>")
+stub = re.compile(r"(?<!\w)<[a-z][^<>=\n]*\s[^<>=\n]*>")  # no `=`: a real tag with attributes is not a placeholder
 holes = [f"  {name}: {m.group(0)}"
          for name, text in clean.items() for m in stub.finditer(text)]
 if holes:
