@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=9bd086bd"></script>
+    <script src="../_static/documentation_options.js?v=3fa802a4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.178" />
+  <meta name="docsearch:version" content="0.1.179" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1448,7 +1448,10 @@ which is also what happens by itself where symlinks are unavailable.</p>
 the reason for it. <code class="docutils literal notranslate"><span class="pre">dry_run=True</span></code> returns the same plan having touched nothing,
 which is the only way to see what a run would do <em>before</em> it does it.</p>
 <p>Nothing that is already there is overwritten: an occupied destination reads
-<code class="docutils literal notranslate"><span class="pre">conflict</span></code> and is left exactly as it was until <code class="docutils literal notranslate"><span class="pre">force=True</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">conflict</span></code> and is left exactly as it was until <code class="docutils literal notranslate"><span class="pre">force=True</span></code>. A link whose target
+is gone (a removed virtual environment’s copy) holds nothing, so it is replaced.</p>
+<p>The placing is <code class="xref py py-func docutils literal notranslate"><span class="pre">skill.install_bundled()</span></code>, the fleet’s one installer
+(addaix/crowsnest#229); this function keeps openloops’ plan shape, its reasons and the <code class="docutils literal notranslate"><span class="pre">shadowed</span></code> check.</p>
 <p><code class="docutils literal notranslate"><span class="pre">only=</span></code> installs a subset by name. The case it exists for: you already have your
 own capture skill, adapted to your own fleet, and a second one competing for the same
 triggers is worse than either alone – so take the reader and the subagent and leave

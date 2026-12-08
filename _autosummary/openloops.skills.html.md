@@ -138,7 +138,11 @@ the reason for it. `dry_run=True` returns the same plan having touched nothing,
 which is the only way to see what a run would do *before* it does it.
 
 Nothing that is already there is overwritten: an occupied destination reads
-`conflict` and is left exactly as it was until `force=True`.
+`conflict` and is left exactly as it was until `force=True`. A link whose target
+is gone (a removed virtual environment’s copy) holds nothing, so it is replaced.
+
+The placing is `skill.install_bundled()`, the fleet’s one installer
+(addaix/crowsnest#229); this function keeps openloops’ plan shape, its reasons and the `shadowed` check.
 
 `only=` installs a subset by name. The case it exists for: you already have your
 own capture skill, adapted to your own fleet, and a second one competing for the same
