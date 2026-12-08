@@ -599,6 +599,46 @@ CLOUD_PATH_WRITE_PREFIXES = (
     "destroy", "suspend", "resume", "pull", "push", "undelete", "restore", "migrate",
 )  # fmt: skip
 CLOUD_PATH_MAX_DEPTH = 6
+#: The command groups a read verb may follow (#289): a word before it that is not one is
+#: a verb this guard does not know (``gcloud storage rsync gs://b list-files``,
+#: ``gcloud sql instances failover list``), so the command is refused.
+CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
+    "gcloud": frozenset(
+        "alpha beta compute instances disks images zones regions networks subnets "
+        "firewall-rules addresses snapshots machine-types instance-groups managed "
+        "unmanaged instance-templates routers routes forwarding-rules backend-services "
+        "target-pools health-checks ssl-certificates url-maps projects config "
+        "configurations auth storage buckets objects sql databases users backups "
+        "operations tiers flags container clusters node-pools run services revisions "
+        "jobs executions functions iam service-accounts roles keys policies secrets "
+        "versions logging logs sinks metrics pubsub topics subscriptions dns "
+        "managed-zones record-sets artifacts repositories docker tags packages builds "
+        "triggers app organizations folders billing accounts kms keyrings locations "
+        "scheduler tasks queues redis memcache filestore dataproc bigtable spanner "
+        "firestore indexes ai endpoints models ml-engine components source repos "
+        "certificate-manager workflows eventarc composer environments "
+        "access-context-manager resource-manager recommender monitoring dashboards "
+        "channels uptime project-info ssl-policies security-policies "
+        "target-https-proxies target-http-proxies os-inventory dataflow certificates "
+        "network-services network-endpoint-groups os-login ssh-keys fleet "
+        "memberships".split()
+    ),
+    "az": frozenset(
+        "account subscription group vm vmss disk snapshot image webapp functionapp "
+        "appservice plan storage blob container share queue table file acr repository "
+        "aks nodepool keyvault secret certificate key network vnet subnet nsg rule "
+        "public-ip nic lb application-gateway dns zone record-set private-dns sql server "
+        "db mysql postgres flexible-server cosmosdb monitor log-analytics workspace "
+        "metrics alert activity-log resource role assignment definition ad sp user app "
+        "signed-in-user deployment sub extension provider cognitiveservices redis "
+        "eventhubs eventhub servicebus namespace topic identity policy tag lock apim "
+        "signalr containerapp env logs revision replica staticwebapp spring "
+        "devops repos pipelines boards artifacts universal ml config appsettings "
+        "connection-string slot firewall-rule database diagnostic-settings "
+        "app-insights component private-endpoint front-door pr runs project "
+        "web hostname ssl backup keys route-table job".split()
+    ),
+}
 #: The options a package manager takes before its verb or sub-verb: those taking a value
 #: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option
 #: followed by a word is refused: its value could be read as the verb, and a write would
@@ -719,6 +759,64 @@ AWS_OPERATION_WRITES = frozenset(
     | {"get-credentials-for-identity", "get-open-id-token", "get-sdk"}
     | {"get-open-id-token-for-developer-identity"}
 )
+#: aws operations the CLI lets through as reads (``get-*``, ``describe-*``...) that write
+#: their output to a file named by a positional operand, per service: botocore's
+#: ``has_streaming_output`` (``tests/test_predicate_safety_289_cloud.py`` checks this list
+#: covers it when botocore is installed), plus the CLI's own ``--save-as`` (#289).
+AWS_STREAMING_OPERATIONS: dict[str, frozenset[str]] = {
+    "apigateway": frozenset({"get-export", "get-sdk"}),
+    "appconfig": frozenset({"get-configuration", "get-hosted-configuration-version"}),
+    "appconfigdata": frozenset({"get-latest-configuration"}),
+    "appsync": frozenset({"get-introspection-schema"}),
+    "cloudfront": frozenset({"get-connection-function", "get-function"}),
+    "codeartifact": frozenset({"get-package-version-asset"}),
+    "codeguru-profiler": frozenset({"get-profile"}),
+    "codeguruprofiler": frozenset({"get-profile"}),
+    "datazone": frozenset({"get-lineage-event"}),
+    "ebs": frozenset({"get-snapshot-block"}),
+    "gamelift": frozenset({"get-game-session-log"}),
+    "geo-maps": frozenset(
+        {
+            "get-glyphs",
+            "get-sprites",
+            "get-static-map",
+            "get-style-descriptor",
+            "get-tile",
+        }
+    ),
+    "glacier": frozenset({"get-job-output"}),
+    "iot-data": frozenset({"get-thing-shadow"}),
+    "iotwireless": frozenset({"get-position-estimate", "get-resource-position"}),
+    "kinesis-video-archived-media": frozenset(
+        {"get-clip", "get-media-for-fragment-list"}
+    ),
+    "kinesis-video-media": frozenset({"get-media"}),
+    "lakeformation": frozenset({"get-work-unit-results"}),
+    "location": frozenset(
+        {
+            "get-map-glyphs",
+            "get-map-sprites",
+            "get-map-style-descriptor",
+            "get-map-tile",
+        }
+    ),
+    "medialive": frozenset({"describe-input-device-thumbnail"}),
+    "mediastore-data": frozenset({"get-object"}),
+    "medical-imaging": frozenset({"get-image-frame", "get-image-set-metadata"}),
+    "omics": frozenset({"get-read-set", "get-reference"}),
+    "s3api": frozenset({"get-object", "get-object-torrent"}),
+    "sagemaker-geospatial": frozenset({"get-tile"}),
+    "schemas": frozenset({"get-code-binding-source"}),
+    "tnb": frozenset(
+        {
+            "get-sol-function-package-content",
+            "get-sol-function-package-descriptor",
+            "get-sol-network-package-content",
+            "get-sol-network-package-descriptor",
+        }
+    ),
+    "workmailmessageflow": frozenset({"get-raw-message-content"}),
+}
 #: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.
 CLOUD_PATH_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "gcloud": (
@@ -921,7 +1019,10 @@ XARGS_INPUT = "XARGS_INPUT_"
 #: Programs that only read: where a wrapper's operands reach one of these, the rest are
 #: its arguments, not more commands (``xargs grep -l rm`` greps; it does not ``rm``).
 #: Options that give an interpreter its code inline.
-INLINE_CODE_OPTIONS = frozenset({"--eval", "--print", "-p", "-E", "-r"})
+INLINE_CODE_OPTIONS = frozenset({"--eval", "--print", "-p", "-E"})
+#: Options that preload a library (node, ruby): code still comes from the script or the
+#: input (``curl ... | node -r fs`` runs the input; #289 review).
+_PRELOAD_OPTIONS = frozenset({"-r", "--require", "--import", "--loader"})
 INTERPRETERS = frozenset(
     {
         "python",
@@ -2056,7 +2157,13 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             return ""  # `command -v rm` looks a name up; it runs nothing
         if name == "env" and (split := _env_split_command(args)):
             if split == "\x00":
-                return "env -S with escapes that cannot be read"
+                return "env -S with escapes or later options that cannot be read"
+            if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
+                try:
+                    words = shlex.split(split)
+                except ValueError:
+                    return "unparseable"
+                return _command_effect(["env", *words], depth=depth + 1)
             return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
         if name == "xargs":
             args = _xargs_operands(args)
@@ -2122,7 +2229,9 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if reason := _rebinds_a_name(name, args):
         return reason
     unversioned = _unversioned(name)
-    if unversioned in INTERPRETERS and _interpreter_reads_stdin(args):
+    if unversioned in INTERPRETERS and _interpreter_reads_stdin(
+        args, python=unversioned in inline_code.PYTHONS
+    ):
         return f"{name} runs code from its input"
 
     if unversioned in INTERPRETERS and (module := _module_run(args)):
@@ -2173,6 +2282,9 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             remote = remote[1:]
         text = " ".join(remote)
         return _computed(text) or _reparsed(text, remote, depth=depth)
+    if name in ("for", "select") and args and RUNS_PROGRAM_ENV.match(args[0] + "="):
+        # `for PATH in .; do git status; done`: the loop assigns it (#289 review)
+        return f"{name} {args[0]} (the loop assigns a variable that runs a program)"
     if name in SHELL_BUILTINS and name not in BUILTIN_READS | BUILTIN_JUDGED:
         return f"{name} (a shell builtin not known to only read)"
     if name == "trap":
@@ -2762,10 +2874,12 @@ def _env_split_command(args: Sequence[str]) -> str:
     ('', '')
     """
     options, end = _env_options(args)
-    for option, value in options:
+    for at, (option, value) in enumerate(options):
         if option in ("-S", "--split-string"):
-            if "\\" in value:
-                return "\x00"  # env's own escapes (`\_` splits a word): not readable
+            if "\\" in value or at != len(options) - 1:
+                # env's own escapes (`\_` splits a word), or options after the split
+                # string (`-S '-i' -S 'touch x'`): not readable
+                return "\x00"
             return " ".join([value, *map(shlex.quote, args[end:])]).strip()
     return ""
 
@@ -2875,18 +2989,61 @@ def _inline_code_effect(name: str, unversioned: str, args: Sequence[str]) -> str
     return ""
 
 
-def _interpreter_reads_stdin(args: Sequence[str]) -> bool:
+def _interpreter_reads_stdin(args: Sequence[str], *, python: bool = False) -> bool:
     """``python3`` or ``node`` with no script, no ``-c``/``-e``/``-m``: code comes in on
-    the input (``curl ... | python3``). ``--version`` and the like run nothing."""
+    the input (``curl ... | python3``). ``--version`` and the like run nothing. For python
+    only ``-c`` and ``-m`` give the code (``-E`` is perl's inline flag but python's
+    ignore-environment: ``curl ... | python3 -E`` runs the input; #289 review).
+
+    >>> _interpreter_reads_stdin(['-E'], python=True), _interpreter_reads_stdin(['-E'])
+    (True, False)
+    """
     if _shell_reads_only(args):
         return False
+    if python:
+        inline = inline_code.python_code(args) is not None or bool(_python_m(args))
+        at = _script_at(args)  # skips the values of `-X dev`, `-W ignore`
+        return not inline and (at is None or args[at] == "-")
     inline = any(
         a in INLINE_CODE_OPTIONS or a.startswith(("-c", "-e", "-m")) for a in args
     )
     if not inline and (at := _script_at(args)) is not None and args[at] == "-":
         return True  # `python3 - ARG <<EOF`: the script `-` is the input (#289)
-    has_script = any(not a.startswith("-") for a in args)
+    # `-r LIB` / `--require LIB` preloads a library: its value is not a script
+    values = {i + 1 for i, a in enumerate(args) if a in _PRELOAD_OPTIONS}
+    has_script = any(
+        not a.startswith("-") for i, a in enumerate(args) if i not in values
+    )
     return not inline and not has_script
+
+
+def _python_m(args: Sequence[str]) -> str:
+    """The module of ``python ... -m MODULE`` (``-Im mod`` too), or ``""``.
+
+    >>> _python_m(['-Im', 'json.tool']), _python_m(['-c', 'x']), _python_m(['f.py', '-m', 'x'])
+    ('json.tool', '', '')
+    """
+    skip = False
+    for i, arg in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if arg == "--check-hash-based-pycs":
+            skip = True
+            continue
+        if not arg.startswith("-") or arg in ("-", "--") or arg.startswith("--"):
+            if arg.startswith("--") and arg != "--":
+                continue
+            return ""
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter == "c":
+                return ""
+            if letter == "m":
+                return arg[j + 1 :] or (args[i + 1] if i + 1 < len(args) else "-")
+            if letter in "XW":
+                skip = not arg[j + 1 :]
+                break
+    return ""
 
 
 def _script_at(args: Sequence[str]) -> int | None:
@@ -3075,6 +3232,8 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
         return f"{name} {verb} {args[sub_at]}"
     if name == "aws" and args[sub_at] in AWS_OPERATION_WRITES:
         return f"aws {verb} {args[sub_at]} (writes a file or creates something)"
+    if name == "aws" and args[sub_at] in AWS_STREAMING_OPERATIONS.get(verb, ()):
+        return f"aws {verb} {args[sub_at]} (writes its output to a file)"
     return ""
 
 
@@ -3102,6 +3261,8 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
     'gcloud compute instances delete'
     >>> _cloud_path_effect('az', ['group', 'delete', '-n', 'x'])
     'az group delete'
+    >>> _cloud_path_effect('gcloud', ['sql', 'instances', 'failover', 'list'])
+    'gcloud sql instances failover (not a command group this guard knows)'
     """
     if set(args) <= PACKAGE_READ_FLAGS:
         return ""
@@ -3130,6 +3291,9 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
             return f"{name} {' '.join(operands[: depth + 1])}"
         if word in CLOUD_PATH_READ_VERBS or word.startswith(CLOUD_PATH_READ_PREFIXES):
             return ""
+        if word not in CLOUD_PATH_GROUPS[name]:
+            path = " ".join(operands[: depth + 1])
+            return f"{name} {path} (not a command group this guard knows)"
     return shown + " (no read verb)"
 
 
