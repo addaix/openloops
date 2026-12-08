@@ -916,7 +916,7 @@ def board_refresh(
             run_extras=run_extras,
             publish_to=publish_to,
             force=force,
-            checks=True if checks else (False if no_checks else None),
+            **({"checks": bool(checks)} if checks or no_checks else {}),
             **({"pile": pile == "on"} if pile else {}),
         )
     except PublishError as exc:
