@@ -374,7 +374,7 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=())
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -408,6 +408,11 @@ a check was run and did not pass.
 #### blocks *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The issues the body’s `**Blocks:**` line names (`owner/repo#N`), unverified.
+
+#### run_line_missing *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+The body asks for a command and names its check but lost its `**Run it:**` line
+(#299): `ol run-line-fix REF` gives the body back with it.
 
 ### *class* openloops.PredicateOutcome(status, output='')
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -988,6 +988,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">attempted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="c1">#: The issues the body's ``**Blocks:**`` line names (``owner/repo#N``), unverified.</span>
     <span class="n">blocks</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="c1">#: The body asks for a command and names its check but lost its ``**Run it:**`` line</span>
+    <span class="c1">#: (#299): ``ol run-line-fix REF`` gives the body back with it.</span>
+    <span class="n">run_line_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="Obligation.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.Obligation.as_dict">[docs]</a>
@@ -1785,7 +1788,9 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">lint_task</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">lint_task</span><span class="p">(</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="o">*</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What is wrong with one manual-task issue, as one line each (empty: nothing). Pure.</span>
 
 <span class="sd">    A task with no ``**Verify:**`` field, or a Verify command the write guard refuses, can</span>
@@ -1805,6 +1810,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no **Verify:** field"</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">command</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
         <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the Verify command is refused as a check: </span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ref</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"a command but no **Run it:** line (ol run-line-fix </span><span class="si">{</span><span class="n">ref</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'OWNER/REPO#N'</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
     <span class="n">expected</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">parse_task_body</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">))))</span>
     <span class="n">actual</span> <span class="o">=</span> <span class="p">{</span><span class="n">lab</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">LABELS</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">expected</span> <span class="o">!=</span> <span class="n">actual</span><span class="p">:</span>
@@ -1840,9 +1849,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="p">{</span><span class="s2">"listed"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">),</span> <span class="s2">"checked"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="p">[]}</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">:</span>
-        <span class="n">problems</span> <span class="o">=</span> <span class="n">lint_task</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">))</span>
+        <span class="n">repo</span> <span class="o">=</span> <span class="n">_repo_of</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
+        <span class="n">problems</span> <span class="o">=</span> <span class="n">lint_task</span><span class="p">(</span>
+            <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span>
+            <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
-            <span class="n">repo</span> <span class="o">=</span> <span class="n">_repo_of</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
             <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"ref"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -2001,6 +2014,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                 <span class="n">attempted</span><span class="o">=</span><span class="s2">"attempted"</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span>
                 <span class="n">blocks</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">blocks_line_refs</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)),</span>
+                <span class="n">run_line_missing</span><span class="o">=</span><span class="n">run_line_missing</span><span class="p">(</span>
+                    <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">),</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
@@ -2066,6 +2082,88 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    'cd ~ &amp;&amp; ol runbook-issue acme/widget#7'</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-issue </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="c1">#: The ``**Run it:**`` line's text after the command (the needs-human skill's filing block</span>
+<span class="c1">#: writes the same words): what the runbook line does, then the plain fallback.</span>
+<span class="n">RUN_LINE_TAIL</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"(checks it is still needed, has the command reviewed, asks your yes, runs it at "</span>
+    <span class="s2">"your terminal, then checks and closes this issue). Or paste the command below."</span>
+<span class="p">)</span>
+<span class="n">_RUN_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="c1">#: A ``**Run it:**`` line: one that opens with the field, wherever its text goes on.</span>
+<span class="n">_RUN_FIELD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*\*\*Run it:\*\*.*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``**Run it:**`` line an issue body opens with (#299).</span>
+
+<span class="sd">    &gt;&gt;&gt; run_line_text("acme/widget#7").startswith("**Run it:** `cd ~ &amp;&amp; ol runbook-issue acme/widget#7`")</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"**Run it:** `</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="s2">` </span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *body* carries a ``**Run it:**`` line naming ``ol runbook-issue`` (for *ref*,</span>
+<span class="sd">    when given), outside fenced code and ``&lt;details&gt;``: a mention in prose or in a code</span>
+<span class="sd">    block is not the line a reader on GitHub sees first.</span>
+
+<span class="sd">    &gt;&gt;&gt; has_run_line("**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3` ...", "a/b#3")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; has_run_line("**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3`", "a/b#4")</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; has_run_line("Do not use ol runbook-issue a/b#3 here.", "a/b#3")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">_run_fields</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">repo</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ref</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">refs</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_fields</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``**Run it:**`` lines of *body* outside fenced code and ``&lt;details&gt;``."""</span>
+    <span class="n">visible</span> <span class="o">=</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">_RUN_FIELD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">visible</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A manual task that asks for a command and names its check, but whose body lost the</span>
+<span class="sd">    ``**Run it:**`` line (#299): it would be handed over as a raw shell block, skipping</span>
+<span class="sd">    the re-check, the review, the verify and the close.</span>
+
+<span class="sd">    &gt;&gt;&gt; run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; run_line_missing("Click Save.\\n**Verify:** `test -f x`", "a/b#3")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">bool</span><span class="p">(</span><span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">))</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*body* with its ``**Run it:**`` line put back at the top; unchanged when it has</span>
+<span class="sd">    one for *ref* already (idempotent). Pure: the caller writes it back (``gh``,</span>
+<span class="sd">    ``--body-file``).</span>
+
+<span class="sd">    &gt;&gt;&gt; b = with_run_line("**Ask:** run it", "a/b#3")</span>
+<span class="sd">    &gt;&gt;&gt; b.splitlines()[0].startswith("**Run it:**") and with_run_line(b, "a/b#3") == b</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">body</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="c1"># a Run it line for another issue (a copied body, a moved repo) would run and close</span>
+    <span class="c1"># that one: it is replaced, never kept under the right one</span>
+    <span class="n">stale</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">_run_fields</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">kept</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">is_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

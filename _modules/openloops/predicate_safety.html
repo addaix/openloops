@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1564,8 +1564,8 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Builtins and keywords that only read, or only steer the shell's own flow.</span>
 <span class="n">BUILTIN_READS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">":"</span><span class="p">,</span> <span class="s2">"["</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">,</span> <span class="s2">"false"</span><span class="p">,</span> <span class="s2">"echo"</span><span class="p">,</span> <span class="s2">"pwd"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">,</span> <span class="s2">"times"</span><span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span><span class="s2">"wait"</span><span class="p">,</span> <span class="s2">"dirs"</span><span class="p">,</span> <span class="s2">"caller"</span><span class="p">,</span> <span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"break"</span><span class="p">,</span> <span class="s2">"continue"</span><span class="p">,</span> <span class="s2">"return"</span><span class="p">}</span>
-    <span class="o">|</span> <span class="p">{</span><span class="s2">"exit"</span><span class="p">,</span> <span class="s2">"logout"</span><span class="p">,</span> <span class="s2">"unset"</span><span class="p">,</span> <span class="s2">"unalias"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"dirs"</span><span class="p">,</span> <span class="s2">"caller"</span><span class="p">,</span> <span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"break"</span><span class="p">,</span> <span class="s2">"continue"</span><span class="p">,</span> <span class="s2">"return"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"exit"</span><span class="p">,</span> <span class="s2">"logout"</span><span class="p">,</span> <span class="s2">"unalias"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"if"</span><span class="p">,</span> <span class="s2">"then"</span><span class="p">,</span> <span class="s2">"else"</span><span class="p">,</span> <span class="s2">"elif"</span><span class="p">,</span> <span class="s2">"fi"</span><span class="p">,</span> <span class="s2">"case"</span><span class="p">,</span> <span class="s2">"esac"</span><span class="p">,</span> <span class="s2">"for"</span><span class="p">,</span> <span class="s2">"while"</span><span class="p">,</span> <span class="s2">"until"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"do"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"in"</span><span class="p">,</span> <span class="s2">"{"</span><span class="p">,</span> <span class="s2">"}"</span><span class="p">,</span> <span class="s2">"!"</span><span class="p">,</span> <span class="s2">"[["</span><span class="p">,</span> <span class="s2">"]]"</span><span class="p">}</span>
 <span class="p">)</span>
@@ -1576,6 +1576,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">,</span> <span class="s2">"declare"</span><span class="p">,</span> <span class="s2">"typeset"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">,</span> <span class="s2">"readonly"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"mapfile"</span><span class="p">,</span> <span class="s2">"readarray"</span><span class="p">,</span> <span class="s2">"let"</span><span class="p">,</span> <span class="s2">"printf"</span><span class="p">,</span> <span class="s2">"getopts"</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"hash"</span><span class="p">,</span> <span class="s2">"alias"</span><span class="p">,</span> <span class="s2">"enable"</span><span class="p">,</span> <span class="s2">"kill"</span><span class="p">,</span> <span class="s2">"trap"</span><span class="p">,</span> <span class="s2">"shopt"</span><span class="p">,</span> <span class="s2">"jobs"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"unset"</span><span class="p">,</span> <span class="s2">"wait"</span><span class="p">}</span>  <span class="c1"># `unset PATH`, `wait -p PATH`: by the name they clear (#297)</span>
 <span class="p">)</span>
 <span class="c1">#: ``shopt`` options that change only how the shell matches and globs.</span>
 <span class="n">SHOPT_READS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
@@ -2684,7 +2685,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">NAME_SETTERS</span> <span class="ow">and</span> <span class="p">(</span><span class="n">var</span> <span class="o">:=</span> <span class="n">_sets_dangerous</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">)):</span>
         <span class="k">if</span> <span class="n">var</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"a "</span><span class="p">):</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> with </span><span class="si">{</span><span class="n">var</span><span class="si">}</span><span class="s2">"</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> sets </span><span class="si">{</span><span class="n">var</span><span class="si">}</span><span class="s2">, which runs a program"</span>
+        <span class="n">verb</span> <span class="o">=</span> <span class="s2">"clears"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unset"</span><span class="p">,</span> <span class="s2">"wait"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"sets"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">var</span><span class="si">}</span><span class="s2">, which runs a program"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">AWKS</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_awk_effect</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"find"</span><span class="p">,</span> <span class="s2">"gfind"</span><span class="p">,</span> <span class="s2">"bfs"</span><span class="p">):</span>
@@ -3032,7 +3034,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: Builtins that set a variable by name without an assignment word (``read PATH``).</span>
-<span class="n">NAME_SETTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"printf"</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">,</span> <span class="s2">"mapfile"</span><span class="p">,</span> <span class="s2">"readarray"</span><span class="p">,</span> <span class="s2">"getopts"</span><span class="p">,</span> <span class="s2">"let"</span><span class="p">})</span>
+<span class="c1">#: ``unset`` and ``wait -p`` clear one: with ``PATH`` unset bash looks for a program in</span>
+<span class="c1">#: the current folder, so a planted ``./git`` runs (#297).</span>
+<span class="n">NAME_SETTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"printf"</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">,</span> <span class="s2">"mapfile"</span><span class="p">,</span> <span class="s2">"readarray"</span><span class="p">,</span> <span class="s2">"getopts"</span><span class="p">,</span> <span class="s2">"let"</span><span class="p">,</span> <span class="s2">"unset"</span><span class="p">,</span> <span class="s2">"wait"</span><span class="p">}</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_bare_assignment</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -3059,8 +3065,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ('', 'a computed name')</span>
 <span class="sd">    &gt;&gt;&gt; _sets_dangerous("mapfile", ["-C", "touch x", "-c", "1", "a"])</span>
 <span class="sd">    'a callback (-C)'</span>
+<span class="sd">    &gt;&gt;&gt; _sets_dangerous("unset", ["-v", "PATH"]), _sets_dangerous("wait", ["-n", "-p", "PATH"])</span>
+<span class="sd">    ('PATH', 'PATH')</span>
+<span class="sd">    &gt;&gt;&gt; _sets_dangerous("unset", ["x"]), _sets_dangerous("wait", ["%1"])</span>
+<span class="sd">    ('', '')</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"printf"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"wait"</span><span class="p">:</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">a</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">))</span>
+        <span class="p">]</span>
+        <span class="n">computed</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"unset"</span><span class="p">:</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)]</span>
+        <span class="n">computed</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"printf"</span><span class="p">:</span>
         <span class="n">names</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">a</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-v"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
             <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>

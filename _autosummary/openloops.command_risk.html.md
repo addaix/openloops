@@ -138,6 +138,8 @@ harmless. Text the guard cannot parse is `discuss`.
 ('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])
 >>> risk_floor('cd ~/p && python scripts/x.py --apply')
 ('show', ['runs programs the floor cannot read: python'])
+>>> risk_floor('for f in a b; do echo $f; done')  # keywords run nothing (#297)
+('run', [])
 >>> risk_floor("echo 'unbalanced")
 ('discuss', ['unreadable: unparseable'])
 >>> risk_floor('rm -rf ~/build')[0]

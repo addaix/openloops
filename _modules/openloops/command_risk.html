@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -747,7 +747,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEPLOY_MARKERS</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">,</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BUILTIN_READS</span><span class="p">,</span>
+    <span class="n">DEPLOY_MARKERS</span><span class="p">,</span>
+    <span class="n">simple_commands</span><span class="p">,</span>
+    <span class="n">write_effect</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.read_allowlist</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">READ_FORMS</span><span class="p">,</span>
     <span class="n">READ_PROGRAMS</span><span class="p">,</span>
@@ -1034,12 +1039,28 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
 
 
+<span class="c1">#: Shell words that run no program: the keywords and closing words of loops and groups,</span>
+<span class="c1">#: and the builtins that only read or steer the shell's flow (#297), as the write guard</span>
+<span class="c1">#: judges them. ``read``, ``unset`` and ``wait`` only set or clear a variable: the guard</span>
+<span class="c1">#: judges which (``read PATH``, ``unset PATH``, ``wait -p PATH`` are writes), and this</span>
+<span class="c1">#: runs only when it found none.</span>
+<span class="n">_SHELL_READS</span> <span class="o">=</span> <span class="n">BUILTIN_READS</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"unset"</span><span class="p">,</span> <span class="s2">"wait"</span><span class="p">}</span>
+<span class="c1">#: Words that close a loop, a test or a group: only ever alone.</span>
+<span class="n">_CLOSERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"done"</span><span class="p">,</span> <span class="s2">"fi"</span><span class="p">,</span> <span class="s2">"esac"</span><span class="p">,</span> <span class="s2">"}"</span><span class="p">,</span> <span class="s2">"]]"</span><span class="p">})</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_unread</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The programs one simple command runs that the floor cannot read. A program given</span>
 <span class="sd">    by a path (``./ls``, ``/tmp/x/crowsnest``) is whatever file sits there: never a read."""</span>
     <span class="k">if</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
         <span class="k">return</span> <span class="p">{</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]}</span>
     <span class="n">name</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">list</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_CLOSERS</span> <span class="ow">and</span> <span class="n">args</span><span class="p">:</span>  <span class="c1"># `done python x` is no shell the floor knows</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">}</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">name</span> <span class="ow">in</span> <span class="n">_SHELL_READS</span>
+    <span class="p">):</span>  <span class="c1"># a keyword (for, done, }...), or a builtin that only reads</span>
+        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"env"</span><span class="p">:</span>
         <span class="n">at</span> <span class="o">=</span> <span class="n">_env_program</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1075,6 +1096,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])</span>
 <span class="sd">    &gt;&gt;&gt; risk_floor('cd ~/p &amp;&amp; python scripts/x.py --apply')</span>
 <span class="sd">    ('show', ['runs programs the floor cannot read: python'])</span>
+<span class="sd">    &gt;&gt;&gt; risk_floor('for f in a b; do echo $f; done')  # keywords run nothing (#297)</span>
+<span class="sd">    ('run', [])</span>
 <span class="sd">    &gt;&gt;&gt; risk_floor("echo 'unbalanced")</span>
 <span class="sd">    ('discuss', ['unreadable: unparseable'])</span>
 <span class="sd">    &gt;&gt;&gt; risk_floor('rm -rf ~/build')[0]</span>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -601,6 +601,8 @@ harmless. Text the guard cannot parse is <code class="docutils literal notransla
 <span class="go">('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'cd ~/p &amp;&amp; python scripts/x.py --apply'</span><span class="p">)</span>
 <span class="go">('show', ['runs programs the floor cannot read: python'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'for f in a b; do echo $f; done'</span><span class="p">)</span>  <span class="c1"># keywords run nothing (#297)</span>
+<span class="go">('run', [])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s2">"echo 'unbalanced"</span><span class="p">)</span>
 <span class="go">('discuss', ['unreadable: unparseable'])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">risk_floor</span><span class="p">(</span><span class="s1">'rm -rf ~/build'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>

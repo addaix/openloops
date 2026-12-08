@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1074,6 +1074,40 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"retained"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">retained</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">sessions</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">)),</span>
     <span class="p">}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_line_fix</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">issue_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A manual task's body with its lost ``**Run it:**`` line put back (#299), as data.</span>
+
+<span class="sd">    Reads the issue (``issue_source=``, ``(ref) -&gt; {body, state, labels}``, is the seam;</span>
+<span class="sd">    default ``gh issue view``) and returns ``{ref, missing, body, changed}``: ``body`` is</span>
+<span class="sd">    the repaired body (the same body when nothing is missing), for the caller to write</span>
+<span class="sd">    back with ``gh`` (``--body-file``). Writes nothing (ADR-014: openloops plans, the</span>
+<span class="sd">    caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_line_missing</span><span class="p">,</span> <span class="n">with_run_line</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
+
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue_source</span> <span class="ow">or</span> <span class="n">_view_issue</span><span class="p">)(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">missing</span> <span class="o">=</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
+    <span class="n">fixed</span> <span class="o">=</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">missing</span> <span class="k">else</span> <span class="n">body</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span> <span class="s2">"missing"</span><span class="p">:</span> <span class="n">missing</span><span class="p">,</span> <span class="s2">"changed"</span><span class="p">:</span> <span class="n">fixed</span> <span class="o">!=</span> <span class="n">body</span><span class="p">,</span>
+            <span class="s2">"body"</span><span class="p">:</span> <span class="n">fixed</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_view_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_LIST_TIMEOUT</span><span class="p">,</span> <span class="n">_gh</span>
+
+    <span class="n">repo</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_gh</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"body,state,labels"</span><span class="p">],</span>
+            <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_LIST_TIMEOUT</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">owed_lint</span><span class="p">(</span>

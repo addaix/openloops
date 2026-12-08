@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e04a2b0c"></script>
+    <script src="../../_static/documentation_options.js?v=d7b2a166"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.175" />
+  <meta name="docsearch:version" content="0.1.176" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -933,6 +933,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">confidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">impact</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">task_labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="c1">#: The issue asks for a command and names its check but its body lost the ``**Run</span>
+    <span class="c1">#: it:**`` line (#299); the card says so (``ol run-line-fix``).</span>
+    <span class="n">run_line_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="Task.from_mapping">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.Task.from_mapping">[docs]</a>
@@ -1888,9 +1891,17 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"confidence"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">confidence</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="s2">"impact"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">impact</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">[],</span>
+            <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
+            <span class="ow">and</span> <span class="n">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">)),</span>
         <span class="p">}</span>
     <span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_line_missing</span>
+
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="ow">and</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
 
 
 <span class="n">_SETTINGS_WORDS</span> <span class="o">=</span> <span class="p">(</span>
@@ -1925,6 +1936,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_BODY_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"run_line_missing"</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">,</span>
@@ -1935,6 +1947,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"newer_verify"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_BODY_DEFAULTS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
