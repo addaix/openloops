@@ -1346,6 +1346,116 @@ def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     return out
 
 
+def task_lint(
+    *refs: str,
+    body_file: str = None,
+    ref: str = None,
+    json_out: bool = False,
+    body_out: str = None,
+    fix: bool = False,
+    dry_run: bool = False,
+    all: bool = False,
+    owners: str = None,
+) -> str:
+    """Check a manual-task body against ADR-024, and repair what needs no judgement.
+
+    `ol task-lint OWNER/REPO#N` reads the issue; `--body-file FILE|-` checks a draft (add
+    `--ref REF` to check its Run line too). `--json` prints the findings as data.
+    `--body-out FILE` writes the repaired body (nothing is written to GitHub). `--fix`
+    writes the repairs to the issue (the Run line, the marker last, stop rules, a drafted
+    Browser prompt): additive, idempotent, under the closer's five conditions, no comment.
+    `--dry-run` (with `--fix`) says what would be repaired and writes nothing. `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
+    it repairs each one it may. Exit 0: no error-level finding; 1: errors; 2: could not read.
+    """
+    import sys
+    from pathlib import Path
+
+    from openloops import closer
+    from openloops.obligations import GhUnavailable
+
+    target = refs[0] if refs else None
+    if len(refs) > 1:
+        raise ValueError("one issue at a time")
+    if fix and body_file:
+        raise ValueError("--fix repairs an issue on GitHub: give REF, not --body-file")
+    owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
+    if all:
+        report = tools.task_lint_all(owners=owner_list)
+        if not report["listed"]:
+            print(f"could not list: {report['error']}", file=sys.stderr)
+            raise SystemExit(2)
+        if fix:
+            report["fixed"] = [
+                closer.repair_body(row["ref"], dry_run=dry_run) for row in report["rows"]
+                if any(f["repair"] == "auto" for f in row["findings"])
+            ]  # fmt: skip
+            if not dry_run and any(r["action"] == "repaired" for r in report["fixed"]):
+                again = tools.task_lint_all(
+                    owners=owner_list
+                )  # the exit code is what is left
+                if again["listed"]:
+                    report = {**again, "fixed": report["fixed"]}
+        out = json.dumps(report, indent=1) if json_out else _task_lint_all_lines(report)
+        if any(row["errors"] for row in report["rows"]):
+            print(out)
+            raise SystemExit(1)
+        return out
+    try:
+        if body_file:
+            text = (
+                sys.stdin.read()
+                if body_file == "-"
+                else Path(body_file).read_text(encoding="utf-8")
+            )
+            result = tools.task_lint(ref, body=text)
+        elif target:
+            result = tools.task_lint(target)
+            ref = result["ref"]
+        else:
+            raise ValueError("give an issue (OWNER/REPO#N), --body-file FILE or --all")
+        if body_out:
+            from openloops.task_lint import repair_task
+
+            source = text if body_file else tools._view_issue(ref)["body"]
+            Path(body_out).write_text(
+                repair_task(source, ref or "").body, encoding="utf-8"
+            )
+        if fix and not body_file:
+            row = closer.repair_body(ref, dry_run=dry_run)
+            result["fixed"] = row
+            if row["action"] == "repaired":
+                result = {**tools.task_lint(ref), "fixed": row}
+    except GhUnavailable as exc:
+        print(f"could not read {target or ref}: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+    out = json.dumps(result, indent=1) if json_out else _task_lint_lines(result)
+    if not result["ok"]:
+        print(out)
+        raise SystemExit(1)
+    return out
+
+
+def _task_lint_lines(result: dict) -> str:
+    lines = [f"{f['level']} {f['code']}: {f['message']}" for f in result["findings"]]
+    fixed = result.get("fixed")
+    if fixed:
+        lines.append(f"fix: {fixed['action']}: {fixed['reason']}")
+    return "\n".join(lines or ["ok"])
+
+
+def _task_lint_all_lines(report: dict) -> str:
+    lines = [
+        f"{report['checked']} open manual tasks checked, {len(report['rows'])} with findings"
+    ]
+    lines += [f"  {code}: {n}" for code, n in report["counts"].items()]
+    for row in report["rows"]:
+        lines.append(f"{row['ref']}  " + " ".join(f["code"] for f in row["findings"]))
+    lines += [
+        f"fix {r['ref']}: {r['action']}: {r['reason']}" for r in report.get("fixed", ())
+    ]
+    return "\n".join(lines)
+
+
 def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
     """Put a manual task's lost `**Run it:**` line back (#299): prints the repaired body.
 
@@ -2575,6 +2685,7 @@ _commands = [
     snooze,
     unblocks,
     lint_body,
+    task_lint,
     run_line_fix,
     in_flight,
     unsnooze,

@@ -1173,15 +1173,113 @@ def lint_body(body: str) -> dict[str, Any]:
     ['no **Verify:** field']
     """
     from openloops.obligations import parse_verify
-    from openloops.predicate_safety import write_effect
+    from openloops.task_lint import check_task
 
-    predicate, text = parse_verify(body or "")
-    problems = []
-    if not text:
-        problems.append("no **Verify:** field")
-    elif predicate and (effect := write_effect(predicate)):
-        problems.append(f"the Verify command is refused as a check: {effect}")
-    return {"verify": predicate, "problems": problems}
+    findings = check_task(body or "")
+    return {
+        "verify": parse_verify(body or "")[0],
+        "problems": [f.message for f in findings if f.level == "error"],
+        "findings": [f.as_dict() for f in findings],
+    }
+
+
+def task_lint(
+    ref: str | None = None,
+    *,
+    body: str | None = None,
+    labels: list[str] | None = None,
+    issue_source: Any = None,
+) -> dict[str, Any]:
+    """Check one manual-task body (ADR-024), as data. Reads only.
+
+    With ``ref`` the issue is read (``issue_source=``, ``(ref) -> {body, state, labels}``,
+    is the seam; default ``gh issue view``) and its Run line and labels are checked too;
+    with ``body`` alone it is a draft. Returns ``{ref, ok, errors, warnings, findings:
+    [{code, level, message, repair, evidence}]}``; ``ok`` is "no error-level finding".
+    Writing the repairs is ``ol task-lint --fix`` (:func:`openloops.closer.repair_body`).
+
+    >>> task_lint(body="**Verify:** `test -f x`")["ok"]
+    True
+    >>> task_lint(body="**Ask:** x")["findings"][0]["code"]
+    'verify-missing'
+    """
+    from openloops.runbook import normal_ref
+    from openloops.task_lint import check_task
+
+    if ref:
+        ref = normal_ref(ref)
+    if body is None:
+        if not ref:
+            raise ValueError("task_lint needs a ref or a body")
+        issue = (issue_source or _view_issue)(ref)
+        body = str(issue.get("body") or "")
+        if labels is None:
+            labels = [
+                str(lab.get("name") if isinstance(lab, dict) else lab)
+                for lab in issue.get("labels") or ()
+            ]
+    findings = check_task(body, ref=ref, labels=labels)
+    errors = [f for f in findings if f.level == "error"]
+    return {
+        "ref": ref or "",
+        "ok": not errors,
+        "errors": len(errors),
+        "warnings": len(findings) - len(errors),
+        "findings": [f.as_dict() for f in findings],
+    }
+
+
+def task_lint_all(
+    *,
+    owners: list[str] | None = None,
+    limit: int = DFLT_LIMIT,
+    issues_source: Any = None,
+) -> dict[str, Any]:
+    """:func:`task_lint` over every open manual task across the owners (the listing
+    ``ol owed`` uses, no new search). Reads only. ``{listed, error, checked, owners,
+    counts: {code: n}, rows: [{ref, url, errors, warnings, findings}]}``; rows are only the
+    tasks with a finding; ``listed=False`` means the listing failed, never "all clean"."""
+    from openloops.obligations import (
+        DFLT_LABEL,
+        DFLT_LIST_TIMEOUT,
+        GhUnavailable,
+        _issues,
+        _label_names,
+        _repo_of,
+        configured_owners,
+    )
+    from openloops.task_lint import check_task
+
+    try:
+        resolved = (
+            tuple(owners)
+            if owners is not None
+            else (configured_owners() if issues_source is None else ())
+        )
+        raw = _issues(
+            issues_source, owners=resolved, label=DFLT_LABEL, limit=limit,
+            timeout=DFLT_LIST_TIMEOUT,
+        )  # fmt: skip
+    except GhUnavailable as exc:
+        return {"listed": False, "error": str(exc), "checked": 0, "owners": [],
+                "counts": {}, "rows": []}  # fmt: skip
+    rows, counts = [], {}
+    for issue in raw:
+        ref = f"{_repo_of(issue)}#{int(issue.get('number') or 0)}"
+        found = check_task(
+            str(issue.get("body") or ""), ref=ref, labels=sorted(_label_names(issue))
+        )
+        if not found:
+            continue
+        for f in found:
+            counts[f.code] = counts.get(f.code, 0) + 1
+        errors = sum(f.level == "error" for f in found)
+        rows.append(
+            {"ref": ref, "url": str(issue.get("url") or ""), "errors": errors,
+             "warnings": len(found) - errors, "findings": [f.as_dict() for f in found]}
+        )  # fmt: skip
+    return {"listed": True, "error": "", "checked": len(raw), "owners": list(resolved),
+            "counts": dict(sorted(counts.items())), "rows": rows}  # fmt: skip
 
 
 def task_do(
@@ -2295,6 +2393,7 @@ _dispatch_funcs = [
     published,
     in_flight,
     lint_body,
+    task_lint,
     board_gather,
     board_classify,
     board_build,

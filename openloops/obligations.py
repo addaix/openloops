@@ -1083,27 +1083,18 @@ def lint_task(
     >>> lint_task("**Verify:** `test -f x`", [])
     []
     """
-    from openloops.task_body import LABELS, labels_of, parse_task_body
+    from openloops.task_lint import check_task
 
-    problems = []
-    command, text = parse_verify(body or "")
-    if not text:
-        problems.append("no **Verify:** field")
-    elif command and (effect := write_effect(command)):
-        problems.append(f"the Verify command is refused as a check: {effect}")
-    if run_line_missing(body or "", ref):
-        problems.append(
-            f"a command but no **Run it:** line (ol run-line-fix {ref or 'OWNER/REPO#N'})"
-        )
-    expected = set(labels_of(parse_task_body(_lf(body))))
-    actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
-    if expected != actual:
-        problems.append(
-            "labels the body gives that it lacks: "
-            f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
-            f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}"
-        )
-    return problems
+    found = [
+        f.message
+        for f in check_task(body or "", ref=ref, labels=tuple(labels))
+        if f.level == "error" or f.code == "labels-differ"
+    ]
+    if ref is None and run_line_missing(
+        body or ""
+    ):  # a body with no number yet: any line
+        found.append("a command but no **Run it:** line (ol run-line-fix OWNER/REPO#N)")
+    return found
 
 
 def lint_issues(
@@ -1439,8 +1430,13 @@ def with_run_line(body: str, ref: str) -> str:
     text = _lf(body)
     # a Run it line for another issue (a copied body, a moved repo) would run and close
     # that one: it is replaced, never kept under the right one
-    stale = set(_run_fields(text))
-    kept = "\n".join(x for x in text.split("\n") if x not in stale)
+    # (only a line that names ``ol runbook-issue``: the owner's own Run it prose stays)
+    from openloops.task_lint import fence_mask
+
+    stale = {x for x in _run_fields(text) if _RUN_LINE.search(x)}
+    lines = text.split("\n")
+    mask = fence_mask(lines)
+    kept = "\n".join(x for i, x in enumerate(lines) if mask[i] or x not in stale)
     return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"
 
 
