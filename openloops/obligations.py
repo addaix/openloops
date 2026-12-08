@@ -324,15 +324,41 @@ def _first_line(text: str) -> str:
     return ""
 
 
-def configured_owners(*, timeout: float = DFLT_LIST_TIMEOUT) -> tuple[str, ...]:
-    """Whose repositories to search, resolved once.
+#: The owners searched when nothing else says (SSOT for ``ol owed`` and the phone board,
+#: which resolve through :func:`configured_owners`). ``OPENLOOPS_OWNERS`` or the
+#: ``owners`` key of the settings file replaces it; the ``gh owe`` alias only adds to it.
+DFLT_OWNERS = (
+    "thorwhalen",
+    "addaix",
+    "i2mint",
+    "reeleehq",
+    "inoocq",
+    "Trufflepig-Travel",
+    "cosmograph-org",
+)
 
-    Three sources, in order, first one wins: ``OPENLOOPS_OWNERS`` (comma- or
-    space-separated); the owners named by the ``gh owe`` alias if one is installed,
-    because a fleet is usually already written down there and disagreeing with it is
-    how a count goes quietly wrong; and failing both, the login ``gh`` is authenticated
-    as. The resolved list is reported back on every result, so a partial answer is a
-    visible one rather than a silent one.
+
+def _settings_owners() -> tuple[str, ...]:
+    """The ``owners`` key of the settings file (a list or a string), or ``()``."""
+    from openloops.store import config_path
+
+    try:
+        data = json.loads(config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    raw = data.get("owners") if isinstance(data, dict) else None
+    items = re.split(r"[,\s]+", raw) if isinstance(raw, str) else list(raw or ())
+    return tuple(str(p).strip() for p in items if str(p).strip())
+
+
+def configured_owners(*, timeout: float = DFLT_LIST_TIMEOUT) -> tuple[str, ...]:
+    """Whose repositories to search, resolved once: one list for ``ol owed`` and the board.
+
+    In order, first one wins: ``OPENLOOPS_OWNERS`` (comma- or space-separated); the
+    ``owners`` key of the settings file (``~/.config/openloops/config.json``); else
+    :data:`DFLT_OWNERS` plus any owner the ``gh owe`` alias names that the default lacks
+    (the alias is deprecated as a source: add owners to the settings file instead). The
+    resolved list is reported back on every result, so a partial answer is a visible one.
 
     >>> import os
     >>> os.environ['OPENLOOPS_OWNERS'] = 'acme, widgets co'
@@ -344,15 +370,14 @@ def configured_owners(*, timeout: float = DFLT_LIST_TIMEOUT) -> tuple[str, ...]:
     named = tuple(part for part in re.split(r"[,\s]+", raw) if part)
     if named:
         return named
-    from_alias = owners_in_gh_alias(timeout=timeout)
-    if from_alias:
-        return from_alias
-    login = _gh(["api", "user", "--jq", ".login"], timeout=timeout).strip()
-    if not login:
-        raise GhUnavailable(
-            f"no owners to search: set {OWNERS_ENV_VAR} or run `gh auth login`"
-        )
-    return (login,)
+    if configured := _settings_owners():
+        return configured
+    merged = dict.fromkeys(DFLT_OWNERS)
+    known = {o.lower() for o in merged}
+    for owner in owners_in_gh_alias(timeout=timeout):
+        if owner.lower() not in known:
+            merged[owner] = None
+    return tuple(merged)
 
 
 #: Where a fleet's owners are already written down, if the read-path alias is installed.
