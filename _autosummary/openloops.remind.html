@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5e4102fe"></script>
+    <script src="../_static/documentation_options.js?v=fa3986e7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.182" />
+  <meta name="docsearch:version" content="0.1.183" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -456,7 +456,9 @@ anything that was never armed.</p>
 <blockquote>
 <div><p>openloops[remind]``). Another one is named without code: <code class="docutils literal notranslate"><span class="pre">module:factory</span></code> in
 <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_DELIVER</span></code> or in the <code class="docutils literal notranslate"><span class="pre">remind.deliver</span></code> key of the openloops settings
-file (<a class="reference internal" href="#openloops.remind.load_deliver" title="openloops.remind.load_deliver"><code class="xref py py-func docutils literal notranslate"><span class="pre">load_deliver()</span></code></a>). Two optional parts of that protocol: <code class="docutils literal notranslate"><span class="pre">redacts</span> <span class="pre">=</span> <span class="pre">True</span></code>
+file (<a class="reference internal" href="#openloops.remind.load_deliver" title="openloops.remind.load_deliver"><code class="xref py py-func docutils literal notranslate"><span class="pre">load_deliver()</span></code></a>); <code class="docutils literal notranslate"><span class="pre">notices</span></code> names the <code class="docutils literal notranslate"><span class="pre">notices</span></code> facade’s delivery
+(the <code class="docutils literal notranslate"><span class="pre">openloops[notices]</span></code> extra: ntfy, Apple Reminders and Calendar, macOS, Slack,
+as <code class="docutils literal notranslate"><span class="pre">notices</span></code> is configured, #135). Two optional parts of that protocol: <code class="docutils literal notranslate"><span class="pre">redacts</span> <span class="pre">=</span> <span class="pre">True</span></code>
 (it decides per channel what a push may show, so it is handed the real title and
 <code class="docutils literal notranslate"><span class="pre">loop.reveal</span></code>), and <code class="docutils literal notranslate"><span class="pre">replies()</span></code> / <code class="docutils literal notranslate"><span class="pre">ack(keys)</span></code> (what the person tapped on a push:</p>
 </div></blockquote>
@@ -470,13 +472,16 @@ the title then travels too. Reveal short labels only, never names, clients or se
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.DFLT_REPEAT" title="openloops.remind.DFLT_REPEAT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REPEAT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.DELIVER_ALIASES" title="openloops.remind.DELIVER_ALIASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DELIVER_ALIASES</span></code></a></p></td>
+<td><p>Short names for a <code class="docutils literal notranslate"><span class="pre">deliver</span></code> reference (<code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_DELIVER=notices</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.DFLT_REPEAT" title="openloops.remind.DFLT_REPEAT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REPEAT</span></code></a></p></td>
 <td><p>daily for a week, then every 3 days.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.UNCANCELLABLE_NOTE" title="openloops.remind.UNCANCELLABLE_NOTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNCANCELLABLE_NOTE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.UNCANCELLABLE_NOTE" title="openloops.remind.UNCANCELLABLE_NOTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNCANCELLABLE_NOTE</span></code></a></p></td>
 <td><p>a DELETE (or a replacement under the same sequence id) of a <em>scheduled</em> message is acknowledged with a <code class="docutils literal notranslate"><span class="pre">message_delete</span></code> event, yet the original is still delivered at its time.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.REPLY_TYPES" title="openloops.remind.REPLY_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REPLY_TYPES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.REPLY_TYPES" title="openloops.remind.REPLY_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REPLY_TYPES</span></code></a></p></td>
 <td><p>What a reply may ask, and the loop operation that carries it out.</p></td>
 </tr>
 </tbody>
@@ -584,6 +589,12 @@ the title then travels too. Reveal short labels only, never names, clients or se
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.remind.DELIVER_ALIASES">
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">DELIVER_ALIASES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'notices':</span> <span class="pre">'notices.openloops:delivery'}</span></span><a class="headerlink" href="#openloops.remind.DELIVER_ALIASES" title="Link to this definition">#</a></dt>
+<dd><p>Short names for a <code class="docutils literal notranslate"><span class="pre">deliver</span></code> reference (<code class="docutils literal notranslate"><span class="pre">OPENLOOPS_REMIND_DELIVER=notices</span></code>).</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="openloops.remind.DFLT_REPEAT">
 <span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">DFLT_REPEAT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'after_days':</span> <span class="pre">7,</span> <span class="pre">'every_days':</span> <span class="pre">1,</span> <span class="pre">'then_every_days':</span> <span class="pre">3}</span></span><a class="headerlink" href="#openloops.remind.DFLT_REPEAT" title="Link to this definition">#</a></dt>
@@ -1143,6 +1154,7 @@ same time of day. <code class="docutils literal notranslate"><span class="pre">o
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.DELIVER_ALIASES"><code class="docutils literal notranslate"><span class="pre">DELIVER_ALIASES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.DFLT_REPEAT"><code class="docutils literal notranslate"><span class="pre">DFLT_REPEAT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.DeliveryError"><code class="docutils literal notranslate"><span class="pre">DeliveryError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.remind.LoopsStore"><code class="docutils literal notranslate"><span class="pre">LoopsStore</span></code></a></li>

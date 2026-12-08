@@ -8,6 +8,7 @@ openloops.remind
 
    .. autosummary::
    
+      DELIVER_ALIASES
       DFLT_REPEAT
       UNCANCELLABLE_NOTE
       REPLY_TYPES

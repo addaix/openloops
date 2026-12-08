@@ -29,7 +29,9 @@ Three seams, each one keyword argument with a default that works:
   pip install
   > openloops[remind]\`\`). Another one is named without code: `module:factory` in
   > `OPENLOOPS_REMIND_DELIVER` or in the `remind.deliver` key of the openloops settings
-  > file ([`load_deliver()`](#openloops.remind.load_deliver)). Two optional parts of that protocol: `redacts = True`
+  > file ([`load_deliver()`](#openloops.remind.load_deliver)); `notices` names the `notices` facade’s delivery
+  > (the `openloops[notices]` extra: ntfy, Apple Reminders and Calendar, macOS, Slack,
+  > as `notices` is configured, #135). Two optional parts of that protocol: `redacts = True`
   > (it decides per channel what a push may show, so it is handed the real title and
   > `loop.reveal`), and `replies()` / `ack(keys)` (what the person tapped on a push:
 
@@ -42,8 +44,9 @@ the title then travels too. Reveal short labels only, never names, clients or se
 
 ### Module Attributes
 
-| [`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT)        | daily for a week, then every 3 days.                                                                                                                                            |
+| [`DELIVER_ALIASES`](#openloops.remind.DELIVER_ALIASES)    | Short names for a `deliver` reference (`OPENLOOPS_REMIND_DELIVER=notices`).                                                                                                     |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_REPEAT`](#openloops.remind.DFLT_REPEAT)        | daily for a week, then every 3 days.                                                                                                                                            |
 | [`UNCANCELLABLE_NOTE`](#openloops.remind.UNCANCELLABLE_NOTE) | a DELETE (or a replacement under the same sequence id) of a *scheduled* message is acknowledged with a `message_delete` event, yet the original is still delivered at its time. |
 | [`REPLY_TYPES`](#openloops.remind.REPLY_TYPES)        | What a reply may ask, and the loop operation that carries it out.                                                                                                               |
 
@@ -86,6 +89,10 @@ the title then travels too. Reveal short labels only, never names, clients or se
 
 | [`DeliveryError`](#openloops.remind.DeliveryError)   | The channel refused or could not be reached; the loop is left to the next tick.   |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### openloops.remind.DELIVER_ALIASES *= {'notices': 'notices.openloops:delivery'}*
+
+Short names for a `deliver` reference (`OPENLOOPS_REMIND_DELIVER=notices`).
 
 ### openloops.remind.DFLT_REPEAT *= {'after_days': 7, 'every_days': 1, 'then_every_days': 3}*
 

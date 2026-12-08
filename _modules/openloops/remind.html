@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5e4102fe"></script>
+    <script src="../../_static/documentation_options.js?v=fa3986e7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.182" />
+  <meta name="docsearch:version" content="0.1.183" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -735,7 +735,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  :class:`NtfyDelivery`, through correspond's ntfy channel (``pip install</span>
 <span class="sd">  openloops[remind]``). Another one is named without code: ``module:factory`` in</span>
 <span class="sd">  ``OPENLOOPS_REMIND_DELIVER`` or in the ``remind.deliver`` key of the openloops settings</span>
-<span class="sd">  file (:func:`load_deliver`). Two optional parts of that protocol: ``redacts = True``</span>
+<span class="sd">  file (:func:`load_deliver`); ``notices`` names the ``notices`` facade's delivery</span>
+<span class="sd">  (the ``openloops[notices]`` extra: ntfy, Apple Reminders and Calendar, macOS, Slack,</span>
+<span class="sd">  as ``notices`` is configured, #135). Two optional parts of that protocol: ``redacts = True``</span>
 <span class="sd">  (it decides per channel what a push may show, so it is handed the real title and</span>
 <span class="sd">  ``loop.reveal``), and ``replies()`` / ``ack(keys)`` (what the person tapped on a push:</span>
 <span class="sd">  Done, Snooze, Drop), which :func:`tick` applies to the loops (:func:`apply_replies`).</span>
@@ -791,6 +793,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"engage"</span><span class="p">,</span>
     <span class="s2">"UNCANCELLABLE_NOTE"</span><span class="p">,</span>
     <span class="s2">"load_deliver"</span><span class="p">,</span>
+    <span class="s2">"DELIVER_ALIASES"</span><span class="p">,</span>
     <span class="s2">"configured_deliver"</span><span class="p">,</span>
     <span class="s2">"apply_replies"</span><span class="p">,</span>
     <span class="s2">"REPLY_TYPES"</span><span class="p">,</span>
@@ -1159,6 +1162,10 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Short names for a ``deliver`` reference (``OPENLOOPS_REMIND_DELIVER=notices``).</span>
+<span class="n">DELIVER_ALIASES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"notices"</span><span class="p">:</span> <span class="s2">"notices.openloops:delivery"</span><span class="p">}</span>
+
+
 <div class="viewcode-block" id="load_deliver">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.load_deliver">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">load_deliver</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -1174,6 +1181,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
 
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">DELIVER_ALIASES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
     <span class="n">module</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">sep</span> <span class="ow">and</span> <span class="n">module</span> <span class="ow">and</span> <span class="n">name</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a deliver reference is module:factory, not </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
