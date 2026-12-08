@@ -63,6 +63,9 @@ class Runner:
     bare_reads: frozenset[str] = frozenset()
     #: The options of a bare read that take the next word as their value (``-a APP``).
     option_values: frozenset[str] = frozenset()
+    #: When set, the only options (by name, dashes and value dropped) a read may carry;
+    #: any other is refused (bq's absl flags, wherever they stand; #322).
+    allowed_options: frozenset[str] | None = None
 
 
 #: pyenv and the tools cloned from it: their ``exec`` runs the command with the selected
@@ -201,7 +204,26 @@ _RUNS_EVERY = frozenset({"rake", "rails", "flyway", "liquibase"})
 _DB_TOOL_LIMITS: dict[str, dict[str, frozenset[str]]] = {
     # absl flags: `-apilog=F` is `--apilog=F`; a bigqueryrc can set any of them, and
     # `--api` sends the OAuth token to the host it names
-    "bq": {"writing_options": frozenset({"apilog", "flagfile", "bigqueryrc", "api"})},
+    # absl flags (`-apilog=F` is `--apilog=F`), taken before or after the command: only
+    # these are known to change nothing outside the listing (#322); `--apilog`,
+    # `--flagfile`, `--bigqueryrc`, `--api`, `--credential_file` and the like are refused
+    "bq": {
+        "allowed_options": frozenset(
+            {"format", "project_id", "location", "dataset_id", "max_results", "n"}
+            | {"a", "all", "d", "datasets", "j", "jobs", "p", "projects", "m", "models"}
+            | {"r", "routines", "t", "transfer_config", "filter", "page_token"}
+            | {
+                "max_rows",
+                "s",
+                "start_row",
+                "selected_fields",
+                "headless",
+                "quiet",
+                "q",
+            }
+            | {"nouse_legacy_sql", "use_legacy_sql", "schema", "connection"}
+        )
+    },
     "heroku": {
         "bare_reads": DB_TOOLS["heroku"] - {"config:get", "apps:info", "pg:info"},
         "option_values": frozenset(
@@ -268,6 +290,14 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
         return "" if words else f"{name} with no task (runs the default task)"
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
+    if runner.allowed_options is not None and (
+        other := [
+            w
+            for w in words
+            if _flag_name(w) and _flag_name(w) not in runner.allowed_options
+        ]
+    ):
+        return f"{name} --{_flag_name(other[0])} (an option this guard does not know to only read)"
     if wrote := [w for w in words if _flag_name(w) in runner.writing_options]:
         return (
             f"{name} --{_flag_name(wrote[0])} (writes a file, reads options or sends)"

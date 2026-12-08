@@ -694,10 +694,14 @@ def test_an_undo_never_unroutes_an_item_routed_since():
 def test_an_undo_leaves_an_item_closed_again_since_this_board_closed_it():
     ev, target, receipt = _undo()
     receipt = {**receipt, "at": "2026-12-08T10:00:00Z"}
-    run = _gh([_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T11:00:00Z")])
+    run = _gh(
+        [_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T11:00:00Z")]
+    )
     out = _plan(ev, board=_board(), target=target, target_receipt=receipt, run_gh=run)
     assert out["outcome"] == "already" and out["steps"] == []
-    run = _gh([_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T09:59:00Z")])
+    run = _gh(
+        [_issue(4, "a", state="CLOSED")], events=[("closed", "2026-12-08T09:59:00Z")]
+    )
     out = _plan(ev, board=_board(), target=target, target_receipt=receipt, run_gh=run)
     assert [s["op"] for s in out["steps"]] == ["comment", "reopen"]
 
@@ -711,7 +715,10 @@ def test_an_undo_of_a_drop_reopened_by_hand_still_puts_it_back_on_the_pile():
 
 
 def test_an_edit_of_a_title_only_item_quotes_the_title():
-    item = {**_issue(4, "call Ana"), "body": _issue(4, "call Ana")["body"].split("\n\n", 1)[1]}
+    item = {
+        **_issue(4, "call Ana"),
+        "body": _issue(4, "call Ana")["body"].split("\n\n", 1)[1],
+    }
     out = _plan(_ev("pile_edit", "pile:4", text="call Ana on Friday"), issues=[item])
     assert "> call Ana" in out["steps"][0]["body"]
 

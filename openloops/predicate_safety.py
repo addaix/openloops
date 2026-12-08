@@ -2403,11 +2403,7 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
     ('', '')
     """
     if name == "wait":
-        names = [
-            a[2:] if len(a) > 2 else args[i + 1]
-            for i, a in enumerate(args)
-            if a.startswith("-p") and (len(a) > 2 or i + 1 < len(args))
-        ]
+        names = _option_names(args, takes_name="p", takes_value="")  # `-np PATH` (#322)
         computed = False
     elif name == "unset":
         names = [a for a in args if not a.startswith("-")]
@@ -2420,22 +2416,74 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
         ]
         computed = False
     elif name == "let":
-        names = [m.group(1) for a in args if (m := re.match(r"\s*([A-Za-z_]\w*)", a))]
+        if any(re.search(r"[{}?*]|\[(?!\d*\])", a) for a in args):
+            # `let {PATH,x}=1`, `let PAT?=1`: bash expands the word before let sees it
+            return "a name the shell expands (braces, a glob or quotes)"
+        names = [
+            m.group(1) or m.group(2) for a in args for m in _ARITH_ASSIGN.finditer(a)
+        ]
         computed = False
     else:
         if name in ("mapfile", "readarray") and any(
             a == "-C" or a.startswith("-C") for a in args
         ):
             return "a callback (-C)"
-        names = [
-            a.lstrip("-")[1:] if a.startswith("-a") and len(a) > 2 else a
-            for a in args
-            if not a.startswith("-") or a.startswith("-a")
-        ]
+        if name == "read":
+            names = _option_names(args, takes_name="a", takes_value="dinNptu")
+        elif name == "getopts":
+            names = list(args[1:2])
+        else:  # mapfile / readarray: the array is the one operand
+            names = _option_names(args, takes_name="", takes_value="dnOsuCc")
         computed = any("$" in a or "`" in a for a in args)
     if computed or any("$" in v or "`" in v for v in names):
         return "a computed name"
+    if any(not _PLAIN_NAME.match(v) for v in names):
+        # `unset PATH{,}`, `read {PATH,x}`, `unset PAT?`: bash expands the word first
+        return "a name the shell expands (braces, a glob or quotes)"
     return next((_bare(v) for v in names if RUNS_PROGRAM_ENV.match(_bare(v) + "=")), "")
+
+
+#: A variable name as a builtin receives it unchanged: letters, digits, ``_``, and at most
+#: a numeric subscript (``a[0]``); anything else may be brace- or glob-expanded (#322).
+_PLAIN_NAME = re.compile(r"[A-Za-z_]\w*(\[\d*\])?\Z")
+
+
+def _option_names(
+    args: Sequence[str], *, takes_name: str, takes_value: str
+) -> list[str]:
+    """The variable names a builtin is given: the value of a *takes_name* option letter
+    (``-p NAME``, clustered as ``-np NAME`` or ``-npNAME``), else its operands, skipping the
+    values of *takes_value* letters (``read -p PROMPT -d , x`` names only ``x``).
+
+    >>> _option_names(['-np', 'PATH'], takes_name='p', takes_value='')
+    ['PATH']
+    >>> _option_names(['-r', '-p', 'Name?', '-d', ',', 'x'], takes_name='a', takes_value='dinNptu')
+    ['x']
+    >>> _option_names(['-raPATH'], takes_name='a', takes_value='dinNptu')
+    ['PATH']
+    """
+    names: list[str] = []
+    operands = not takes_name or takes_name == "a"
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            names += list(args[i:]) if operands else []
+            break
+        if not arg.startswith("-") or arg == "-":
+            if operands:
+                names.append(arg)
+            continue
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter in takes_name or letter in takes_value:
+                value = arg[j + 1 :]
+                if not value and i < len(args):
+                    value, i = args[i], i + 1
+                if letter in takes_name and value:
+                    names.append(value)
+                break
+    return names
 
 
 def _strip_prefix(words: Sequence[str]) -> Sequence[str]:
@@ -4017,8 +4065,11 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
 #: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``,
 #: ``$GITHUB_PAT``, ``$DATABASE_URL``, ``$SENTRY_DSN``, ``$ID_JWT``; #295).
 _CREDENTIAL_VAR = re.compile(
-    r"\$\{?(?:\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|DATABASE_URL|DB_URL"
-    r"|CONN\w*STR)\w*|(?:\w*_)?(?:PAT|DSN|JWT)(?:_\w*)?\b)",
+    r"\$\{!"  # an indirect expansion: any variable, credentials included (#322)
+    r"|\$\{?(?:\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|DATABASE_URL|DB_URL"
+    r"|CONN\w*STR|WEBHOOK|PEM|PRIVATE)\w*"
+    r"|(?:\w*_)?(?:PAT|DSN|JWT)\d*(?:_\w*)?(?!\w)"
+    r"|(?:REDIS|MONGO\w*|POSTGRES\w*|PG|MYSQL\w*|AMQP|RABBIT\w*|CACHE|BROKER)_UR[IL]\w*)",
     re.IGNORECASE,
 )
 
@@ -4099,10 +4150,8 @@ def _curl_effect(args: Sequence[str]) -> str:
             value or "", credentials=False
         ):
             sends = sends or f"{option} (a header or credentials)"
-        elif option in ("-H", "--header", "--proxy-header") and (
+        elif option in ("-H", "--header", "--proxy-header") and _may_start_with_at(
             value or ""
-        ).startswith(
-            "@"
         ):  # curl 7.55+ reads the headers from a file, `@-` from the input
             sends = sends or f"{option} (headers read from a file)"
     for option, value in query + (data_values if as_query else []):
@@ -4140,8 +4189,19 @@ def _curl_reads_file(option: str, value: str) -> bool:
     if option == "--data-raw":
         return False
     if option in ("--data-urlencode", "--url-query"):
-        split = re.search(
-            "[@=]", value.lstrip("+") if option == "--url-query" else value
-        )
-        return bool(split) and split.group() == "@"
-    return value.startswith("@")
+        text = value.lstrip("+") if option == "--url-query" else value
+        split = re.search("[@=$`{]", text)
+        # an expansion before the first `@` or `=` may produce either (#322)
+        return bool(split) and split.group() != "="
+    return _may_start_with_at(value)
+
+
+def _may_start_with_at(value: str) -> bool:
+    """Does curl see a value that starts with ``@`` (a file to read)? Also when its first
+    character comes from an expansion (``"${X:-@}f"``, ``{@,x}f``, ``$V``), which may be
+    one (#322).
+
+    >>> _may_start_with_at("@f"), _may_start_with_at("${X:-@}f"), _may_start_with_at("a@b")
+    (True, True, False)
+    """
+    return value[:1] in ("@", "$", "`", "{")
