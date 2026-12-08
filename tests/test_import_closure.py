@@ -78,3 +78,31 @@ def test_a_submodule_does_not_hide_the_function_of_its_name():
 
     assert callable(openloops.exchanges) and callable(openloops.held_prs)
     assert openloops.exchanges.__module__ == "openloops.exchanges"
+
+
+def test_a_patch_of_a_submodule_does_not_stay_behind_in_the_package():
+    from unittest import mock
+
+    import openloops.obligations as obligations
+
+    real = obligations.owed
+    with mock.patch("openloops.obligations.owed") as fake:
+        assert openloops.owed is fake
+    assert openloops.owed is real
+
+
+def test_private_submodules_and_odd_names():
+    assert openloops._sync.__name__ == "openloops._sync"
+    assert not hasattr(openloops, "obligations.x")
+    assert not hasattr(openloops, "no_such_thing")
+    assert {"obligations", "tools"} <= set(dir(openloops))
+
+
+def test_assigning_a_module_to_a_public_name_is_kept():
+    import types
+    from unittest import mock
+
+    fake = types.ModuleType("fake")
+    with mock.patch("openloops.held_prs", fake):
+        assert openloops.held_prs is fake
+    assert callable(openloops.held_prs)

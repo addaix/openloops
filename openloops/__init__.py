@@ -310,7 +310,7 @@ class _Package(ModuleType):
     were when this ``__init__`` imported them eagerly)."""
 
     def __setattr__(self, name: str, value: Any) -> None:
-        if name in _MODULE_OF and isinstance(value, ModuleType):
+        if name in _MODULE_OF and value is sys.modules.get(f"{__name__}.{name}"):
             return  # the import system binding the submodule `exchanges` over `exchanges`
         super().__setattr__(name, value)
 
@@ -319,22 +319,36 @@ sys.modules[__name__].__class__ = _Package
 
 
 def __getattr__(name: str) -> Any:
-    """Load a public name, or a submodule, the first time it is asked for.
+    """A public name, or a submodule, loaded when it is asked for.
+
+    A public name is read from its submodule each time and never cached here, so a patch
+    of ``openloops.obligations.owed`` cannot stay behind in ``openloops.owed``.
 
     >>> import openloops
     >>> openloops.OPEN, callable(openloops.owed), openloops.obligations.__name__
     ('open', True, 'openloops.obligations')
+    >>> hasattr(openloops, "nope"), hasattr(openloops, "obligations.x")
+    (False, False)
     """
-    import importlib.util
+    import importlib
 
     if name in _MODULE_OF:
-        value = getattr(importlib.import_module(f"{__name__}.{_MODULE_OF[name]}"), name)
-        globals()[name] = value
-        return value
-    if not name.startswith("_") and importlib.util.find_spec(f"{__name__}.{name}"):
+        return getattr(importlib.import_module(f"{__name__}.{_MODULE_OF[name]}"), name)
+    if name.startswith("__") or "." in name or name not in _submodules():
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
         return importlib.import_module(f"{__name__}.{name}")
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    except ImportError as exc:  # `openloops.board_server` without fastapi
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r} ({exc})"
+        ) from exc
+
+
+def _submodules() -> frozenset[str]:
+    import pkgutil
+
+    return frozenset(m.name for m in pkgutil.iter_modules(__path__))
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()) | set(__all__))
+    return sorted(set(globals()) | set(__all__) | _submodules())
