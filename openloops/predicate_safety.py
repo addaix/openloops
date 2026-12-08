@@ -1356,6 +1356,31 @@ def _arith_regions(command: str) -> list[str]:
     return out
 
 
+#: ``${NAME:=value}`` / ``${NAME=value}``: an expansion that assigns NAME when it is unset
+#: or empty, inside any word, quoted or not (#311).
+_EXPANSION_ASSIGN = re.compile(r"\$\{(!?)([A-Za-z_]\w*)(?:\[[^\]]*\])?:?=")
+
+
+def _expansion_assignment(command: str) -> str:
+    """A refusal when a parameter expansion assigns a variable that runs a program
+    (:data:`RUNS_PROGRAM_ENV`: ``true ${PATH:=.}; git status``), or assigns through ``${!ref=...}``;
+    ``""`` otherwise. Read over the whole text, single quotes included: an outer shell may
+    run it (#311).
+
+    >>> _expansion_assignment('true ${PATH:=.}; git status')
+    'an expansion assigns PATH (${PATH:=...})'
+    >>> _expansion_assignment('echo ${x:=1} ${PATH:-.} ${#PATH}')
+    ''
+    """
+    for m in _EXPANSION_ASSIGN.finditer(command):
+        indirect, name = m.group(1), m.group(2)
+        if indirect:
+            return f"an expansion assigns through a name reference (${{!{name}=...}})"
+        if RUNS_PROGRAM_ENV.match(name + "="):  # PATH, HOME, CDPATH, BASH_CMDS...
+            return f"an expansion assigns {name} (${{{name}:=...}})"
+    return ""
+
+
 def _runtime_arithmetic(command: str) -> str:
     """A refusal when an arithmetic context (:func:`_arith_regions`) uses a name that the
     command itself sets at run time (``printf -v``, ``read``, ``mapfile``, a value with a
@@ -1449,7 +1474,11 @@ def _write_effect(command: str) -> str:
     for text in dict.fromkeys((command, joined)):
         token = _JUDGED.set(text)
         try:
-            why = _check(text, depth=0) or _runtime_arithmetic(text)
+            why = (
+                _check(text, depth=0)
+                or _runtime_arithmetic(text)
+                or _expansion_assignment(text)
+            )
         finally:
             _JUDGED.reset(token)
         if why:
