@@ -36,7 +36,7 @@ classifiers = [
 # the library exposes (MIT, and its own runtime dependency count is zero). Two of dol's file-store defaults are wrong for this use and are
 # configured away rather than inherited; see openloops/store.py. Nothing here reaches
 # the network, at import time or at run time.
-dependencies = ["dol", "cw>=0.1.1,<0.2"]
+dependencies = ["dol", "cw>=0.1.1,<0.2", "skill>=0.1.33"]
 
 [project.scripts]
 ol = "openloops.__main__:main"
