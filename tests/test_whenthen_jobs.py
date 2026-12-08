@@ -81,6 +81,7 @@ def test_every_intent_file_is_valid():
         "openloops-sync",
         "openloops-remind-tick",
         "openloops-pile-nudge",
+        "openloops-blocking-nudge",
         "openloops-board-refresh",
         "openloops-board-receiver",
     }
@@ -94,6 +95,11 @@ def test_every_intent_file_is_valid():
         (
             lambda **k: job.install_pile_nudge(stale_days=3, **k),
             "openloops.pile-nudge",
+            "6h",
+        ),
+        (
+            lambda **k: job.install_blocking_nudge(at="08:30", **k),
+            "openloops.blocking-nudge",
             "6h",
         ),
     ],
@@ -205,3 +211,11 @@ def test_the_receiver_tick_builds_the_packaged_session_command():
     assert command[:2] == ["/x/claude", "-p"] and "receiver.md" in command[2]
     assert command[command.index("--model") + 1] == "opus"
     assert command[-1] == "3"
+
+
+def test_the_blocking_nudge_job_runs_the_nudge_at_its_time():
+    spec = job.blocking_nudge_job_spec(at="07:15")
+    assert spec["program_args"][-3:] == ["blocking-nudge", "--at", "07:15"]
+    assert spec["label"] == "openloops.blocking-nudge" and spec["interval"] == 21600
+    with pytest.raises(ValueError):
+        job.blocking_nudge_job_spec(at="7pm")

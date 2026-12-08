@@ -1,0 +1,10 @@
+{
+  "key": "openloops-blocking-nudge",
+  "command": "{python} -m openloops blocking-nudge --at {at}",
+  "phrases": [
+    "nudge me about manual tasks that block work",
+    "remind me what blocks my agents"
+  ],
+  "description": "Keep one count-only reminder pending while a manual task blocks an open issue (idempotent). Exit 0: done.",
+  "contributed_by": "openloops"
+}

@@ -493,6 +493,8 @@ ol owed                     # list them, and re-check each one against the world
 ol owed --no-verify         # list them, executing nothing — every predicate row reads ?
 ol owed --owners acme,widgets
 ol owed --limit 100
+ol blocking-nudge           # one reminder while a task blocks work: counts only, never names
+ol install-blocking-nudge-job  # macOS: run it every six hours (whenthen when installed)
 ```
 
 Writing the `**Verify:**` predicate is covered above, under the capture skill; so is
@@ -913,4 +915,4 @@ Apache-2.0.
 
 ## Scheduling: whenthen first
 
-The five installers (`ol install-job`, `install-remind-job`, `install-pile-nudge-job`, `install-receiver-job`, `install-refresh-job`) register a [whenthen](https://pypi.org/project/whenthen/) job named after the launchd label (`openloops-remind-tick` for `openloops.remind-tick`) when `python -m whenthen --help` works, and remove the launchd agent first (it is installed again if the add fails). Without whenthen, or with `--use-whenthen false`, they install the launchd agent as before. Secret-like variables (`NTFY_TOPIC`) go to `~/.config/openloops/job.env` (mode 600) and are read with `--env-file`, never stored in the job. The receiver job runs `python -m openloops.receiver_tick --session`, which builds the packaged `claude -p` command itself. `ol job-status` and `ol receiver-job-status` report the whenthen job first; the uninstall verbs remove it.
+The six installers (`ol install-job`, `install-remind-job`, `install-pile-nudge-job`, `install-blocking-nudge-job`, `install-receiver-job`, `install-refresh-job`) register a [whenthen](https://pypi.org/project/whenthen/) job named after the launchd label (`openloops-remind-tick` for `openloops.remind-tick`) when `python -m whenthen --help` works, and remove the launchd agent first (it is installed again if the add fails). Without whenthen, or with `--use-whenthen false`, they install the launchd agent as before. Secret-like variables (`NTFY_TOPIC`) go to `~/.config/openloops/job.env` (mode 600) and are read with `--env-file`, never stored in the job. The receiver job runs `python -m openloops.receiver_tick --session`, which builds the packaged `claude -p` command itself. `ol job-status` and `ol receiver-job-status` report the whenthen job first; the uninstall verbs remove it.
