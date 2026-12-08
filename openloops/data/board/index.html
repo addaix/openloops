@@ -1103,32 +1103,128 @@ function viewRuns(m) {
   m.replaceChildren(...(kids.length ? kids : [el("p", { class: "empty" }, "No repeated patterns.")]));
 }
 
-/* ---------- pile view (#268): the open captures, read-only. Copy is its one action: no event, no write.
-   Copy all joins every capture's text with "—" lines: one dispatch to a session for the whole pile. ---------- */
-let PILE = [], PILE_HELD = 0;
-/* pile.json as {items, held}: plain objects only, anything else is an empty pile. */
+/* ---------- pile view (#268): the open captures. Copy is each row's main action (no event). Since slice 3 (ADR-023) the
+   view also writes, and only through newEvent, one outbox event per tap: Capture (task_id "pile:new", the words), Edit
+   (the new words), Drop (a reason), Delete (closed as not planned), and Undo of a drop or delete. The receiver turns each
+   event into a signed pile plan (`ol pile-event-plan`) after checking it against pile.json and GitHub: the page decides
+   nothing. Copy all joins every capture's text with "—" lines: one dispatch to a session for the whole pile. ---------- */
+let PILE = [], PILE_HELD = 0, PILE_ON = false;
+const PILE_DROPS = ["Done already", "Not needed", "Duplicate"];
+const PILE_REMOVED_H = 24;   // a drop or delete stays listed under "Removed" (with Undo) this long
+/* pile.json as {items, held, on}: plain objects only, anything else is an empty pile. `on`: the refresh writes the pile
+   (its repo is set), so captures can be made even while it is empty. */
 function pileData(p) {
   const items = Array.isArray(p?.items) ? p.items.filter(x => x && typeof x === "object" && !Array.isArray(x)) : [];
-  return { items, held: Number.isInteger(p?.held) && p.held > 0 ? p.held : 0 };
+  return { items, held: Number.isInteger(p?.held) && p.held > 0 ? p.held : 0, on: typeof p?.repo === "string" && !!p.repo };
 }
-function pileTabHidden(items, held) { return !items.length && !held }
+function pileTabHidden(items, held, on = false) { return !on && !items.length && !held }
 function pileAge(ms) { if (!Number.isFinite(ms)) return null; const h = ms / 3600e3; return h < 1 ? "just now" : h < 24 ? Math.floor(h) + " h ago" : Math.floor(h / 24) + " d ago" }
-function pileRows(items, now = Date.now()) {
-  return [...items].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0)).map(x => {
-    const lines = String(x.words || x.title || "").split("\n");
-    return { number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy,
-      meta: [pileAge(now - Date.parse(x.created)) && "captured " + pileAge(now - Date.parse(x.created)), x.source].filter(Boolean) };
-  });
+const pileNorm = s => String(s || "").replace(/​/g, "").split(/\s+/).filter(Boolean).join(" ");
+/* Where one pile event stands: local (only on this phone), waiting (saved, the Mac has not picked it up), working, done,
+   already (the world already showed it), failed (with why), cancelled. */
+function pileStatus(e, receipts) {
+  if (e._stuck) return { st: "failed", why: "the store refused it" };
+  if (e._local) return { st: "local" };
+  const r = receipts[e.id];
+  if (!r) return { st: "waiting" };
+  if (r.status === "processing" || r.status === "queued") return { st: "working" };
+  if (r.status === "failed") return { st: r.result?.transient ? "working" : "failed", why: r.result?.error || "" };
+  if (r.status === "cancelled") return { st: "cancelled" };
+  if (r.status === "recorded") return { st: "already", why: r.result?.reason || "", number: r.result?.number ?? null, at: r.at };
+  return { st: "done", number: r.result?.number ?? null, at: r.at };
+}
+const PILE_SAID = { local: "on this phone", waiting: "waiting for the Mac", working: "the Mac is on it", failed: "failed", already: "already done", cancelled: "cancelled" };
+/* The view's state, pure: the pending captures, the rows (pile.json's items with this board's edits laid over them, drops
+   and deletes taken out) and the removed ones (with the event to undo). `evs` are this board's events, any order. */
+function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
+  const sorted = [...evs].filter(e => String(e.task_id || "").startsWith("pile:")).sort((a, b) => a.id < b.id ? -1 : 1);
+  const undone = new Set(sorted.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
+  const numbers = new Set(items.map(x => x.number));
+  const captures = sorted.filter(e => e.action === "pile_capture").map(e => ({ e, ...pileStatus(e, receipts) }))
+    .filter(c => c.st !== "cancelled" && !(c.number != null && numbers.has(c.number)) && !((c.st === "done" || c.st === "already") && now - Date.parse(c.at) > PILE_REMOVED_H * 3600e3))
+    .map(c => ({ id: c.e.id, first: String(c.e.text || "").split("\n")[0], status: c.st === "done" || c.st === "already" ? (c.number != null ? "#" + c.number : "filed") : PILE_SAID[c.st] + (c.why ? ": " + c.why : ""), failed: c.st === "failed" })).reverse();
+  const live = {}, edits = {};
+  for (const e of sorted) {
+    const n = Number(String(e.task_id).slice(5));
+    if (!Number.isInteger(n) || undone.has(e.id) || e.action === "undo") continue;
+    const s = pileStatus(e, receipts);
+    if (s.st === "failed" || s.st === "cancelled") continue;
+    if (e.action === "pile_edit") edits[n] = { e, ...s };
+    else if (e.action === "pile_drop" || e.action === "pile_delete") live[n] = { e, ...s };
+  }
+  const rows = [], removed = [];
+  for (const x of [...items].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))) {
+    const gone = live[x.number];
+    if (gone) { removed.push({ number: x.number, first: String(x.words || x.title || "").split("\n")[0], action: gone.e.action, ev: gone.e, status: PILE_SAID[gone.st] || "" }); continue }
+    const ed = edits[x.number];
+    const fresh = ed && pileNorm(ed.e.text) !== pileNorm(x.words) && !(ed.st === "done" && now - Date.parse(ed.at) > PILE_REMOVED_H * 3600e3);
+    const words = String(fresh ? ed.e.text : x.words || x.title || ""), lines = words.split("\n");
+    const age = pileAge(now - Date.parse(x.created));
+    rows.push({ number: x.number, first: lines[0], rest: lines.slice(1).join("\n").trim(), copy: x.copy, words,
+      meta: [age && "captured " + age, x.source, fresh && (ed.st === "done" ? "edited" : "edit " + PILE_SAID[ed.st])].filter(Boolean) });
+  }
+  // A drop or delete whose item has left pile.json stays listed for a day, with its Undo, from the words the event kept.
+  for (const [n, g] of Object.entries(live)) if (!numbers.has(+n) && now - Date.parse(g.e.createdAt) < PILE_REMOVED_H * 3600e3)
+    removed.push({ number: +n, first: String(g.e.words || "").split("\n")[0], action: g.e.action, ev: g.e, status: PILE_SAID[g.st] || "" });
+  return Object.assign(rows, { captures, removed });
+}
+const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
+let pileMode = {};            // number -> "edit" | "drop"
+function pileWrite(task, action, extra, said) {
+  if (guard()) { toast("Tap again: the list just changed under your finger"); return null }
+  if (!canWrite()) { toast("Not saved: this view cannot reach the board's store. Reload, or open the board in a browser."); return null }
+  document.activeElement?.blur?.();
+  const ev = newEvent({ id: task, kind: "pile", org: null }, action, extra);
+  evCache = null; toast(said); render();
+  return ev;
+}
+function pileBox(key, placeholder, label, initial = "") {
+  const ta = el("textarea", { id: "note-" + key, placeholder, "aria-label": label });
+  ta.value = draftOf(key) || initial;
+  ta.addEventListener("input", () => { if (ta.isConnected) setDraft(key, ta.value, false) });
+  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) setTimeout(render, 0) });
+  return ta;
 }
 function viewPile(m) {
-  const rows = pileRows(PILE), kids = [];
+  const rows = pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts), kids = [], w = canWrite();
+  if (PILE_ON) {
+    const send = () => { const text = noteFor("pile-capture"); if (!text) { toast("Type what to capture first"); return }
+      if (pileWrite("pile:new", "pile_capture", { text }, "Captured. The Mac files it on the pile within a few minutes.")) setDraft("pile-capture", "", true) };
+    kids.push(el("section", { class: "card pile" }, pileBox("pile-capture", "Capture a thought: it goes on the pile as one item.", "Capture"),
+      el("div", { class: "actions" }, el("button", { class: "btn primary", disabled: !w, onclick: send }, "Capture"))));
+  }
+  for (const c of rows.captures) kids.push(el("section", { class: "card pile" },
+    el("div", { class: "meta" }, el("span", {}, c.status)), el("p", { class: "ask" }, c.first)));
   if (rows.length > 1) kids.push(el("div", { class: "actions" }, el("button", { class: "btn", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`)));
-  for (const r of rows) kids.push(el("section", { class: "card pile" },
-    el("div", { class: "meta" }, el("span", {}, "#" + r.number), ...r.meta.map(x => el("span", {}, x))),
-    r.rest ? el("details", {}, el("summary", { class: "ask" }, r.first), el("p", { class: "orig", style: "white-space:pre-wrap;font-size:1rem" }, r.rest)) : el("p", { class: "ask" }, r.first),
-    el("div", { class: "actions" }, el("button", { class: "btn", title: "Copies the capture and the pile item to report back on", onclick: () => copy(r.copy, "Copied: paste it into a session") }, "Copy"))));
+  for (const r of rows) {
+    const open = pileOpen.has(r.number), mode = pileMode[r.number], task = "pile:" + r.number, toggle = () => { if (guard()) return; open ? pileOpen.delete(r.number) : pileOpen.add(r.number); delete pileMode[r.number]; render() };
+    const panel = !open ? null : mode === "edit" ? el("div", { class: "picker" },
+        pileBox("pile-edit-" + r.number, "The words", "Edit #" + r.number, r.words),
+        el("button", { class: "btn primary", disabled: !w, onclick: () => { const k = "pile-edit-" + r.number, text = noteFor(k); if (!text) { toast("The words cannot be empty: delete it instead"); return }
+          if (pileWrite(task, "pile_edit", { text }, "Saved. The Mac edits the item; the old words stay in a comment.")) { setDraft(k, "", true); pileOpen.delete(r.number); delete pileMode[r.number] } } }, "Save"),
+        el("button", { class: "btn", onclick: () => { setDraft("pile-edit-" + r.number, "", true); delete pileMode[r.number]; render() } }, "Cancel"))
+      : mode === "drop" ? el("div", { class: "picker", role: "group", "aria-label": "Why drop it" },
+        ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w, onclick: () => { pileOpen.delete(r.number); delete pileMode[r.number]; pileWrite(task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.") } }, reason)),
+        pileBox("pile-drop-" + r.number, "Or say why", "Why drop #" + r.number),
+        el("button", { class: "btn", disabled: !w, onclick: () => { const k = "pile-drop-" + r.number, reason = noteFor(k); if (!reason) { toast("Say why, or pick a reason"); return }
+          if (pileWrite(task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.")) { setDraft(k, "", true); pileOpen.delete(r.number); delete pileMode[r.number] } } }, "Drop"),
+        el("button", { class: "btn", onclick: () => { delete pileMode[r.number]; render() } }, "Cancel"))
+      : el("div", { class: "sub" },
+        el("button", { class: "btn", disabled: !w, onclick: () => { pileMode[r.number] = "edit"; render() } }, "Edit"),
+        el("button", { class: "btn", disabled: !w, title: "Clarify: it needs no action. Takes a reason", onclick: () => { pileMode[r.number] = "drop"; render() } }, "Drop…"),
+        el("button", { class: "btn warn", disabled: !w, title: "Closes it as not planned. Undo is under Removed", onclick: () => { pileOpen.delete(r.number); pileWrite(task, "pile_delete", { words: r.words }, "Deleted. Undo is under Removed.") } }, "Delete"));
+    kids.push(el("section", { class: "card pile" },
+      el("div", { class: "meta" }, el("span", {}, "#" + r.number), ...r.meta.map(x => el("span", {}, x))),
+      r.rest ? el("details", {}, el("summary", { class: "ask" }, r.first), el("p", { class: "orig", style: "white-space:pre-wrap;font-size:1rem" }, r.rest)) : el("p", { class: "ask" }, r.first),
+      el("div", { class: "actions" }, el("button", { class: "btn", title: "Copies the capture and the pile item to report back on", onclick: () => copy(r.copy, "Copied: paste it into a session") }, "Copy"),
+        PILE_ON ? el("button", { class: "btn", "aria-expanded": String(open), onclick: toggle }, open ? "Close" : "More ▾") : null),
+      panel));
+  }
+  if (rows.removed.length) kids.push(el("section", { class: "card pile" }, el("div", { class: "meta" }, el("span", {}, "Removed")),
+    ...rows.removed.map(x => el("div", { class: "actions" }, el("span", { class: "small" }, `#${x.number} ${x.action === "pile_drop" ? "dropped" : "deleted"}${x.status ? " · " + x.status : ""}: ${x.first}`),
+      el("button", { class: "btn", disabled: !w, onclick: () => pileWrite("pile:" + x.number, "undo", { undoes: x.ev.id, undoes_action: x.ev.action }, "Undone. The Mac puts it back on the pile.") }, "Undo")))));
   if (PILE_HELD) kids.push(el("p", { class: "small" }, `${PILE_HELD} capture${PILE_HELD > 1 ? "s" : ""} held back: ${PILE_HELD > 1 ? "they look like they hold" : "it looks like it holds"} a credential. See ${PILE_HELD > 1 ? "them" : "it"} with \`ol pile\` on the Mac.`));
-  if (!kids.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
+  if (!rows.length && !rows.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
   m.replaceChildren(...kids);
 }
 /* ---------- end pile view ---------- */
@@ -1188,8 +1284,8 @@ async function boot() {
     }
     if (c && /^https:\/\//.test(c.moved_to || "")) MOVED_TO = c.moved_to;
     if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
-    ({ items: PILE, held: PILE_HELD } = pileData(p));
-    $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD);
+    ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
+    $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD, PILE_ON);
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   render();
   const store = c?.store;
