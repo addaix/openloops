@@ -157,7 +157,7 @@ RUNS_PROGRAM_ENV = re.compile(
     r"|PATH|path|HOME|XDG_CONFIG_HOME|GIT_DIR|GIT_COMMON_DIR|LESSOPEN|LESSCLOSE|BROWSER"
     r"|GH_(PAGER|BROWSER|CONFIG_DIR)"
     # more ways to run a planted program or config, or to make a read write a file (#232)
-    r"|SSH_ASKPASS\w*|ZDOTDIR|LESSKEY\w*|MANPAGER|SYSTEMD_PAGER|JAVA_TOOL_OPTIONS"
+    r"|EXECIGNORE|SSH_ASKPASS\w*|ZDOTDIR|LESSKEY\w*|MANPAGER|SYSTEMD_PAGER|JAVA_TOOL_OPTIONS"
     r"|_JAVA_OPTIONS|GIT_TRACE\w*|LESSHISTFILE|SSLKEYLOGFILE|PYTHONPYCACHEPREFIX"
     # a rule, not a list (#234): by its name a variable says it is a search path, a
     # library or option list, a home, a preload or a warning filter (which imports a
@@ -1356,6 +1356,43 @@ def _arith_regions(command: str) -> list[str]:
     return out
 
 
+#: ``${NAME:=value}`` / ``${NAME=value}``: an expansion that assigns NAME when it is unset
+#: or empty, inside any word, quoted or not (#311).
+_EXPANSION_ASSIGN = re.compile(r"\$\{(!?)([A-Za-z_]\w*)(?:\[[^}]*?\])?:?=")
+#: An assignment in arithmetic (``$(( PATH = 1 ))``, ``PATH+=1``, ``PATH++``), not ``==``.
+_ARITH_ASSIGN = re.compile(
+    r"(?<![\w$])([A-Za-z_]\w*)\s*(?:(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)"
+    r"|(?:\+\+|--)\s*([A-Za-z_]\w*)"
+)
+
+
+def _expansion_assignment(command: str) -> str:
+    """A refusal when a parameter expansion assigns a variable that runs a program
+    (:data:`RUNS_PROGRAM_ENV`: ``true ${PATH:=.}; git status``), or assigns through ``${!ref=...}``;
+    ``""`` otherwise. Read over the whole text, single quotes included: an outer shell may
+    run it (#311).
+
+    >>> _expansion_assignment('true ${PATH:=.}; git status')
+    'an expansion assigns PATH (${PATH:=...})'
+    >>> _expansion_assignment('echo ${x:=1} ${PATH:-.} ${#PATH}')
+    ''
+    >>> _expansion_assignment('true $(( x = 1, PATH = 1 )); git status')
+    'arithmetic assigns PATH (x = 1, PATH = 1)'
+    """
+    for m in _EXPANSION_ASSIGN.finditer(command):
+        indirect, name = m.group(1), m.group(2)
+        if indirect:
+            return f"an expansion assigns through a name reference (${{!{name}=...}})"
+        if RUNS_PROGRAM_ENV.match(name + "="):  # PATH, HOME, CDPATH, BASH_CMDS...
+            return f"an expansion assigns {name} (${{{name}:=...}})"
+    for region in _arith_regions(command):
+        for m in _ARITH_ASSIGN.finditer(region):
+            name = m.group(1) or m.group(2)
+            if RUNS_PROGRAM_ENV.match(name + "="):
+                return f"arithmetic assigns {name} ({region.strip()[:40]})"
+    return ""
+
+
 def _runtime_arithmetic(command: str) -> str:
     """A refusal when an arithmetic context (:func:`_arith_regions`) uses a name that the
     command itself sets at run time (``printf -v``, ``read``, ``mapfile``, a value with a
@@ -1449,7 +1486,11 @@ def _write_effect(command: str) -> str:
     for text in dict.fromkeys((command, joined)):
         token = _JUDGED.set(text)
         try:
-            why = _check(text, depth=0) or _runtime_arithmetic(text)
+            why = (
+                _check(text, depth=0)
+                or _runtime_arithmetic(text)
+                or _expansion_assignment(text)
+            )
         finally:
             _JUDGED.reset(token)
         if why:
