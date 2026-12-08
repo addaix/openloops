@@ -150,7 +150,7 @@ GIT_CONFIG_WRITES = frozenset(
 RUNS_PROGRAM_ENV = re.compile(
     r"^(GIT_(SSH|CONFIG|EXTERNAL_DIFF|PAGER|EDITOR|ASKPASS|PROXY_COMMAND|EXEC_PATH"
     r"|SEQUENCE_EDITOR)\w*|LD_\w*|DYLD_\w*|BASH_ENV|ENV|PAGER|EDITOR"
-    r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE)|RUBY(OPT|LIB)|GOFLAGS"
+    r"|VISUAL|NODE_OPTIONS|PYTHON(PATH|STARTUP|HOME|USERBASE|SAFEPATH)|RUBY(OPT|LIB)|GOFLAGS"
     r"|GEM_(HOME|PATH)|GEMRC|RUBYGEMS_\w*|CC|CXX|GCCGO|GOENV|GOROOT|GOTOOLCHAIN|PKG_CONFIG"
     r"|CGO_\w*|PDM_PYTHON|VIRTUAL_ENV"
     # where a program or its config is looked up (#230): a planted one runs
@@ -599,6 +599,40 @@ CLOUD_PATH_WRITE_PREFIXES = (
     "destroy", "suspend", "resume", "pull", "push", "undelete", "restore", "migrate",
 )  # fmt: skip
 CLOUD_PATH_MAX_DEPTH = 6
+#: The command groups a read verb may follow (#289): a word before it that is not one is
+#: a verb this guard does not know (``gcloud storage rsync gs://b list-files``,
+#: ``gcloud sql instances failover list``), so the command is refused.
+CLOUD_PATH_GROUPS: dict[str, frozenset[str]] = {
+    "gcloud": frozenset(
+        "alpha beta compute instances disks images zones regions networks subnets "
+        "firewall-rules addresses snapshots machine-types instance-groups managed "
+        "unmanaged instance-templates routers routes forwarding-rules backend-services "
+        "target-pools health-checks ssl-certificates url-maps projects config "
+        "configurations auth storage buckets objects sql databases users backups "
+        "operations tiers flags container clusters node-pools run services revisions "
+        "jobs executions functions iam service-accounts roles keys policies secrets "
+        "versions logging logs sinks metrics pubsub topics subscriptions dns "
+        "managed-zones record-sets artifacts repositories docker tags packages builds "
+        "triggers app organizations folders billing accounts kms keyrings locations "
+        "scheduler tasks queues redis memcache filestore dataproc bigtable spanner "
+        "firestore indexes ai endpoints models ml-engine components source repos "
+        "certificate-manager workflows eventarc composer environments "
+        "access-context-manager resource-manager recommender monitoring dashboards "
+        "channels uptime".split()
+    ),
+    "az": frozenset(
+        "account subscription group vm vmss disk snapshot image webapp functionapp "
+        "appservice plan storage blob container share queue table file acr repository "
+        "aks nodepool keyvault secret certificate key network vnet subnet nsg rule "
+        "public-ip nic lb application-gateway dns zone record-set private-dns sql server "
+        "db mysql postgres flexible-server cosmosdb monitor log-analytics workspace "
+        "metrics alert activity-log resource role assignment definition ad sp user app "
+        "signed-in-user deployment sub extension provider cognitiveservices redis "
+        "eventhubs eventhub servicebus namespace topic identity policy tag lock apim "
+        "signalr containerapp env logs revision replica staticwebapp spring "
+        "devops repos pipelines boards artifacts universal ml".split()
+    ),
+}
 #: The options a package manager takes before its verb or sub-verb: those taking a value
 #: (``npm --registry R view p``) and those taking none (``npm -g ls``). Any other option
 #: followed by a word is refused: its value could be read as the verb, and a write would
@@ -718,7 +752,14 @@ AWS_OPERATION_WRITES = frozenset(
     | {"get-media-for-fragment-list", "get-clip", "select-object-content"}
     | {"get-credentials-for-identity", "get-open-id-token", "get-sdk"}
     | {"get-open-id-token-for-developer-identity"}
+    # each writes its output to a file named by a positional operand (#289)
+    | {"get-thing-shadow", "get-package-version-asset", "get-snapshot-block"}
+    | {"get-read-set", "get-reference", "get-configuration", "get-latest-configuration"}
+    | {"get-object-torrent", "get-raw-message-content", "get-image-frame", "get-chunk"}
+    | {"get-work-unit-results"}
 )
+#: A word that names a local file: an output an aws operation writes (#289).
+_LOCAL_FILE = re.compile(r"^(\.{0,2}/|~)|\.[A-Za-z0-9]{1,5}$")
 #: Programs read by :func:`_cloud_path_effect`, with the options they take before a verb.
 CLOUD_PATH_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "gcloud": (
@@ -1990,6 +2031,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         return "xargs hands its input over as the command"
     if name == "env" and any(o == "-P" for o, _ in _env_options(args)[0]):
         return "env -P (a search path for the command: a planted one runs)"
+    if name == "env" and (cleared := _env_clears(args)):
+        return cleared
     if name == "env":
         for word in args:
             if (
@@ -2125,6 +2168,10 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if unversioned in INTERPRETERS and _interpreter_reads_stdin(args):
         return f"{name} runs code from its input"
 
+    if unversioned in inline_code.PYTHONS and (
+        why := inline_code.python_unsafe_path(args)
+    ):
+        return f"{name} {why}"
     if unversioned in INTERPRETERS and (module := _module_run(args)):
         if module[0].startswith("python -m "):
             if unversioned in ("python", "python3", "pypy", "ipython"):
@@ -2707,6 +2754,25 @@ def _long_name(word: str, known: Sequence[str]) -> str:
     return name if name in known or len(hits) != 1 else hits[0]
 
 
+def _env_clears(args: Sequence[str]) -> str:
+    """Why ``env`` clears what a check runs safely under, or ``""``: ``-i`` empties the
+    environment, ``-u NAME`` removes one that runs a program (``PATH``, and
+    ``PYTHONSAFEPATH``, which keeps python from importing a planted module from the
+    current folder; #289).
+
+    >>> _env_clears(['-u', 'PYTHONSAFEPATH', 'python3']), _env_clears(['-i', 'ls'])
+    ('env -u PYTHONSAFEPATH (a check runs with it set)', 'env -i (empties the environment a check runs with)')
+    >>> _env_clears(['-u', 'LANG', 'ls'])
+    ''
+    """
+    for option, value in _env_options(args)[0]:
+        if option in ("-i", "--ignore-environment"):
+            return f"env {option} (empties the environment a check runs with)"
+        if option in ("-u", "--unset") and RUNS_PROGRAM_ENV.match(value + "="):
+            return f"env {option} {value} (a check runs with it set)"
+    return ""
+
+
 def _env_options(args: Sequence[str]) -> tuple[list[tuple[str, str]], int]:
     """env's own options as getopt reads them, ``(option, value)`` each (a long one by its
     full name), and the index of the first word after them (#237).
@@ -3075,6 +3141,30 @@ def _package_effect(name: str, args: Sequence[str]) -> str:
         return f"{name} {verb} {args[sub_at]}"
     if name == "aws" and args[sub_at] in AWS_OPERATION_WRITES:
         return f"aws {verb} {args[sub_at]} (writes a file or creates something)"
+    if name == "aws" and (out := _aws_outfile(args[sub_at + 1 :])):
+        return f"aws {verb} {args[sub_at]} {out} (a positional operand: an output file)"
+    return ""
+
+
+def _aws_outfile(rest: Sequence[str]) -> str:
+    """The first operand after an aws operation that is not an option's value and names
+    a local file (an output the operation writes), or ``""``. aws options all start with
+    ``--``; a bare word after the first value is a list option's next value, so only a
+    word that looks like a file counts.
+
+    >>> _aws_outfile(['--thing-name', 't', 'out.json']), _aws_outfile(['--ids', 'i-1', 'i-2'])
+    ('out.json', '')
+    >>> _aws_outfile(['--query', 'a.b', '--output', 'json'])
+    ''
+    """
+    after_option = False
+    for word in rest:
+        if word.startswith("--"):
+            after_option = "=" not in word
+            continue
+        if not after_option and _LOCAL_FILE.search(word):
+            return word
+        after_option = False
     return ""
 
 
@@ -3102,6 +3192,8 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
     'gcloud compute instances delete'
     >>> _cloud_path_effect('az', ['group', 'delete', '-n', 'x'])
     'az group delete'
+    >>> _cloud_path_effect('gcloud', ['sql', 'instances', 'failover', 'list'])
+    'gcloud sql instances failover (not a command group this guard knows)'
     """
     if set(args) <= PACKAGE_READ_FLAGS:
         return ""
@@ -3130,6 +3222,9 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
             return f"{name} {' '.join(operands[: depth + 1])}"
         if word in CLOUD_PATH_READ_VERBS or word.startswith(CLOUD_PATH_READ_PREFIXES):
             return ""
+        if word not in CLOUD_PATH_GROUPS[name]:
+            path = " ".join(operands[: depth + 1])
+            return f"{name} {path} (not a command group this guard knows)"
     return shown + " (no read verb)"
 
 
