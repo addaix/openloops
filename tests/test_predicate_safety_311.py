@@ -17,6 +17,17 @@ from openloops.predicate_safety import write_effect
         '[ -n "${GIT_DIR:=x}" ]',
         "echo ${!r=x}",
         "bash -c 'true ${PATH:=.}; git status'",
+        # from the review: nested or quoted subscripts, and arithmetic that assigns
+        "true ${PATH[a[0]]:=.}; git status",
+        'true ${PATH["]"]:=.}; git status',
+        "true $[PATH=1]; git status",
+        "true $(( PATH = 1 )); git status",
+        "true $((1,PATH=1)); git status",
+        "if ((x=0,PATH=1)); then git status; fi",
+        "x=abc; true ${x:PATH=1}; git status",
+        "a=(1); true ${a[PATH=1]}; git status",
+        "arr[PATH=1]=2; git status",
+        "EXECIGNORE=x; git status",
     ],
 )
 def test_it_is_a_write(command):
