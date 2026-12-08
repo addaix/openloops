@@ -1192,15 +1192,22 @@ def heuristic_classify(
 def _need_of(labels: Iterable[Any], body: str) -> str:
     """``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.
 
+    The marker counts only on an issue without the ``manual-task`` label: on a manual task it
+    marks the filing skill, not a question, and the task is already a manual task.
+
     >>> _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')
     ('question', 'decision')
     >>> _need_of([], 'x ' + NEEDS_HUMAN_MARKER), _need_of(['bug'], '')
     ('question', '')
+    >>> _need_of(['manual-task'], 'x ' + NEEDS_HUMAN_MARKER)
+    ''
     """
-    found = {ASK_LABELS_BY_NEED.get(str(lab).lower()) for lab in labels}
+    names = {str(lab).lower() for lab in labels}
+    found = {ASK_LABELS_BY_NEED.get(name) for name in names}
     if "decision" in found:
         return "decision"
-    if "question" in found or NEEDS_HUMAN_MARKER in (body or ""):
+    marker = NEEDS_HUMAN_MARKER in (body or "") and "manual-task" not in names
+    if "question" in found or marker:
         return "question"
     return ""
 
