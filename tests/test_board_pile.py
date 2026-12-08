@@ -472,3 +472,70 @@ const rows = pileRows(items, now, evs, {
 console.log(JSON.stringify({rows: rows.map(r => r.number), removed: rows.removed.map(x => x.number)}));
 """)
     assert got == {"rows": [5], "removed": [4]}
+
+
+def test_an_edit_names_its_base_without_hashing_on_the_page():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const item = {number: 4, words: "old", key: "k-old", created: "2026-12-01T00:00:00Z"};
+const ed = (extra) => ({id: "e1", task_id: "pile:4", action: "pile_edit", text: "new", base_key: "k-old", createdAt: "2026-12-08T09:00:00Z", ...extra});
+const row = (evs, receipts, it = item) => { const r = pileRows([it], now, evs, receipts)[0]; return [r.words, r.base, r.retry, r.meta.filter(m => m.startsWith("edit")), r.editing] };
+console.log(JSON.stringify([
+  row([], {}),
+  row([ed()], {}),
+  row([ed()], {e1: {status: "posted", at: "2026-12-08T09:01:00Z", result: {number: 4, key: "k-new"}}}),
+  row([ed()], {e1: {status: "posted", at: "2026-12-08T09:01:00Z", result: {number: 4, key: "k-new"}}}, {...item, words: "mac", key: "k-mac"}),
+  row([ed()], {e1: {status: "failed", result: {error: "edited elsewhere"}}}),
+]));
+""")
+    assert got[0] == ["old", "k-old", None, [], False]
+    # its own edit waits: shown, and no other edit until it lands
+    assert got[1] == ["new", None, None, ["edit waiting for the Mac"], True]
+    assert got[2] == [
+        "new",
+        "k-new",
+        None,
+        ["edited"],
+        False,
+    ]  # pile.json behind: the receipt's key
+    assert got[3] == [
+        "mac",
+        "k-mac",
+        None,
+        [],
+        False,
+    ]  # edited on the Mac since: pile.json wins
+    assert got[4] == [
+        "old",
+        "k-old",
+        "new",
+        ["edit not saved: edited elsewhere"],
+        False,
+    ]
+
+
+def test_a_capture_taken_back_leaves_the_list_with_the_item_it_filed():
+    got = _run_view("""
+const now = Date.parse("2026-12-08T10:00:00Z");
+const cap = {id: "1", task_id: "pile:new", action: "pile_capture", text: "milk", createdAt: "2026-12-08T09:59:00Z"};
+const back = {id: "2", task_id: "pile:new", action: "undo", undoes: "1", createdAt: "2026-12-08T09:59:30Z"};
+const items = [{number: 9, words: "milk", created: "2026-12-08T09:59:10Z"}, {number: 3, words: "old", created: "2026-12-01T00:00:00Z"}];
+const filed = {"1": {status: "posted", result: {number: 9}}};
+const view = (evs, receipts, its = []) => { const r = pileRows(its, now, evs, receipts); return [r.map(x => x.number), r.captures.map(c => [c.status, c.canTakeBack])] };
+console.log(JSON.stringify([
+  view([cap], {}),
+  view([cap], {"1": {status: "recorded", result: {number: 3}}}),
+  view([cap, back], {}),
+  view([cap, back], filed, items),
+  view([cap, back], {...filed, "2": {status: "recorded"}}, items),
+  view([cap, back], {...filed, "2": {status: "failed", result: {error: "still being filed"}}}, items),
+  view([cap, back, {...back, id: "3"}], {...filed, "2": {status: "failed", result: {error: "x"}}, "3": {status: "recorded"}}, items),
+]));
+""")
+    assert got[0] == [[], [["waiting for the Mac", True]]]
+    assert got[1][1][0][1] is False  # found on the pile already: nothing to take back
+    assert got[2] == [[], []]
+    assert got[3] == [[3], []]
+    assert got[4] == [[9, 3], []]  # the receiver kept it (changed since)
+    assert got[5] == [[9, 3], []]  # the undo failed: the item stays
+    assert got[6] == [[9, 3], []]  # a failed take-back, then a retry the receiver kept

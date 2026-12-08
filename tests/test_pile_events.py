@@ -472,3 +472,127 @@ def test_a_half_run_undo_is_not_finished_after_the_item_was_closed_again():
     run = _gh([_marked(4, state="CLOSED")])  # the reopen never ran: finish it
     out = _plan(ev, run_gh=run, board=_board(), target=target, target_receipt=receipt)
     assert [s["op"] for s in out["steps"]] == ["reopen"]
+
+
+# ------------------------------------------------- an edit made from stale words (#302)
+
+
+def test_an_edit_made_from_words_changed_since_is_refused():
+    from openloops.pile_events import shown_key as words_key
+
+    raw = _issue(4, "old words")
+    ok = _plan(_ev("pile_edit", "pile:4", text="new", base_key=words_key("old  words")),
+               issues=[raw])  # fmt: skip
+    assert ok["outcome"] == "plan"
+    stale = _plan(_ev("pile_edit", "pile:4", text="new", base_key=words_key("older")),
+                  issues=[raw])  # fmt: skip
+    assert stale["outcome"] == "refused" and "edited elsewhere" in stale["reason"]
+    bad = _plan(_ev("pile_edit", "pile:4", text="new", base_key="XYZ"), issues=[raw])
+    assert bad["outcome"] == "refused" and bad["reason"] == "bad base_key"
+    none = _plan(_ev("pile_edit", "pile:4", text="new"), issues=[raw])  # an older page
+    assert none["outcome"] == "plan"
+
+
+def test_a_resumed_edit_is_not_refused_by_its_own_first_step():
+    out = _plan(_ev("pile_edit", "pile:4", text="b", base_key="0" * 16),
+                issues=[_marked(4)])  # fmt: skip
+    assert [s["op"] for s in out["steps"]] == ["edit"]
+
+
+def test_the_board_key_names_the_scrubbed_words_so_it_tells_nothing_of_what_was_removed():
+    from openloops.board import pile_records
+    from openloops.pile_events import shown_key, words_key
+
+    said = "fix " + "/".join(["", "Users", "someone", "x"]) + "  today"
+    got = pile_records([{"number": 4, "title": "t", "said": said}], repo=REPO)["items"]
+    assert got[0]["words"] != said  # scrubbed
+    # the published key names the scrubbed words: it tells nothing about what was removed
+    assert got[0]["key"] == shown_key(said) == words_key(got[0]["words"])
+    assert got[0]["key"] != words_key(said)
+
+
+def test_an_edit_s_receipt_names_its_new_words_as_the_next_plan_will_read_them():
+    from openloops.pile import parse_item
+    from openloops.pile_events import shown_key
+
+    text = "new words @someone #12\nsecond  line\n— pile: errands"
+    out = _plan(_ev("pile_edit", "pile:4", text=text), issues=[_issue(4, "old")])
+    edit = out["steps"][-1]
+    after = parse_item({"number": 4, "title": edit["title"], "body": edit["body"],
+                        "labels": [{"name": "pile"}], "createdAt": "2026-12-08T10:00:00Z"})  # fmt: skip
+    assert out["result"]["key"] == shown_key(after.said)
+    again = _plan(_ev("pile_edit", "pile:4", text="newer", base_key=out["result"]["key"]),
+                  issues=[{**_issue(4, "old"), "body": edit["body"], "title": edit["title"]}])  # fmt: skip
+    assert again["outcome"] == "plan"
+
+
+# ------------------------------------------------- take back a capture (#301)
+
+
+def _take_back(status="posted", number=9, text="buy milk"):
+    target = {**_ev("pile_capture", "pile:new", text=text),
+              "id": "20261208T095900-abcd1234-cccccc"}  # fmt: skip
+    ev = {**_ev("undo", "pile:new"), "undoes": target["id"]}
+    receipt = {"status": status, "result": {"number": number, "url": f"u/{number}"}}
+    return ev, target, receipt
+
+
+def _taken(ev, target, receipt, issues):
+    return _plan(ev, issues=issues, board=_board(), target=target,
+                 target_receipt=receipt)  # fmt: skip
+
+
+def test_a_filed_capture_taken_back_is_closed_as_not_planned():
+    ev, target, receipt = _take_back()
+    out = _taken(ev, target, receipt, [_issue(9, "buy milk", source="board")])
+    assert out["outcome"] == "plan" and out["number"] == 9
+    assert [s["op"] for s in out["steps"]] == ["comment", "close"]
+    assert out["steps"][1]["rest_reason"] == "not_planned"
+    assert out["result"] == {"number": 9, "closed": True}
+
+
+def test_a_capture_still_being_filed_or_that_filed_nothing_is_not_taken_back():
+    for status in ("processing", None):
+        ev, target, receipt = _take_back(status=status)
+        out = _taken(ev, target, receipt if status else None, [])
+        assert out["outcome"] == "refused" and not out["steps"]
+    for status in (
+        "recorded",
+        "failed",
+    ):  # recorded: the words were on the pile already
+        ev, target, receipt = _take_back(status=status)
+        out = _taken(ev, target, receipt, [_issue(9, "buy milk", source="board")])
+        assert out["outcome"] == "already" and not out["steps"]
+
+
+def test_take_back_never_closes_an_item_the_capture_did_not_file():
+    ev, target, receipt = _take_back()
+    for raw in (
+        _issue(9, "buy milk", source="voice"),  # not a board capture
+        _issue(9, "buy oat milk", source="board"),  # edited since
+        _issue(9, "buy milk", source="board", labels=("routed",)),
+        _issue(9, "buy milk", source="board", state="CLOSED"),
+    ):
+        out = _taken(ev, target, receipt, [raw])
+        assert out["outcome"] == "already" and not out["steps"], raw
+    bad = {**receipt, "result": {"number": "9"}}
+    assert _taken(ev, target, bad, [])["outcome"] == "refused"
+    other = {**target, "action": "pile_edit"}
+    assert _taken(ev, other, receipt, [])["outcome"] == "refused"
+
+
+def test_a_half_run_take_back_finishes_its_close():
+    ev, target, receipt = _take_back(number=4)
+    out = _taken(ev, target, receipt, [_marked(4)])
+    assert [s["op"] for s in out["steps"]] == ["close"]
+    out = _taken(ev, target, receipt, [_marked(4, state="CLOSED")])
+    assert out["outcome"] == "plan" and out["steps"] == [] and out["result"]["closed"]
+
+
+def test_the_shown_key_is_the_same_on_every_machine(monkeypatch, tmp_path):
+    from openloops.pile_events import shown_key
+
+    words = "see " + "/".join(["", "Users", "someone", "notes"])
+    here = shown_key(words)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert shown_key(words) == here

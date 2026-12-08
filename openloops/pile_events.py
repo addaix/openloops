@@ -47,6 +47,7 @@ __all__ = [
     "MAX_REASON",
     "is_pile_event",
     "store_text",
+    "words_key",
     "event_plan",
 ]
 
@@ -64,6 +65,7 @@ MAX_TEXT = 8000
 #: Longest drop reason, in characters: one line.
 MAX_REASON = 280
 _PTB = re.compile(r"^<!-- ptb:[A-Za-z0-9_.:@~+-]{1,160} -->$")
+_KEY = re.compile(r"^[0-9a-f]{16}$")
 _TASK = re.compile(r"^pile:([1-9][0-9]{0,8})$")
 _EVENT_ID = re.compile(r"^[A-Za-z0-9_.:@~+-]{1,160}$")
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
@@ -112,6 +114,38 @@ def store_text(value: Any, *, one_line: bool = False) -> str:
     if one_line:
         text = " ".join(text.split())
     return "\n".join(line.rstrip() for line in text.strip().splitlines()).strip()
+
+
+def words_key(text: Any) -> str:
+    """Sixteen hex characters naming the words an item shows, for an edit's ``base_key``:
+    zero-width spaces and byte-order marks dropped, whitespace runs as one space. Only
+    Python computes it (the page never hashes): ``pile.json`` carries each item's key
+    (:func:`shown_key`), an edit's receipt the key of its new words, and the page sends
+    one of them back with an edit.
+
+    >>> words_key("a  b\\n c") == words_key("a\u200b b c")
+    True
+    """
+    import hashlib
+
+    words = re.sub(
+        r"\s+", " ", str(text or "").replace(_ZWSP, "").replace("\ufeff", "")
+    )
+    return hashlib.sha256(words.strip().encode("utf-8")).hexdigest()[:16]
+
+
+def shown_key(words: Any) -> str | None:
+    """The key of *words* as the board shows them: scrubbed first, so the key published
+    in ``pile.json`` says nothing about what scrubbing removed, and with no machine's
+    own home aliased (every home path reads the same on every machine), so a board
+    refreshed on one machine and a receiver on another agree. ``None`` when the words
+    cannot be scrubbed (a credential: such an item is never on the board)."""
+    from openloops.egress import scrub
+
+    try:
+        return words_key(scrub(str(words or ""), aliases={}))
+    except Exception:  # egress refuses: no key, so no edit can name these words
+        return None
 
 
 def event_plan(
@@ -184,6 +218,9 @@ def event_plan(
         step = capture_step(text, repo=repo, source=BOARD_SOURCE, key=key)
         return ctx.plan([step])
 
+    if action == "undo" and task == NEW:
+        return _take_back(ctx, target, target_receipt, run_gh=run_gh)
+
     hit = _TASK.match(task)
     if not hit:
         return ctx.refuse("a pile item's task_id is pile:<number>")
@@ -220,12 +257,27 @@ def event_plan(
         same = " ".join(store_text(item.said).split()) == " ".join(text.split())
         if same:
             return ctx.already(f"#{number} already says this")
+        base = event.get("base_key")  # the words the edit was made from (#302)
+        if base is not None and not (isinstance(base, str) and _KEY.match(base)):
+            return ctx.refuse("bad base_key")
+        if base and not resumed and base != shown_key(item.said or item.title):
+            return ctx.refuse(
+                f"#{number} was edited elsewhere since the board showed it: reload the "
+                "board and edit it again"
+            )
         before = store_text(item.said) or "(nothing)"
         quoted = "\n".join("> " + line for line in before.splitlines())
         note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "
                 f"before:\n\n{quoted}")  # fmt: skip
         steps = [] if resumed else [ctx.comment(number, note)]
-        return ctx.plan(steps + [_edit_step(item, text, repo=repo)])
+        # the key of the new words as the next plan will read them back (parse_item), so
+        # the page can name them before pile.json catches up
+        edit = _edit_step(item, text, repo=repo)
+        landed = pile.parse_item(
+            {"number": number, "title": edit["title"], "body": edit["body"]}
+        )
+        new = shown_key(landed.said or landed.title)
+        return ctx.plan(steps + [edit], **({"key": new} if new else {}))
 
     close = {"op": "close", "repo": repo, "number": number, "reason": "not planned",
              "rest_reason": "not_planned"}  # fmt: skip
@@ -254,8 +306,70 @@ def event_plan(
     # pile_delete: closed as not planned, its labels kept, so an Undo puts it back as it was
     note = (f"**Deleted by the owner on the phone board ({ctx.when}).** Closed as not "
             "planned; Undo on the board reopens it.")  # fmt: skip
+    return _close(ctx, number, note, resumed=resumed)
+
+
+def _close(ctx: _Ctx, number: int, note: str, *, resumed: bool) -> dict[str, Any]:
+    """A signed comment (unless an earlier sweep posted it), then a close as not planned."""
+    close = {"op": "close", "repo": ctx.repo, "number": number, "reason": "not planned",
+             "rest_reason": "not_planned"}  # fmt: skip
     steps = [] if resumed else [ctx.comment(number, note)]
     return ctx.plan(steps + [close], closed=True)
+
+
+def _take_back(ctx: _Ctx, target: Any, receipt: Any, *, run_gh) -> dict[str, Any]:
+    """Take back a board capture (#301): once filed, a delete of the item it filed.
+
+    A capture and its Undo in the same sweep never reach here (the receiver cancels
+    both). Later, only the capture's receipt, which the receiver alone writes, names
+    the item, and only a capture this board filed (``posted``, not ``recorded``: those
+    words were on the pile already) is taken back, and only while the item still holds
+    the capture's words. An item edited, closed or routed since is left as it is.
+    """
+    from openloops import pile
+    from openloops.capture import capture_key
+
+    if not isinstance(target, Mapping) or target.get("id") != ctx.event.get("undoes"):
+        return ctx.refuse("an Undo needs the event it undoes")
+    if target.get("action") != "pile_capture" or target.get("task_id") != NEW:
+        return ctx.refuse("the Undo and its target name different items")
+    status = receipt.get("status") if isinstance(receipt, Mapping) else None
+    result = receipt.get("result") if isinstance(receipt, Mapping) else None
+    if status in (None, "processing", "queued"):
+        return ctx.refuse(
+            "the capture is still being filed: take it back once it shows its number"
+        )
+    if status != "posted":
+        return ctx.already("the capture filed nothing to take back")
+    number = result.get("number") if isinstance(result, Mapping) else None
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        return ctx.refuse("no receipt names the item this capture filed")
+    ctx.row["number"] = number
+    ctx.row["result"] = {"number": number}
+    item = pile.show(number, repo=ctx.repo, run_gh=run_gh)
+    resumed = ctx.resume(item, reverted="closed")
+    if resumed not in ("", "resume"):
+        return ctx.already(f"#{number}: {resumed}")
+    resumed = resumed == "resume"
+    if item.state != "open":
+        return (
+            ctx.plan([], closed=True)
+            if resumed
+            else ctx.already(f"#{number} is {item.state}")
+        )
+    if not resumed:
+        words, problem = _words(target.get("text"))
+        if (
+            problem
+            or item.source != BOARD_SOURCE
+            or capture_key(words) != capture_key(item.said or item.title)
+        ):
+            return ctx.already(f"#{number} has changed since it was captured")
+        if pile.PILE_LABEL not in item.labels:
+            return ctx.already(f"#{number} is no longer on the pile (routed)")
+    note = (f"**Taken back by the owner on the phone board ({ctx.when}).** The capture is "
+            "closed as not planned.")  # fmt: skip
+    return _close(ctx, number, note, resumed=resumed)
 
 
 class _Ctx:

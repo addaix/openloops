@@ -436,12 +436,15 @@ def build_board(
 def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, Any]:
     """``{repo, items, held}`` for ``pile.json``: per open capture (``pile.items(...)``
     as dicts) its number, title, words (without the hidden key), hint, source, created
-    and ``copy`` (:func:`openloops.capture.dispatch_text`), every text through
+    and ``copy`` (:func:`openloops.capture.dispatch_text`), plus ``key``
+    (:func:`openloops.pile_events.shown_key` of the scrubbed words, which an edit made on
+    the board sends back as its ``base_key``), every text through
     :func:`openloops.egress.scrub`. An item that looks like it holds a credential, or
     that cannot be read or scrubbed, is left out and counted in ``held``. No link: the
     copy text names the item."""
     from openloops.capture import SOURCES, dispatch_text, strip_markers
     from openloops.egress import scrub
+    from openloops.pile_events import shown_key
 
     records, held = [], 0
     for item in items:
@@ -455,6 +458,10 @@ def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, 
                 "source": item.get("source") if item.get("source") in SOURCES else None,
                 "created": item.get("created"),
                 "copy": scrub(dispatch_text(item, repo=repo)),
+                # names the words shown, for an edit's base_key (#302)
+                "key": shown_key(
+                    strip_markers(item.get("said") or item.get("title") or "")
+                ),
             }
         except Exception:  # a credential, a missing field, egress's own postcondition
             held += 1
