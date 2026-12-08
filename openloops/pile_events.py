@@ -181,7 +181,9 @@ def event_plan(
     """
     from openloops import pile
 
-    if not isinstance(event, Mapping):  # a store document that is not an object: never retried
+    if not isinstance(
+        event, Mapping
+    ):  # a store document that is not an object: never retried
         return _Ctx(event={}, row={"event": None, "action": None, "outcome": "refused",
                     "reason": "", "repo": None, "number": None, "steps": [],
                     "result": {}}).refuse("not an event")  # fmt: skip
@@ -463,7 +465,9 @@ class _Ctx:
             return f"{reverted} by this event, then turned back since"
         return "resume"
 
-    def _since(self, item: Any, kind: str, at: str, *, same_second: bool = True) -> bool:
+    def _since(
+        self, item: Any, kind: str, at: str, *, same_second: bool = True
+    ) -> bool:
         """Whether the item's timeline has a *kind* event (closed, reopened) after *at*.
 
         Times have whole seconds: an event in *at*'s second counts unless *same_second* is
@@ -516,7 +520,9 @@ def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> 
             steps.append(ctx.comment(number, note))
         steps.append({"op": "reopen", "repo": ctx.repo, "number": number})
     elif not resumed and not (what == "drop" and pile.DROPPED in item.labels):
-        return ctx.already(f"#{number} is open already")  # reopened by hand: only the labels are left
+        return ctx.already(
+            f"#{number} is open already"
+        )  # reopened by hand: only the labels are left
     if what == "drop":
         remove = [x for x in (pile.DROPPED,) if x in item.labels]
         if remove or pile.PILE_LABEL not in item.labels:
