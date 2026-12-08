@@ -33,6 +33,12 @@ Two seams (ADR-015's table): ``gh=`` reads, ``(args, *, input=None) -> (status, 
 ``deliver=`` writes, a :class:`Deliver` (default :class:`GhDeliver`, the ``gh`` CLI the
 person already authenticated; a spool or the board store can take its place).
 
+One more writer, for a batch of decisions (#112): :func:`record_decisions` posts one
+comment per issue saying which option was taken and what happens next, once (a marker per
+batch), under :func:`decision_refusal`'s guards (open, a trusted owner, not shared). It
+never closes, edits or labels, and it is not limited to manual tasks: a decision is
+recorded on the issue that asked it.
+
 Outcomes use the run vocabulary: ``done`` (it ran as expected), ``failed`` (it ran and
 did not), ``check-only`` (nothing ran). ADR-015 §1's ``blocked`` and ``needs-owner`` are
 reports that close nothing; a caller maps them to ``failed`` with its own note.
@@ -69,6 +75,8 @@ __all__ = [
     "GhDeliver",
     "read_issue",
     "record_check",
+    "record_decisions",
+    "decision_refusal",
     "refusal",
     "report",
     "task_done",
@@ -886,3 +894,142 @@ def record_check(
     else:
         result.update(action="error", reason=f"the comment failed: {detail}")
     return result
+
+
+# ------------------------------------------------------------- recorded decisions (#112)
+
+#: A batch's marker name: what makes posting it again a no-op.
+_DECISION_BATCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+DECISION_MARKER_PREFIX = "openloops-decision "
+#: How a decision reads on a private repository (``{decision}``, ``{next}``).
+DFLT_DECISION_PRIVATE = "**Decision recorded:** {decision}\n\n**Next:** {next}"
+#: How it reads on any other: the same two lines, unless the item brings its own
+#: ``public`` text (no private rationale on a public tracker). Both pass through
+#: :func:`openloops.egress.scrub`; a credential withholds the comment.
+DFLT_DECISION_PUBLIC = "**Decision:** {decision}\n\n**Next:** {next}"
+
+
+def decision_refusal(
+    issue: Mapping[str, Any], *, owners: Sequence[str], shared_repos: Sequence[str] = ()
+) -> str:
+    """Why a decision must not be recorded on *issue*, or ``""``: it must be open, in a
+    trusted owner's repository that is not shared (as :func:`refusal`, without the
+    manual-task and author conditions: a decision is recorded where it was asked).
+
+    >>> ok = {'ref': 'me/r#1', 'state': 'OPEN', 'outside_collaborators': 0}
+    >>> decision_refusal(ok, owners=('me',))
+    ''
+    >>> decision_refusal({**ok, 'state': 'CLOSED'}, owners=('me',))
+    'the issue is not open'
+    >>> decision_refusal({**ok, 'outside_collaborators': None}, owners=('me',))
+    'me/r is shared (unknown outside collaborators): add it to closer.shared_repos to allow'
+    """
+    probe = {**issue, "labels": [{"name": MANUAL_TASK_LABEL}], "author": {"login": "_"}}
+    return refusal(probe, owners=owners, login="_", shared_repos=shared_repos)
+
+
+def _decision_comment(
+    item: Mapping[str, Any], *, batch: str, private: bool, template: str
+) -> str:
+    decision = " ".join(str(item.get("decision") or "").split())
+    after = (
+        " ".join(str(item.get("next") or "").split()) or "nothing more on this issue"
+    )
+    own = item.get("public")
+    text = (
+        str(own).strip()
+        if (not private and isinstance(own, str) and own.strip())
+        else template.format(decision=decision, next=after)
+    )
+    try:
+        text = scrub(text)
+    except (CredentialFound, AssertionError) as exc:
+        raise ValueError("the decision text looks like it holds a credential") from exc
+    return f"{text}\n\n<!-- {DECISION_MARKER_PREFIX}{batch} -->\n"
+
+
+def record_decisions(
+    items: Sequence[Mapping[str, Any]],
+    *,
+    batch: str,
+    template_private: str = DFLT_DECISION_PRIVATE,
+    template_public: str = DFLT_DECISION_PUBLIC,
+    gh: Gh = _gh_cli,
+    deliver: Deliver | None = None,
+    owners: Sequence[str] | None = None,
+    login: str | None = None,
+    shared_repos: Sequence[str] | None = None,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    """Record each accepted decision on its issue: one comment, once per *batch* (#112).
+
+    *items* are ``{id: "owner/repo#N", decision, next, public?}`` (``decision_line`` is read
+    as ``decision``). ``public`` replaces the rendered text on a repository that is not
+    private. A comment by your own login ending with this batch's marker means it was
+    posted already: a retried batch posts nothing twice. Returns one row per item:
+    ``{id, action, reason, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,
+    with the text), ``skipped`` (closed, refused, already recorded, no decision) or
+    ``error`` (``gh`` failed: retry the batch).
+    """
+    if not _DECISION_BATCH.match(batch or ""):
+        raise ValueError(f"a batch name is letters, digits and ._- (not {batch!r})")
+    for name, template in (("private", template_private), ("public", template_public)):
+        try:
+            template.format(decision="", next="")
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(
+                f"the {name} template may use {{decision}} and {{next}} only ({exc})"
+            ) from exc
+    deliver = deliver or GhDeliver(gh)
+    login = _login(gh) if login is None else login
+    if owners is None or shared_repos is None:
+        settings = close_settings()
+        owners = trusted_owners(gh=gh, settings=settings) if owners is None else owners
+        shared_repos = settings.shared_repos if shared_repos is None else shared_repos
+    marker = f"<!-- {DECISION_MARKER_PREFIX}{batch} -->"
+    rows: list[dict[str, Any]] = []
+    for raw in items:
+        item = dict(raw) if isinstance(raw, Mapping) else {}
+        if "decision" not in item and "decision_line" in item:
+            item["decision"] = item["decision_line"]
+        row: dict[str, Any] = {"id": str(item.get("id") or ""), "action": "skipped"}
+        rows.append(row)
+        if not str(item.get("decision") or "").strip():
+            row["reason"] = "no decision given"
+            continue
+        try:
+            issue = read_issue(row["id"], gh=gh, login=login or None)
+        except ValueError as exc:
+            row["reason"] = str(exc)
+            continue
+        except (LookupError, json.JSONDecodeError) as exc:
+            row.update(action="error", reason=str(exc))
+            continue
+        if why := decision_refusal(
+            issue, owners=tuple(owners), shared_repos=tuple(shared_repos)
+        ):
+            row["reason"] = why
+            continue
+        if marker in (line.strip() for line in issue.get("comment_last_lines") or ()):
+            row["reason"] = "already recorded in this batch"
+            continue
+        private = bool(issue.get("private"))
+        try:
+            body = _decision_comment(
+                item,
+                batch=batch,
+                private=private,
+                template=template_private if private else template_public,
+            )
+        except ValueError as exc:
+            row["reason"] = str(exc)
+            continue
+        if dry_run:
+            row.update(action="would-post", reason="dry run", comment=body)
+            continue
+        ok, detail = deliver.comment(issue["ref"], body)
+        row.update(
+            action="posted" if ok else "error",
+            reason="recorded" if ok else f"the comment failed: {detail}",
+        )
+    return rows
