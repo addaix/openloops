@@ -44,7 +44,8 @@ class Runner:
     arguments after them. *sole*: argument lists of one word that read only on their own.
     *run*: subcommands whose remaining words (after the options in *run_values* /
     *run_flags*) are a command to judge; any other run option is refused. *refusal*: why
-    any other use is refused, when one reason fits them all.
+    any other use is refused, when one reason fits them all. *writing_options* and
+    *bare_reads*: see each field.
     """
 
     reads: frozenset[str] = frozenset()
@@ -54,6 +55,14 @@ class Runner:
     run_flags: frozenset[str] = frozenset()
     refusal: str = ""
     every: bool = False  # it runs every task it is given: each word must be a read
+    #: Options that write wherever they stand (``bq ls --apilog=F``: bq takes its global
+    #: flags after the command too; #295).
+    writing_options: frozenset[str] = frozenset()
+    #: Reads that take no operand: a bare word after one may be a subcommand
+    #: (``heroku apps destroy x``, if topics may be split by a space; #295).
+    bare_reads: frozenset[str] = frozenset()
+    #: The options of a bare read that take the next word as their value (``-a APP``).
+    option_values: frozenset[str] = frozenset()
 
 
 #: pyenv and the tools cloned from it: their ``exec`` runs the command with the selected
@@ -188,9 +197,22 @@ DB_TOOLS: dict[str, frozenset[str]] = {
 #: Of these, the ones that run every task or command they are given: every word must be
 #: a read, options included.
 _RUNS_EVERY = frozenset({"rake", "rails", "flyway", "liquibase"})
+#: Per tool, what more its reads must respect (#295).
+_DB_TOOL_LIMITS: dict[str, dict[str, frozenset[str]]] = {
+    "bq": {"writing_options": frozenset({"--apilog", "--flagfile"})},
+    "heroku": {
+        "bare_reads": DB_TOOLS["heroku"] - {"config:get", "apps:info", "pg:info"},
+        "option_values": frozenset(
+            {"-a", "--app", "-r", "--remote", "-n", "--num", "-s", "--source"}
+            | {"-d", "--dyno", "--team", "--space", "-p", "--ps", "--process-type"}
+        ),
+    },
+}
 RUNNERS.update(
     {
-        tool: Runner(reads=reads, every=tool in _RUNS_EVERY)
+        tool: Runner(
+            reads=reads, every=tool in _RUNS_EVERY, **_DB_TOOL_LIMITS.get(tool, {})
+        )
         for tool, reads in DB_TOOLS.items()
     }
 )
@@ -244,14 +266,42 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
         return "" if words else f"{name} with no task (runs the default task)"
     if words and words[0] in runner.run:
         return _handed_over(name, runner, words[0], words[1:])
+    if wrote := [w for w in words if w.split("=", 1)[0] in runner.writing_options]:
+        return (
+            f"{name} {wrote[0].split('=', 1)[0]} (writes a file or reads its options)"
+        )
     for size in (2, 1):
         if len(words) >= size and " ".join(words[:size]) in runner.reads:
+            verb = " ".join(words[:size])
+            if verb in runner.bare_reads and (
+                bare := _operands(words[size:], runner.option_values)
+            ):
+                return (
+                    f"{name} {verb} {bare[0]} (may be a subcommand; not known to read)"
+                )
             return ""
     if not words:
         return f"{name} with no subcommand (not known to only read)"
     if words[0] in _RUNS:
         return f"{name} {words[0]} (runs a task or code the guard cannot read)"
     return f"{name} {words[0]} (not known to only read)"
+
+
+def _operands(words: Sequence[str], option_values: frozenset[str]) -> list[str]:
+    """The words that are neither an option nor the value of one in *option_values*.
+
+    >>> _operands(["-a", "x", "--tail", "destroy"], frozenset({"-a"}))
+    ['destroy']
+    """
+    out, skip = [], False
+    for word in words:
+        if skip:
+            skip = False
+        elif word.startswith("-"):
+            skip = word in option_values
+        else:
+            out.append(word)
+    return out
 
 
 def _handed_over(

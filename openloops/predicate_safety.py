@@ -284,6 +284,15 @@ CURL_LONG_VALUES = frozenset(
     | {"--max-time", "--connect-timeout", "--cookie", "--cookie-jar", "--proxy"}
     | {"--dump-header", "--trace", "--trace-ascii", "--stderr", "--etag-save"}
     | {"--libcurl", "--output-dir", "--config"}
+    | {"--url-query", "--variable", "--referer", "--oauth2-bearer", "--proxy-user"}
+    | {"--expand-url", "--expand-data", "--expand-header", "--expand-user"}
+    | {"--expand-cookie", "--expand-referer", "--expand-user-agent", "--expand-json"}
+)
+#: ``curl`` options whose value goes to the server as a header or credentials: a command's
+#: output or a file in one is sent (#295).
+CURL_SENT_VALUES = frozenset(
+    {"-H", "--header", "-u", "--user", "-b", "--cookie", "-A", "--user-agent"}
+    | {"-e", "--referer", "--oauth2-bearer", "--proxy-user", "-U"}
 )
 #: ``curl`` options that write a local file (the value may be ``/dev/null``).
 CURL_WRITES_FILE = frozenset(
@@ -1895,6 +1904,9 @@ def _command_effect(words: Sequence[str], *, depth: int) -> str:
     case-insensitive file system (a Mac's default) ``Rm`` runs ``rm``.
     """
     stripped = _strip_prefix(words)
+    if stripped and not stripped[0].isascii():
+        # APFS folds `ſ` to `s`: `ſed -i` runs sed, `/bin/ſh` runs sh (#295)
+        return f"{stripped[0]}: a program name that is not ASCII (a file system may fold it)"
     name = os.path.basename(stripped[0]) if stripped else ""
     others = {name.lower()} - {name}
     if name.lower()[:1] == "g" and name.lower()[1:] in GNU_PREFIXED:
@@ -3959,9 +3971,12 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
             yield arg.partition("=")[2] or next(stream, "")
 
 
-#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``).
+#: A variable whose name says it holds a credential (``$GH_TOKEN``, ``${api_key}``,
+#: ``$GITHUB_PAT``, ``$DATABASE_URL``, ``$SENTRY_DSN``, ``$ID_JWT``; #295).
 _CREDENTIAL_VAR = re.compile(
-    r"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION)\w*", re.IGNORECASE
+    r"\$\{?\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|PAT|DSN|JWT"
+    r"|DATABASE_URL|DB_URL|CONN\w*STR)\w*",
+    re.IGNORECASE,
 )
 
 
@@ -3973,10 +3988,12 @@ _NAMING_SUBST = re.compile(
 )
 
 
-def _url_carries_data(url: str) -> bool:
+def _url_carries_data(url: str, *, credentials: bool = True) -> bool:
     """Does a URL the shell expanded carry what a command printed or a credential (#292)?
     A plain GET sends its URL to any host, so ``?k=$(cat ~/.netrc)`` is an upload. A
-    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read.
+    variable with another name (``"$BASE/$p"``, ``${pkg}``) is a URL to read. With
+    ``credentials=False`` (a header, ``-u``: where a token is sent to the host it is meant
+    for) a credential's name alone does not count, only a command's output.
 
     >>> _url_carries_data("https://h/?k=$(cat f)"), _url_carries_data("https://h/$GH_TOKEN")
     (True, True)
@@ -3993,14 +4010,16 @@ def _url_carries_data(url: str) -> bool:
         bodies = (_substitutions(line) if at >= 0 else []) or [""]
     elif not _expanded_by_shell(url):
         return False
-    if "`" in url or _CREDENTIAL_VAR.search(url):
+    if "`" in url or (credentials and _CREDENTIAL_VAR.search(url)):
         return True
     return any(not _NAMING_SUBST.fullmatch(body) for body in bodies)
 
 
 def _curl_effect(args: Sequence[str]) -> str:
     method, data, upload, writes, as_query = "", "", "", "", False
-    sends = False
+    sends = ""
+    query: list[str] = []  # `--url-query` values, and `-d` ones when `-G` is given
+    data_values: list[str] = []
     options = _options(
         args, short_values=CURL_SHORT_VALUES, long_values=CURL_LONG_VALUES
     )
@@ -4023,12 +4042,31 @@ def _curl_effect(args: Sequence[str]) -> str:
             writes = writes or f"{option} %output"
         elif option == "-d" or (option or "").startswith("--data"):
             data = data or option
+            data_values.append(value or "")
+        elif option == "--url-query":
+            query.append(value or "")
+        elif option == "--variable" or (option or "").startswith("--expand-"):
+            # `--variable x@FILE` reads a file or the environment into the request (#295)
+            sends = (
+                sends or f"{option} (a file or a variable, expanded into the request)"
+            )
         if (option is None or option == "--url") and _url_carries_data(value or ""):
-            sends = True
+            sends = sends or "its URL"
+        elif option in CURL_SENT_VALUES and _url_carries_data(
+            value or "", credentials=False
+        ):
+            sends = sends or f"{option} (a header or credentials)"
+    for value in query + (data_values if as_query else []):
+        if _curl_reads_file(value):
+            sends = sends or "its query, from a file (@)"
+        elif _url_carries_data(value):
+            sends = sends or "its query"
     if method and method not in READ_METHODS:
         return f"curl -X {method}"
     if sends:
-        return "curl sending data in its URL (a command's output or a credential, #292)"
+        return (
+            f"curl sending data in {sends}: a command's output, a file or a credential"
+        )
     if writes:
         return f"curl writing a local file ({writes})"
     if upload:
@@ -4036,3 +4074,14 @@ def _curl_effect(args: Sequence[str]) -> str:
     if data and not as_query:
         return f"curl with a request body ({data})"
     return ""
+
+
+def _curl_reads_file(value: str) -> bool:
+    """Does a ``-d``/``--url-query`` value read a file (``@F``, ``name@F``, ``+@F``)?
+
+    >>> _curl_reads_file("@secret"), _curl_reads_file("k@f"), _curl_reads_file("k=a@b")
+    (True, True, False)
+    """
+    text = value.lstrip("+")
+    name, eq, _ = text.partition("=")
+    return text.startswith("@") or (not eq and "@" in name)
