@@ -33,7 +33,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from openloops.predicate_safety import DEPLOY_MARKERS, simple_commands, write_effect
+from openloops.predicate_safety import (
+    BUILTIN_READS,
+    DEPLOY_MARKERS,
+    simple_commands,
+    write_effect,
+)
 from openloops.read_allowlist import (
     READ_FORMS,
     READ_PROGRAMS,
@@ -320,12 +325,28 @@ def _env_program(args: Sequence[str]) -> int | None:
     return len(args)
 
 
+#: Shell words that run no program: the keywords and closing words of loops and groups,
+#: and the builtins that only read or steer the shell's flow (#297), as the write guard
+#: judges them. ``read``, ``unset`` and ``wait`` only set or clear a variable: the guard
+#: judges which (``read PATH``, ``unset PATH``, ``wait -p PATH`` are writes), and this
+#: runs only when it found none.
+_SHELL_READS = BUILTIN_READS | {"read", "unset", "wait"}
+#: Words that close a loop, a test or a group: only ever alone.
+_CLOSERS = frozenset({"done", "fi", "esac", "}", "]]"})
+
+
 def _unread(words: Sequence[str]) -> set[str]:
     """The programs one simple command runs that the floor cannot read. A program given
     by a path (``./ls``, ``/tmp/x/crowsnest``) is whatever file sits there: never a read."""
     if "/" in words[0]:
         return {words[0]}
     name, args = words[0], list(words[1:])
+    if name in _CLOSERS and args:  # `done python x` is no shell the floor knows
+        return {name}
+    if (
+        name in _SHELL_READS
+    ):  # a keyword (for, done, }...), or a builtin that only reads
+        return set()
     if name == "env":
         at = _env_program(args)
         if at is None:
@@ -359,6 +380,8 @@ def risk_floor(command: str) -> tuple[str, list[str]]:
     ('show', ["moves files to the agents' bin (agent-trash restore undoes it)"])
     >>> risk_floor('cd ~/p && python scripts/x.py --apply')
     ('show', ['runs programs the floor cannot read: python'])
+    >>> risk_floor('for f in a b; do echo $f; done')  # keywords run nothing (#297)
+    ('run', [])
     >>> risk_floor("echo 'unbalanced")
     ('discuss', ['unreadable: unparseable'])
     >>> risk_floor('rm -rf ~/build')[0]

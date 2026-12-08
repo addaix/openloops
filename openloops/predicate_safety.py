@@ -850,8 +850,8 @@ SHELL_BUILTINS = frozenset(
 #: Builtins and keywords that only read, or only steer the shell's own flow.
 BUILTIN_READS = frozenset(
     {":", "[", "test", "true", "false", "echo", "pwd", "type", "help", "times"}
-    | {"wait", "dirs", "caller", "shift", "break", "continue", "return"}
-    | {"exit", "logout", "unset", "unalias"}
+    | {"dirs", "caller", "shift", "break", "continue", "return"}
+    | {"exit", "logout", "unalias"}
     | {"if", "then", "else", "elif", "fi", "case", "esac", "for", "while", "until"}
     | {"do", "done", "in", "{", "}", "!", "[[", "]]"}
 )
@@ -862,6 +862,7 @@ BUILTIN_JUDGED = frozenset(
     | {"source", ".", "export", "declare", "typeset", "local", "readonly"}
     | {"read", "mapfile", "readarray", "let", "printf", "getopts", "set"}
     | {"hash", "alias", "enable", "kill", "trap", "shopt", "jobs"}
+    | {"unset", "wait"}  # `unset PATH`, `wait -p PATH`: by the name they clear (#297)
 )
 #: ``shopt`` options that change only how the shell matches and globs.
 SHOPT_READS = frozenset(
@@ -1961,7 +1962,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if name in NAME_SETTERS and (var := _sets_dangerous(name, args)):
         if var.startswith("a "):
             return f"{name} with {var}"
-        return f"{name} sets {var}, which runs a program"
+        verb = "clears" if name in ("unset", "wait") else "sets"
+        return f"{name} {verb} {var}, which runs a program"
     if name in AWKS:
         return _awk_effect(args)
     if name in ("find", "gfind", "bfs"):
@@ -2309,7 +2311,11 @@ def _judged_by_rule() -> frozenset[str]:
 
 
 #: Builtins that set a variable by name without an assignment word (``read PATH``).
-NAME_SETTERS = frozenset({"printf", "read", "mapfile", "readarray", "getopts", "let"})
+#: ``unset`` and ``wait -p`` clear one: with ``PATH`` unset bash looks for a program in
+#: the current folder, so a planted ``./git`` runs (#297).
+NAME_SETTERS = frozenset(
+    {"printf", "read", "mapfile", "readarray", "getopts", "let", "unset", "wait"}
+)
 
 
 def _bare_assignment(word: str) -> str:
@@ -2336,8 +2342,22 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
     ('', 'a computed name')
     >>> _sets_dangerous("mapfile", ["-C", "touch x", "-c", "1", "a"])
     'a callback (-C)'
+    >>> _sets_dangerous("unset", ["-v", "PATH"]), _sets_dangerous("wait", ["-n", "-p", "PATH"])
+    ('PATH', 'PATH')
+    >>> _sets_dangerous("unset", ["x"]), _sets_dangerous("wait", ["%1"])
+    ('', '')
     """
-    if name == "printf":
+    if name == "wait":
+        names = [
+            a[2:] if len(a) > 2 else args[i + 1]
+            for i, a in enumerate(args)
+            if a.startswith("-p") and (len(a) > 2 or i + 1 < len(args))
+        ]
+        computed = False
+    elif name == "unset":
+        names = [a for a in args if not a.startswith("-")]
+        computed = False
+    elif name == "printf":
         names = [
             a[2:] if a.startswith("-v") and len(a) > 2 else args[i + 1]
             for i, a in enumerate(args)
