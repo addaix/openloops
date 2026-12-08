@@ -142,3 +142,7 @@ project_name = "openloops"
 
 [tool.wads.ci.testing]
 python_versions = ["3.10", "3.12"]
+
+# The notices contract test (tests/test_remind_notices.py, #135) runs only with notices.
+[tool.wads.ci.install]
+extras = ["notices"]
