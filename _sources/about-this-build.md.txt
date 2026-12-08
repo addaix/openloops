@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-08 11:12 UTC** from commit <a href="https://github.com/addaix/openloops/commit/571645aecd1bb6547613de425ea9c867d6d84ae8"><code>571645a</code></a> on branch <code>main</code>, for **openloops 0.1.176** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 11:13 UTC** from commit <a href="https://github.com/addaix/openloops/commit/571645aecd1bb6547613de425ea9c867d6d84ae8"><code>571645a</code></a> on branch <code>main</code>, for **openloops 0.1.176** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/openloops</code> |
-| Run | <a href="https://github.com/addaix/openloops/actions/runs/48047010551">48047010551</a> |
+| Run | <a href="https://github.com/addaix/openloops/actions/runs/48047044806">48047044806</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>0c335e35845ca82b93854af102ba49bb6ca1e3ef</code> (in the history of the built commit) |
+| Event commit | <code>571645aecd1bb6547613de425ea9c867d6d84ae8</code> (in the history of the built commit) |
 
 ## Tools
 
