@@ -53,6 +53,40 @@ LEAD_OPTIONS: dict[str, dict[str, int]] = {
     "git": {"-C": 1, "-c": 1, "--no-pager": 0, "-P": 0},
     "gh": {"-R": 1, "--repo": 1},
 }
+#: Programs that run the command after them (``nohup x --flag``): the flags are the wrapped
+#: command's, so it is checked instead. Each maps to its own options that take a value.
+WRAPPERS: dict[str, frozenset[str]] = {
+    "nohup": frozenset(),
+    "time": frozenset(),
+    "exec": frozenset(),
+    "command": frozenset(),
+    "nice": frozenset({"-n"}),
+    "caffeinate": frozenset({"-w", "-t"}),
+    "env": frozenset({"-u", "-C", "-S"}),
+}
+
+
+def unwrapped(words: Sequence[str]) -> list[str]:
+    """*words* without the wrappers in front (their options and ``VAR=value`` words too).
+
+    >>> unwrapped(['nohup', '.venv/bin/python', '-m', 'tube', 'serve', '--origin', 'x'])
+    ['.venv/bin/python', '-m', 'tube', 'serve', '--origin', 'x']
+    >>> unwrapped(['env', 'A=1', 'nice', '-n', '5', 'prog', '--flag'])
+    ['prog', '--flag']
+    >>> unwrapped(['git', 'pull'])
+    ['git', 'pull']
+    """
+    words = list(words)
+    while words and os.path.basename(words[0]) in WRAPPERS:
+        takes_value, rest = WRAPPERS[os.path.basename(words[0])], words[1:]
+        while rest and (rest[0].startswith("-") or "=" in rest[0]):
+            option = rest.pop(0)
+            if option in takes_value and rest:
+                rest.pop(0)
+        words = rest
+    return words
+
+
 #: Programs that run a script or module named next, whose own subcommands follow it.
 LAUNCHERS = frozenset({"python", "python3", "node", "bun", "deno"})
 _PYTHON = re.compile(r"^python[0-9.]*$")
@@ -201,10 +235,12 @@ def unknown_flags(
     []
     >>> unknown_flags('cd ~/x && ls --color', help_of=lambda a, c: '')
     []
+    >>> unknown_flags('nohup crowsnest revive yoga --cwd x &', help_of=lambda a, c: helps.get(tuple(a), ''))
+    []
     """
     findings: list[dict[str, Any]] = []
     here = cwd
-    for words in simple_commands(command):
+    for words in map(unwrapped, simple_commands(command)):
         if words and words[0] == "cd":
             target = words[1] if len(words) > 1 else "~"
             here = (
