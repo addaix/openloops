@@ -877,6 +877,7 @@ def board_refresh(
     publish_to: str = None,
     force: bool = False,
     checks: bool = False,
+    no_checks: bool = False,
     pile: str = None,
 ) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
@@ -891,8 +892,9 @@ def board_refresh(
     half the board is refused (`--force` overrides): those closes are withheld and named,
     while additions and retitles still apply (a partial rebuild, exit 0). Exits 1 when
     the sweep was incomplete, a refused close left nothing else to apply, or publishing
-    failed. `--checks` also reads each manual task's last check ("checked 2 d ago: still
-    needed") from your own check comments, so each card can show it. `--pile on`
+    failed. `--checks` (saved; `--no-checks` undoes it) also reads each manual task's last
+    check ("checked 2 d ago: still needed") and the stale-command flag from your own
+    comments, so each card can show them, on every later refresh too. `--pile on`
     (saved; `--pile off` undoes it) also puts your open captures on the board, in a
     read-only Pile tab with a Copy button each: the pile's words then travel wherever
     the board is published.
@@ -901,6 +903,8 @@ def board_refresh(
 
     if pile not in (None, "on", "off"):
         raise SystemExit("--pile is on or off")
+    if checks and no_checks:
+        raise SystemExit("--checks and --no-checks: pick one")
 
     try:
         result = tools.board_refresh(
@@ -912,7 +916,7 @@ def board_refresh(
             run_extras=run_extras,
             publish_to=publish_to,
             force=force,
-            **({"checks": True} if checks else {}),
+            checks=True if checks else (False if no_checks else None),
             **({"pile": pile == "on"} if pile else {}),
         )
     except PublishError as exc:

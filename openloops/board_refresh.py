@@ -110,6 +110,7 @@ DFLT_SCOPE: dict[str, Any] = {
     "run_extras": None,
     "publish_to": None,
     "pile": False,
+    "checks": False,
 }
 #: Scope values that are local paths, saved absolute so the timer (another cwd) finds them.
 _PATH_KEYS = ("run_specs", "run_extras")
@@ -358,7 +359,7 @@ def _check_state(path: Path, state: Mapping[str, Any]) -> None:
     for key in _STR_KEYS:
         if state.get(key) is not None and not isinstance(state[key], str):
             raise wrong(key, "a string (or null)")
-    for key in ("review_prs", "pile"):
+    for key in ("review_prs", "pile", "checks"):
         if key in state and not isinstance(state[key], bool):
             raise wrong(key, "true or false")
 
