@@ -27,8 +27,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -36,12 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=93ea43a0" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5b67d2e0"></script>
+    <script src="../../_static/documentation_options.js?v=b843b5b2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.169" />
+  <meta name="docsearch:version" content="0.1.170" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -810,7 +810,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: Tools the unattended receiver session may use without asking. Bash is limited to the</span>
 <span class="c1">#: commands the receiver procedure runs (`gh`, `curl`, `python3`, the worker dispatch,</span>
-<span class="c1">#: and the shell steps of the sign-in); everything else is refused, not asked about.</span>
+<span class="c1">#: the shell steps of the sign-in, and the `ol` commands it names); everything else is</span>
+<span class="c1">#: refused, not asked about.</span>
 <span class="c1">#: `python3` is still arbitrary code, so the real guard is the prompt's rule that</span>
 <span class="c1">#: GitHub and store text is data. Widen with `ol install-receiver-job --allowed-tools`.</span>
 <span class="n">RECEIVER_TOOLS</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
@@ -833,6 +834,19 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"shasum"</span><span class="p">,</span>
                 <span class="s2">"vm_stat"</span><span class="p">,</span>
                 <span class="s2">"sysctl"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">),</span>
+        <span class="c1"># The `ol` commands receiver.md runs itself, each by name: never `ol` at large</span>
+        <span class="c1"># (`ol runbook-run` runs commands; `ol remind` pushes to a phone).</span>
+        <span class="o">*</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Bash(ol </span><span class="si">{</span><span class="n">cmd</span><span class="si">}</span><span class="s2">:*)"</span>
+            <span class="k">for</span> <span class="n">cmd</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="s2">"done"</span><span class="p">,</span>
+                <span class="s2">"snooze"</span><span class="p">,</span>
+                <span class="s2">"unsnooze"</span><span class="p">,</span>
+                <span class="s2">"last-check"</span><span class="p">,</span>
+                <span class="s2">"check-brief"</span><span class="p">,</span>
+                <span class="s2">"pile-event-plan"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">),</span>
         <span class="s2">"Read"</span><span class="p">,</span>
@@ -1702,8 +1716,8 @@ window.runMermaid = runMermaid;</script>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1715,7 +1729,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>

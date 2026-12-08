@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="alternate" type="text/markdown" href="pile_events.html.md">
+<link rel="describedby" href="../../llms.txt" type="text/markdown">
+    <title>openloops.pile_events &#8212; openloops</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=93ea43a0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../../_static/documentation_options.js?v=b843b5b2"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/openloops/pile_events';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.1.170" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">openloops</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">openloops.pile_events</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for openloops.pile_events</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).</span>
+
+<span class="sd">The board's Pile tab (ADR-022) can capture, edit, drop and delete pile items. Each tap is</span>
+<span class="sd">one immutable outbox event (ADR-008/009), and the receiver turns it into a plan with</span>
+<span class="sd">:func:`event_plan`, then runs the plan's steps as the ``openloops-pile`` skill runs any</span>
+<span class="sd">other (ADR-014: openloops plans, the caller writes). Nothing here writes to GitHub.</span>
+
+<span class="sd">**The store is untrusted.** Anyone who can write the board's outbox can write an event,</span>
+<span class="sd">so an event only *selects*, and every rule is checked here, not on the page:</span>
+
+<span class="sd">- the item: ``task_id`` is ``pile:&lt;N&gt;`` with ``N`` on the board's own ``pile.json``</span>
+<span class="sd">  (written by the refresh on the owner's machine), and the issue is re-read: open and</span>
+<span class="sd">  still labelled ``pile``. A capture's ``task_id`` is :data:`NEW`;</span>
+<span class="sd">- the pile: ``pile.json``'s repo must be the receiver's own pile, a private repo of its</span>
+<span class="sd">  owner (:func:`openloops.pile._private_pile`);</span>
+<span class="sd">- the words (a capture's or an edit's ``text``, a drop's ``reason``) are the only free</span>
+<span class="sd">  text used: hidden comments and ``ptb:`` removed, mentions and references broken</span>
+<span class="sd">  (:func:`store_text`), bounded, and refused when they look like they hold a credential;</span>
+<span class="sd">- an Undo reopens only an item the receiver itself closed for a drop or delete: the</span>
+<span class="sd">  target event's receipt (written only by the receiver) must name that item.</span>
+
+<span class="sd">The outcome is ``plan`` (run the steps), ``already`` (the world already shows it: the</span>
+<span class="sd">receipt is ``recorded``) or ``refused`` (receipt ``failed``, not transient). A capture is</span>
+<span class="sd">not signed, like every capture (ADR-022), but its key's source is ``board``</span>
+<span class="sd">(:data:`BOARD_SOURCE`): the outbox is not the owner's Mac. Every comment is signed, and</span>
+<span class="sd">ends with the receiver's ``&lt;!-- ptb:&lt;event id&gt; --&gt;`` marker, so a retried</span>
+<span class="sd">sweep never posts it twice, and a half-run plan is finished by the next one (only the</span>
+<span class="sd">steps still to do). An edit keeps the words it replaces in that comment: the pile's</span>
+<span class="sd">source is never lost.</span>
+
+<span class="sd">&gt;&gt;&gt; store_text("ping @ana about #12 &lt;!-- x --&gt;")</span>
+<span class="sd">'ping @\\u200bana about \\u200b#12'</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"PILE_ACTIONS"</span><span class="p">,</span>
+    <span class="s2">"UNDOABLE"</span><span class="p">,</span>
+    <span class="s2">"NEW"</span><span class="p">,</span>
+    <span class="s2">"BOARD_SOURCE"</span><span class="p">,</span>
+    <span class="s2">"MAX_TEXT"</span><span class="p">,</span>
+    <span class="s2">"MAX_REASON"</span><span class="p">,</span>
+    <span class="s2">"is_pile_event"</span><span class="p">,</span>
+    <span class="s2">"store_text"</span><span class="p">,</span>
+    <span class="s2">"event_plan"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="c1">#: What the board's Pile tab can ask for (an event's ``action``).</span>
+<span class="n">PILE_ACTIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pile_capture"</span><span class="p">,</span> <span class="s2">"pile_edit"</span><span class="p">,</span> <span class="s2">"pile_drop"</span><span class="p">,</span> <span class="s2">"pile_delete"</span><span class="p">)</span>
+<span class="c1">#: The actions an Undo can take back: both closed the item as not planned.</span>
+<span class="n">UNDOABLE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pile_drop"</span><span class="p">,</span> <span class="s2">"pile_delete"</span><span class="p">)</span>
+<span class="c1">#: The ``task_id`` of a capture: it selects no item.</span>
+<span class="n">NEW</span> <span class="o">=</span> <span class="s2">"pile:new"</span>
+<span class="c1">#: The capture source of words that came through the board's store (not typed on the</span>
+<span class="c1">#: Mac): anyone who can write the outbox could have written them.</span>
+<span class="n">BOARD_SOURCE</span> <span class="o">=</span> <span class="s2">"board"</span>
+<span class="c1">#: Longest capture or edit, in characters (a store document is at most 64 KiB).</span>
+<span class="n">MAX_TEXT</span> <span class="o">=</span> <span class="mi">8000</span>
+<span class="c1">#: Longest drop reason, in characters: one line.</span>
+<span class="n">MAX_REASON</span> <span class="o">=</span> <span class="mi">280</span>
+<span class="n">_TASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^pile:([1-9][0-9]{0,8})$"</span><span class="p">)</span>
+<span class="n">_EVENT_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.:@~+-]{1,160}$"</span><span class="p">)</span>
+<span class="n">_WHEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">T\d</span><span class="si">{2}</span><span class="s2">:\d</span><span class="si">{2}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">_COMMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--.*?(--&gt;|$)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span><span class="p">)</span>
+<span class="n">_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\x00-\x08\x0b-\x1f\x7f]"</span><span class="p">)</span>
+<span class="n">_ZWSP</span> <span class="o">=</span> <span class="s2">"​"</span>
+
+
+<div class="viewcode-block" id="is_pile_event">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile_events.html#openloops.pile_events.is_pile_event">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_pile_event</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""True for an event of the Pile tab: a pile action, or an Undo on a ``pile:`` item.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_pile_event({"action": "undo", "task_id": "pile:4"}), is_pile_event({"action": "done"})</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
+    <span class="n">action</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">PILE_ACTIONS</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="n">action</span> <span class="o">==</span> <span class="s2">"undo"</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"pile:"</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="store_text">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile_events.html#openloops.pile_events.store_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">store_text</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">one_line</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Store text made safe to post, as the receiver's comment rule says: hidden comments</span>
+<span class="sd">    (nested or unclosed ones too) and ``ptb:`` removed until none is left, control</span>
+<span class="sd">    characters dropped, one zero-width space after ``@`` and before ``#`` so it pings and</span>
+<span class="sd">    links no one. Idempotent: sanitised text comes back unchanged. ``one_line`` joins</span>
+<span class="sd">    lines with spaces. Anything but a string is ``""``.</span>
+
+<span class="sd">    &gt;&gt;&gt; store_text("a\\r\\n b &lt;!-- ptb:x --&gt; c", one_line=True)</span>
+<span class="sd">    'a b c'</span>
+<span class="sd">    &gt;&gt;&gt; store_text("&lt;!&lt;!----&gt;-- ptptb:b:x hidden --&gt;") == ""</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; store_text(store_text("@a #1")) == store_text("@a #1")</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>  <span class="c1"># removing one comment or marker can glue another together</span>
+        <span class="n">cleaned</span> <span class="o">=</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"ptb:"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cleaned</span> <span class="o">==</span> <span class="n">text</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">cleaned</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_ZWSP</span> <span class="o">+</span> <span class="s2">"#"</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"@"</span> <span class="o">+</span> <span class="n">_ZWSP</span><span class="p">,</span> <span class="s2">"@"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"@"</span><span class="p">,</span> <span class="s2">"@"</span> <span class="o">+</span> <span class="n">_ZWSP</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="n">_ZWSP</span> <span class="o">+</span> <span class="s2">"#"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">one_line</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="event_plan">
+<a class="viewcode-back" href="../../_autosummary/openloops.pile_events.html#openloops.pile_events.event_plan">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">event_plan</span><span class="p">(</span>
+    <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">pile_file</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">target</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">target_receipt</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The plan for one Pile-tab event. Changes nothing.</span>
+
+<span class="sd">    *pile_file* is the board's ``pile.json``. For an Undo, *target* is the event it</span>
+<span class="sd">    undoes and *target_receipt* that event's receipt, both read from the store by the</span>
+<span class="sd">    receiver. *by* and *session* sign the comments (defaults as</span>
+<span class="sd">    :func:`openloops.pile.agent_identity`). Returns ``{event, action, outcome, reason,</span>
+<span class="sd">    repo, number, steps, result}``: run ``steps`` when ``outcome`` is ``plan``; ``result``</span>
+<span class="sd">    is what the receipt records (for ``already``, the item that already holds a capture).</span>
+
+<span class="sd">    A sweep that ran part of a plan is finished, not refused: an item that already</span>
+<span class="sd">    carries this event's comment, written by the receiver's own ``login`` (default: the</span>
+<span class="sd">    ``gh`` login), gets the remaining steps (labels, close, edit, reopen), each planned</span>
+<span class="sd">    only if the item does not show it done yet. Nothing left to do is a ``plan`` with no</span>
+<span class="sd">    steps, so the receipt still says what this board did (``closed``, ``reopened``) and</span>
+<span class="sd">    an Undo of a closed item still works.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">pile</span>
+
+    <span class="n">action</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span>
+    <span class="n">ctx</span> <span class="o">=</span> <span class="n">_Ctx</span><span class="p">(</span><span class="n">event</span><span class="o">=</span><span class="n">event</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="p">{</span><span class="s2">"event"</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="s2">"action"</span><span class="p">:</span> <span class="n">action</span><span class="p">,</span>
+               <span class="s2">"outcome"</span><span class="p">:</span> <span class="s2">"refused"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+               <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"result"</span><span class="p">:</span> <span class="p">{}})</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_pile_event</span><span class="p">(</span><span class="n">event</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a pile action: </span><span class="si">{</span><span class="n">action</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_EVENT_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"bad event id"</span><span class="p">)</span>
+    <span class="n">who</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">agent_identity</span><span class="p">(</span><span class="n">by</span><span class="p">,</span> <span class="n">session</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">who</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"the receiver must name itself (--by)"</span><span class="p">)</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">who</span> <span class="o">=</span> <span class="n">who</span>
+    <span class="n">repo</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">repo</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"repo"</span><span class="p">]</span> <span class="o">=</span> <span class="n">repo</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">login</span> <span class="o">=</span> <span class="n">login</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">run_gh</span> <span class="o">=</span> <span class="n">run_gh</span>
+    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">pile_file</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">repo</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"the board's pile.json is for another pile repo"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">pile</span><span class="o">.</span><span class="n">_private_pile</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+    <span class="n">task</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"pile_capture"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">task</span> <span class="o">!=</span> <span class="n">NEW</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a capture's task_id is </span><span class="si">{</span><span class="n">NEW</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_words</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_key</span><span class="p">,</span> <span class="n">capture_step</span><span class="p">,</span> <span class="n">captured_keys</span>
+
+        <span class="n">key</span> <span class="o">=</span> <span class="n">capture_key</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">captured_keys</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="s2">"these words are already on the pile"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">found</span><span class="p">,</span>
+                               <span class="n">number</span><span class="o">=</span><span class="n">_number</span><span class="p">(</span><span class="n">found</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="n">capture_step</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">BOARD_SOURCE</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([</span><span class="n">step</span><span class="p">])</span>
+
+    <span class="n">hit</span> <span class="o">=</span> <span class="n">_TASK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"a pile item's task_id is pile:&lt;number&gt;"</span><span class="p">)</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"number"</span><span class="p">]</span> <span class="o">=</span> <span class="n">number</span>
+    <span class="n">ctx</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">}</span>
+
+    <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"undo"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_undo_plan</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">target_receipt</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+
+    <span class="n">on_board</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">x</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">pile_file</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"items"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">number</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">on_board</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is not on the board's pile"</span><span class="p">)</span>
+    <span class="n">item</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">resumed</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">marked</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>  <span class="c1"># an earlier sweep posted this event's comment</span>
+    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">UNDOABLE</span> <span class="ow">and</span> <span class="n">resumed</span><span class="p">:</span>  <span class="c1"># this board closed it: nothing left to do</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">pile</span><span class="o">.</span><span class="n">PILE_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resumed</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is no longer on the pile (routed)"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"pile_edit"</span><span class="p">:</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_words</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">store_text</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">same</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> already says this"</span><span class="p">)</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">store_text</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">said</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"(nothing)"</span>
+        <span class="n">quoted</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"&gt; "</span> <span class="o">+</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">before</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+        <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"**Edited by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">).** The words "</span>
+                <span class="sa">f</span><span class="s2">"before:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">quoted</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">)]</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">_edit_step</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)])</span>
+
+    <span class="n">close</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"close"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"not planned"</span><span class="p">,</span>
+             <span class="s2">"rest_reason"</span><span class="p">:</span> <span class="s2">"not_planned"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"pile_drop"</span><span class="p">:</span>
+        <span class="n">reason</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_words</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">),</span> <span class="n">one_line</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">MAX_REASON</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span>
+                <span class="s2">"a drop needs a reason"</span> <span class="k">if</span> <span class="n">problem</span> <span class="o">==</span> <span class="s2">"no words"</span> <span class="k">else</span> <span class="n">problem</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">resumed</span><span class="p">:</span>
+            <span class="n">remove</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">pile</span><span class="o">.</span><span class="n">PILE_LABEL</span><span class="p">,</span> <span class="n">pile</span><span class="o">.</span><span class="n">NEEDS_OWNER</span><span class="p">,</span> <span class="n">pile</span><span class="o">.</span><span class="n">WORKING</span><span class="p">)</span>
+                      <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">]</span>  <span class="c1"># fmt: skip</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span>
+                      <span class="s2">"add"</span><span class="p">:</span> <span class="p">[</span><span class="n">pile</span><span class="o">.</span><span class="n">DROPPED</span><span class="p">],</span> <span class="s2">"remove"</span><span class="p">:</span> <span class="n">remove</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+            <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([</span><span class="n">labels</span><span class="p">,</span> <span class="n">close</span><span class="p">],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">planned</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">who</span><span class="p">[</span><span class="s2">"by"</span><span class="p">],</span>
+                            <span class="n">session</span><span class="o">=</span><span class="n">who</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">,</span>
+                            <span class="n">reading</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Dropped by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="o">**</span><span class="n">s</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">s</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">marker</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"op"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"comment"</span> <span class="k">else</span> <span class="n">s</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">planned</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span>
+        <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="c1"># pile_delete: closed as not planned, its labels kept, so an Undo puts it back as it was</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"**Deleted by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">).** Closed as not "</span>
+            <span class="s2">"planned; Undo on the board reopens it."</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span> <span class="o">+</span> <span class="p">[</span><span class="n">close</span><span class="p">],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_Ctx</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One event's planning context: the row being built and how to sign a comment."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">event</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">row</span> <span class="o">=</span> <span class="n">event</span><span class="p">,</span> <span class="n">row</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">who</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">repo</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="n">when</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">when</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">when</span><span class="p">[:</span><span class="mi">16</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"T"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" UTC"</span>
+            <span class="k">if</span> <span class="n">_WHEN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">when</span><span class="p">)</span>
+            <span class="k">else</span> <span class="s2">"a moment ago"</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">marker</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"&lt;!-- ptb:</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2"> --&gt;"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">refuse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">,</span> <span class="s2">"outcome"</span><span class="p">:</span> <span class="s2">"refused"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[]}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">already</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">,</span> <span class="s2">"outcome"</span><span class="p">:</span> <span class="s2">"already"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[],</span>
+                <span class="s2">"result"</span><span class="p">:</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">],</span> <span class="o">**</span><span class="n">result</span><span class="p">}}</span>  <span class="c1"># fmt: skip</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="o">**</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">,</span> <span class="s2">"outcome"</span><span class="p">:</span> <span class="s2">"plan"</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="n">steps</span><span class="p">,</span>
+                <span class="s2">"result"</span><span class="p">:</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">],</span> <span class="o">**</span><span class="n">result</span><span class="p">}}</span>  <span class="c1"># fmt: skip</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">comment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.pile</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
+
+        <span class="n">sig</span> <span class="o">=</span> <span class="n">signature</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">who</span><span class="p">[</span><span class="s2">"by"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">who</span><span class="p">[</span><span class="s2">"session"</span><span class="p">])</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"comment"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span>
+                <span class="s2">"body"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">sig</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">marker</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">marked</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a comment by the receiver's own login on *item* ends with this event's</span>
+<span class="sd">        marker (a partial run). Anyone else's comment never resumes a plan."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">login</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.pile</span><span class="w"> </span><span class="kn">import</span> <span class="n">_run</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">login</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">run_gh</span><span class="p">,</span> <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="mi">1</span><span class="p">:]</span> <span class="o">==</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">marker</span><span class="p">]</span>
+            <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">comments</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_undo_plan</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">_Ctx</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run_gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reopen an item a drop or delete of this board closed. Only the receipt, which the</span>
+<span class="sd">    receiver alone writes, can name what was closed; the store's events only point."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">pile</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"undoes"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"an Undo needs the event it undoes"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">UNDOABLE</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="sa">f</span><span class="s2">"only </span><span class="si">{</span><span class="s1">' and '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">UNDOABLE</span><span class="p">)</span><span class="si">}</span><span class="s2"> can be undone here"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"the Undo and its target name different items"</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">receipt</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"posted"</span>
+        <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">number</span>
+        <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closed"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">refuse</span><span class="p">(</span><span class="s2">"no receipt says this board closed that item"</span><span class="p">)</span>
+    <span class="n">item</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+    <span class="n">what</span> <span class="o">=</span> <span class="s2">"drop"</span> <span class="k">if</span> <span class="n">target</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"pile_drop"</span> <span class="k">else</span> <span class="s2">"delete"</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">marked</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+            <span class="n">note</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"**Restored by the owner on the phone board (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2">):** the </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> is undone."</span>
+            <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">note</span><span class="p">))</span>
+        <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"reopen"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">})</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="n">ctx</span><span class="o">.</span><span class="n">marked</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">already</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is open already"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">what</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">:</span>
+        <span class="n">remove</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">pile</span><span class="o">.</span><span class="n">DROPPED</span><span class="p">,</span> <span class="n">pile</span><span class="o">.</span><span class="n">ROUTED</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">remove</span> <span class="ow">or</span> <span class="n">pile</span><span class="o">.</span><span class="n">PILE_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">:</span>
+            <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span>
+                          <span class="s2">"add"</span><span class="p">:</span> <span class="p">[</span><span class="n">pile</span><span class="o">.</span><span class="n">PILE_LABEL</span><span class="p">],</span> <span class="s2">"remove"</span><span class="p">:</span> <span class="n">remove</span><span class="p">})</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">steps</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">([],</span> <span class="n">reopened</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># this board reopened it: nothing left to do</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">reopened</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_words</span><span class="p">(</span>
+    <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">one_line</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_TEXT</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(text, "")`` for a capture's or an edit's words (or a drop's reason), or</span>
+<span class="sd">    ``("", why not)``: empty, too long, or looking like it holds a credential."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_credentials</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">value</span><span class="p">)})</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"looks like it holds a credential (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2">): not "</span>
+                    <span class="s2">"posted; do it on the Mac"</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">store_text</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">one_line</span><span class="o">=</span><span class="n">one_line</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"no words"</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"over </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> characters"</span>
+    <span class="k">if</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"looks like it holds a credential: not posted; do it on the Mac"</span>
+    <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_edit_step</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``edit`` step: the new words as the body, a fresh capture key (the source kept),</span>
+<span class="sd">    and the Shortcut's hint line when the hint lives only in the body."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_key</span><span class="p">,</span> <span class="n">capture_marker</span><span class="p">,</span> <span class="n">capture_title</span>
+
+    <span class="n">body</span> <span class="o">=</span> <span class="n">text</span>
+    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">hint</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">hint</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">labels</span><span class="p">:</span>
+        <span class="n">body</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">— pile: </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">body</span> <span class="o">+=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">capture_marker</span><span class="p">(</span><span class="n">capture_key</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">source</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">source</span> <span class="ow">or</span> <span class="s2">"typed"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">number</span><span class="p">,</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="n">capture_title</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">body</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_number</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">hit</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"/issues/(\d+)$"</span><span class="p">,</span> <span class="n">url</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">if</span> <span class="n">hit</span> <span class="k">else</span> <span class="kc">None</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

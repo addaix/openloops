@@ -51,6 +51,7 @@ An item that looks like it holds a credential is never planned: it is reported a
 | [`parse_capture_marker`](#openloops.capture.parse_capture_marker)(line)                       | `{key, source}` from a marker line, or `None` for anything else.                                                                                                                                                                                                                                       |
 | [`strip_markers`](#openloops.capture.strip_markers)(body)                              | *body* without its capture marker lines (what a person reads).                                                                                                                                                                                                                                         |
 | [`keys_in`](#openloops.capture.keys_in)(issues)                                  | `{key: url}` from `(body, url, state)` of pile issues: each body's last valid marker line counts, wherever it is (a signature or an edit after it does not hide it).                                                                                                                                   |
+| [`capture_title`](#openloops.capture.capture_title)(text)                              | The issue title made from a capture: its first line, cut at [`MAX_TITLE`](#openloops.capture.MAX_TITLE).                                                                                                                                                                                |
 | [`capture_step`](#openloops.capture.capture_step)(text, \*, repo, source[, key])      | The step that puts *text* on the pile *repo* as one issue labelled `pile`.                                                                                                                                                                                                                             |
 | [`import_plan`](#openloops.capture.import_plan)(notes, \*, captured, repo[, source]) | `{steps, captured, held}`: a step for each note whose key no open pile issue holds (once per key), the notes an open issue already holds (`captured`: `{key, url, line}`), and the notes never planned because they look like they hold a credential (`held`: line and pattern names, never the text). |
 | [`without`](#openloops.capture.without)(text, keys, \*[, separator, keep_head])  | *text* without the items whose key is in *keys*, and how many went.                                                                                                                                                                                                                                    |
@@ -96,7 +97,7 @@ A line holding only dashes (em, en, horizontal bar, two- and three-em) and white
 (no-break spaces and invisible characters included) separates two items. Hyphens do
 not: `---` is a Markdown rule or front matter, `-` a list item.
 
-### openloops.capture.SOURCES *= ('typed', 'turn', 'voice', 'notes')*
+### openloops.capture.SOURCES *= ('typed', 'turn', 'voice', 'notes', 'board')*
 
 Where a capture came from (the marker’s `source`).
 
@@ -127,6 +128,13 @@ Changes nothing: the caller runs it as the skill’s `create_issue` op, with the
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.capture.capture_title(text)
+
+The issue title made from a capture: its first line, cut at [`MAX_TITLE`](#openloops.capture.MAX_TITLE).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### openloops.capture.captured_keys(, repo=None, run_gh=None)
 

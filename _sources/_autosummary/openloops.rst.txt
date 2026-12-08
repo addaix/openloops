@@ -93,6 +93,7 @@
    method
    obligations
    pile
+   pile_events
    plan_approval
    plan_page
    predicate_safety

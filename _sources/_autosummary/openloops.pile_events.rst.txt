@@ -1,0 +1,25 @@
+openloops.pile\_events
+======================
+
+.. automodule:: openloops.pile_events
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PILE_ACTIONS
+      UNDOABLE
+      NEW
+      BOARD_SOURCE
+      MAX_TEXT
+      MAX_REASON
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      is_pile_event
+      store_text
+      event_plan
+   
