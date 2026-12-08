@@ -59,6 +59,9 @@ __all__ = [
 PILE_ACTIONS = ("pile_capture", "pile_edit", "pile_drop", "pile_delete")
 #: The actions an Undo can take back: both closed the item as not planned.
 UNDOABLE = ("pile_drop", "pile_delete")
+#: How far before an event's own time a capture it filed is looked for: its time is the
+#: phone's clock, which may run ahead of GitHub's (#321).
+SINCE_MARGIN = __import__("datetime").timedelta(days=1)
 #: The ``task_id`` of a capture: it selects no item.
 NEW = "pile:new"
 #: The capture source of words that came through the board's store (not typed on the
@@ -217,15 +220,35 @@ def event_plan(
         text, problem = _words(event.get("text"))
         if problem:
             return ctx.refuse(problem)
-        from openloops.capture import capture_key, capture_step, captured
+        from openloops.capture import (
+            capture_events,
+            capture_key,
+            capture_step,
+            events_in,
+            marks_in,
+            open_issues,
+        )
 
         key = capture_key(text)
-        marks = captured(repo=repo, run_gh=run_gh)
-        mine = next((m for m in marks.values() if m.get("event") == event["id"]), None)
-        if (
-            mine
-        ):  # this event filed it in a run that lost its receipt (#307), maybe edited
-            return ctx.plan([], url=mine["url"], number=_number(mine["url"]))  # since
+        live = open_issues(repo=repo, run_gh=run_gh)
+        marks = marks_in(live)
+        # this event filed it in a run that lost its receipt (#307), maybe edited, closed
+        # or routed since, or another item says the same words now (#321). Closed ones
+        # from a day before the event: the phone's clock may run ahead of GitHub's.
+        filed = events_in(live)
+        made = _second(event.get("createdAt"))
+        if made is not None and event["id"] not in filed:
+            since = (made - SINCE_MARGIN).strftime("%Y-%m-%dT%H:%M:%SZ")
+            filed = capture_events(repo=repo, run_gh=run_gh, since=since)
+        mine = filed.get(event["id"])
+        if mine and mine.get("state") == "OPEN":
+            return ctx.plan([], url=mine["url"], number=_number(mine["url"]))
+        if mine:
+            return ctx.already(
+                f"filed as #{_number(mine['url'])}, closed since",
+                url=mine["url"],
+                number=_number(mine["url"]),
+            )
         found = marks.get(key)
         if found:
             return ctx.already("these words are already on the pile", url=found["url"],
@@ -260,8 +283,8 @@ def event_plan(
         return ctx.already(f"#{number}: {resumed}")
     resumed = resumed == "resume"
     if item.state != "open":
-        if action in UNDOABLE and resumed:  # this board closed it: nothing left to do
-            return ctx.plan([], closed=True)
+        if action in UNDOABLE and resumed and ctx.closed_by_receiver(item):
+            return ctx.plan([], closed=True)  # this board closed it: nothing left to do
         return ctx.already(f"#{number} is {item.state}")
     if pile.PILE_LABEL not in item.labels and not resumed:
         return ctx.already(f"#{number} is no longer on the pile (routed)")
@@ -276,7 +299,9 @@ def event_plan(
         base = event.get("base_key")  # the words the edit was made from (#302)
         if base is not None and not (isinstance(base, str) and _KEY.match(base)):
             return ctx.refuse("bad base_key")
-        if base and not resumed and base != shown_key(item.said or item.title):
+        # on a resume too (#321): the comment step changes no words, and the item already
+        # saying the new words was answered above, so other words are a hand edit
+        if base and base != shown_key(item.said or item.title):
             return ctx.refuse(
                 f"#{number} was edited elsewhere since the board showed it: reload the "
                 "board and edit it again"
@@ -370,7 +395,7 @@ def _take_back(ctx: _Ctx, target: Any, receipt: Any, *, run_gh) -> dict[str, Any
     if item.state != "open":
         return (
             ctx.plan([], closed=True)
-            if resumed
+            if resumed and ctx.closed_by_receiver(item)
             else ctx.already(f"#{number} is {item.state}")
         )
     if not resumed:
@@ -406,6 +431,7 @@ class _Ctx:
         self.marker = f"<!-- ptb:{event.get('id')} -->"
         self.login: str | None = None
         self.run_gh: Callable[..., str] | None = None
+        self.resumed_at = ""
 
     def refuse(self, reason: str) -> dict[str, Any]:
         return {**self.row, "outcome": "refused", "reason": reason, "steps": []}
@@ -453,7 +479,7 @@ class _Ctx:
         ours = [i for i, (line, _) in enumerate(mine) if line == self.marker]
         if not ours:
             return ""
-        at = mine[ours[-1]][1]
+        at = self.resumed_at = mine[ours[-1]][1]
         if any(line != self.marker for line, _ in mine[ours[-1] + 1 :]):
             return "a newer board action on it came after this one"
         turned_back = {"closed": "open", "reopened": "closed"}
@@ -479,8 +505,57 @@ class _Ctx:
             ["api", f"repos/{self.repo}/issues/{item.number}/events", "--paginate",
              "--jq", f'.[] | select(.event == "{kind}") | .created_at'],
         )  # fmt: skip
-        later = (lambda when: when >= at) if same_second else (lambda when: when > at)
-        return any(later(when.strip()) for when in out.splitlines() if when.strip())
+        start = _second(at)
+        if start is None:
+            return True  # an unreadable time: assume the worst (turned back)
+        stamps = [_second(when) for when in out.split()]
+        return any(
+            when is not None and (when >= start if same_second else when > start)
+            for when in stamps
+        )
+
+    def closed_by_receiver(self, item: Any) -> bool:
+        """Whether the item's close after this event's comment was the receiver's own (by
+        its login, as not planned), not a hand close or a route since (#321)."""
+        from openloops.pile import _run
+
+        start = _second(self.resumed_at)
+        out = _run(
+            self.run_gh,
+            ["api", f"repos/{self.repo}/issues/{item.number}/events", "--paginate",
+             "--jq", '.[] | select(.event == "closed") | '
+             '"\\(.created_at) \\(.actor.login) \\(.state_reason)"'],
+        )  # fmt: skip
+        closes = [line.split() for line in out.splitlines() if line.strip()]
+        if not closes or start is None:
+            return False
+        # the last close is the one that left it closed: an earlier one of the board's
+        # followed by a reopen and a hand close is not the board's (#321)
+        when, login, reason = (closes[-1] + ["", "", ""])[:3]
+        at = _second(when)
+        return (
+            at is not None
+            and at >= start
+            and login.lower() == (self.login or "").lower()
+            and reason == "not_planned"
+        )
+
+
+def _second(stamp: Any) -> Any:
+    """*stamp* (ISO 8601, ``Z`` or an offset, any fraction) as a UTC instant cut to the
+    second, or ``None``: GitHub's times have whole seconds, a receipt's microseconds.
+
+    >>> _second("2026-12-08T10:00:00.500000+00:00") == _second("2026-12-08T10:00:00Z")
+    True
+    """
+    from datetime import datetime, timezone
+
+    try:
+        when = datetime.fromisoformat(str(stamp).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone.utc).replace(microsecond=0)
 
 
 def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> dict:
