@@ -13,6 +13,7 @@ openloops.closer
       read_issue
       record_check
       record_decisions
+      repair_body
       decision_refusal
       refusal
       report

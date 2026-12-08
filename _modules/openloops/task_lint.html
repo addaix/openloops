@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="alternate" type="text/markdown" href="task_lint.html.md">
+<link rel="describedby" href="../../llms.txt" type="text/markdown">
+    <title>openloops.task_lint &#8212; openloops</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=93ea43a0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../../_static/documentation_options.js?v=0d7658d0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/openloops/task_lint';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.1.191" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">openloops</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">openloops.task_lint</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for openloops.task_lint</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.</span>
+
+<span class="sd">Pure: no I/O, no model, no network. :func:`check_task` returns :class:`Finding` rows (a</span>
+<span class="sd">stable ``code``, a ``level``, a one-line ``message`` that says the fix, who can ``repair``</span>
+<span class="sd">it); :func:`repair_task` applies only the repairs that need no judgement and no words from</span>
+<span class="sd">anyone (``repair == "auto"``) and says what it left. A body is *filed* when a ``ref`` is</span>
+<span class="sd">given (the issue exists, so its Run line can be named); without one it is a draft.</span>
+
+<span class="sd">What is checked, by code:</span>
+
+<span class="sd">- ``verify-missing``, ``verify-refused``, ``verify-prose-condition``: the ``**Verify:**``</span>
+<span class="sd">  predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the</span>
+<span class="sd">  task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).</span>
+<span class="sd">- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.</span>
+<span class="sd">- ``command-inline``: the step says "run this" but the command is not in a shell block.</span>
+<span class="sd">- ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or</span>
+<span class="sd">  the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the</span>
+<span class="sd">  escape hatch is ``**Browser prompt:** none: &lt;reason&gt;``. Blocking (an error) only when a</span>
+<span class="sd">  step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision</span>
+<span class="sd">  text that says "button" is not browser work.</span>
+<span class="sd">- ``marker-not-last``, ``labels-differ``.</span>
+
+<span class="sd">Repairs are additive (every old line survives except a stale ``**Run it:**`` line) and</span>
+<span class="sd">idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude</span>
+<span class="sd">in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are</span>
+<span class="sd">module data (``CONSOLE_HOSTS``, ``UI_VERBS`` ...): a miss is one entry and one test row.</span>
+
+<span class="sd">&gt;&gt;&gt; body = "**Ask:** x\\n**Verify:** `echo 3` prints `3`"</span>
+<span class="sd">&gt;&gt;&gt; [f.code for f in check_task(body)]</span>
+<span class="sd">['verify-prose-condition']</span>
+<span class="sd">&gt;&gt;&gt; repair_task("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#1").applied</span>
+<span class="sd">('run-line-missing',)</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"AUTO_REPAIRS"</span><span class="p">,</span>
+    <span class="s2">"BrowserStep"</span><span class="p">,</span>
+    <span class="s2">"Finding"</span><span class="p">,</span>
+    <span class="s2">"Repair"</span><span class="p">,</span>
+    <span class="s2">"browser_prompt_draft"</span><span class="p">,</span>
+    <span class="s2">"browser_steps"</span><span class="p">,</span>
+    <span class="s2">"check_task"</span><span class="p">,</span>
+    <span class="s2">"repair_task"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="c1"># ----------------------------------------------------------------------------- data</span>
+
+<span class="c1">#: Hosts whose pages are consoles: a step that opens one is browser work.</span>
+<span class="n">CONSOLE_HOSTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"developer.apple.com"</span><span class="p">,</span>
+        <span class="s2">"appstoreconnect.apple.com"</span><span class="p">,</span>
+        <span class="s2">"console.cloud.google.com"</span><span class="p">,</span>
+        <span class="s2">"dash.cloudflare.com"</span><span class="p">,</span>
+        <span class="s2">"ap.www.namecheap.com"</span><span class="p">,</span>
+        <span class="s2">"dashboard.stripe.com"</span><span class="p">,</span>
+        <span class="s2">"platform.openai.com"</span><span class="p">,</span>
+        <span class="s2">"console.anthropic.com"</span><span class="p">,</span>
+        <span class="s2">"create.roblox.com"</span><span class="p">,</span>
+        <span class="s2">"api.slack.com"</span><span class="p">,</span>
+        <span class="s2">"console.aws.amazon.com"</span><span class="p">,</span>
+        <span class="s2">"portal.azure.com"</span><span class="p">,</span>
+        <span class="s2">"app.netlify.com"</span><span class="p">,</span>
+        <span class="s2">"play.google.com"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: A URL path segment that marks a page of settings, tokens or an account.</span>
+<span class="n">CONSOLE_PATHS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"settings"</span><span class="p">,</span> <span class="s2">"account"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"dashboard"</span><span class="p">,</span> <span class="s2">"admin"</span><span class="p">,</span> <span class="s2">"billing"</span><span class="p">,</span> <span class="s2">"manage"</span><span class="p">,</span>
+        <span class="s2">"tokens"</span><span class="p">,</span> <span class="s2">"api-keys"</span><span class="p">,</span> <span class="s2">"credentials"</span><span class="p">,</span> <span class="s2">"developers"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: Console products named in words (a step with a verb and one of these is a step).</span>
+<span class="n">CONSOLE_NAMES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"app store connect"</span><span class="p">,</span> <span class="s2">"apple developer"</span><span class="p">,</span> <span class="s2">"google cloud console"</span><span class="p">,</span> <span class="s2">"cloudflare"</span><span class="p">,</span>
+    <span class="s2">"namecheap"</span><span class="p">,</span> <span class="s2">"stripe dashboard"</span><span class="p">,</span> <span class="s2">"openai platform"</span><span class="p">,</span> <span class="s2">"roblox creator"</span><span class="p">,</span>
+    <span class="s2">"github settings"</span><span class="p">,</span> <span class="s2">"npm token"</span><span class="p">,</span> <span class="s2">"api key"</span><span class="p">,</span> <span class="s2">"developer portal"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">UI_VERBS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"click"</span><span class="p">,</span> <span class="s2">"tap"</span><span class="p">,</span> <span class="s2">"tick"</span><span class="p">,</span> <span class="s2">"toggle"</span><span class="p">,</span> <span class="s2">"log in"</span><span class="p">,</span> <span class="s2">"login"</span><span class="p">,</span> <span class="s2">"sign in"</span><span class="p">,</span> <span class="s2">"sign up"</span><span class="p">,</span> <span class="s2">"enrol"</span><span class="p">,</span>
+    <span class="s2">"enroll"</span><span class="p">,</span> <span class="s2">"go to"</span><span class="p">,</span> <span class="s2">"navigate to"</span><span class="p">,</span> <span class="s2">"fill in"</span><span class="p">,</span> <span class="s2">"fill out"</span><span class="p">,</span> <span class="s2">"create an app"</span><span class="p">,</span>
+    <span class="s2">"create an account"</span><span class="p">,</span> <span class="s2">"create an api key"</span><span class="p">,</span> <span class="s2">"create a token"</span><span class="p">,</span> <span class="s2">"generate a token"</span><span class="p">,</span>
+    <span class="s2">"generate an api key"</span><span class="p">,</span> <span class="s2">"open the"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">UI_NOUNS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"button"</span><span class="p">,</span> <span class="s2">"tab"</span><span class="p">,</span> <span class="s2">"menu"</span><span class="p">,</span> <span class="s2">"dropdown"</span><span class="p">,</span> <span class="s2">"checkbox"</span><span class="p">,</span> <span class="s2">"toggle"</span><span class="p">,</span> <span class="s2">"field"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">,</span>
+    <span class="s2">"settings"</span><span class="p">,</span> <span class="s2">"dashboard"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"sidebar"</span><span class="p">,</span> <span class="s2">"form"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: Evidence, not a console: an issue, a pull request, a commit, a run, a blob, a local</span>
+<span class="c1">#: address, an example host, a published page.</span>
+<span class="n">EVIDENCE_URLS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"https?://(?:"</span>
+    <span class="sa">r</span><span class="s2">"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\b"</span>
+    <span class="sa">r</span><span class="s2">"|[^/\s]*annals[^/\s]*/"</span>
+    <span class="sa">r</span><span class="s2">"|(?:www\.)?example\.(?:com|org|net)\b|localhost\b|127\.0\.0\.1\b|\[::1\]"</span>
+    <span class="sa">r</span><span class="s2">")"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: A step about a device or a sense: Claude in Chrome cannot hold a phone.</span>
+<span class="n">DEVICE_WORDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"iphone"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"ipad"</span><span class="p">,</span> <span class="s2">"android"</span><span class="p">,</span> <span class="s2">"webcam"</span><span class="p">,</span> <span class="s2">"camera"</span><span class="p">,</span> <span class="s2">"microphone"</span><span class="p">,</span> <span class="s2">"mic "</span><span class="p">,</span>
+    <span class="s2">"lock screen"</span><span class="p">,</span> <span class="s2">"face id"</span><span class="p">,</span> <span class="s2">"listen"</span><span class="p">,</span> <span class="s2">"speaker"</span><span class="p">,</span> <span class="s2">"headphone"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">_NEGATED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(never|do not|don't|no need to|instead of|not necessary|without)\b"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_AGENT_SUBJECT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\W*(?:an agent|the agent|i|we|claude|a session|the session)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_TERMINAL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(terminal|shell|command line|cli)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_COMMENT_DONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bcomment\b[^.\n]*\bdone\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+<span class="c1">#: Words that, right after a Verify code span, make the answer a printed value.</span>
+<span class="n">_PROSE_CONDITION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\s*(?:(?:prints?|returns?|outputs?|shows?|lists?|gives?|reports?|says?|"</span>
+    <span class="sa">r</span><span class="s2">"equals?|contains?|at least|more than|less than|should (?:be|print|show))\b"</span>
+    <span class="sa">r</span><span class="s2">"|(?:==|=)(?=\s|$))"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: A bare "is"/"are" after the span is often ordinary prose: a warning, not an error.</span>
+<span class="n">_PROSE_BARE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(?:is|are)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="c1">#: A step that handles a secret or a payment: the drafted prompt hands it over, never runs it.</span>
+<span class="n">_SECRET_STEP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(?:password|2fa|two-factor|code|token|key|secret|card|pay\w*|purchase|captcha|sign[ -]?in)\b"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: A line that points at evidence rather than asking for a step.</span>
+<span class="n">_EVIDENCE_LABEL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\W*(?:verify|evidence|see|source|sources|reference|ref)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_CODE_SPAN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`[^`\n]*`"</span><span class="p">)</span>
+<span class="c1">#: The marker alone on its own line (the only form that counts).</span>
+<span class="n">_MARKER_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*&lt;!--\s*needs-human\s*--&gt;\s*$"</span><span class="p">)</span>
+<span class="n">_MARKER</span> <span class="o">=</span> <span class="s2">"&lt;!-- needs-human --&gt;"</span>
+<span class="n">_MARKER_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--\s*needs-human\s*--&gt;"</span><span class="p">)</span>
+<span class="n">_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://[^\s)&gt;\]`</span><span class="se">\"</span><span class="s2">']+"</span><span class="p">)</span>
+<span class="n">_LIST_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P&lt;text&gt;\S.*)$"</span>
+<span class="p">)</span>
+<span class="n">_ASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*\*\*Ask:\*\*[ \t]*(?P&lt;text&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_BP_FIELD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P&lt;text&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_BP_NONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^none\s*:\s*\S"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_FENCE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?P&lt;fence&gt;`{3,}|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)"</span><span class="p">)</span>
+<span class="n">_STOP_RULE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"stop[^\n]{0,200}(?:password|2fa|code|security key|payment)"</span>
+    <span class="sa">r</span><span class="s2">"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_INLINE_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(?:run|paste|execute|type)\b[^\n`]{0,60}`[^`\n]+`"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_SHELL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"shell-session"</span><span class="p">})</span>
+
+<span class="c1">#: Appended to a Browser prompt that lacks them (and part of every drafted one).</span>
+<span class="n">STOP_RULES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"Rules:</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"- Stop and hand over to me when the site asks for a password, a 2FA code, a security key, "</span>
+    <span class="s2">"a payment, a CAPTCHA, or to accept terms. Wait until I say continue.</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"- Never type, paste, read out, copy or download a token, a key or a password. When a page "</span>
+    <span class="s2">"shows one, stop: I copy it myself.</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"- Do only these steps. Do not create an account, buy anything, or change any other setting.</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"- When you finish or get stuck, say which step you reached and what the page shows."</span>
+<span class="p">)</span>
+
+<span class="n">Level</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">]</span>
+<span class="n">Who</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
+<span class="c1">#: What :func:`repair_task` may do with no judgement and no words from anyone.</span>
+<span class="n">AUTO_REPAIRS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"run-line-missing"</span><span class="p">,</span> <span class="s2">"marker-not-last"</span><span class="p">,</span> <span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"browser-prompt-missing"</span><span class="p">}</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+
+
+<div class="viewcode-block" id="Finding">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.Finding">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Finding</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One thing wrong with a body. ``repair`` says who can fix it: ``auto``</span>
+<span class="sd">    (:func:`repair_task`), ``author`` (only a writer), ``""`` (nothing to do here)."""</span>
+
+    <span class="n">code</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">level</span><span class="p">:</span> <span class="n">Level</span>
+    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">repair</span><span class="p">:</span> <span class="n">Who</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">evidence</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+
+<div class="viewcode-block" id="Finding.as_dict">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.Finding.as_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The finding as a flat JSON-ready dict."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"code"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">code</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">level</span><span class="p">,</span>
+            <span class="s2">"message"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
+            <span class="s2">"repair"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">repair</span><span class="p">,</span>
+            <span class="s2">"evidence"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evidence</span><span class="p">),</span>
+        <span class="p">}</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="BrowserStep">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.BrowserStep">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BrowserStep</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A line that asks for work in a web console: ``url`` its first console URL (``""``</span>
+<span class="sd">    for none), ``console`` whether it has one, ``source`` ``"ask"`` or ``"list"``."""</span>
+
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">console</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"list"</span>
+    <span class="n">line</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span></div>
+
+
+
+<div class="viewcode-block" id="Repair">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.Repair">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Repair</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The outcome of :func:`repair_task`: the new ``body``, the codes ``applied`` and the</span>
+<span class="sd">    error/warning codes ``left`` for a writer."""</span>
+
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">applied</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">left</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------------- helpers</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lf</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""For each line, whether it is fenced code (a fence line or inside one).</span>
+
+<span class="sd">    &gt;&gt;&gt; fence_mask(["a", "```", "b", "```", "c"])</span>
+<span class="sd">    [False, True, True, True, False]</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">fence</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
+        <span class="n">st</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">st</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">st</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="k">elif</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Indexes of the marker alone on its own line, outside fenced code."""</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_MARKER_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ln</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ev</span><span class="p">(</span><span class="o">*</span><span class="n">lines</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">120</span><span class="p">]</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">())[:</span><span class="mi">3</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(line number, line)`` outside fenced code and ``&lt;details&gt;``."""</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">fence</span><span class="p">,</span> <span class="n">details</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)):</span>
+        <span class="n">low</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
+            <span class="k">continue</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">low</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;details"</span><span class="p">):</span>
+            <span class="n">details</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">details</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">i</span><span class="p">,</span> <span class="n">line</span><span class="p">))</span>
+        <span class="k">if</span> <span class="s2">"&lt;/details&gt;"</span> <span class="ow">in</span> <span class="n">low</span><span class="p">:</span>
+            <span class="n">details</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_console_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">EVIDENCE_URLS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://([^/\s?#]+)(/[^?#\s]*)?"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">host</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">host</span> <span class="ow">in</span> <span class="n">CONSOLE_HOSTS</span> <span class="ow">and</span> <span class="p">(</span><span class="n">host</span> <span class="o">!=</span> <span class="s2">"play.google.com"</span> <span class="ow">or</span> <span class="s2">"/console"</span> <span class="ow">in</span> <span class="n">path</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">seg</span> <span class="ow">in</span> <span class="n">CONSOLE_PATHS</span> <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">seg</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_step_of</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BrowserStep</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">_EVIDENCE_LABEL</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>  <span class="c1"># a URL in a code span is quoted, not a step</span>
+    <span class="n">low</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">_NEGATED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_AGENT_SUBJECT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">w</span> <span class="ow">in</span> <span class="n">low</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">DEVICE_WORDS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">urls</span> <span class="o">=</span> <span class="p">[</span><span class="n">u</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">".,;:"</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">_URL</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+    <span class="n">consoles</span> <span class="o">=</span> <span class="p">[</span><span class="n">u</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">urls</span> <span class="k">if</span> <span class="n">_is_console_url</span><span class="p">(</span><span class="n">u</span><span class="p">)]</span>
+    <span class="n">verb</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">v</span> <span class="ow">in</span> <span class="n">low</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">UI_VERBS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">consoles</span> <span class="ow">and</span> <span class="n">verb</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">BrowserStep</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">consoles</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="kc">True</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">u</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">urls</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">EVIDENCE_URLS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">u</span><span class="p">)]</span>
+    <span class="n">thing</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">any</span><span class="p">(</span><span class="n">n</span> <span class="ow">in</span> <span class="n">low</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">CONSOLE_NAMES</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\b</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">\b"</span><span class="p">,</span> <span class="n">low</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">UI_NOUNS</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">others</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">verb</span> <span class="ow">and</span> <span class="n">thing</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">BrowserStep</span><span class="p">(</span>
+            <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">others</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">line</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<div class="viewcode-block" id="browser_steps">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.browser_steps">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">browser_steps</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">BrowserStep</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The lines of *body* that ask for work in a web console: list items and the Ask line,</span>
+<span class="sd">    outside code and ``&lt;details&gt;``, minus negated lines, the agent's own steps and device</span>
+<span class="sd">    steps.</span>
+
+<span class="sd">    &gt;&gt;&gt; s = browser_steps("**Ask:** x\\n1. Go to https://dash.cloudflare.com/profile and click Save")</span>
+<span class="sd">    &gt;&gt;&gt; [(x.console, x.url) for x in s]</span>
+<span class="sd">    [(True, 'https://dash.cloudflare.com/profile')]</span>
+<span class="sd">    &gt;&gt;&gt; browser_steps("- Tap the button on your iPhone")</span>
+<span class="sd">    ()</span>
+<span class="sd">    """</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="n">ask</span> <span class="o">=</span> <span class="n">_ASK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="n">_LIST_ITEM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">ask</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="k">if</span> <span class="n">ask</span> <span class="k">else</span> <span class="n">item</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="k">if</span> <span class="n">item</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">text</span> <span class="ow">and</span> <span class="p">(</span><span class="n">step</span> <span class="o">:=</span> <span class="n">_step_of</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="s2">"ask"</span> <span class="k">if</span> <span class="n">ask</span> <span class="k">else</span> <span class="s2">"list"</span><span class="p">,</span> <span class="n">i</span><span class="p">)):</span>
+            <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_browser_prompt</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``</span>
+<span class="sd">    (a field with no fenced block) or ``present``."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">field</span> <span class="o">=</span> <span class="n">_BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">field</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">_BP_NONE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+            <span class="k">return</span> <span class="s2">"none"</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">i</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]):</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+                    <span class="p">(</span>
+                        <span class="n">k</span>
+                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+                        <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">))</span>
+                        <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="s2">""</span>
+                    <span class="p">),</span>
+                    <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">return</span> <span class="s2">"present"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]),</span> <span class="n">i</span>
+            <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
+                <span class="k">break</span>
+        <span class="k">return</span> <span class="s2">"empty"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">i</span>
+    <span class="k">return</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_verify</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+
+    <span class="n">command</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">Finding</span><span class="p">(</span><span class="s2">"verify-missing"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span> <span class="s2">"no **Verify:** field"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">)]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"verify-refused"</span><span class="p">,</span>
+                <span class="s2">"error"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"the Verify command is refused as a check: </span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="s2">"author"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`([^`]+)`"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span> <span class="k">if</span> <span class="n">span</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">strong</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_PROSE_CONDITION</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">after</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">and</span> <span class="n">span</span> <span class="ow">and</span> <span class="p">(</span><span class="n">strong</span> <span class="ow">or</span> <span class="n">_PROSE_BARE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">after</span><span class="p">)):</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"verify-prose-condition"</span><span class="p">,</span>
+                <span class="s2">"error"</span> <span class="k">if</span> <span class="n">strong</span> <span class="k">else</span> <span class="s2">"warning"</span><span class="p">,</span>
+                <span class="s2">"the Verify's answer is in prose, and the command exits 0 whatever it prints: "</span>
+                <span class="s1">'make the command fail when not done, e.g. test "$(CMD)" = VALUE or CMD | grep -qx VALUE'</span><span class="p">,</span>
+                <span class="s2">"author"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_line_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_line_missing</span>
+
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">and</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"run-line-missing"</span><span class="p">,</span>
+                <span class="s2">"error"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"a command but no **Run it:** line (ol task-lint </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> --fix, or ol run-line-fix </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+                <span class="s2">"auto"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">]</span>
+    <span class="k">return</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span>
+
+    <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">ln</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_INLINE_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">ln</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"Verify"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ln</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">hits</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">Finding</span><span class="p">(</span>
+            <span class="s2">"command-inline"</span><span class="p">,</span>
+            <span class="s2">"warning"</span><span class="p">,</span>
+            <span class="s2">"the step says to run a command that is not in a ```bash block, so no Run line can exist: put it in one"</span><span class="p">,</span>
+            <span class="s2">"author"</span><span class="p">,</span>
+            <span class="n">_ev</span><span class="p">(</span><span class="o">*</span><span class="n">hits</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_console</span><span class="p">(</span><span class="n">steps</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">BrowserStep</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">console</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_browser_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="n">state</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_browser_prompt</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">browser_steps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">steps</span> <span class="ow">and</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"absent"</span><span class="p">,</span> <span class="s2">"empty"</span><span class="p">):</span>
+        <span class="n">console</span> <span class="o">=</span> <span class="n">_has_console</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
+        <span class="n">auto</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="ow">and</span> <span class="n">console</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">browser_prompt_draft</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"browser-prompt-missing"</span><span class="p">,</span>
+                <span class="s2">"error"</span> <span class="k">if</span> <span class="n">console</span> <span class="k">else</span> <span class="s2">"warning"</span><span class="p">,</span>
+                <span class="s2">"browser steps but no **Browser prompt:** block for Claude in Chrome "</span>
+                <span class="s2">"(or `**Browser prompt:** none: &lt;reason&gt;`)"</span><span class="p">,</span>
+                <span class="s2">"auto"</span> <span class="k">if</span> <span class="n">auto</span> <span class="k">else</span> <span class="s2">"author"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"present"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https://"</span><span class="p">,</span> <span class="n">prompt</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Finding</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span>
+                        <span class="s2">"the Browser prompt names no https:// URL to start from"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">)</span>
+            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">if</span> <span class="n">_find_credentials</span><span class="p">(</span><span class="n">prompt</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Finding</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span>
+                        <span class="s2">"the Browser prompt holds something shaped like a credential"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">)</span>
+            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_STOP_RULE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">prompt</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Finding</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span>
+                        <span class="s2">"the Browser prompt has no stop rule (password, 2FA code, security key, payment)"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">)</span>
+            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_find_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_credentials</span>
+
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">find_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_marker_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="n">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="n">default</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">at</span> <span class="ow">and</span> <span class="n">last</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">at</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"marker-not-last"</span><span class="p">,</span>
+                <span class="s2">"warning"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_MARKER</span><span class="si">}</span><span class="s2"> must be the last line"</span><span class="p">,</span>
+                <span class="s2">"auto"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">last</span><span class="p">]),</span>
+            <span class="p">)</span>
+        <span class="p">]</span>
+    <span class="k">return</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_label_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">LABELS</span><span class="p">,</span> <span class="n">labels_of</span><span class="p">,</span> <span class="n">parse_task_body</span>
+
+    <span class="n">expected</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">parse_task_body</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">))))</span>
+    <span class="n">actual</span> <span class="o">=</span> <span class="p">{</span><span class="n">lab</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">LABELS</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">expected</span> <span class="o">==</span> <span class="n">actual</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">Finding</span><span class="p">(</span>
+            <span class="s2">"labels-differ"</span><span class="p">,</span>
+            <span class="s2">"warning"</span><span class="p">,</span>
+            <span class="s2">"labels the body gives that it lacks: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">expected</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">actual</span><span class="p">))</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">; labels it has that the "</span>
+            <span class="sa">f</span><span class="s2">"body does not give: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">actual</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">expected</span><span class="p">))</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">]</span>
+
+
+<div class="viewcode-block" id="check_task">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.check_task">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_task</span><span class="p">(</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Finding</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Everything wrong with one manual-task body. Pure.</span>
+
+<span class="sd">    ``ref=None`` means a draft: the Run line cannot be checked yet. ``labels=None`` skips</span>
+<span class="sd">    the label check.</span>
+
+<span class="sd">    &gt;&gt;&gt; [f.code for f in check_task("**Ask:** x")]</span>
+<span class="sd">    ['verify-missing']</span>
+<span class="sd">    &gt;&gt;&gt; check_task("**Verify:** `test -f x`")</span>
+<span class="sd">    ()</span>
+<span class="sd">    &gt;&gt;&gt; [f.code for f in check_task("```bash\\nls\\n```\\n**Verify:** `test -f x`", ref="a/b#1")]</span>
+<span class="sd">    ['run-line-missing']</span>
+<span class="sd">    """</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="o">*</span><span class="n">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_run_line_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_browser_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_marker_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="o">*</span><span class="p">(</span><span class="n">_label_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]),</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------------- repair</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fence_for</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">longest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"`"</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">longest</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draft_steps</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">BrowserStep</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The list items of every list that holds a detected browser step (a flow's steps need</span>
+<span class="sd">    not each name a button), minus terminal steps, "comment done" and steps that own a</span>
+<span class="sd">    shell block."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">line</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">browser_steps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"list"</span><span class="p">}</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_LIST_ITEM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ln</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="n">groups</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+        <span class="n">gap</span> <span class="o">=</span> <span class="p">[</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">[</span><span class="n">last</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">current</span> <span class="ow">and</span> <span class="n">gap</span><span class="p">:</span>
+            <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">current</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">i</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="n">i</span>
+    <span class="k">if</span> <span class="n">current</span><span class="p">:</span>
+        <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">i</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">group</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">group</span><span class="p">:</span>
+            <span class="n">nxt</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">nxt</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">_TERMINAL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">_COMMENT_DONE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">_NEGATED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">_AGENT_SUBJECT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">m</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"lang"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_SHELL</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="n">chosen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">BrowserStep</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="n">i</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">chosen</span>
+
+
+<span class="n">_DRAFT_HEADER</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"**Browser prompt:** (drafted from the steps above by `ol task-lint`; edit freely)"</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="browser_prompt_draft">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.browser_prompt_draft">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">browser_prompt_draft</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A ``**Browser prompt:**`` field drafted from the body's own step lines, or ``""``</span>
+<span class="sd">    when no step holds a console URL to start from (see :func:`_draft_block`).</span>
+
+<span class="sd">    &gt;&gt;&gt; d = browser_prompt_draft("**Ask:** make a page\\n1. Go to https://dash.cloudflare.com/profile and click Save")</span>
+<span class="sd">    &gt;&gt;&gt; "Start at: https://dash.cloudflare.com/profile" in d and "Stop and hand over" in d</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; browser_prompt_draft("1. click the button")</span>
+<span class="sd">    ''</span>
+<span class="sd">    """</span>
+    <span class="n">block</span> <span class="o">=</span> <span class="n">_draft_block</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_DRAFT_HEADER</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">block</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">block</span> <span class="k">else</span> <span class="s2">""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draft_block</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The fenced prompt of :func:`browser_prompt_draft`, or ``""``. No model: the issue's</span>
+<span class="sd">    own steps go in between fixed guard rails; a step that touches a secret or a payment is</span>
+<span class="sd">    handed over to the person instead of being run."""</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">all_steps</span> <span class="o">=</span> <span class="n">browser_steps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">url</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">all_steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">console</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">start</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">_draft_steps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">all_steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"ask"</span><span class="p">]</span>
+    <span class="n">ask</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">body</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_ASK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ln</span><span class="p">))),</span>
+        <span class="s2">""</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">goal</span> <span class="o">=</span> <span class="p">(</span><span class="n">ask</span> <span class="ow">or</span> <span class="n">title</span> <span class="ow">or</span> <span class="s2">"the task below"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+    <span class="n">numbered</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">. "</span>
+        <span class="o">+</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Stop and hand over to me for: </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">if</span> <span class="n">_SECRET_STEP</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Help me with one task in my own browser: </span><span class="si">{</span><span class="n">goal</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Start at: </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"Do these steps in order, with exactly the values given:</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">numbered</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">STOP_RULES</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">fence</span> <span class="o">=</span> <span class="n">_fence_for</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">text</span><span class="se">\n</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_insert_field</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*field* before the ``&lt;details&gt;`` block, else before the marker, else at the end;</span>
+<span class="sd">    only lines outside fenced code are candidates."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">body</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="n">i</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;details"</span><span class="p">)</span>
+        <span class="p">),</span>
+        <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">)),</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="n">head</span><span class="p">,</span> <span class="n">tail</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[:</span><span class="n">at</span><span class="p">],</span> <span class="n">lines</span><span class="p">[</span><span class="n">at</span><span class="p">:]</span>
+    <span class="k">while</span> <span class="n">head</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">head</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="n">head</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">head</span><span class="p">),</span> <span class="n">field</span><span class="p">]</span> <span class="k">if</span> <span class="n">head</span> <span class="k">else</span> <span class="p">[</span><span class="n">field</span><span class="p">]</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tail</span><span class="p">)</span> <span class="k">if</span> <span class="n">tail</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fill_empty_field</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Put *block* under the empty ``**Browser prompt:**`` field on line *at*, keeping the</span>
+<span class="sd">    field's own line (the repair is additive, and a second run sees a prompt)."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="n">lines</span><span class="p">[:</span> <span class="n">at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="n">block</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span> <span class="o">*</span><span class="n">lines</span><span class="p">[</span><span class="n">at</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_add_stop_rules</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">fence</span><span class="p">,</span> <span class="n">field_at</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">_BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">field_at</span> <span class="o">=</span> <span class="n">i</span>
+            <span class="k">break</span>
+    <span class="k">if</span> <span class="n">field_at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">body</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">field_at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]):</span>
+            <span class="n">close</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="n">k</span>
+                    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+                    <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">))</span>
+                    <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="s2">""</span>
+                <span class="p">),</span>
+                <span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">body</span>
+            <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="n">lines</span><span class="p">[:</span><span class="n">close</span><span class="p">],</span> <span class="n">STOP_RULES</span><span class="p">,</span> <span class="o">*</span><span class="n">lines</span><span class="p">[</span><span class="n">close</span><span class="p">:]])</span>
+    <span class="k">return</span> <span class="n">body</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_marker_last</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The marker moved to the end: only a marker alone on its own line, outside fenced</span>
+<span class="sd">    code, is the marker (one in a fence or an inline code span is text)."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">drop</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">ln</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">]</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">_MARKER</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+
+
+<div class="viewcode-block" id="repair_task">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.repair_task">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">repair_task</span><span class="p">(</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">codes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">AUTO_REPAIRS</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Repair</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*body* with every ``auto`` repair applied: the Run line put back, a drafted Browser</span>
+<span class="sd">    prompt, stop rules appended to one that lacks them, the marker moved last. Additive</span>
+<span class="sd">    and idempotent (a second run changes nothing); never touches the Verify, the Ask, a</span>
+<span class="sd">    command or a label.</span>
+
+<span class="sd">    &gt;&gt;&gt; r = repair_task("```bash\\nls\\n```\\n**Verify:** `test -f x`\\n&lt;!-- needs-human --&gt;\\nmore", "a/b#1")</span>
+<span class="sd">    &gt;&gt;&gt; r.applied</span>
+<span class="sd">    ('run-line-missing', 'marker-not-last')</span>
+<span class="sd">    &gt;&gt;&gt; repair_task(r.body, "a/b#1").body == r.body</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_run_line</span>
+
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">applied</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">done</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">new</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">nonlocal</span> <span class="n">text</span>
+        <span class="k">if</span> <span class="n">new</span> <span class="o">!=</span> <span class="n">text</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">new</span>
+            <span class="k">if</span> <span class="n">code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">applied</span><span class="p">:</span>
+                <span class="n">applied</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">code</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">has</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">code</span> <span class="ow">in</span> <span class="n">codes</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="n">code</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">repair</span> <span class="o">==</span> <span class="s2">"auto"</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">check_task</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">):</span>
+        <span class="n">done</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="n">_add_stop_rules</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"browser-prompt-missing"</span><span class="p">):</span>
+        <span class="n">state</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="n">_browser_prompt</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"empty"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">block</span> <span class="o">:=</span> <span class="n">_draft_block</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">):</span>
+                <span class="n">done</span><span class="p">(</span><span class="s2">"browser-prompt-missing"</span><span class="p">,</span> <span class="n">_fill_empty_field</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">at</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">field</span> <span class="o">:=</span> <span class="n">browser_prompt_draft</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">):</span>
+            <span class="n">done</span><span class="p">(</span><span class="s2">"browser-prompt-missing"</span><span class="p">,</span> <span class="n">_insert_field</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">field</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"run-line-missing"</span><span class="p">):</span>
+        <span class="n">done</span><span class="p">(</span><span class="s2">"run-line-missing"</span><span class="p">,</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"marker-not-last"</span><span class="p">):</span>
+        <span class="n">done</span><span class="p">(</span><span class="s2">"marker-not-last"</span><span class="p">,</span> <span class="n">_marker_last</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">check_task</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">Repair</span><span class="p">(</span><span class="n">text</span> <span class="k">if</span> <span class="n">applied</span> <span class="k">else</span> <span class="n">body</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">applied</span><span class="p">),</span> <span class="n">left</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

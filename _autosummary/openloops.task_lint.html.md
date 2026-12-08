@@ -1,0 +1,158 @@
+# openloops.task_lint
+
+The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.
+
+Pure: no I/O, no model, no network. [`check_task()`](#openloops.task_lint.check_task) returns [`Finding`](#openloops.task_lint.Finding) rows (a
+stable `code`, a `level`, a one-line `message` that says the fix, who can `repair`
+it); [`repair_task()`](#openloops.task_lint.repair_task) applies only the repairs that need no judgement and no words from
+anyone (`repair == "auto"`) and says what it left. A body is *filed* when a `ref` is
+given (the issue exists, so its Run line can be named); without one it is a draft.
+
+What is checked, by code:
+
+- `verify-missing`, `verify-refused`, `verify-prose-condition`: the `**Verify:**`
+  predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the
+  task is not done (`` `cmd` prints `3` `` exits 0 whatever it prints).
+- `run-line-missing`: a shell block, so `ol runbook-issue` should be the first line.
+- `command-inline`: the step says “run this” but the command is not in a shell block.
+- `browser-prompt-missing` / `browser-prompt-unsafe`: browser steps in a list item or
+  the Ask line need a `**Browser prompt:**` for Claude in Chrome, with stop rules; the
+  escape hatch is `**Browser prompt:** none: <reason>`. Blocking (an error) only when a
+  step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision
+  text that says “button” is not browser work.
+- `marker-not-last`, `labels-differ`.
+
+Repairs are additive (every old line survives except a stale `**Run it:**` line) and
+idempotent. The drafted Browser prompt hands the issue’s own step lines verbatim to Claude
+in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
+module data (`CONSOLE_HOSTS`, `UI_VERBS` …): a miss is one entry and one test row.
+
+```pycon
+>>> body = "**Ask:** x\n**Verify:** `echo 3` prints `3`"
+>>> [f.code for f in check_task(body)]
+['verify-prose-condition']
+>>> repair_task("```bash\nls\n```\n**Verify:** `test -f x`", "a/b#1").applied
+('run-line-missing',)
+```
+
+### Module Attributes
+
+| [`AUTO_REPAIRS`](#openloops.task_lint.AUTO_REPAIRS)   | What [`repair_task()`](#openloops.task_lint.repair_task) may do with no judgement and no words from anyone.   |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`browser_prompt_draft`](#openloops.task_lint.browser_prompt_draft)(body, \*[, title])    | A `**Browser prompt:**` field drafted from the body's own step lines, or `""` when no step holds a console URL to start from (see `_draft_block()`).                            |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`browser_steps`](#openloops.task_lint.browser_steps)(body)                        | The lines of *body* that ask for work in a web console: list items and the Ask line, outside code and `<details>`, minus negated lines, the agent's own steps and device steps. |
+| [`check_task`](#openloops.task_lint.check_task)(body, \*[, ref, labels])        | Everything wrong with one manual-task body.                                                                                                                                     |
+| [`repair_task`](#openloops.task_lint.repair_task)(body, ref, \*[, codes, title]) | *body* with every `auto` repair applied: the Run line put back, a drafted Browser prompt, stop rules appended to one that lacks them, the marker moved last.                    |
+
+### Classes
+
+| [`BrowserStep`](#openloops.task_lint.BrowserStep)(text[, url, console, source, line])   | A line that asks for work in a web console: `url` its first console URL (`""` for none), `console` whether it has one, `source` `"ask"` or `"list"`.                |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Finding`](#openloops.task_lint.Finding)(code, level, message[, repair, evidence]) | One thing wrong with a body.                                                                                                                                        |
+| [`Repair`](#openloops.task_lint.Repair)(body[, applied, left])                     | The outcome of [`repair_task()`](#openloops.task_lint.repair_task): the new `body`, the codes `applied` and the error/warning codes `left` for a writer. |
+
+### openloops.task_lint.AUTO_REPAIRS *= frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'})*
+
+What [`repair_task()`](#openloops.task_lint.repair_task) may do with no judgement and no words from anyone.
+
+### *class* openloops.task_lint.BrowserStep(text, url='', console=False, source='list', line=0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A line that asks for work in a web console: `url` its first console URL (`""`
+for none), `console` whether it has one, `source` `"ask"` or `"list"`.
+
+### *class* openloops.task_lint.Finding(code, level, message, repair='', evidence=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing wrong with a body. `repair` says who can fix it: `auto`
+([`repair_task()`](#openloops.task_lint.repair_task)), `author` (only a writer), `""` (nothing to do here).
+
+#### as_dict()
+
+The finding as a flat JSON-ready dict.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`object`](https://docs.python.org/3/builtins/functions.html#object)]
+
+### *class* openloops.task_lint.Repair(body, applied=(), left=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The outcome of [`repair_task()`](#openloops.task_lint.repair_task): the new `body`, the codes `applied` and the
+error/warning codes `left` for a writer.
+
+### openloops.task_lint.browser_prompt_draft(body, , title='')
+
+A `**Browser prompt:**` field drafted from the body’s own step lines, or `""`
+when no step holds a console URL to start from (see `_draft_block()`).
+
+```pycon
+>>> d = browser_prompt_draft("**Ask:** make a page\n1. Go to https://dash.cloudflare.com/profile and click Save")
+>>> "Start at: https://dash.cloudflare.com/profile" in d and "Stop and hand over" in d
+True
+>>> browser_prompt_draft("1. click the button")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.task_lint.browser_steps(body)
+
+The lines of *body* that ask for work in a web console: list items and the Ask line,
+outside code and `<details>`, minus negated lines, the agent’s own steps and device
+steps.
+
+```pycon
+>>> s = browser_steps("**Ask:** x\n1. Go to https://dash.cloudflare.com/profile and click Save")
+>>> [(x.console, x.url) for x in s]
+[(True, 'https://dash.cloudflare.com/profile')]
+>>> browser_steps("- Tap the button on your iPhone")
+()
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`BrowserStep`](#openloops.task_lint.BrowserStep), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### openloops.task_lint.check_task(body, , ref=None, labels=None)
+
+Everything wrong with one manual-task body. Pure.
+
+`ref=None` means a draft: the Run line cannot be checked yet. `labels=None` skips
+the label check.
+
+```pycon
+>>> [f.code for f in check_task("**Ask:** x")]
+['verify-missing']
+>>> check_task("**Verify:** `test -f x`")
+()
+>>> [f.code for f in check_task("```bash\nls\n```\n**Verify:** `test -f x`", ref="a/b#1")]
+['run-line-missing']
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Finding`](#openloops.task_lint.Finding), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### openloops.task_lint.repair_task(body, ref, , codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'}), title='')
+
+*body* with every `auto` repair applied: the Run line put back, a drafted Browser
+prompt, stop rules appended to one that lacks them, the marker moved last. Additive
+and idempotent (a second run changes nothing); never touches the Verify, the Ask, a
+command or a label.
+
+```pycon
+>>> r = repair_task("```bash\nls\n```\n**Verify:** `test -f x`\n<!-- needs-human -->\nmore", "a/b#1")
+>>> r.applied
+('run-line-missing', 'marker-not-last')
+>>> repair_task(r.body, "a/b#1").body == r.body
+True
+```
+
+* **Return type:**
+  [`Repair`](#openloops.task_lint.Repair)

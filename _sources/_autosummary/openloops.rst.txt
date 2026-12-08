@@ -111,6 +111,7 @@
    store
    task_body
    task_do
+   task_lint
    tasks
    tools
    transcripts
