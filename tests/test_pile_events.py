@@ -47,9 +47,11 @@ def _gh(issues=(), *, visibility="PRIVATE", outside=0, events=()):
         if args[0] == "api" and "collaborators" in " ".join(args):
             return f"{outside}\n"
         if args[:2] == ["api", "graphql"]:
-            every = "CLOSED" in " ".join(args)  # the since-query: closed issues too
+            since = next((a[6:] for a in args if a.startswith("since=")), None)
             nodes = [{"body": i["body"], "url": i["url"], "state": i["state"]}
-                     for i in issues if every or i["state"] == "OPEN"]  # fmt: skip
+                     for i in issues
+                     if (i.get("updatedAt", "2026-12-08T10:00:05Z") >= since
+                         if since else i["state"] == "OPEN")]  # fmt: skip
             return json.dumps({"data": {"repository": {"issues": {"nodes": nodes}}}})
         if args[0] == "api" and str(args[1]).endswith("/events"):
             kind = "reopened" if '"reopened"' in args[-1] else "closed"
@@ -807,3 +809,42 @@ def test_the_board_ids_differ_without_random_uuid():
         Path(pile_events.__file__).parent / "data" / "board" / "index.html"
     ).read_text(encoding="utf-8")
     assert "crypto.getRandomValues" in page and "ridSeq" in page
+
+
+def test_an_undo_does_not_reopen_what_the_owner_closed_after_the_board():
+    """#321 review: the board closed it, the owner reopened it and closed it as completed,
+    the receipt was lost: the last close is the owner's, so it is not the board's."""
+    run = _gh([_marked(4, state="CLOSED")],
+              events=[("closed", "2026-12-08T10:01:00Z"),
+                      ("reopened", "2026-12-08T10:05:00Z"),
+                      ("closed", "2026-12-08T10:06:00Z", "me", "completed")])  # fmt: skip
+    out = _plan(_ev("pile_delete", "pile:4"), run_gh=run)
+    assert out["outcome"] == "already"
+
+
+def test_a_capture_is_found_though_the_phone_clock_ran_ahead():
+    """#321 review: the event says 10:00, GitHub filed it at 09:55 and it was closed: the
+    closed-issues query starts a day early, so it is not filed twice."""
+    ev = _ev("pile_capture", "pile:new", text="buy milk")
+    closed = {**_issue(9, "buy milk", source="board", event=ev["id"], state="CLOSED"),
+              "updatedAt": "2026-12-08T09:55:00Z"}  # fmt: skip
+    out = _plan(ev, issues=[closed])
+    assert out["outcome"] == "already" and out["result"]["number"] == 9
+
+
+def test_an_impossible_event_time_falls_back_to_the_open_issues():
+    ev = {
+        **_ev("pile_capture", "pile:new", text="buy milk"),
+        "createdAt": "2026-13-45T99:99",
+    }
+    out = _plan(ev, issues=[])
+    assert out["outcome"] == "plan" and out["steps"][0]["op"] == "create_issue"
+
+
+def test_an_open_item_wins_over_a_closed_duplicate_of_the_same_event():
+    from openloops.capture import capture_key, capture_marker, events_in
+
+    m = capture_marker(capture_key("x"), source="board", event="E1")
+    got = events_in([(f"x\n{m}", "u/1", "CLOSED"), (f"x\n{m}", "u/2", "OPEN"),
+                     (f"x\n{m}", "u/3", "CLOSED")])  # fmt: skip
+    assert got["E1"] == {"url": "u/2", "state": "OPEN"}

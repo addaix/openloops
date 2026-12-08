@@ -249,9 +249,20 @@ def events_in(issues: Iterable[tuple[str, str, str]]) -> dict[str, dict[str, str
     found: dict[str, dict[str, str]] = {}
     for body, url, state in issues:
         for mark in filter(None, map(parse_capture_marker, (body or "").splitlines())):
-            if mark.get("event"):
-                found.setdefault(mark["event"], {"url": url, "state": str(state or "")})
+            event, here = mark.get("event"), {"url": url, "state": str(state or "")}
+            # an open item wins over a closed duplicate (#307's double filings)
+            if event and (event not in found or here["state"] == "OPEN"):
+                if found.get(event, {}).get("state") != "OPEN":
+                    found[event] = here
     return found
+
+
+def open_issues(
+    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
+) -> list[tuple[str, str, str]]:
+    """``(body, url, state)`` of the pile's open issues (read once, for
+    :func:`marks_in` and :func:`events_in`). Raises on any read failure."""
+    return _issues(_OPEN_QUERY, repo=repo, run_gh=run_gh)
 
 
 #: Issues open or closed and updated since a time: where a capture an event filed is,
@@ -276,13 +287,6 @@ def capture_events(
     *since* (an event's ``createdAt``: what it filed was updated after it). Raises on any
     read failure."""
     return events_in(_issues(_SINCE_QUERY, repo=repo, run_gh=run_gh, since=since))
-
-
-def events_by_id(
-    *, repo: str | None = None, run_gh: Callable[..., str] | None = None
-) -> dict[str, dict[str, str]]:
-    """``{event: {url, state}}`` over the pile's open issues (no time to start from)."""
-    return events_in(_issues(_OPEN_QUERY, repo=repo, run_gh=run_gh))
 
 
 def capture_title(text: str) -> str:

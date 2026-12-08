@@ -59,6 +59,9 @@ __all__ = [
 PILE_ACTIONS = ("pile_capture", "pile_edit", "pile_drop", "pile_delete")
 #: The actions an Undo can take back: both closed the item as not planned.
 UNDOABLE = ("pile_drop", "pile_delete")
+#: How far before an event's own time a capture it filed is looked for: its time is the
+#: phone's clock, which may run ahead of GitHub's (#321).
+SINCE_MARGIN = __import__("datetime").timedelta(days=1)
 #: The ``task_id`` of a capture: it selects no item.
 NEW = "pile:new"
 #: The capture source of words that came through the board's store (not typed on the
@@ -221,20 +224,22 @@ def event_plan(
             capture_events,
             capture_key,
             capture_step,
-            captured,
-            events_by_id,
+            events_in,
+            marks_in,
+            open_issues,
         )
 
         key = capture_key(text)
-        marks = captured(repo=repo, run_gh=run_gh)
+        live = open_issues(repo=repo, run_gh=run_gh)
+        marks = marks_in(live)
         # this event filed it in a run that lost its receipt (#307), maybe edited, closed
-        # or routed since, or another item says the same words now (#321)
-        since = str(event.get("createdAt") or "")
-        filed = (
-            capture_events(repo=repo, run_gh=run_gh, since=since)
-            if _WHEN.match(since)
-            else events_by_id(repo=repo, run_gh=run_gh)
-        )
+        # or routed since, or another item says the same words now (#321). Closed ones
+        # from a day before the event: the phone's clock may run ahead of GitHub's.
+        filed = events_in(live)
+        made = _second(event.get("createdAt"))
+        if made is not None and event["id"] not in filed:
+            since = (made - SINCE_MARGIN).strftime("%Y-%m-%dT%H:%M:%SZ")
+            filed = capture_events(repo=repo, run_gh=run_gh, since=since)
         mine = filed.get(event["id"])
         if mine and mine.get("state") == "OPEN":
             return ctx.plan([], url=mine["url"], number=_number(mine["url"]))
@@ -521,18 +526,19 @@ class _Ctx:
              "--jq", '.[] | select(.event == "closed") | '
              '"\\(.created_at) \\(.actor.login) \\(.state_reason)"'],
         )  # fmt: skip
-        for line in out.splitlines():
-            when, login, reason = (line.split() + ["", "", ""])[:3]
-            at = _second(when)
-            if (
-                at is not None
-                and start is not None
-                and at >= start
-                and login.lower() == (self.login or "").lower()
-                and reason == "not_planned"
-            ):
-                return True
-        return False
+        closes = [line.split() for line in out.splitlines() if line.strip()]
+        if not closes or start is None:
+            return False
+        # the last close is the one that left it closed: an earlier one of the board's
+        # followed by a reopen and a hand close is not the board's (#321)
+        when, login, reason = (closes[-1] + ["", "", ""])[:3]
+        at = _second(when)
+        return (
+            at is not None
+            and at >= start
+            and login.lower() == (self.login or "").lower()
+            and reason == "not_planned"
+        )
 
 
 def _second(stamp: Any) -> Any:
