@@ -181,6 +181,10 @@ def event_plan(
     """
     from openloops import pile
 
+    if not isinstance(event, Mapping):  # a store document that is not an object: never retried
+        return _Ctx(event={}, row={"event": None, "action": None, "outcome": "refused",
+                    "reason": "", "repo": None, "number": None, "steps": [],
+                    "result": {}}).refuse("not an event")  # fmt: skip
     action = event.get("action")
     ctx = _Ctx(event=event, row={"event": event.get("id"), "action": action,
                "outcome": "refused", "reason": "", "repo": None, "number": None,
@@ -275,7 +279,7 @@ def event_plan(
                 f"#{number} was edited elsewhere since the board showed it: reload the "
                 "board and edit it again"
             )
-        before = store_text(item.said) or "(nothing)"
+        before = store_text(item.said or item.title) or "(nothing)"
         quoted = "\n".join("> " + line for line in before.splitlines())
         note = (f"**Edited by the owner on the phone board ({ctx.when}).** The words "
                 f"before:\n\n{quoted}")  # fmt: skip
@@ -495,16 +499,21 @@ def _undo_plan(ctx: _Ctx, number: int, target: Any, receipt: Any, *, run_gh) -> 
     resumed = ctx.resume(item, reverted="reopened")
     if resumed not in ("", "resume"):
         return ctx.already(f"#{number}: {resumed}")
+    if pile.ROUTED in item.labels:  # a drop never routes: it was routed since (#314)
+        return ctx.already(f"#{number} was routed since: left as it is")
     steps: list[dict[str, Any]] = []
     if item.state != "open":
         if not resumed:
+            at = str(receipt.get("at") or "")
+            if at and ctx._since(item, "closed", at):  # closed again since this board closed it
+                return ctx.already(f"#{number} was closed again since: left as it is")
             note = f"**Restored by the owner on the phone board ({ctx.when}):** the {what} is undone."
             steps.append(ctx.comment(number, note))
         steps.append({"op": "reopen", "repo": ctx.repo, "number": number})
-    elif not resumed:
-        return ctx.already(f"#{number} is open already")
+    elif not resumed and not (what == "drop" and pile.DROPPED in item.labels):
+        return ctx.already(f"#{number} is open already")  # reopened by hand: only the labels are left
     if what == "drop":
-        remove = [x for x in (pile.DROPPED, pile.ROUTED) if x in item.labels]
+        remove = [x for x in (pile.DROPPED,) if x in item.labels]
         if remove or pile.PILE_LABEL not in item.labels:
             steps.append({"op": "labels", "repo": ctx.repo, "number": number,
                           "add": [pile.PILE_LABEL], "remove": remove})  # fmt: skip
