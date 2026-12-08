@@ -298,6 +298,13 @@ def judge(name: str, args: Sequence[str]) -> list[str] | str:
         ]
     ):
         return f"{name} --{_flag_name(other[0])} (an option this guard does not know to only read)"
+    if (
+        runner.allowed_options is not None
+    ):  # `bq --format=json ls`: flags before the verb
+        while words and (
+            "=" in words[0] or words[0] in ("-q", "--quiet", "--headless")
+        ):
+            words = words[1:]
     if wrote := [w for w in words if _flag_name(w) in runner.writing_options]:
         return (
             f"{name} --{_flag_name(wrote[0])} (writes a file, reads options or sends)"

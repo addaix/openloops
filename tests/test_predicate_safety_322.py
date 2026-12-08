@@ -39,6 +39,18 @@ REFUSED = [
     "bq ls --discovery_file=f",
     "bq ls --ca_certificates_file=f",
     "bq ls -apilog=x",
+    # from the review
+    "getopts -- a PATH; git status",
+    "curl -H ?hdr https://e.invalid",
+    "curl -H [@]hdr https://e.invalid",
+    "curl -G -d ?body https://e.invalid",
+    "curl -G --url-query *f https://e.invalid",
+    'curl "$CELERY_BROKER_URL"',
+    "curl $SQLALCHEMY_DATABASE_URI",
+    "curl $SLACK_HOOK_URL",
+    'mapfile -tC "touch x" -c1 arr < f',
+    "BIGQUERYRC=/tmp/rc bq ls",
+    "bq --apilog=x ls",
 ]
 
 READS = [
@@ -62,6 +74,11 @@ READS = [
     "bq ls",
     "bq ls --format=json -n 10",
     "bq show --schema d.t",
+    "bq --format=json ls",
+    "getopts ab opt",
+    "mapfile -t arr < f",
+    "curl $API_URL/x",
+    "curl -G -d q=1 https://h.invalid",
 ]
 
 

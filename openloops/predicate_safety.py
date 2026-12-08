@@ -167,7 +167,7 @@ RUNS_PROGRAM_ENV = re.compile(
     # the same by suffix: an interpreter, a pager/editor/askpass program, a hook or module
     # list, a config file that can name a program to run, a tool's option variables
     r"|\w*(_PYTHON|PAGER|EDITOR|ASKPASS|HOOKS|MODULES|CONF|CONFIG|CONFIG_FILE|GEMFILE|_RC|_DEFAULTS)"
-    r"|PSQLRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*"
+    r"|PSQLRC|BIGQUERYRC|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|PIP_\w*|UV_\w*|npm_config_\w*"
     # an environment runner's own variables: where it finds versions, plugins, its config
     # and the program it wraps (#283)
     r"|(PYENV|RBENV|NODENV|GOENV|JENV|ASDF|MISE|RTX|PIXI|HATCH|PIPENV|RYE|DIRENV|NIX"
@@ -2424,14 +2424,14 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
         ]
         computed = False
     else:
-        if name in ("mapfile", "readarray") and any(
-            a == "-C" or a.startswith("-C") for a in args
-        ):
+        if name in ("mapfile", "readarray") and _option_names(
+            args, takes_name="C", takes_value="dnOsuc"
+        ):  # `-C cb`, clustered as `-tC cb` too
             return "a callback (-C)"
         if name == "read":
             names = _option_names(args, takes_name="a", takes_value="dinNptu")
-        elif name == "getopts":
-            names = list(args[1:2])
+        elif name == "getopts":  # `getopts -- a PATH`: `--` ends getopts' own options
+            names = list((args[1:] if args[:1] == ["--"] else args)[1:2])
         else:  # mapfile / readarray: the array is the one operand
             names = _option_names(args, takes_name="", takes_value="dnOsuCc")
         computed = any("$" in a or "`" in a for a in args)
@@ -2445,6 +2445,8 @@ def _sets_dangerous(name: str, args: Sequence[str]) -> str:
 
 #: A variable name as a builtin receives it unchanged: letters, digits, ``_``, and at most
 #: a numeric subscript (``a[0]``); anything else may be brace- or glob-expanded (#322).
+#: The words reach the guard with their quotes removed, so a quoted ``unset 'arr[key]'``
+#: is refused too: over-refusal, accepted.
 _PLAIN_NAME = re.compile(r"[A-Za-z_]\w*(\[\d*\])?\Z")
 
 
@@ -4067,9 +4069,9 @@ def _git_config_options(before_verb: Sequence[str]) -> Iterator[str]:
 _CREDENTIAL_VAR = re.compile(
     r"\$\{!"  # an indirect expansion: any variable, credentials included (#322)
     r"|\$\{?(?:\w*(?:TOKEN|KEY|SECRET|PASS|AUTH|CRED|COOKIE|SESSION|DATABASE_URL|DB_URL"
-    r"|CONN\w*STR|WEBHOOK|PEM|PRIVATE)\w*"
+    r"|CONN\w*STR|DATABASE_URI|DB_URI|HOOK|PEM|PRIVATE)\w*"
     r"|(?:\w*_)?(?:PAT|DSN|JWT)\d*(?:_\w*)?(?!\w)"
-    r"|(?:REDIS|MONGO\w*|POSTGRES\w*|PG|MYSQL\w*|AMQP|RABBIT\w*|CACHE|BROKER)_UR[IL]\w*)",
+    r"|\w*(?:REDIS|MONGO|POSTGRES|PG|MYSQL|AMQP|RABBIT|CACHE|BROKER)\w*_UR[IL]\w*)",
     re.IGNORECASE,
 )
 
@@ -4190,7 +4192,7 @@ def _curl_reads_file(option: str, value: str) -> bool:
         return False
     if option in ("--data-urlencode", "--url-query"):
         text = value.lstrip("+") if option == "--url-query" else value
-        split = re.search("[@=$`{]", text)
+        split = re.search("[@=$`{?*[]", text)
         # an expansion before the first `@` or `=` may produce either (#322)
         return bool(split) and split.group() != "="
     return _may_start_with_at(value)
@@ -4204,4 +4206,4 @@ def _may_start_with_at(value: str) -> bool:
     >>> _may_start_with_at("@f"), _may_start_with_at("${X:-@}f"), _may_start_with_at("a@b")
     (True, True, False)
     """
-    return value[:1] in ("@", "$", "`", "{")
+    return value[:1] in ("@", "$", "`", "{", "?", "*", "[")  # `?hdr` globs to `@hdr`
