@@ -2346,6 +2346,10 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
             remote = remote[1:]
         text = " ".join(remote)
         return _computed(text) or _reparsed(text, remote, depth=depth)
+    if name in ("for", "select") and "do" in args[1:]:
+        # `for x do curl ...` (no `;`): what follows `do` is a command (#330 review)
+        if reason := _command_effect(args[args.index("do", 1) + 1 :], depth=depth):
+            return reason
     if name in ("for", "select") and args and RUNS_PROGRAM_ENV.match(args[0] + "="):
         # `for PATH in .; do git status; done`: the loop assigns it (#289 review)
         return f"{name} {args[0]} (the loop assigns a variable that runs a program)"
@@ -4370,17 +4374,18 @@ _READ_DEFAULT = {"read": "REPLY", "mapfile": "MAPFILE", "readarray": "MAPFILE"}
 _READ_VALUE_OPTIONS = {"read": "dinNptu", "mapfile": "CcdnOsu", "readarray": "CcdnOsu"}
 _FOR_WORDS = re.compile(r"\b(?:for|select)\s+([A-Za-z_]\w*)\s+in\b([^;\n]*)")
 #: ``for x; do`` / ``for x do``: the loop runs over the positional parameters.
-_FOR_POSITIONAL = re.compile(
-    r"\b(?:for|select)\s+([A-Za-z_]\w*)\s*(?:;\s*|\n\s*|\s+)do\b"
-)
+_FOR_POSITIONAL = re.compile(r"\b(?:for|select)\s+([A-Za-z_]\w*)(?:\s*;\s*|\s+)do\b")
 #: ``${X:=value}`` / ``${X=value}`` assign as they expand (``: ${X:=$(cat f)}``).
 _DEFAULT_ASSIGN = re.compile(
     r"\$\{([A-Za-z_]\w*):?=((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}"
 )
 #: ``set -- words`` (or ``set words``) sets the positional parameters, named ``@`` here.
 _SET_ARGS = re.compile(
-    r"(?:^|[\s;&|(])set\s+(?:[-+][A-Za-z]*\s+)*(?:--?\s+)?([^-;&|\n][^;&|\n]*)"
+    r"(?:^|[\s;&|(])set\s+(?:[-+][A-Za-z]+\s+)*"
+    r"(?:--?(?:\s+|$)([^;&|\n]*)|([^-+;&|\n][^;&|\n]*))"
 )
+#: A glob character outside quotes (a word list's ``~/.ssh/*``).
+_UNQUOTED_GLOB = re.compile(r"""^(?:[^'"*?\[]|'[^']*'|"[^"]*")*[*?\[]""")
 #: A reference to a positional parameter (``$1``, ``$@``, ``${*}``).
 _POS_REF = re.compile(r"\$(?:\{[1-9@*]|[1-9@*])")
 
@@ -4399,9 +4404,9 @@ def _tainted_names(text: str) -> frozenset[str]:
     another such variable (#315): sent anywhere, they send that.
 
     >>> sorted(_tainted_names('X=$(cat f); Y="a$X"; Z=$(git rev-parse HEAD); W=lit'))
-    ['X', 'Y']
+    ['BASH_REMATCH', 'X', 'Y', '_']
     >>> sorted(_tainted_names("read -r line < f; T=$GH_TOKEN; S='$(x)'"))
-    ['T', 'line']
+    ['BASH_REMATCH', 'T', '_', 'line']
     """
     if "=" not in text and not re.search(
         r"\b(?:read|mapfile|readarray|printf|for|select|set)\b", text
@@ -4413,22 +4418,36 @@ def _tainted_names(text: str) -> frozenset[str]:
             tainted.add(found.group(3))
         else:
             # every name it sets, quoted or not, or the one it sets given none (#330)
-            words = re.split(r"[<>]", found.group(2), maxsplit=1)[0].split()
+            segment = re.split(r"[<>]", found.group(2), maxsplit=1)[0]
+            try:
+                words = shlex.split(segment)
+            except ValueError:
+                words = [w.strip("'\"") for w in segment.split()]
             names, skip = [], False
             takes = _READ_VALUE_OPTIONS[found.group(1)]
-            for word in (w.strip("'\"") for w in words):
+            for word in words:
                 if skip:
                     skip = False
-                elif word.startswith("-"):
-                    skip = len(word) == 2 and word[1] in takes
+                elif word.startswith("-") and len(word) > 1:
+                    # `-rp PROMPT`: the first letter that takes a value takes the rest
+                    # of the cluster, or the next word when nothing is left (#330)
+                    at = next((i for i, c in enumerate(word[1:], 1) if c in takes), 0)
+                    skip = bool(at) and at == len(word) - 1
                 elif re.fullmatch(r"[A-Za-z_]\w*", word):
                     names.append(word)
             tainted |= set(names) or {_READ_DEFAULT[found.group(1)]}
     pairs = [(m.group(1), m.group(2)) for m in _TAINT_ASSIGNMENT.finditer(text)]
-    pairs += [(m.group(1), m.group(2)) for m in _FOR_WORDS.finditer(text)]
+    words = [(m.group(1), m.group(2)) for m in _FOR_WORDS.finditer(text)]
+    words += [("@", m.group(1) or m.group(2) or "") for m in _SET_ARGS.finditer(text)]
+    pairs += words
     pairs += [(m.group(1), m.group(2)) for m in _DEFAULT_ASSIGN.finditer(text)]
-    pairs += [("@", m.group(1)) for m in _SET_ARGS.finditer(text)]
     pairs += [(m.group(1), '"$@"') for m in _FOR_POSITIONAL.finditer(text)]
+    # a glob in a word list is a listing of files, sent with each word (#330 review)
+    tainted |= {name for name, value in words if _UNQUOTED_GLOB.search(value)}
+    # `$_` is the last word of the command before, BASH_REMATCH what `=~` matched: both
+    # hold what a command printed whenever one ran (#330 review)
+    if any(not _NAMING_SUBST.fullmatch(b) for b in _substitutions(text)) or "`" in text:
+        tainted |= {"_", "BASH_REMATCH"}
 
     def carries(value: str) -> bool:
         if value.startswith("'"):
