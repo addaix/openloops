@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=557fc66e"></script>
+    <script src="../_static/documentation_options.js?v=f1074277"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.194" />
+  <meta name="docsearch:version" content="0.1.195" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -567,6 +567,8 @@ met along the way (a <code class="docutils literal notranslate"><span class="pre
 <span class="gp">&gt;&gt;&gt; </span><span class="n">unknown_flags</span><span class="p">(</span><span class="s1">'crowsnest revive yoga --cwd x'</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="n">helps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="s1">''</span><span class="p">))</span>
 <span class="go">[]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">unknown_flags</span><span class="p">(</span><span class="s1">'cd ~/x &amp;&amp; ls --color'</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="s1">''</span><span class="p">)</span>
+<span class="go">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">unknown_flags</span><span class="p">(</span><span class="s1">'nohup crowsnest revive yoga --cwd x &amp;'</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="n">helps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="s1">''</span><span class="p">))</span>
 <span class="go">[]</span>
 </pre></div>
 </div>

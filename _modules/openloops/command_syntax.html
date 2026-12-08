@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=557fc66e"></script>
+    <script src="../../_static/documentation_options.js?v=f1074277"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.194" />
+  <meta name="docsearch:version" content="0.1.195" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -767,6 +767,40 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"git"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"-C"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"--no-pager"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"-P"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
     <span class="s2">"gh"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"-R"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
 <span class="p">}</span>
+<span class="c1">#: Programs that run the command after them (``nohup x --flag``): the flags are the wrapped</span>
+<span class="c1">#: command's, so it is checked instead. Each maps to its own options that take a value.</span>
+<span class="n">WRAPPERS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"nohup"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>
+    <span class="s2">"time"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>
+    <span class="s2">"exec"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>
+    <span class="s2">"command"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(),</span>
+    <span class="s2">"nice"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-n"</span><span class="p">}),</span>
+    <span class="s2">"caffeinate"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-w"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">}),</span>
+    <span class="s2">"env"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-u"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"-S"</span><span class="p">}),</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">unwrapped</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*words* without the wrappers in front (their options and ``VAR=value`` words too).</span>
+
+<span class="sd">    &gt;&gt;&gt; unwrapped(['nohup', '.venv/bin/python', '-m', 'tube', 'serve', '--origin', 'x'])</span>
+<span class="sd">    ['.venv/bin/python', '-m', 'tube', 'serve', '--origin', 'x']</span>
+<span class="sd">    &gt;&gt;&gt; unwrapped(['env', 'A=1', 'nice', '-n', '5', 'prog', '--flag'])</span>
+<span class="sd">    ['prog', '--flag']</span>
+<span class="sd">    &gt;&gt;&gt; unwrapped(['git', 'pull'])</span>
+<span class="sd">    ['git', 'pull']</span>
+<span class="sd">    """</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">while</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">WRAPPERS</span><span class="p">:</span>
+        <span class="n">takes_value</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">WRAPPERS</span><span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])],</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="k">while</span> <span class="n">rest</span> <span class="ow">and</span> <span class="p">(</span><span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+            <span class="n">option</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">takes_value</span> <span class="ow">and</span> <span class="n">rest</span><span class="p">:</span>
+                <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="n">rest</span>
+    <span class="k">return</span> <span class="n">words</span>
+
+
 <span class="c1">#: Programs that run a script or module named next, whose own subcommands follow it.</span>
 <span class="n">LAUNCHERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"python"</span><span class="p">,</span> <span class="s2">"python3"</span><span class="p">,</span> <span class="s2">"node"</span><span class="p">,</span> <span class="s2">"bun"</span><span class="p">,</span> <span class="s2">"deno"</span><span class="p">})</span>
 <span class="n">_PYTHON</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^python[0-9.]*$"</span><span class="p">)</span>
@@ -926,10 +960,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    []</span>
 <span class="sd">    &gt;&gt;&gt; unknown_flags('cd ~/x &amp;&amp; ls --color', help_of=lambda a, c: '')</span>
 <span class="sd">    []</span>
+<span class="sd">    &gt;&gt;&gt; unknown_flags('nohup crowsnest revive yoga --cwd x &amp;', help_of=lambda a, c: helps.get(tuple(a), ''))</span>
+<span class="sd">    []</span>
 <span class="sd">    """</span>
     <span class="n">findings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">here</span> <span class="o">=</span> <span class="n">cwd</span>
-    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">unwrapped</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
         <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"~"</span>
             <span class="n">here</span> <span class="o">=</span> <span class="p">(</span>

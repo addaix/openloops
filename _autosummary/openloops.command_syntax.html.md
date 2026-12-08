@@ -105,6 +105,8 @@ Each finding is `{"command": "<program subcommand>", "unknown": [...]}`, or
 []
 >>> unknown_flags('cd ~/x && ls --color', help_of=lambda a, c: '')
 []
+>>> unknown_flags('nohup crowsnest revive yoga --cwd x &', help_of=lambda a, c: helps.get(tuple(a), ''))
+[]
 ```
 
 * **Return type:**
