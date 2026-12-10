@@ -154,3 +154,15 @@ def test_enrich_and_refresh_take_the_same_lock(work):
             with pytest.raises(BlockingIOError):  # a second holder cannot get it
                 fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert _refresh.enrich_board.__wrapped__ and _refresh.refresh_board.__wrapped__
+
+
+def test_the_documented_flag_form_parses(work, capsys):
+    from openloops.__main__ import main
+
+    _brief(work, "out_01.json", [_item(1, ask="x", tier="tap")])
+    main(
+        ["board-enrich", str(work), "--enriched", str(work / "batches" / "out_01.json")]
+    )
+    assert _live(work)["a/b#1"]["ask"] == "x"
+    with pytest.raises(SystemExit):
+        main(["board-enrich", str(work)])

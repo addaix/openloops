@@ -904,7 +904,7 @@ def board_gather(
     return head
 
 
-def board_enrich(work_dir: str, *, enriched: str, publish_to: str = None) -> str:
+def board_enrich(work_dir: str, *, enriched: str = None, publish_to: str = None) -> str:
     """Fold classifier-brief records into the live board: one command after the brief.
 
     `ol board-enrich WORK --enriched 'WORK/batches/out_*.json'` overlays the records the
@@ -914,6 +914,8 @@ def board_enrich(work_dir: str, *, enriched: str, publish_to: str = None) -> str
     does (`--publish-to DIR|host:DIR`, saved). A record whose item closed while the
     classifier ran is skipped, never brought back. Never run it while a refresh runs.
     """
+    if not enriched:
+        raise SystemExit("give --enriched 'WORK/batches/out_*.json'")
     result = tools.board_enrich(
         work_dir=work_dir, enriched=_words(enriched), publish_to=publish_to
     )
