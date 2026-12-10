@@ -1327,6 +1327,48 @@ def in_flight(
     return "\n".join(lines + [f"could not read: {e}" for e in report["errors"]])
 
 
+def vetoes(
+    *,
+    days: int = 30,
+    owners: str = None,
+    login: str = None,
+    json_out: bool = False,
+) -> str:
+    """How you answered the decisions agents made on their own (ADR-010).
+
+    Each `agent-decided` issue your login (`--login`, default the one `gh` is signed in
+    as) opened in the last `--days` (default 30) is kept, vetoed (the board's Keep or
+    Veto, read from the receiver's comment), commented by hand (read those: a veto can be
+    written by hand), closed with no answer, or unanswered. The veto rate, vetoed over
+    kept and vetoed, is the evidence for tightening or loosening what agents may decide.
+    Read-only.
+    """
+    report = tools.vetoes(
+        days=days,
+        owners=[o for o in (owners or "").replace(",", " ").split()] or None,
+        login=login,
+    )
+    if json_out:
+        return json.dumps(report, indent=1)
+    if not report["listed"]:
+        return "could not read the decisions: " + (
+            "; ".join(report["errors"]) or "no owner to read"
+        )
+    c = report["counts"]
+    rate = report["veto_rate"]
+    lines = [f"{r['ref']}  {r['state']}  {r['title'][:60]}" for r in report["rows"]]
+    lines.append(
+        f"{c['total']} decided since {report['since']}: {c['kept']} kept, "
+        f"{c['vetoed']} vetoed, {c['hand']} commented by hand (read them), "
+        f"{c['closed']} closed with no answer, "
+        f"{c['unanswered']} unanswered; veto rate "
+        + (f"{rate:.0%} of answered" if rate is not None else "- (none answered)")
+    )
+    if c["not_owner"]:
+        lines.append(f"{c['not_owner']} labelled by someone else, not counted")
+    return "\n".join(lines + [f"could not read: {e}" for e in report["errors"]])
+
+
 def _unblocks_lines(plan: dict | None) -> list[str]:
     """The lines ``ol done`` adds after a close: what it freed (empty when nothing)."""
     if not plan:
@@ -2777,6 +2819,7 @@ _commands = [
     task_lint,
     run_line_fix,
     in_flight,
+    vetoes,
     unsnooze,
     until_done,
     remind_tick,
