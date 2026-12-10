@@ -768,8 +768,13 @@ def shell_predicate(
     *,
     timeout: float = DFLT_PREDICATE_TIMEOUT,
     env: Mapping[str, str] | None = None,
+    isolate_python: bool = True,
 ) -> PredicateOutcome:
     """The default ``run_predicate``: run the command in a subshell, bounded in time.
+
+    With *isolate_python* (the default), a python the command starts by name runs code
+    from its command line or input isolated (``-I``), so a module planted in the folder
+    is never imported (:mod:`openloops.isolation`, #320).
 
     The exit status is the answer and nothing else is interpreted. Anything that is not
     an exit status — a timeout, a shell that would not start — comes back as
@@ -805,6 +810,10 @@ def shell_predicate(
     ) as scratch:
         out_path = os.path.join(scratch, "out")
         err_path = os.path.join(scratch, "err")
+        if isolate_python:
+            from openloops.isolation import isolated_env
+
+            env = isolated_env(os.path.join(scratch, "bin"), env)
         try:
             with open(out_path, "wb") as out_file, open(err_path, "wb") as err_file:
                 process = subprocess.Popen(  # noqa: S602 - running it IS the job
@@ -928,6 +937,10 @@ NOT_AN_ANSWER_STDERR = (
     "permission denied",
     "http 401",
     "http 403",
+    # a python run isolated (-I, #320) that cannot find a module the folder or the user
+    # site provided, or a python too old to know -I: nothing was observed
+    "no module named",
+    "unknown option: -i",
 )
 
 

@@ -271,6 +271,8 @@ _LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
 UNKNOWN_PROGRAM = "allowlist"
 UNKNOWN_PROGRAM_MODES = ("read", "allowlist")
 _UNKNOWN: ContextVar[str] = ContextVar("_UNKNOWN", default="read")
+#: The wrapper above the command being judged that reset its environment (#320).
+_ISOLATION_LOST: ContextVar[str] = ContextVar("_ISOLATION_LOST", default="")
 _EXPANDED_ABOVE: ContextVar[bool] = ContextVar("_EXPANDED_ABOVE", default=False)
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
@@ -2241,6 +2243,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         if any(marker in word for word in words):
             return f"deploy ({marker})"
     name, args = os.path.basename(words[0]), list(words[1:])
+    if printed := _prints_a_secret(name, args):
+        return f"{name} {printed} prints a secret into the check's output (#320)"
     if words[0] == XARGS_INPUT:
         return "xargs hands its input over as the command"
     if name == "env" and any(o == "-P" for o, _ in _env_options(args)[0]):
@@ -2294,7 +2298,11 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         script = _su_script(args)
         if script is None:
             return "su opens a shell as another user"
-        return _reparsed(script, [script], depth=depth)
+        token = _ISOLATION_LOST.set("su")
+        try:
+            return _reparsed(script, [script], depth=depth)
+        finally:
+            _ISOLATION_LOST.reset(token)
     if name == "watch":
         rest = _watch_command(args)
         if rest is None:
@@ -2307,66 +2315,12 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     ):
         return f"{name} -o (writes a file)"
     if name in WRAPPERS:
-        if name == "command" and _lookup_only(args):
-            return ""  # `command -v rm` looks a name up; it runs nothing
-        if name == "env" and (split := _env_split_command(args)):
-            if split == "\x00":
-                return "env -S with escapes or later options that cannot be read"
-            if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
-                try:
-                    words = shlex.split(split)
-                except ValueError:
-                    return "unparseable"
-                return _command_effect(["env", *words], depth=depth + 1)
-            return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
-        if name == "xargs":
-            args = _xargs_operands(args)
-        # In the allowlist mode a word tried as the command that is not the wrapped
-        # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
-        at = (
-            _wrapped_at(
-                args,
-                values=WRAPPER_VALUE_OPTIONS.get(name, frozenset()),
-                leading=WRAPPER_LEADING_OPERANDS.get(name, 0),
-            )
-            if _UNKNOWN.get() == "allowlist"
-            else None
-        )
-        if at is not None and not _known_program(
-            os.path.basename(args[at]), args[at + 1 :]
-        ):
-            # Its command is unknown or the project's own code: every word tried as
-            # the command keeps its refusal (#298 review).
-            at = None
-        for i, word in enumerate(args):
-            if word.startswith("-"):
-                continue
-            if (reason := _command_effect(args[i:], depth=depth)) and not (
-                at is not None and i != at and _names_only_unknown(reason, word)
-            ):
-                return reason
-            if (
-                name == "xargs"
-                and (
-                    # Twice: an option of the tool that takes a value (`git -C`) eats one.
-                    reason := _command_effect(
-                        [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
-                    )
-                )
-                and not (
-                    at is not None and i != at and _names_only_unknown(reason, word)
-                )
-            ):
-                return (
-                    reason  # the verb, or the program itself, may come from its input
-                )
-            # A reader ends the scan only as the first word, never as the value of an
-            # option (`sudo -u test rm x`: `test` is a user name there).
-            if os.path.basename(word) in READERS and not (
-                i and args[i - 1].startswith("-")
-            ):
-                return ""  # what follows are its arguments
-        return ""
+        lost = _ISOLATION_LOST.get() or _resets_environment(name, args)
+        token = _ISOLATION_LOST.set(lost)
+        try:
+            return _wrapper_effect(name, args, depth=depth)
+        finally:
+            _ISOLATION_LOST.reset(token)
     if name in SHELLS:
         script = _shell_script(args)
         if script and name in OTHER_LANGUAGE_SHELLS:
@@ -2383,6 +2337,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if reason := _rebinds_a_name(name, args):
         return reason
     unversioned = _unversioned(name)
+    if unversioned in inline_code.PYTHONS and (why := _skips_isolation(words[0], args)):
+        return f"{name} {why}"
     if unversioned in INTERPRETERS and _interpreter_reads_stdin(
         args, python=unversioned in inline_code.PYTHONS
     ):
@@ -3463,6 +3419,210 @@ def _computed(word: str) -> str:
     if word.lstrip().startswith(("$", "`")):
         return "a command computed at run time"
     return ""
+
+
+def _wrapper_effect(name: str, args: list[str], *, depth: int) -> str:
+    """What a command in :data:`WRAPPERS` does: the command it runs, judged."""
+    if name == "command" and _lookup_only(args):
+        return ""  # `command -v rm` looks a name up; it runs nothing
+    if name == "env" and (split := _env_split_command(args)):
+        if split == "\x00":
+            return "env -S with escapes or later options that cannot be read"
+        if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
+            try:
+                words = shlex.split(split)
+            except ValueError:
+                return "unparseable"
+            return _command_effect(["env", *words], depth=depth + 1)
+        return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
+    if name == "xargs":
+        args = _xargs_operands(args)
+    # In the allowlist mode a word tried as the command that is not the wrapped
+    # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
+    at = (
+        _wrapped_at(
+            args,
+            values=WRAPPER_VALUE_OPTIONS.get(name, frozenset()),
+            leading=WRAPPER_LEADING_OPERANDS.get(name, 0),
+        )
+        if _UNKNOWN.get() == "allowlist"
+        else None
+    )
+    if at is not None and not _known_program(
+        os.path.basename(args[at]), args[at + 1 :]
+    ):
+        # Its command is unknown or the project's own code: every word tried as
+        # the command keeps its refusal (#298 review).
+        at = None
+    for i, word in enumerate(args):
+        if word.startswith("-"):
+            continue
+        if (reason := _command_effect(args[i:], depth=depth)) and not (
+            at is not None and i != at and _names_only_unknown(reason, word)
+        ):
+            return reason
+        if (
+            name == "xargs"
+            and (
+                # Twice: an option of the tool that takes a value (`git -C`) eats one.
+                reason := _command_effect(
+                    [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
+                )
+            )
+            and not (at is not None and i != at and _names_only_unknown(reason, word))
+        ):
+            return reason  # the verb, or the program itself, may come from its input
+        # A reader ends the scan only as the first word, never as the value of an
+        # option (`sudo -u test rm x`: `test` is a user name there).
+        if os.path.basename(word) in READERS and not (
+            i and args[i - 1].startswith("-")
+        ):
+            return ""  # what follows are its arguments
+    return ""
+
+
+#: Wrappers that start their command in an environment of their own making (a reset
+#: ``PATH``, a login's): a python they run skips the check runner's isolating scripts
+#: (:mod:`openloops.isolation`, #320).
+ENV_RESETTERS = frozenset(
+    {"sudo", "doas", "pkexec", "runuser", "su", "systemd-run", "chroot", "nsenter"}
+    | {"unshare", "sg", "firejail", "sandbox-exec", "busybox", "toybox"}
+)
+
+
+#: Reads that print a credential (#320): a check's output is shown and kept, so they are
+#: refused. Per program: the words that name the operation (found in order among its
+#: operands), and the options of which one must be given for it to print the secret
+#: (none: always).
+SECRET_PRINTERS: dict[str, tuple[tuple[tuple[str, ...], frozenset[str]], ...]] = {
+    "gcloud": (
+        (("auth", "print-access-token"), frozenset()),
+        (("auth", "print-identity-token"), frozenset()),
+        (("application-default", "print-access-token"), frozenset()),
+        (("secrets", "versions", "access"), frozenset()),
+    ),
+    "az": (
+        (("keyvault", "secret", "show"), frozenset()),
+        (("keyvault", "secret", "download"), frozenset()),
+        (("account", "get-access-token"), frozenset()),
+    ),
+    "aws": (
+        (("secretsmanager", "get-secret-value"), frozenset()),
+        *(
+            (("ssm", verb), frozenset({"--with-decryption"}))
+            for verb in ("get-parameter", "get-parameters", "get-parameters-by-path")
+        ),
+        (("sts", "get-session-token"), frozenset()),
+        (("ecr", "get-login-password"), frozenset()),
+    ),
+    "kubectl": tuple(
+        (("get", noun), frozenset({"-o", "--output"})) for noun in ("secret", "secrets")
+    ),
+    "vault": ((("kv", "get"), frozenset()),),
+}
+
+
+def _prints_a_secret(name: str, args: Sequence[str]) -> str:
+    """The operation of *name* that prints a credential (:data:`SECRET_PRINTERS`), or
+    ``""``.
+
+    >>> _prints_a_secret('gcloud', ['--project', 'p', 'auth', 'print-access-token'])
+    'auth print-access-token'
+    >>> _prints_a_secret('kubectl', ['get', 'secret', 'x', '-ojson'])
+    'get secret'
+    >>> _prints_a_secret('kubectl', ['get', 'secret', 'x']), _prints_a_secret('aws', ['s3', 'ls'])
+    ('', '')
+    """
+    operands = [word for word in args if not word.startswith("-")]
+
+    def given(option: str) -> bool:
+        return any(
+            word.split("=", 1)[0] == option
+            or (len(option) == 2 and word.startswith(option))  # `-ojson`
+            for word in args
+        )
+
+    for words, needs in SECRET_PRINTERS.get(name, ()):
+        n = len(words)
+        if not any(tuple(operands[i : i + n]) == words for i in range(len(operands))):
+            continue
+        if needs and not any(given(option) for option in needs):
+            continue
+        return " ".join(words)
+    return ""
+
+
+def _resets_environment(name: str, args: Sequence[str]) -> str:
+    """The wrapper, when the command it runs does not get this shell's ``PATH``:
+    ``sudo``, ``env -i``, ``env -u PATH``, ``exec -c``, ``command -p``... (#320)."""
+    if name in ENV_RESETTERS:
+        return name
+    if name in ("env", "genv"):
+        for option, value in _env_options(args)[0]:
+            if option in ("-i", "--ignore-environment") or (
+                option in ("-u", "--unset") and value == "PATH"
+            ):
+                return f"{name} {option}"
+        if args[:1] == ["-"]:
+            return f"{name} -"
+    if name in ("exec", "command"):
+        for word in args:
+            if word == "--" or not word.startswith("-"):
+                break
+            letters = set(word[1:])
+            if name == "exec" and letters & {"c", "l"}:
+                return f"exec {word}"
+            if name == "command" and "p" in letters:
+                return f"command {word}"
+    return ""
+
+
+def _python_isolated(args: Sequence[str]) -> bool:
+    """Does python get ``-I`` among its options, before its code or script?
+
+    >>> _python_isolated(['-I', '-c', 'x']), _python_isolated(['-uIc', 'x'])
+    (True, True)
+    >>> _python_isolated(['-c', 'x', '-I']), _python_isolated(['-Wi', '-c', 'x'])
+    (False, False)
+    """
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+            continue
+        if arg == "--check-hash-based-pycs":
+            skip = True
+            continue
+        if arg in ("-", "--") or not arg.startswith("-") or arg.startswith("--"):
+            if arg.startswith("--") and arg != "--":
+                continue
+            return False
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter == "I":
+                return True
+            if letter in "cm":
+                return False
+            if letter in "WX":
+                skip = not arg[j + 1 :]
+                break
+    return False
+
+
+def _skips_isolation(word: str, args: Sequence[str]) -> str:
+    """Why a python running code from its command line (``-c``, ``-m``) would run it
+    without ``-I``, or ``""``: the check runner isolates only a python it finds by name
+    on its own ``PATH`` (#320)."""
+    if inline_code.python_code(args) is None and not _python_m(args):
+        return ""
+    if _python_isolated(args):
+        return ""
+    if "/" in word:
+        how = "run by a path"
+    elif lost := _ISOLATION_LOST.get():
+        how = f"run under {lost}"
+    else:
+        return ""
+    return f"{how} skips the isolation checks get: add -I (#320)"
 
 
 def _lookup_only(args: Sequence[str]) -> bool:
