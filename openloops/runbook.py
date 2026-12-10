@@ -356,7 +356,14 @@ _APOSTROPHE_KEPT = "\ue000"
 
 
 #: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<"EOF"`` (not ``<<<``).
-_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1")
+_HEREDOC = re.compile(r"<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1")
+
+
+def _in_arithmetic(text: str, i: int) -> bool:
+    """Whether position *i* is inside ``((...))`` or ``$((...))`` on its line, where ``<<``
+    is a shift, not a heredoc."""
+    line = text[text.rfind("\n", 0, i) + 1 : i]
+    return line.count("((") > line.count("))")
 
 
 def _outside_single_quotes(text: str) -> str:
@@ -389,10 +396,11 @@ def _outside_single_quotes(text: str) -> str:
             end = n if end == -1 else end
             out.append(text[i:end])
             i = end
+        elif text.startswith("<<<", i):  # a here-string: no body follows
+            out.append("<<<")
+            i += 3
         elif (
-            c == "<"
-            and (m := _HEREDOC.match(text, i))
-            and not text.startswith("<<<", i)
+            c == "<" and (m := _HEREDOC.match(text, i)) and not _in_arithmetic(text, i)
         ):
             pending.append(m.group(2))
             out.append(m.group(0))

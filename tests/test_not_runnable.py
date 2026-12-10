@@ -172,14 +172,25 @@ def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
         ("x --to '<the account's address>'", ["<the account's address>"]),
         ("echo '<b>' && grep 'see <tag>' f", []),  # literal text stays literal
         # a spaced placeholder inside quoted text is still one (review of #363)
-        ("""git commit -m "don't" && curl -H 'Authorization: Bearer <the token>' u""", ["<the token>"]),
+        (
+            """git commit -m "don't" && curl -H 'Authorization: Bearer <the token>' u""",
+            ["<the token>"],
+        ),
         ("""echo "it's" 'Bearer <the token>'""", ["<the token>"]),
         # an apostrophe in a comment or a heredoc body opens no quote
-        ("# don't skip this\ncat > cfg <<EOF\nhost = <the host>\nEOF\nchmod 600 'cfg'", ["<the host>"]),
+        (
+            "# don't skip this\ncat > cfg <<EOF\nhost = <the host>\nEOF\nchmod 600 'cfg'",
+            ["<the host>"],
+        ),
         ("cat <<'EOF' > f\nit's <the host>\nEOF\necho 'done'", ["<the host>"]),
         ("cat <<EOF\nx\nEOF\necho '<the host>' # it's", ["<the host>"]),
         ("echo \"it's\" '<b>'", []),
         ("echo 'unclosed <the host>", ["<the host>"]),
+        # a here-string and a shift are no heredoc (fix review of #363)
+        ("echo $((1<<2))\necho it's\n2\n' <x> 'y'", ["<x>"]),
+        ("cat <<<EOF\necho it's\nEOF\n' <x> 'y'", ["<x>"]),
+        ("echo $((1<<n))\necho '<b>'", []),
+        ("cat <<\\EOF\nit's <the host>\nEOF\necho 'ok'", ["<the host>"]),
     ],
 )
 def test_quotes_are_read_as_the_shell_reads_them(command, hits):
