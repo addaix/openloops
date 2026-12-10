@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=abed8c80"></script>
+    <script src="../../_static/documentation_options.js?v=0f950899"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.210" />
+  <meta name="docsearch:version" content="0.1.211" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -846,11 +846,15 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="p">(</span><span class="s2">"google_api_key"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bAIza[0-9A-Za-z_\-]</span><span class="si">{35}</span><span class="s2">\b"</span><span class="p">)),</span>
     <span class="p">(</span><span class="s2">"google_oauth_refresh_token"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b1//0[A-Za-z0-9_\-]{20,}\b"</span><span class="p">)),</span>
+    <span class="c1"># header, payload and the signature after them, so a redaction never leaves the signature shown (#366)</span>
     <span class="p">(</span>
         <span class="s2">"json_web_token"</span><span class="p">,</span>
-        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\."</span><span class="p">),</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*"</span>
+        <span class="p">),</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">"private_key_block"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-----BEGIN [A-Z ]*PRIVATE KEY-----"</span><span class="p">)),</span>
+    <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...) and PGP ("PGP PRIVATE KEY BLOCK", #366)</span>
+    <span class="p">(</span><span class="s2">"private_key_block"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"</span><span class="p">)),</span>
     <span class="c1"># A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.</span>
     <span class="p">(</span>
         <span class="s2">"url_inline_password"</span><span class="p">,</span>
@@ -1051,8 +1055,8 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: A whole private key, header to footer (or to the end of the text).</span>
 <span class="n">_DASHES</span> <span class="o">=</span> <span class="s2">"-"</span> <span class="o">*</span> <span class="mi">5</span>
 <span class="n">_KEY_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">BEGIN [A-Z ]*PRIVATE KEY</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">.*?"</span>
-    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">END [A-Z ]*PRIVATE KEY</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">|\Z)"</span><span class="p">,</span>
+    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">.*?"</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">END [A-Z ]*PRIVATE KEY(?: BLOCK)?</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">|\Z)"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="c1">#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an</span>
