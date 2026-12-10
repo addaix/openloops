@@ -580,6 +580,8 @@ def check_task(
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]
+    if any(f.code == "not-runnable" for f in found):  # the same fault, said once
+        found = [f for f in found if f.code != "command-inline"]
     return tuple(found)
 
 

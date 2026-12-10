@@ -257,11 +257,11 @@ def _owed_report(report: dict) -> str:
                 "          body stale: the Verify changed in a comment (yours): "
                 + row["newer_verify"].splitlines()[0][:100]
             )
-        # The predicate is never abbreviated. It is the reason to believe the verdict,
-        # and a truncated one is something you cannot check for yourself.
         if row.get("not_runnable"):
             # ol runbook-issue would refuse it: say so before anyone types the line (#347).
             lines.append(f"          not runnable yet: {row['not_runnable']}")
+        # The predicate is never abbreviated. It is the reason to believe the verdict,
+        # and a truncated one is something you cannot check for yourself.
         if row.get("run"):
             # The issue gives a command: the run plan wraps it (re-check, review, your
             # yes, run, verify, close), so that line comes before the bare command.
@@ -1481,6 +1481,13 @@ def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
         raise SystemExit(3) from exc
     if result["state"] not in ("", "open"):
         print(f"{result['ref']} is {result['state']}: nothing to fix", file=sys.stderr)
+        raise SystemExit(1)
+    if result.get("not_runnable"):
+        print(
+            f"{result['ref']}: no Run it line for a command that would refuse - "
+            + "; ".join(result["not_runnable"]),
+            file=sys.stderr,
+        )
         raise SystemExit(1)
     if not result["missing"]:
         print(

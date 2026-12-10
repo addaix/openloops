@@ -345,24 +345,42 @@ def validate(
 
 
 _PLACEHOLDER = re.compile(
-    r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’]\w+)*(?: [\w./:-]+(?:['’]\w+)*){0,3})>"
+    r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’\ue000]\w+)*(?: [\w./:-]+(?:['’\ue000]\w+)*){0,3})>"
     r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
 _SINGLE_QUOTED = re.compile(r"'[^']*'")
+#: A ``<...>`` span on one line: an apostrophe in it is a word's, not a quote's.
+_ANGLED = re.compile(r"<[^<>\n]*>")
+#: Stands in for that apostrophe while quotes are stripped (a private-use character).
+_APOSTROPHE_KEPT = "\ue000"
 
 
 def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
-    sorted, each once. In a ``command``, single-quoted text is literal and not searched;
-    a heredoc (``<<EOF``) or a redirect is not a placeholder.
+    sorted, each once. In a ``command``, single-quoted text is literal and not searched.
+    A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
+    placeholders; a heredoc's body is searched (a config it writes can hold one), and
+    so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
 
     >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
     ['<the token>']
     >>> placeholder_hits("echo '<b>'")
     []
+    >>> placeholder_hits("x --to <the account's address> --name 'Bob'")
+    ["<the account's address>"]
     """
-    searched = _SINGLE_QUOTED.sub("", text or "") if command else text or ""
-    return sorted({m.group(0) for m in _PLACEHOLDER.finditer(searched)})
+    text = text or ""
+    if not command:
+        return sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
+    # an apostrophe inside <...> must not pair with a later quote and hide the span
+    kept = _ANGLED.sub(lambda m: m.group(0).replace("'", _APOSTROPHE_KEPT), text)
+    searched = _SINGLE_QUOTED.sub("", kept)
+    return sorted(
+        {
+            m.group(0).replace(_APOSTROPHE_KEPT, "'")
+            for m in _PLACEHOLDER.finditer(searched)
+        }
+    )
 
 
 def placeholders(plan: Plan) -> list[str]:

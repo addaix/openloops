@@ -1260,8 +1260,8 @@ def owed(
     rows = []
     for issue in raw[:limit]:
         repo = _repo_of(issue)
-        refused = not_runnable(issue.get("body") or "")
         owner = repo.partition("/")[0]
+        refused = not_runnable(issue.get("body") or "")
         command, verify_text = parse_verify(issue.get("body") or "")
         state, evidence = _verdict(
             command=command,
@@ -1291,7 +1291,8 @@ def owed(
                 else "",
                 attempted="attempted" in _label_names(issue),
                 blocks=tuple(blocks_line_refs(issue.get("body") or "", repo=repo)),
-                run_line_missing=run_line_missing(
+                run_line_missing=not refused
+                and run_line_missing(
                     issue.get("body") or "", f"{repo}#{int(issue.get('number') or 0)}"
                 ),
                 not_runnable="; ".join(refused),
@@ -1410,7 +1411,8 @@ def _run_fields(body: str) -> list[str]:
 def run_line_missing(body: str, ref: str | None = None) -> bool:
     """A manual task that asks for a command and names its check, but whose body lost the
     ``**Run it:**`` line (#299): it would be handed over as a raw shell block, skipping
-    the re-check, the review, the verify and the close.
+    the re-check, the review, the verify and the close. Never for a command the line
+    would refuse (:func:`not_runnable`, #347): a line that refuses is not asked for.
 
     >>> run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")
     True
@@ -1439,7 +1441,8 @@ def not_runnable(body: str) -> list[str]:
 
     The reasons are the ones the run plan gives, so whoever hands the task out fixes
     the issue first, not the owner after typing the line: no fenced shell block (inline
-    code only), a placeholder left in a block, a step the risk floor refuses. What
+    code only), a placeholder left in a block, a step the risk floor refuses, a Verify
+    that writes (it is every step's check). What
     needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
     to find.
 
@@ -1466,6 +1469,10 @@ def not_runnable(body: str) -> list[str]:
             else []
         )
     problems = []
+    check = parse_verify(body)[0]
+    if check and (effect := write_effect(check)):
+        # every step's check is the Verify line, and a plan refuses a check that writes
+        problems.append(f"the Verify writes ({effect}): a check must only read")
     for n, block in enumerate(blocks, 1):
         if hits := placeholder_hits(block):
             problems.append(

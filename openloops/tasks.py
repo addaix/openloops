@@ -400,9 +400,11 @@ def _run_line(task: Task) -> str | None:
     >>> Task.from_mapping({'url': 'https://github.com/a/b/issues/3'}).run is None
     True
     """
-    from openloops.obligations import runbook_line
+    from openloops.obligations import not_runnable, runbook_line
 
     if task.kind != "issue" or not task.command or not _ISSUE_REF.fullmatch(task.id):
+        return None
+    if not_runnable(f"```bash\n{task.command}\n```"):  # it would refuse (#347)
         return None
     return runbook_line(task.id)
 
