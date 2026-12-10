@@ -230,12 +230,17 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     "ffprobe": (ReadForm(("-version",)),),
     "yt-dlp": (ReadForm(("--version",)),),
     "tailscale": (
-        ReadForm(("status",), any_args=True),
+        # `--web --listen` serves the status page to the network
+        ReadForm(("status",), any_args=True, refused=frozenset({"--web", "--listen"})),
         ReadForm(("version",)),
         ReadForm(("ip",), any_args=True),
     ),
-    # socket statistics; `-K` / `--kill` closes the sockets it lists
-    "ss": (ReadForm((), any_args=True, refused=frozenset({"-K", "--kill"})),),
+    # socket statistics; `-K` / `--kill` closes the sockets it lists, `-D` dumps into a file
+    "ss": (
+        ReadForm(
+            (), any_args=True, refused=frozenset({"-K", "--kill", "-D", "--diag"})
+        ),
+    ),
     "journalctl": (
         ReadForm(
             (),

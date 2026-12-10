@@ -1680,9 +1680,19 @@ def _case_in_substitution(text: str) -> str:
     True
     >>> _case_in_substitution('case $1 in a) ls ;; esac'), _case_in_substitution('echo $(date)')
     ('', '')
+    >>> _case_in_substitution('x=$(git rev-parse HEAD); case "$x" in a*) echo y;; esac')
+    ''
+
     """
-    if _CASE_WORD.search(text) and _OPENS_SUBSTITUTION.search(text):
-        return "a case statement beside a substitution cannot be read"
+    for opened in _OPENS_SUBSTITUTION.finditer(text):
+        start = opened.start()
+        if text[start] == "`":
+            end = text.find("`", start + 1)
+            end = len(text) if end == -1 else end
+        else:
+            end = _close_of(text, start + 1)
+        if _CASE_WORD.search(text[start + 1 : end + 1]):
+            return "a case statement inside a substitution cannot be read"
     return ""
 
 
@@ -1742,9 +1752,9 @@ class _Commands:
     its place: the body is a command of its own, and the words after the closing ``)``
     still belong to the command around it (``ls $(pwd)/sub``: ``/sub`` is ``ls``'s, not
     a program). ``$((...))`` is arithmetic: its words and parentheses are no command,
-    though a ``$(`` inside opens one, and a ``$((`` whose inner parenthesis closes alone
-    (``$((cmd) )``) was a substitution holding a subshell all along. A ``((...))`` command
-    is read as two subshells, as ``sh`` (dash) reads it: its words are judged (#289)."""
+    though a ``$(`` inside opens one; one that is not (``$((cmd) )``) was already
+    rewritten ``$( (`` by :func:`_tokens`. A ``((...))`` command is read as two
+    subshells, as ``sh`` (dash) reads it: its words are judged (#289)."""
 
     def __init__(self) -> None:
         self.current: list[str] = []
@@ -1753,6 +1763,8 @@ class _Commands:
         #: substitution's (``None``), :data:`_ARITH`, :data:`_GROUP`; or ``None`` for a
         #: subshell or a group, after which a new command starts
         self._parens: list[tuple[list[str], object] | None] = []
+        #: a `$((` this reading could not place (refused by :func:`_simple_commands`)
+        self.unreadable = False
 
     def start(self) -> None:
         self.current = []
@@ -1787,11 +1799,11 @@ class _Commands:
                 i += 2
                 continue
             if char == ")" and top is not None and top[1] is _ARITH:
-                # `$((touch m) )`: the inner `(` closed alone, so this was `$( (...) )`,
-                # a substitution whose subshell ran the words read so far
-                self.all.append(self.current)
-                self._parens[-1] = (top[0], None)
-                self.start()
+                # `$((` closed by a lone `)`: :func:`_tokens` rewrites every such
+                # `$((` to `$( (`, so this one could not be read either way
+                self.unreadable = True
+                self._parens.pop()
+                self.current = top[0]
             elif char == "(" and self.in_arithmetic() and not after_dollar:
                 self._parens.append((self.current, _GROUP))
             elif char == ")" and top is not None and top[1] is _GROUP:
@@ -2128,7 +2140,7 @@ def _tokens(command: str) -> list[str]:
     >>> _tokens("a 'b > c' 2>&1 | d\\ne")
     ['a', 'b > c', '2', '>&', '1', '|', 'd', '\\n', 'e']
     """
-    command = _unescaped_redirects(command)
+    command = _substitution_parens(_unescaped_redirects(command))
     lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARS)
     lexer.whitespace = " \t\r"  # a newline separates commands: it is an operator
     lexer.whitespace_split = True
@@ -2168,6 +2180,8 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
         fd_dup = token.endswith("&") and (target.isdigit() or target == "-")
         if is_output and target != "/dev/null" and not fd_dup:
             return [], f"redirect into {target or 'nothing'}"
+    if found.unreadable:
+        return [], "an arithmetic expansion that cannot be read"
     return found.result(), ""
 
 
@@ -2181,17 +2195,56 @@ def _close_of(text: str, start: int) -> int:
     return len(text)
 
 
+#: What arithmetic never holds and a command may: quotes, escapes, a separator.
+_NOT_ARITHMETIC = re.compile(r"""['"\\`;\n]""")
+
+
 def _arithmetic_at(text: str, start: int) -> bool:
-    """Is the ``$(`` at *start* arithmetic, ``$((...))``? Only when its inner ``(``
-    closes right before its outer one; ``$((cmd) )`` is a substitution of a subshell.
+    """Is the ``$(`` at *start* arithmetic, ``$((...))``? Bash's rule: only when its
+    inner ``(`` closes right before its outer one (``$((cmd) )`` is a substitution of a
+    subshell). Parentheses inside quotes or after a backslash would miscount, and
+    arithmetic holds neither, nor a ``;``: a span with any of them is read as a
+    substitution, where its words are judged (#352 review).
 
     >>> _arithmetic_at("$(( (1+2)*3 ))", 0), _arithmetic_at("$((touch m) )", 0)
     (True, False)
+    >>> _arithmetic_at("$((touch m; echo '(' ) )", 0), _arithmetic_at("$((1 > 0))", 0)
+    (False, True)
     """
     if not text.startswith("$((", start):
         return False
+    outer = _close_of(text, start + 1)
     inner = _close_of(text, start + 2)
-    return inner + 1 == _close_of(text, start + 1)
+    return inner + 1 == outer and not _NOT_ARITHMETIC.search(text[start:outer])
+
+
+def _substitution_parens(command: str) -> str:
+    """*command* with each ``$((`` that is not arithmetic (:func:`_arithmetic_at`)
+    written ``$( (``, as bash reads it; ``$((`` inside single quotes is text.
+
+    >>> _substitution_parens("echo $((true; touch m) ) $((1+2)) '$((x) )'")
+    "echo $( (true; touch m) ) $((1+2)) '$((x) )'"
+    """
+    out, i, quote = [], 0, ""
+    while i < len(command):
+        char = command[i]
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif char == "\\":
+            out.append(command[i : i + 2])
+            i += 2
+            continue
+        elif char == "'" and not quote:
+            quote = "'"
+        elif char == '"':
+            quote = "" if quote == '"' else '"'
+        elif command.startswith("$((", i) and not _arithmetic_at(command, i):
+            out.append("$( (")
+            i += 3
+            continue
+        out.append(char)
+        i += 1
+    return "".join(out)
 
 
 def _substitutions(token: str) -> list[str]:
@@ -2284,7 +2337,7 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         "=" in word and not word.startswith("-") for word in prefix
     ):
         return f"{os.path.basename(words[0])} with an environment prefix"
-    if computed := _computed(words[0]):
+    if computed := _computed(words[0], program=True):
         return computed
     if _BUILT_WORD.search(words[0]) and not re.search(r"[\s;()'\"]", words[0]):
         return f"{words[0]}: a command word the shell builds (a brace expansion)"
@@ -2526,14 +2579,28 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
         return ""
     if _known_program(name, args):
         return ""
-    if name in {a or b for a, b in _FUNCTION_DEF.findall(_JUDGED.get())} and not (
-        shutil.which(name)
+    defined = _FUNCTION_DEF.findall(_without_quotes_or_comments(_JUDGED.get()))
+    if (
+        "/" not in word
+        and name in {a or b for a, b in defined}
+        and not shutil.which(name)
     ):
         # a function this command defines, its body judged where it stands; a name a
         # program also has may still run the program (a definition in quotes, a
         # comment or a subshell defines nothing here), so it is judged as one
         return ""
     return f"{name} is not known to only read (#289)"
+
+
+def _without_quotes_or_comments(text: str) -> str:
+    """*text* with quoted strings and ``#`` comments blanked: a function defined there
+    defines nothing.
+
+    >>> _without_quotes_or_comments("echo 'f() {'; g() { :; } # h()")
+    'echo ; g() { :; } '
+    """
+    text = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", text)
+    return re.sub(r"(^|\s)#[^\n]*", r"\1", text)
 
 
 def _project_code(word: str) -> bool:
@@ -3475,10 +3542,11 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
     return shown + " (no read verb)"
 
 
-def _computed(word: str) -> str:
+def _computed(word: str, *, program: bool = False) -> str:
     """The refusal for a command (or script) that is a bare ``$var`` / backtick, or ``""``:
     what it runs is decided at run time, so it cannot be read."""
-    first = (word.split() or [""])[0]  # the program's name, also in a whole command
+    # the program's name: the whole word where it is one, else a command's first word
+    first = word if program else (word.split() or [""])[0]
     if word.lstrip().startswith(("$", "`")) or "$" in first or "`" in first:
         return "a command computed at run time"  # `rm$X`, `r${X}m`, `rm$(true)`
     return ""

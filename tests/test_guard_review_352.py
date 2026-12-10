@@ -23,6 +23,20 @@ from openloops.predicate_safety import write_effect
         "pyenv exec python3 -c 'import json'",  # a runner puts its PATH first
         "env -v - python3 -c 'import json'",
         "env -u X - python3 -c 'import json'",
+        # round 2: words swallowed as arithmetic, then merged at a lone `)`
+        "echo $((true; touch m) )",
+        "echo $((echo hi | tee v) )",
+        "echo $((echo hi >victim) )",
+        "echo $((cat x >>~/.bashrc) )",
+        "x=$((true && touch m) )",
+        "echo \"$((touch m; echo '(' ) )\"",  # a quoted paren
+        'echo "$((touch m; echo \\( ) )"',  # an escaped one
+        "ss -D out",  # dumps sockets into a file
+        "ss --diag=out",
+        "ss -tnpD out",
+        "echo 'zzwriter() {'; ~/bin/zzwriter --apply",  # a definition in quotes
+        "tailscale status --web --listen 0.0.0.0:8080",  # serves the page
+        '"./my dir/$T" x',  # a computed program word with a space
         "gh auth status -t",  # prints a token
         "kubectl get secret/x -o yaml",
         "kubectl get Secret x -o json",
@@ -42,6 +56,11 @@ def test_refused(command):
         "ls $(pwd)/sub",
         "cat <(ls) x",
         "case $1 in a) ls ;; esac",
+        'x=$(git rev-parse HEAD); case "$x" in abc*) echo yes;; esac',
+        "case $(uname) in Linux) echo l;; esac",
+        "echo $((a & b | c))",
+        "echo $(( $(wc -l < f) - 1 ))",
+        "ss -tlnp",
         "gh auth status",
         "kubectl get pods -o yaml",
         "aws configure get region",
