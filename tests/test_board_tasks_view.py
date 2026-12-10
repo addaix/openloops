@@ -337,3 +337,6 @@ def test_a_pile_batch_names_and_confirms_picks_hidden_by_the_search():
     )
     # a second tap, never confirm(): the claude.ai frame the board runs in ignores dialogs
     assert "confirm(" not in PAGE and "Tap again" in sel
+    # the arm answers one toast: same action, same picks, same search
+    assert "armKey" in sel and "pileArmed.key === armKey" in sel
+    assert 'if (drop(reason)) setDraft("pile-drop-batch"' in sel
