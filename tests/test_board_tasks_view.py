@@ -367,29 +367,34 @@ def test_an_expired_arm_redraws_so_its_label_goes():
     assert "60000" not in sel and "const PILE_ARM_MS = 60000;" in PAGE
 
 
-def test_a_render_asked_for_by_a_blur_waits_for_the_tap_to_end():
-    """#359 item 3: the button under the pointer does not move between mousedown and mouseup."""
+def test_no_render_lands_inside_a_tap():
+    """#359 item 3: a render between mousedown and mouseup replaces the button under the
+    pointer and loses the click; render() waits for the press to end, and a press that
+    never ends (the window lost focus, a context menu) is let go of."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the behaviour check needs it")
     block = PAGE[
         PAGE.index("let pointerDown = false") : PAGE.index("function noteBox(")
     ]
+    head = PAGE[PAGE.index("function render() {") :].splitlines()[1].strip()
+    assert head.startswith("if (pointerDown) { renderOnUp = true; return }")
     assert PAGE.count("if (needsRender) renderAfterTap()") == 2
-    assert "if (needsRender) setTimeout(render, 0)" not in PAGE
     script = (
         "const on = {}, timers = []; let renders = 0;\n"
         "const addEventListener = (type, fn) => { on[type] = fn };\n"
         "const setTimeout = fn => { timers.push(fn) };\n"
-        "const render = () => { renders++ };\n"
+        "const render = () => { if (pointerDown) { renderOnUp = true; return } renders++ };\n"
         + block
         + """
-const out = {};
-on.pointerdown(); renderAfterTap(); out.whileDown = timers.length;
-on.pointerup(); out.afterUp = timers.length; timers.splice(0).forEach(f => f()); out.renders = renders;
-on.pointerup(); out.noSecond = timers.length;
-renderAfterTap(); out.noPointer = timers.length;
-on.pointerdown(); renderAfterTap(); on.pointercancel(); out.cancel = timers.length;
+const out = {}, run = () => timers.splice(0).forEach(f => f());
+on.pointerdown(); renderAfterTap(); run(); out.whileDown = renders;  // its timer fires mid-press: it waits
+on.pointerup(); run(); out.afterUp = renders;
+on.pointerup(); run(); out.noSecond = renders;
+renderAfterTap(); run(); out.noPointer = renders;
+for (const end of ["pointercancel", "blur", "contextmenu"]) { on.pointerdown(); render(); on[end](); run() }
+out.ends = renders;
+on.pointerdown(); on.blur(); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
 console.log(JSON.stringify(out));
 """
     )
@@ -401,10 +406,10 @@ console.log(JSON.stringify(out));
     assert out == {
         "whileDown": 0,
         "afterUp": 1,
-        "renders": 1,
-        "noSecond": 0,
-        "noPointer": 1,
-        "cancel": 2,
+        "noSecond": 1,
+        "noPointer": 2,
+        "ends": 5,
+        "letGo": 6,
     }
 
 
@@ -423,9 +428,11 @@ def test_a_redraw_of_the_more_dialog_keeps_the_focus_in_it():
         PAGE.index("function drawMore() {") : PAGE.index("/* --- Filter and sort")
     ]
     assert (
-        "dl.contains(document.activeElement) ? document.activeElement.textContent : null"
+        "(dl.contains(document.activeElement) ? document.activeElement.textContent : null)"
         in draw
     )
+    assert "focus({ preventScroll: true })" in draw
+    assert 'moreRefocus = "Snooze…"' in draw and "moreRefocus ??" in draw
     assert (
         "controls.find(c => c.textContent === had)" in draw
         and "if (had !== null && dl.open)" in draw

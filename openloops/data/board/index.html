@@ -1003,15 +1003,17 @@ function tierChips(t) {
   const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
   return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
 }
-/* A render a blur asks for waits until the tap that caused the blur has ended: re-laying the page between
-   mousedown and mouseup moves the button away from the pointer, and the click is lost (#359). */
+/* No render lands inside a tap: one between mousedown and mouseup replaces the button under the pointer, and the
+   click is lost (#359). render() waits for the press to end (a blur's render, a store snapshot, a timer alike).
+   A press that never ends (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
 let pointerDown = false, renderOnUp = false;
 addEventListener("pointerdown", () => { pointerDown = true }, true);
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => {
+const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which comes in this same task
-}, true);
-function renderAfterTap() { if (pointerDown) renderOnUp = true; else setTimeout(render, 0) }
+};
+for (const type of ["pointerup", "pointercancel", "blur", "contextmenu"]) addEventListener(type, pressEnded, true);
+function renderAfterTap() { setTimeout(render, 0) }
 function noteBox(key, taskId, label) {
   const ta = el("textarea", { id: "note-" + key, placeholder: "Your answer or note. Saved as you type; posted to GitHub only when you press a button.", "aria-label": label });
   ta.value = draftOf(key);
@@ -1108,7 +1110,7 @@ function cardDetails(t, d, readOnlyOrg) {
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
-let moreTask = null, moreStep = "menu", moreOpener = null;
+let moreTask = null, moreStep = "menu", moreOpener = null, moreRefocus = null;
 function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) dl.showModal() }
 function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
 $("#more").addEventListener("close", () => {
@@ -1121,7 +1123,7 @@ function drawMore() {
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
   const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
   const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
-  const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; drawMore() } }, ico("chevron-left"), "Back");
+  const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; moreRefocus = "Snooze…"; drawMore() } }, ico("chevron-left"), "Back");
   let rows;
   if (moreStep === "snooze") {
     const snoozed = snoozeCount(eventsByTask()[t.id] || []);
@@ -1147,14 +1149,15 @@ function drawMore() {
       ? [el("hr"), row("circle-x", t.manual_task ? "Close anyway" : "Done & close issue", () => act(t, "done_close"), { write: true, warn: true })] : null];
   // a redraw (a render while it is open) replaces the focused row: focus goes back to the row with the same
   // words, else to the dialog's first control, never to the page's body (#359)
-  const dl = $("#more"), had = dl.contains(document.activeElement) ? document.activeElement.textContent : null;
+  const dl = $("#more"), had = moreRefocus ?? (dl.contains(document.activeElement) ? document.activeElement.textContent : null);
+  moreRefocus = null;
   dl.replaceChildren(el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", {}, shortRef(t.id)), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
     el("p", { class: "small morewhat" }, t.title || t.ask),
     ...rows.flat()));
   if (had !== null && dl.open) {
     const controls = [...dl.querySelectorAll("button:not([disabled]), a[href]")];
-    (controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus();
+    (controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
   }
 }
 
@@ -1947,6 +1950,7 @@ function viewPile(m) {
 function viewKit(m) { const d = el("section", { class: "card kit" }); d.innerHTML = KIT; m.replaceChildren(d) }
 
 function render() {
+  if (pointerDown) { renderOnUp = true; return }  // after the tap: see pressEnded
   evCache = null;
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
