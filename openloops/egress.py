@@ -171,14 +171,11 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.
     (
         "url_inline_password",
-        # a scheme starts where no word character precedes it, nor one `+`, `.` or `-`
-        # glued to a scheme character: with \b, each word of `a-a-a...` was a fresh start
-        # scanning to the end (#381). One `+`/`-` after a space or a line start is allowed,
-        # so a diff's added or removed line (`+git+https://...`) is still read.
-        re.compile(
-            r"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_+.\-][+.\-])"
-            r"[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]{6,}@"
-        ),
+        # the scheme is read back from `://`, at most 32 of its characters: with \b and an
+        # open-ended scheme, each word of `a-a-a...` was a fresh start scanning to the end
+        # (#381). Bounded, any start costs at most 32 steps, and every URL main found is
+        # still found: after a diff's `+`, `++` or `--`, after `_`, in `Git+https`.
+        re.compile(r"[a-z0-9+.\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"),
     ),
     ("secret_assignment", _secret_assignment()),
 )

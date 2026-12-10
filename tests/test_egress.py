@@ -313,7 +313,10 @@ def test_the_assignment_names_found_are_kept(line, found):
     assert bool(find_credentials(line)) is found
 
 
-@pytest.mark.parametrize("prefix", ["+", "-", ".", "(", '"', "=", "<", "\n+"])
+@pytest.mark.parametrize(
+    "prefix",
+    ["+", "-", ".", "(", '"', "=", "<", "\n+", "++", "--", "+-", "..", "_", "G", "9-"],
+)
 def test_a_url_with_a_password_after_a_diff_marker_or_punctuation_is_found(prefix):
     from openloops.egress import find_credentials
 
