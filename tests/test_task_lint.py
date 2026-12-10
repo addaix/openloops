@@ -813,3 +813,78 @@ def test_a_heading_that_only_starts_like_history_is_current():
     assert "command-inline" in codes(body)  # "previously" is no history word
     body = "**Ask:** x\n## Previous ask\n\nRun `priv sync`." + _V
     assert "command-inline" not in codes(body)
+
+
+# #353: the misses and extra warnings left after #350's reviews.
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Why not run `priv align` now?",
+        "Once you have run `gh auth login` the board works.",
+        # a skipped verb's gap does not swallow a later ask (review of #362)
+        "The last run of the suite failed, so run `make test` again.",
+        "That run of the build broke; please run `make clean`.",
+        "No run of the job passed, so run `pytest -x` yourself.",
+        "We then run the build, and you run `make deploy`.",
+        # an agent in a subordinate clause, or a new doer before then (third review of #362)
+        "If we run `a` and it fails, run `b`.",
+        "Once we paste `a`, run `b` yourself.",
+        "After we run `a`, then run `b`.",
+        "We will run `a` and you then paste `b`.",
+        "Claude will run `a`, and you should then type `b`.",
+        "We will run `a`; then run `b`.",
+        "We will run `a`. Then run `b`.",
+        "It has not run yet, so run `x`.",
+        "Do one run of `make test` and paste the output.",
+        "Try any run of `pytest`.",
+    ],
+)
+def test_an_owner_ask_after_not_or_you_have_is_flagged(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+@pytest.mark.parametrize("heading", ["## Old asks", "## Original asks", "### Previous asks"])
+def test_a_plural_history_heading_keeps_a_record(heading):
+    body = f"**Ask:** decide.\n\n{heading}\nRun `make deploy` first." + _V
+    assert "command-inline" not in codes(body)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The last run of `ol sync` took 3 min.",
+        "That run of `make` broke CI.",
+        "No run of `pytest` has passed.",
+        "It has not run `make` yet.",
+        "Run the migrations etc. The `foo` table is new.",
+        "We then run `x` ourselves.",
+        "When you had run `make x`, nothing changed.",
+        "You must not run `x` before `y`.",
+        "This will not run `make` on its own.",
+        "It hasn't run `make` yet.",
+        "The hook didn't run `x`.",
+        "Don't run `make deploy` yet.",
+        "Don\u2019t run `make deploy` yet.",
+        "You shan't run `x`.",
+        # a verb joined to an agent's is the agent's (review of #362)
+        "The agent will run the build, then type `x`.",
+        "We will run it and paste `x`.",
+        "We\u2019ll run `x`.",
+        "We will run it then paste `x`.",
+    ],
+)
+def test_a_past_run_a_sentence_end_or_an_agent_is_no_ask(line):
+    assert "command-inline" not in codes(f"**Ask:** read this.\n{line}" + _V)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "First run `make setup`.",
+        "That run `make` again.",  # no ``of``: still a verb
+        "Run the migrations etc. with `make migrate`.",
+        "Open the session then run `make x`.",
+    ],
+)
+def test_the_new_exceptions_stay_narrow(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
