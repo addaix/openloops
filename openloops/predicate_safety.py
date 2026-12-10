@@ -871,7 +871,7 @@ AWS_STREAMING_OPERATIONS: dict[str, frozenset[str]] = {
     "mediastore-data": frozenset({"get-object"}),
     "medical-imaging": frozenset({"get-image-frame", "get-image-set-metadata"}),
     "omics": frozenset({"get-read-set", "get-reference"}),
-    "s3api": frozenset({"get-object", "get-object-torrent"}),
+    "s3api": frozenset({"get-object", "get-object-annotation", "get-object-torrent"}),
     "sagemaker-geospatial": frozenset({"get-tile"}),
     "schemas": frozenset({"get-code-binding-source"}),
     "tnb": frozenset(
@@ -1691,6 +1691,9 @@ def _case_in_substitution(text: str) -> str:
             end = len(text) if end == -1 else end
         else:
             end = _close_of(text, start + 1)
+            if _NOT_ARITHMETIC.search(text[start:end]) or "#" in text[start:end]:
+                # a quoted or escaped `)` or a comment: the naive count can close early
+                end = len(text)
         if _CASE_WORD.search(text[start + 1 : end + 1]):
             return "a case statement inside a substitution cannot be read"
     return ""
@@ -2567,40 +2570,55 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
     a read, unless the allowlist mode is on and neither a rule here nor
     :mod:`openloops.read_allowlist` names it (#289). A relative path (``./x.sh``,
     ``scripts/x``, ``.venv/bin/pytest``) is the project's own code, accepted as
-    ``bash x.sh`` and ``python x.py`` are; so is a function the command defines."""
+    ``bash x.sh`` and ``python x.py`` are. A function the command defines is not: its
+    name is judged as the program it may also be (a carrier like ``ssh h '...'`` or
+    ``sh -c`` runs the program, not the function; #352 review)."""
     if _UNKNOWN.get() != "allowlist":
         return ""
     if _project_code(word):
         return ""
     name = os.path.basename(word).replace("\\", "")  # `ff\mpeg` runs ffmpeg
+    if _UNREADABLE_WORD.search(word):
+        # a "command" holding spaces or shell syntax: this module's reading of a quoted
+        # `$(...)` lost its place (`echo "$(echo "a)b"; touch p)"`, #352 review)
+        return _unreadable_reason(word)
     if not _PROGRAM_NAME.match(name) or _NUMBER.match(name):
         # `-R`, `..`, `]*`: not a program's name, a word this module's reading of the
         # line took for a command (after a substitution, in a case pattern)
         return ""
     if _known_program(name, args):
         return ""
-    defined = _FUNCTION_DEF.findall(_without_quotes_or_comments(_JUDGED.get()))
-    if (
-        "/" not in word
-        and name in {a or b for a, b in defined}
-        and not shutil.which(name)
-    ):
-        # a function this command defines, its body judged where it stands; a name a
-        # program also has may still run the program (a definition in quotes, a
-        # comment or a subshell defines nothing here), so it is judged as one
-        return ""
+    if _defined_here(word):
+        return ""  # a function this line defines and calls: its body is judged too
     return f"{name} is not known to only read (#289)"
+
+
+def _defined_here(word: str) -> bool:
+    """Is *word* a function the command defines, called where the shell would call the
+    function? Only a bare name no program on PATH has, defined outside quotes and
+    comments, and called at the line's own level: a carrier (``ssh h '...'``,
+    ``sh -c``) and an environment-resetting wrapper (``sudo``) run a program, never the
+    function (#352 review)."""
+    judged = _JUDGED.get()
+    if "/" in word or _LEVEL.get() not in (judged, judged.replace("\\\n", "")):
+        return False
+    if _ISOLATION_LOST.get():
+        return False
+    defined = {
+        a or b for a, b in _FUNCTION_DEF.findall(_without_quotes_or_comments(judged))
+    }
+    return word in defined and not shutil.which(word)
 
 
 def _without_quotes_or_comments(text: str) -> str:
     """*text* with quoted strings and ``#`` comments blanked: a function defined there
     defines nothing.
 
-    >>> _without_quotes_or_comments("echo 'f() {'; g() { :; } # h()")
-    'echo ; g() { :; } '
+    >>> _without_quotes_or_comments("echo 'f() {'; g() { :; };# h()")
+    'echo ; g() { :; };'
     """
     text = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", text)
-    return re.sub(r"(^|\s)#[^\n]*", r"\1", text)
+    return re.sub(r"(^|[\s;&|()])#[^\n]*", r"\1", text)
 
 
 def _project_code(word: str) -> bool:
@@ -2629,6 +2647,8 @@ def _known_program(name: str, args: Sequence[str]) -> bool:
 _BUILT_WORD = re.compile(r"\{[^}$]*,[^}$]*\}")
 #: A word that can name a program (`7z`, `2to3`, `ffmpeg@7` included); others (`-R`,
 #: `..`, a case pattern) are words this module's reading of a line took for a command.
+#: A word no program is named by: whitespace or shell syntax inside it.
+_UNREADABLE_WORD = re.compile(r"[\s;|&()$`<>]")
 _PROGRAM_NAME = re.compile(r"^[\w@][\w.+@-]*$")
 _NUMBER = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$", re.I)
 #: A wrapper's value that is not its command: a number, a duration (`5s`, `.5m`), a hex
@@ -2683,12 +2703,16 @@ def _wrapped_at(
     return None
 
 
+def _unreadable_reason(word: str) -> str:
+    return f"a command word that could not be read ({word[:40]!r})"
+
+
 def _names_only_unknown(reason: str, word: str) -> bool:
-    """Is *reason* only that *word* itself is an unknown program (not a refusal found in
-    what follows it)?"""
-    return (
-        reason.lower()
-        == f"{os.path.basename(word)} is not known to only read (#289)".lower()
+    """Is *reason* only that *word* itself is an unknown program, or no program's name
+    at all (not a refusal found in what follows it)?"""
+    return reason.lower() in (
+        f"{os.path.basename(word)} is not known to only read (#289)".lower(),
+        _unreadable_reason(word).lower(),
     )
 
 

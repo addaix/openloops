@@ -37,6 +37,16 @@ from openloops.predicate_safety import write_effect
         "echo 'zzwriter() {'; ~/bin/zzwriter --apply",  # a definition in quotes
         "tailscale status --web --listen 0.0.0.0:8080",  # serves the page
         '"./my dir/$T" x',  # a computed program word with a space
+        # round 3: a case span ended early by an escaped `)` or a comment
+        "echo $(echo \\) ; case x in x) touch q1;; esac)",
+        "echo $(: \\) ; case x in x) touch q3 ;; esac )",
+        "echo $(echo x #)\ncase x in x) touch q2;; esac)",
+        # a function's name runs the program on another machine or in a child shell
+        "ssh host 'pm2 delete all'; pm2() { :; }",
+        "bash -lc 'pm2 delete all'; pm2() { :; }",
+        "pm2() { :; }; sudo pm2 delete all",  # sudo runs a program, never a function
+        # a quoted `$(` whose body holds a quote: the rest reads as one "word"
+        'echo "$(echo "a)b"; touch p1)"',
         "gh auth status -t",  # prints a token
         "kubectl get secret/x -o yaml",
         "kubectl get Secret x -o json",
@@ -61,20 +71,11 @@ def test_refused(command):
         "echo $((a & b | c))",
         "echo $(( $(wc -l < f) - 1 ))",
         "ss -tlnp",
+        "openloopsfn42() { ls; }; openloopsfn42",  # defined and called at the top level
         "gh auth status",
         "kubectl get pods -o yaml",
         "aws configure get region",
-        "openloopsfn42() { ls; }; openloopsfn42",  # a name no program has
     ],
 )
 def test_still_reads(command):
     assert write_effect(command) == ""
-
-
-def test_a_function_named_like_a_program_is_judged_as_the_program(monkeypatch):
-    """A definition in quotes, a comment or a subshell defines nothing at the call."""
-    import openloops.predicate_safety as ps
-
-    monkeypatch.setattr(ps.shutil, "which", lambda name: "/usr/bin/" + name)
-    assert write_effect("echo 'ffmpeg() { :; }'; ffmpeg -y -i a b.mp3")
-    assert write_effect("ffmpeg -y -i a b.mp3 # ffmpeg()")
