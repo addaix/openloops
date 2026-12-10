@@ -25,10 +25,17 @@ let evCache = null;
 const stOf = t => ST[t.id] || "todo";
 const derived = id => D[id] || {};
 const newEvent = (t, action, extra) => { const e = { id: "e" + (events.length + 1), task_id: t.id, action, ...extra }; events.push(e); return e };
-const guard = () => false, canWrite = () => writable, rid = () => "abcdef";
-const toast = m => toasts.push(m), render = () => { renders++ };
+let guarded = false, lastRender = 0, BY = {}, copied = [];
+const guard = () => guarded, canWrite = () => writable, rid = () => "abcdef";
+const SNOOZE_LIMIT = 3, snoozeCount = evs => evs.filter(e => e.action === "snooze").length, eventsByTask = () => BY;
+const readOnly = org => org === "ro";
+const toast = m => toasts.push(m), render = () => { renders++; lastRender = renders };
 const UndoToast = { offerUndo: o => { offers.push(o); return 1 } };
-const SNOOZES = [], SHOW_SHORT = {}, ico = () => null, el = () => ({}), tierChips = () => [], shortRef = x => x;
+const SNOOZES = [], SHOW_SHORT = {}, ico = () => null, tierChips = () => [], shortRef = x => x, WIDE = { matches: true };
+const el = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids, append(...k) { kids.push(...k) } });
+const copy = (text, said) => copied.push([text, said]), refText = t => t.id;
+const find = (node, key) => { if (!node || typeof node !== "object") return null; if (node.attrs?.["data-selfocus"] === key) return node;
+  for (const k of node.kids || (Array.isArray(node) ? node : [])) { const f = find(k, key); if (f) return f } return null };
 const document = { activeElement: null };
 """
 
@@ -72,6 +79,7 @@ def test_each_action_applies_to_the_picks_its_card_allows():
         TASKS
         + """
 ST = { "o/r#3": "skipped", "o/r#4": "snoozed" }; D = { "o/r#2": { checkAsked: true } };
+BY = { "o/r#2": [{ action: "snooze" }, { action: "snooze" }, { action: "snooze" }] };   // snoozed 3 times: do, drop or decide
 const shown = new Set(TASKS.map(t => t.id));
 for (const k of ["done", "skip", "snooze", "check"]) {
   const p = selPlan(k, TASKS, shown);
@@ -81,11 +89,11 @@ for (const k of ["done", "skip", "snooze", "check"]) {
     )
     assert out["done"] == [["o/r#1", "o/r#2", "o/r#3", "o/r#4"], []]
     assert out["skip"] == [["o/r#1", "o/r#2", "o/r#4"], ["o/r#3"]]
-    assert out["snooze"] == [["o/r#1", "o/r#2"], ["o/r#3", "o/r#4"]]
+    assert out["snooze"] == [["o/r#1"], ["o/r#2", "o/r#3", "o/r#4"]]
     assert out["check"] == [[], ["o/r#1", "o/r#2", "o/r#3", "o/r#4"]]
 
 
-def test_the_tier_asks_only_for_hidden_targets_manual_done_and_checks():
+def test_the_tier_asks_for_hidden_targets_a_done_that_speaks_on_github_and_checks():
     out = _run(
         TASKS
         + """
@@ -93,7 +101,8 @@ const all = new Set(TASKS.map(t => t.id)), some = new Set(["o/r#1", "o/r#2"]);
 const ask = (k, picks, shown) => selPlan(k, picks, shown).ask;
 out.skipShown = ask("skip", TASKS, all);
 out.skipHidden = ask("skip", TASKS, some);
-out.doneNoManual = ask("done", [TASKS[0], TASKS[2]], all);
+out.doneSpeaks = ask("done", [TASKS[0], TASKS[2]], all);       // a comment on each issue
+out.doneReadOnly = ask("done", [{ id: "x/y#1", org: "ro" }], new Set(["x/y#1"]));
 out.doneManual = ask("done", TASKS, all);
 out.check = ask("check", [TASKS[1]], all);
 out.snooze = ask("snooze", TASKS, all);
@@ -102,7 +111,8 @@ out.snooze = ask("snooze", TASKS, all);
     assert out == {
         "skipShown": False,
         "skipHidden": True,
-        "doneNoManual": False,
+        "doneSpeaks": True,
+        "doneReadOnly": False,
         "doneManual": True,
         "check": True,
         "snooze": False,
@@ -140,7 +150,7 @@ def test_an_asked_batch_runs_only_on_the_plan_it_counted():
         + """
 tsel.on = true; ["o/r#1", "o/r#2"].forEach(id => tsel.ids.add(id));
 selShownIds = new Set(TASKS.map(t => t.id));
-selRun("done");                       // a manual task: it asks, and writes nothing
+selRun("done");                       // it would speak on GitHub: it asks, and writes nothing
 out.first = [events.length, asked.length, asked[0].said];
 const key = asked[0].plan.key;
 tsel.ids.add("o/r#3");                // the picks change before the yes
@@ -154,7 +164,9 @@ out.third = [events.map(e => e.task_id), offers.length, toasts.at(-1)];
     assert out["first"][2] == {
         "title": "Mark 2 tasks done?",
         "lines": [
-            "1 is a manual task: the Mac checks each one and closes its issue on GitHub, which Undo cannot reopen."
+            "1 is a manual task: the Mac checks each one and closes its issue on GitHub when the check passes.",
+            '1 gets a comment on GitHub: "Done by the owner."',
+            "Undo retracts what was said, with a second comment; it cannot unsend it.",
         ],
         "button": "Done 2",
     }
@@ -194,15 +206,19 @@ tsel.on = true; ["o/r#1", "o/r#3"].forEach(id => tsel.ids.add(id));
 selShownIds = new Set(TASKS.map(t => t.id));
 selRun("skip");
 const [a, b] = events.slice();
-D = { "o/r#1": { ev: a }, "o/r#3": { ev: { id: "later" } } };   // #3 was acted on since
+// #1: the store does not list it yet (confirmed before the next poll), so it still stands; #3 was acted on since
+D = { "o/r#3": { ev: { id: "later" } } };
 out.result = offers[0].undo();
 out.undos = events.slice(2).map(e => [e.task_id, e.action, e.undoes, e.batch === a.batch]);
+out.again = offers[0].undo();            // a second press takes nothing back twice
+out.count = events.length;
 writable = false;
 out.offline = offers[0].undo();
 """
     )
     assert out["result"] == {"ok": True}
     assert out["undos"] == [["o/r#1", "undo", "e1", True]]
+    assert out["again"] == {"ok": False} and out["count"] == 3
     assert out["offline"] == {"ok": False}
 
 
@@ -225,15 +241,51 @@ out.events = events.length; out.toasts = toasts; out.asked = asked.length;
     }
 
 
+def test_quick_picks_are_not_held_back_by_their_own_redraws():
+    out = _run(
+        TASKS
+        + """
+tsel.on = true; guarded = true; tsel.flipRender = lastRender;   // the last redraw was a pick's
+selRow(TASKS[0]).attrs.onclick();
+selRow(TASKS[1]).attrs.onclick();       // 200 ms later: the redraw was its own, so it counts
+render();                               // a snapshot moved the list
+selRow(TASKS[2]).attrs.onclick();       // held back: the row may have moved under the finger
+out.picked = [...tsel.ids];
+"""
+    )
+    assert out["picked"] == ["o/r#1", "o/r#2"]
+
+
+def test_copy_gives_every_picks_reference_in_one_text():
+    out = _run(
+        TASKS
+        + """
+tsel.on = true; ["o/r#3", "o/r#1"].forEach(id => tsel.ids.add(id));
+selShownIds = new Set(TASKS.map(t => t.id));
+find(selPanel(TASKS), "copy").attrs.onclick();
+out.copied = copied; out.events = events.length; out.on = tsel.on;
+"""
+    )
+    assert out["copied"] == [
+        ["o/r#1\n\no/r#3", "2 references copied: paste them into a session"]
+    ]
+    assert out["events"] == 0 and out["on"]
+
+
 # ------------------------------------------------------------------- the page's wiring
 
 
 def test_the_undo_bar_is_the_vendored_undo_toast_with_its_licence():
-    head = PAGE[PAGE.index("<script>") : PAGE.index("</script>")]
+    head = PAGE[PAGE.index("<script>") : PAGE.index("</script>") + 30]
     assert "undo-toast 0.4.1 (npm undo-toast, dist/undo-toast.global.js)" in head
     assert "MIT License" in head and "Copyright (c) 2026 Thor Whalen" in head
     assert "var UndoToast=" in head and "mountUndoToast" in head
-    assert "undo-toast 0.4.1 (npm undo-toast, MIT" in PAGE[: PAGE.index("</style>")]
+    style = PAGE[: PAGE.index("</style>")]
+    assert "undo-toast 0.4.1 (npm undo-toast, MIT" in style
+    # REUSE snippet tags mark the MIT parts of an Apache-2.0 page, in the style and in the script
+    for part in (style, head + "</script>"):
+        assert "SPDX-SnippetBegin" in part and "SPDX-License-Identifier: MIT" in part
+    assert PAGE.count("SPDX-SnippetEnd") == 2
     assert 'UndoToast.mountUndoToast({ regionLabel: "Undo" })' in PAGE
     # one undo bar: the selection's toast is the package's, not a second hand-made one
     sel = PAGE[PAGE.index(START) : PAGE.index(END)]
@@ -259,5 +311,17 @@ def test_select_sits_beside_the_count_outside_its_live_region():
 
 
 def test_the_mode_ends_with_escape_and_on_leaving_the_tasks_view():
-    assert 'if (e.key === "Escape" && tsel.on' in PAGE
+    # one Escape handler, one thing per press: a sheet closes first, and a press inside the undo toast is the toast's
+    keys = PAGE[
+        PAGE.index(
+            'addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet'
+        ) :
+    ]
+    keys = keys[: keys.index("});")]
+    assert 'else if (e.key === "Escape" && tq.sheet) closeTasksSheet();' in keys
+    assert (
+        'else if (e.key === "Escape" && tsel.on' in keys
+        and '.closest?.(".undo-toast-region")' in keys
+    )
+    assert PAGE.count('e.key === "Escape" && tsel.on') == 1
     assert "else if (tsel.on) selEnd();" in PAGE[PAGE.index("function render() {") :]

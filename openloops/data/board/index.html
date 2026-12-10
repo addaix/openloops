@@ -6,7 +6,7 @@
 /* Layout: one column of task cards under a sticky filter bar; three views (Tasks, Runs, Phone kit) switched by hash. */
 :root {
   --bg: #f3f5f8; --surface: #ffffff; --fg: #18202e; --muted: #5b6577; --line: #d9dee7;
-  --accent: #2346b8; --accent-ink: #ffffff; --accent-soft: #e5ebfb;
+  --accent: #2346b8; --accent-ink: #ffffff; --accent-soft: #e5ebfb; --accent-inv: #8ea8ff;
   --tap: #1d7a4f; --browser: #2361b8; --session: #6b3fb0; --physical: #b0571d; --mac: #7a7f8a;
   --done: #1d7a4f; --warn: #a3610b; --warn-soft: #fbf0dc; --warn-ink: #7a4806; --done-ink: #145c3a;
   --f-display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
@@ -18,12 +18,12 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #11151c; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2c3442;
-  --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47;
+  --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47; --accent-inv: #2346b8;
   --tap: #5cc794; --browser: #7aa7ff; --session: #b994f0; --physical: #f0a06a; --mac: #9aa0ab;
   --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; --warn-ink: #f0b75a; --done-ink: #5cc794; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #11151c; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa4b5; --line: #2c3442;
-  --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47;
+  --accent: #8ea8ff; --accent-ink: #0d1530; --accent-soft: #222c47; --accent-inv: #2346b8;
   --tap: #5cc794; --browser: #7aa7ff; --session: #b994f0; --physical: #f0a06a; --mac: #9aa0ab;
   --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; --warn-ink: #f0b75a; --done-ink: #5cc794; color-scheme: dark }
 * { box-sizing: border-box }
@@ -268,12 +268,19 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 /* the Tasks selection mode (#355): a row is a checkbox at every width */
-.summary .countrow { display: flex; align-items: center; gap: 8px }
+.summary .countrow { display: flex; align-items: center; gap: 8px; min-height: 44px }
 .summary .countrow .count { flex: 1 }
 .summary .selbtn { min-height: 44px; padding-inline: 14px }
-.selpanel { position: sticky; top: var(--bar-h, 0px); z-index: 2 }
-.selpanel .sub { flex-wrap: wrap }
-.selpanel .btn { min-height: 44px; min-width: 44px; padding-inline: 12px; gap: 6px; flex: 1 1 auto }
+.selpanel { position: sticky; top: var(--bar-h, 0px); z-index: 2; padding: 6px 8px }
+.selpanel .pile-sel-head strong { flex: 1; min-width: 0 }
+.selpanel .iconbtn { min-width: 44px; width: 44px; padding: 0; flex: none }
+.selpanel .linkbtn { min-height: 44px; padding-inline: 10px; font: 600 var(--fs-2) var(--f-body) }
+.selacts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
+.selacts .btn { min-height: 56px; min-width: 44px; padding: 4px 2px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
+.selacts.step { grid-template-columns: repeat(3, 1fr) }
+.selacts.step .btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: var(--fs-2) }
+.seldock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) }
+main.selmode { padding-bottom: 96px }
 .selpanel .btn[aria-disabled="true"] { opacity: .55 }
 .sellist { display: grid; gap: 4px; margin-top: 8px }
 .selrow { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); padding: 8px 10px; min-height: 44px; cursor: pointer }
@@ -286,9 +293,16 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .selrow.picked .box { border-color: var(--accent); background: var(--accent); color: var(--accent-ink) }
 .selrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
 #selask .askrow { justify-content: flex-end; padding: 8px 0 4px }
+#selask .askrow .btn { min-height: 44px }
 #selask .morebody > p { margin: 0 0 8px }
-@media (min-width: 840px) { .ldetail .selpanel { position: static } }
-/* undo-toast 0.4.1 (npm undo-toast, MIT, Copyright (c) 2026 Thor Whalen), dist/styles.css, vendored as is (#355) */
+@media (min-width: 840px) { .ldetail .selpanel { position: static; padding: 10px }
+  .ldetail .selacts { margin-top: 8px }
+  .ldetail .selacts .btn { flex-direction: row; gap: 6px; font-size: var(--fs-2); min-height: 48px } }
+/* SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT
+   SPDX-SnippetCopyrightText: Copyright (c) 2026 Thor Whalen
+   undo-toast 0.4.1 (npm undo-toast, MIT, Copyright (c) 2026 Thor Whalen), dist/styles.css, vendored as is (#355);
+   the licence text, verbatim, is at the undo-toast script below. */
 /*
  * undo-toast: bottom-left on a wide screen, full width at the bottom on a narrow one, always just
  * above a docked bottom bar (--undo-toast-dock, set by useBottomDock) and the iPhone home indicator.
@@ -407,6 +421,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
     transition: none;
   }
 }
+/* SPDX-SnippetEnd */
+/* the board's palette for the vendored toast: an inverse surface in each mode, the accent that reads on it */
+.undo-toast-region { --undo-toast-bg: var(--fg); --undo-toast-fg: var(--bg); --undo-toast-accent: var(--accent-inv) }
 </style>
 
 <div class="wrap">
@@ -454,6 +471,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 </svg>
 
 <script>
+/* SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT
+   SPDX-SnippetCopyrightText: Copyright (c) 2026 Thor Whalen */
 /* undo-toast 0.4.1 (npm undo-toast, dist/undo-toast.global.js), vendored as is so the page stays one file (#355).
    Its licence, verbatim:
 
@@ -480,6 +500,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 "use strict";var UndoToast=(()=>{var N=Object.defineProperty;var Y=Object.getOwnPropertyDescriptor;var ee=Object.getOwnPropertyNames;var te=Object.prototype.hasOwnProperty;var ne=(e,t)=>{for(var o in t)N(e,o,{get:t[o],enumerable:!0})},oe=(e,t,o,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ee(t))!te.call(e,i)&&i!==o&&N(e,i,{get:()=>t[i],enumerable:!(s=Y(t,i))||s.enumerable});return e};var se=e=>oe(N({},"__esModule",{value:!0}),e);var fe={};ne(fe,{CONTEXT_FIELDS:()=>T,PRESETS:()=>E,RULES:()=>K,TIMING:()=>V,advise:()=>y,bindPage:()=>P,confirmLabel:()=>H,contextJsonSchema:()=>W,createUndoOffers:()=>U,defaultIsFailure:()=>_,getUndoOffers:()=>R,isEditable:()=>q,matchesHotkey:()=>S,mountUndoToast:()=>Q,offerFromHistory:()=>X,offerFromMutationFeedback:()=>J,offerUndo:()=>de,presetContext:()=>C,resolveContext:()=>M});var T={reversal:{values:["deferred","compensating","manual","none"],default:"compensating",describe:"How the action can be taken back. 'deferred': nothing is committed until the undo window ends (Gmail's undo send, zodal's undoable mutation). 'compensating': it is already done, and one Undo applies the inverse of the whole operation, in place (re-insert, restore; for a bulk action, one undo step for the whole selection). 'manual': recoverable, but only by hand, item by item, somewhere else (finding 30 songs in a playlist to remove them, restoring 12 items one by one from a trash without a one-step restore); recoverable is not reversible. 'none': it cannot be taken back (a payment, an email already delivered, Delete permanently, Empty Trash)."},cost:{values:["low","high"],default:"low",describe:"What a mistake costs the user. 'high': their work is lost (a document, hours of edits), many items at once, or something hard to recreate (a key, a playlist they built). 'low': it is easy to redo by hand."},frequency:{values:["rare","occasional","frequent"],default:"occasional",describe:"How often the user does this. 'frequent' (toggle, check, reorder, many times a session) makes a toast noise."},resultStaysInView:{values:[!0,!1],default:!1,describe:"True when the changed thing stays on screen showing its new state (a checked box, a renamed title), so the change is its own feedback. False when the item leaves the view, moves away, or the action was done by a shortcut."},failsOften:{values:[!0,!1],default:!1,describe:"True when the action often fails or its result is computed by the server: show it pending, not done, and report failure with Retry."},count:{values:"number",default:1,describe:"How many items the action touched. Above 1 the message names the count and the cost leans high."},hasUndoStack:{values:[!0,!1],default:!1,describe:"True when the app keeps its own undo history (acture-undo, Ctrl/Cmd+Z). Then the toast is a shortcut, the app owns Ctrl/Cmd+Z, and the action stays undoable after the toast leaves."},takesAway:{values:[!0,!1],default:!0,describe:"True when the action takes something from the user (deletes, removes, overwrites): losing its undo toast can lose their work. False when it only adds (to a playlist, a tag): if the undo is lost, nothing is gone, so no trash or undo history is called for."},hasTrash:{values:[!0,!1],default:!1,describe:"True when deleted things go to a trash or 'recently removed' that outlives the toast."},keepNotices:{values:[!0,!1],default:!1,describe:"The user's own setting 'keep notices until I close them' (WCAG 2.2.1, Timing Adjustable). True makes a compensating toast stay until closed."},message:{values:"string",default:void 0,describe:"The toast text, if known: longer text stays longer (reading time)."},verb:{values:"string",default:void 0,describe:"The action's verb phrase, for the confirmation button when the advice is to confirm: 'Move {count} {item|items} to Trash', 'Add {count} {song|songs} to playlist'. `{count}` is the count and `{one|other}` picks the singular at 1; without `{count}`, a count above 1 is appended as ' (12)'."}},E={"remove-item":{describe:"Remove one item from a list or collection (a segment, a row, a card); undo puts it back.",context:{reversal:"compensating",cost:"low"}},"delete-work":{describe:"Delete something the user built (a document, a playlist, a project).",context:{reversal:"compensating",cost:"high"}},"bulk-delete":{describe:"Delete several items at once (pass count).",context:{reversal:"compensating",cost:"high",count:2}},"move-to-trash":{describe:"Move one item to the Trash (soft delete); undo restores it, and so does the Trash after the toast leaves.",context:{reversal:"compensating",cost:"low",hasTrash:!0,verb:"Move to Trash"}},"bulk-move-to-trash":{describe:"Move a selection to the Trash (pass count). A timed toast when one Undo restores the whole selection; pass reversal: 'manual' when the Trash can only restore item by item, and it asks first.",context:{reversal:"compensating",cost:"high",count:2,hasTrash:!0,verb:"Move {count} {item|items} to Trash"}},"add-to-collection":{describe:"Add items to a playlist, folder or collection that is not in view (pass count for a selection). One Undo takes the addition back; pass reversal: 'manual' when the only way back is editing the collection by hand, and a bulk add asks first.",context:{reversal:"compensating",cost:"low",takesAway:!1,verb:"Add to collection"}},"delete-permanently":{describe:"Delete from the Trash for good (pass count). Cannot be taken back: always confirms.",context:{reversal:"none",cost:"high",verb:"Delete {count} {item|items} permanently"}},"empty-trash":{describe:"Empty the Trash (pass count). Cannot be taken back: always confirms.",context:{reversal:"none",cost:"high",verb:"Empty Trash"}},archive:{describe:"Archive, hide, or move out of the current view.",context:{reversal:"compensating",cost:"low"}},"clear-history":{describe:"Clear a list of past entries (recent searches, input history).",context:{reversal:"compensating",cost:"low"}},"forget-secret":{describe:"Forget a stored key or credential; it is held, not erased, until the window ends.",context:{reversal:"deferred",cost:"high"}},send:{describe:"Send, publish or share; held back until the window ends (undo send).",context:{reversal:"deferred",cost:"high"}},toggle:{describe:"Toggle, check, star, reorder: frequent, cheap, and its result stays in view.",context:{reversal:"compensating",cost:"low",frequency:"frequent",resultStaysInView:!0}},pay:{describe:"Pay, or any action with an external effect that cannot be called back.",context:{reversal:"none",cost:"high"}}};function M(e={}){let t={};for(let o of Object.keys(e))if(!(o in T))throw new Error(`undo-toast: unknown context field "${o}"; the fields are ${Object.keys(T).join(", ")}.`);for(let[o,s]of Object.entries(T)){let i=e[o];if(i===void 0){s.default!==void 0&&(t[o]=s.default);continue}if(s.values==="number"){if(typeof i!="number"||!Number.isFinite(i)||i<0)throw new Error(`undo-toast: "${o}" must be a non-negative number, got ${String(i)}.`)}else if(s.values==="string"){if(typeof i!="string")throw new Error(`undo-toast: "${o}" must be a string, got ${typeof i}.`)}else if(!s.values.includes(i))throw new Error(`undo-toast: "${o}" must be one of ${s.values.map(f=>JSON.stringify(f)).join(", ")}, got ${JSON.stringify(i)}.`);t[o]=i}return t}function C(e,t={}){let o=E[e];if(!o)throw new Error(`undo-toast: unknown preset "${e}"; the presets are ${Object.keys(E).join(", ")}.`);return{...o.context,...t}}function W(){let e={};for(let[t,o]of Object.entries(T)){let s=o.values==="number"?{type:"number",minimum:0}:o.values==="string"?{type:"string"}:o.values.every(i=>typeof i=="boolean")?{type:"boolean"}:{type:"string",enum:[...o.values]};e[t]={...s,description:o.describe,...o.default===void 0?{}:{default:o.default}}}return{$schema:"https://json-schema.org/draft/2020-12/schema",title:"ActionContext",type:"object",properties:e,additionalProperties:!1}}var V={actionMs:1e4,deferredMs:1e4,highCostMs:15e3,baseWords:10,msPerExtraWord:250,maxMs:2e4,resumeMinMs:4e3,confirmTypeAbove:10},Z=e=>e?e.trim().split(/\s+/).filter(Boolean).length:0,F=e=>e.cost==="high"||e.count>1,O=e=>e.hasUndoStack||e.hasTrash,p="docs/research/undo-toast-standard.md",L="docs/research/bulk-confirm.md";function H(e){if(!e.verb)return null;let t=e.verb.replace(/\{([^{}|]*)\|([^{}|]*)\}/g,(o,s,i)=>e.count===1?s:i);return t.includes("{count}")?t.replaceAll("{count}",String(e.count)):e.count>1?`${t} (${e.count})`:t}var j=()=>({surface:"confirm",durationMs:null}),K=[{id:"irreversible",when:e=>e.reversal==="none",then:(e,t,o)=>({...j(),typeToConfirm:t.count>o.confirmTypeAbove}),why:'Nothing can take it back, so an Undo button would lie: ask first, on a button that names the verb and the count ("Pay \u20AC12", "Delete 37 tracks permanently", not "OK"), with type-to-confirm above `timing.confirmTypeAbove` items; then show it pending.',source:`${p} \xA76; ${L}`,final:!0},{id:"bulk-confirm",when:e=>e.reversal==="manual"&&e.count>1,then:()=>j(),why:`A bulk action that no single Undo takes back (recoverable only by hand, item by item: from the playlist, from a trash without a one-step restore) asks first, with the count in the verb ("Move 12 items to Trash"), then shows it pending. Recoverable is not reversible. A plain confirmation, not a typed one: the items can still be recovered. To earn an undo toast instead, run the whole selection as one undo step (one history entry, one restore) and say reversal: 'compensating'.`,source:L,final:!0},{id:"manual",when:e=>e.reversal==="manual",then:(e,t)=>t.cost==="low"&&t.resultStaysInView?{surface:"none",durationMs:null}:j(),why:"One item, recoverable only by hand: there is no Undo to offer, so a toast would have nothing to do. If the change stays in view, cheap, it is its own feedback; otherwise ask first, so the user knows what happened and where. Make it compensating (an undo that restores it) to get an undo toast instead.",source:L,final:!0},{id:"fails-often",when:e=>e.failsOften,then:()=>({surface:"pending",durationMs:null}),why:"An action that often fails, or whose result the server computes, must not look done: keep the control pending until it is, and report a failure with Retry in a notice that stays until closed.",source:`${p} \xA76`,final:!0},{id:"bulk-one-step-undo",when:e=>e.count>1&&(e.reversal==="compensating"||e.reversal==="deferred"),then:()=>({}),why:"A bulk action gets an undo toast, not a confirmation, because one Undo takes the whole operation back in place; a dialog would teach people to click through it. If taking it back meant finding the items one by one, it would be reversal: 'manual' and would ask first (the bulk-confirm rule).",source:`${L}; ${p} \xA76`},{id:"result-in-view",when:e=>e.resultStaysInView&&!F(e)&&e.reversal==="compensating",then:()=>({surface:"none",durationMs:null}),why:"The changed thing stays on screen in its new state, so it is its own feedback; a toast for a cheap, visible change is noise. Undo stays available through the app's undo history (Ctrl/Cmd+Z) if it has one.",source:`${p} \xA76`,final:!0},{id:"only-way-back-addition",when:e=>e.reversal==="compensating"&&!O(e)&&!e.takesAway,then:()=>({durationMs:null}),why:"The toast is the only quick way to take the addition back, so it stays until Undo, Close, Escape, or the next action replaces it (Material 3: a snackbar with an action should remain). Nothing is lost if it goes: no trash or undo history is called for.",source:`${p} \xA72`},{id:"only-way-back",when:e=>e.reversal==="compensating"&&!O(e)&&e.takesAway,then:()=>({durationMs:null}),why:"The toast is the only way to undo, so it stays until Undo, Close, Escape, or the next action replaces it (Material 3: a snackbar with an action should remain; WCAG 2.2.1: a time limit must be adjustable). Give the app an undo history or a trash to make it timed.",source:`${p} \xA72`},{id:"undo-elsewhere",when:e=>e.reversal==="compensating"&&O(e),then:(e,t,o)=>({durationMs:o.actionMs}),why:"Undo is also reachable elsewhere (Ctrl/Cmd+Z, history, trash), so the toast is a shortcut and may leave on its own: 10 s, paused while hovered, focused, touched or hidden.",source:`${p} \xA72`},{id:"deferred",when:e=>e.reversal==="deferred",then:(e,t,o)=>({durationMs:o.deferredMs,onExpire:"commit",onClose:"commit"}),why:"Nothing is sent until the window ends: expiry sends, closing sends at once, a replacing toast sends, and so does `pagehide`. The window is always finite (a held action is stale for other tabs and lost with the tab) and the user should be able to choose its length (`timing.deferredMs`), as Gmail offers 5-30 s.",source:`${p} \xA72`},{id:"reading-time",when:(e,t)=>Z(e.message)>t.baseWords,then:(e,t,o)=>e.durationMs===null?{}:{durationMs:Math.min(o.maxMs,Math.max(e.durationMs,e.durationMs+(Z(t.message)-o.baseWords)*o.msPerExtraWord))},why:"A long message gets reading time on top of a timed toast (an estimate, capped).",source:`${p} \xA72`},{id:"high-cost",when:F,then:(e,t,o)=>e.durationMs===null?{}:{durationMs:Math.max(e.durationMs,o.highCostMs)},why:"A costly mistake (lost work, several items) gets a longer window when the toast is timed.",source:`${p} \xA72`},{id:"no-trash",when:e=>F(e)&&e.takesAway&&e.reversal==="compensating"&&!O(e),then:e=>({warnings:[...e.warnings,'Costly and undoable only from the toast: add a trash or "recently removed" that outlives it, or an undo history, so a replaced or closed toast is not a lost item.']}),why:"The toast should be a shortcut, not the only way back; prefer a soft delete. Not for an action that only adds (takesAway: false): a lost toast loses nothing.",source:`${p} \xA72`},{id:"keep-notices",when:e=>e.keepNotices&&e.reversal==="compensating",then:()=>({durationMs:null}),why:"The user asked to keep notices until they close them (WCAG 2.2.1, Timing Adjustable).",source:`${p} \xA72`},{id:"frequent",when:e=>e.frequency==="frequent",then:()=>({coalesce:!0}),why:'A burst of the same action merges into one toast with a count ("3 items deleted. Undo"); one Undo takes back the whole burst.',source:`${p} \xA75`},{id:"undo-stack",when:e=>e.hasUndoStack,then:e=>({hotkeys:{...e.hotkeys,undo:null}}),why:"The app's own undo history owns Ctrl/Cmd+Z, and a replaced toast's action stays undoable there.",source:`${p} \xA74`}];function ie(e){return{surface:"toast",confirmLabel:null,typeToConfirm:!1,durationMs:e.actionMs,resumeMinMs:e.resumeMinMs,pauseOn:["hover","focus","touch","hidden"],onExpire:"forget",onClose:"forget",coalesce:!1,undoLabel:"Undo",closeLabel:"Close notification",failedText:"Could not undo.",retryLabel:"Try again",hotkeys:{focus:"F8",undo:"$mod+z"},reasons:[],warnings:[]}}function y(e={},t={},{rules:o=K,timing:s,overrides:i,label:f=H}={}){let l={...V,...s},c=M(typeof e=="string"?C(e,t):{...e,...t}),d=ie(l);for(let u of o)if(u.when(c,l)&&(d={...d,...u.then(d,c,l)},d.reasons=[...d.reasons,{rule:u.id,why:u.why,source:u.source}],u.final))break;return i&&Object.keys(i).length&&(d={...d,...i},d.reasons=[...d.reasons,{rule:"override",why:`Set by the host: ${Object.keys(i).join(", ")}.`,source:"caller"}]),d.surface==="confirm"&&d.confirmLabel===null&&(d.confirmLabel=f(c)),d}var re={setTimeout:(e,t)=>setTimeout(e,t),clearTimeout:e=>clearTimeout(e),now:()=>Date.now()},_=e=>e===!1||typeof e=="object"&&e!==null&&e.ok===!1;function U({timers:e=re,onError:t=(s,i)=>console.error(`undo-toast: ${i} failed`,s),isFailure:o=_}={}){let s=null,i=null,f=0,l=new Set,c=new Set,d=()=>c.forEach(n=>n()),u=(n,r)=>typeof n.message=="function"?n.message(r):r>1?`${n.message} (${r})`:n.message,m=n=>n.pauseOn.some(r=>l.has(r)),A=(n,r)=>{if(n.advice)return n.advice;let a=n.context??{};return r>1?y(a,{count:r}):y(a)};function k(n,r){n.view={...n.view,...r}}function b(n){n.running&&(e.clearTimeout(n.timer),n.running=!1,n.remaining!==null&&(n.remaining-=e.now()-n.startedAt))}function h(n){let r=n.remaining!==null&&n.view.status==="shown"&&!m(n.view.advice);if(r!==n.running){if(!r)return b(n);n.startedAt=e.now(),n.running=!0,n.timer=e.setTimeout(()=>{s===n&&$("expire")},Math.max(0,n.remaining??0))}}function x(n){for(let r of n)if(r.commit)try{Promise.resolve(r.commit()).catch(a=>t(a,"commit"))}catch(a){t(a,"commit")}}function G(n,r,a){let g={view:{id:a,message:u(n,1),count:1,advice:r,status:"shown",paused:m(r)},input:n,entries:[{undo:n.undo,commit:n.commit}],remaining:r.durationMs,startedAt:e.now(),running:!1,timer:void 0};s=g,h(g)}function $(n){let r=s;if(!r)return;b(r),s=null,(n==="close"?r.view.advice.onClose:r.view.advice.onExpire)==="commit"&&r.view.status==="shown"&&x(r.entries),B(),d()}function B(){if(s||!i)return;let n=i;i=null,G(n.input,n.advice,n.id)}return{offer(n){let r=A(n,1);if(r.surface==="none")return null;if(r.surface!=="toast"){let v=r.reasons.at(-1)?.why??"";throw new Error(`undo-toast: this action calls for '${r.surface}', not an undo toast. ${v}`)}let a=s;if(a&&a.view.status==="undoing")return i&&i.advice.onExpire==="commit"&&x([{undo:i.input.undo,commit:i.input.commit}]),i={input:n,advice:r,id:++f},i.id;if(a&&r.coalesce&&n.key!==void 0&&a.input.key===n.key&&a.view.status==="shown"){b(a);let v=a.view.count+1,I=A(n,v);return a.entries.push({undo:n.undo,commit:n.commit}),a.remaining=I.durationMs,a.input=n,k(a,{message:u(n,v),count:v,advice:I,paused:m(I)}),h(a),d(),a.view.id}a&&(b(a),s=null,a.view.advice.onExpire==="commit"&&a.view.status==="shown"&&x(a.entries));let g=++f;return G(n,r,g),d(),g},async undo(){let n=s;if(!n||n.view.status==="undoing")return!1;b(n),k(n,{status:"undoing",error:void 0}),d();let r;try{for(;n.entries.length;){let g=await n.entries[n.entries.length-1].undo();if(o(g))throw new Error("undo-toast: the undo reported failure");n.entries.pop()}}catch(a){r=a}return r!==void 0?(t(r,"undo"),s===n&&(n.remaining=null,k(n,{status:"failed",error:r}),d()),!1):(s===n&&(s=null),B(),d(),!0)},close(){$("close")},hold(n,r){if(r===l.has(n))return;r?l.add(n):l.delete(n);let a=s;if(!a)return;let g=a.view.paused,v=m(a.view.advice);g!==v&&(v?b(a):a.remaining!==null&&(a.remaining=Math.max(a.remaining,a.view.advice.resumeMinMs)),k(a,{paused:v}),h(a),d())},flush(){s&&s.view.advice.onExpire==="commit"&&$("expire"),i&&i.advice.onExpire==="commit"&&(x([{undo:i.input.undo,commit:i.input.commit}]),i=null)},current:()=>s?.view??null,subscribe(n){return c.add(n),()=>c.delete(n)}}}function S(e,t,o=D()){if(!t)return!1;let s=t.toLowerCase().split("+"),i=s.pop(),f=s.includes("$mod")||s.includes("mod"),l=s.includes("meta")||f&&o,c=s.includes("ctrl")||f&&!o;return e.key.toLowerCase()===i&&e.metaKey===l&&e.ctrlKey===c&&e.shiftKey===s.includes("shift")&&e.altKey===s.includes("alt")}function D(){return typeof navigator<"u"&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)}function q(e){let t=e;for(;t?.shadowRoot?.activeElement;)t=t.shadowRoot.activeElement;if(!t)return!1;let o=t.tagName;return o==="INPUT"||o==="TEXTAREA"||o==="SELECT"||t.isContentEditable===!0}function P(e,{doc:t=document,focus:o,contains:s}={}){let i=t.defaultView,f=()=>e.hold("hidden",t.visibilityState==="hidden"),l=()=>e.flush(),c=d=>{let u=e.current();if(!u||d.defaultPrevented||d.repeat)return;let{hotkeys:m}=u.advice;o&&S(d,m.focus)?(d.preventDefault(),o()):S(d,m.undo)&&!q(t.activeElement)?(d.preventDefault(),e.undo()):d.key==="Escape"&&s?.(t.activeElement)&&(d.preventDefault(),e.close())};return f(),t.addEventListener("visibilitychange",f),i?.addEventListener("pagehide",l),i?.addEventListener("keydown",c),()=>{t.removeEventListener("visibilitychange",f),i?.removeEventListener("pagehide",l),i?.removeEventListener("keydown",c),e.hold("hidden",!1)}}function J(e,{message:t,context:o={}}){if(e.kind!=="scheduled"||!e.undo||e.seconds===void 0)return null;let s=e.undo,i=y({...o,reversal:"deferred"},{},{overrides:{durationMs:e.seconds*1e3,pauseOn:[],onExpire:"forget",onClose:"forget"}});return{message:t,undo:()=>s(),advice:i}}function X(e,{message:t,context:o={},key:s}){let i=typeof o=="string"?y(o,{hasUndoStack:!0}):y({...o,hasUndoStack:!0});return{message:t,undo:()=>e.undo(),advice:i,...s===void 0?{}:{key:s}}}var ae;function R(){return ae??=U()}function de(e){return R().offer(e)}var z="http://www.w3.org/2000/svg",le=0;function Q({offers:e=R(),regionLabel:t="Notifications",container:o}={}){let s=w("section","undo-toast-region");s.setAttribute("aria-label",t);let i=w("div");i.setAttribute("role","status"),i.setAttribute("aria-live","polite"),i.setAttribute("aria-atomic","true"),s.append(i);let f=()=>(o??document.body).append(s);o||document.body?f():document.addEventListener("DOMContentLoaded",f,{once:!0});let l=null,c=null,d=null,u=null,m=()=>{if(l&&l.contains(document.activeElement)){let h=u;u=null,l.remove(),h?.isConnected&&h.focus()}else l?.remove();l=c=null,d=null},A=()=>{let h=e.current();if(!h)return m();h.id!==d&&(m(),{toast:l,undoButton:c}=ue(h,e,x=>u=x),d=h.id,i.append(l)),ce(l,c,h)},k=P(e,{focus:()=>{let h=document.activeElement;h instanceof HTMLElement&&!l?.contains(h)&&(u=h),c?.focus()},contains:h=>!!h&&!!l?.contains(h)}),b=e.subscribe(A);return A(),()=>{b(),k(),m(),s.remove()}}function w(e,t){let o=document.createElement(e);return t&&(o.className=t),o}function ue(e,t,o){let s=w("div","undo-toast"),i=w("span","undo-toast-message");i.id=`undo-toast-message-${++le}`;let f=w("button","undo-toast-undo");f.type="button",f.setAttribute("aria-describedby",i.id),f.addEventListener("click",()=>{t.undo()});let l=w("button","undo-toast-close");l.type="button",l.setAttribute("aria-label",e.advice.closeLabel),l.addEventListener("click",()=>t.close());let c=document.createElementNS(z,"svg");c.setAttribute("viewBox","0 0 16 16"),c.setAttribute("width","16"),c.setAttribute("height","16"),c.setAttribute("aria-hidden","true");let d=document.createElementNS(z,"path");return d.setAttribute("d","M4 4l8 8M12 4l-8 8"),d.setAttribute("stroke","currentColor"),d.setAttribute("stroke-width","1.75"),d.setAttribute("stroke-linecap","round"),c.append(d),l.append(c),s.append(i,f,l),s.addEventListener("pointerenter",u=>u.pointerType==="mouse"&&t.hold("hover",!0)),s.addEventListener("pointerleave",u=>u.pointerType==="mouse"&&t.hold("hover",!1)),s.addEventListener("pointerdown",u=>u.pointerType!=="mouse"&&t.hold("touch",!0)),s.addEventListener("pointerup",u=>u.pointerType!=="mouse"&&t.hold("touch",!1)),s.addEventListener("pointercancel",()=>t.hold("touch",!1)),s.addEventListener("focusin",u=>{let m=u.relatedTarget;m instanceof HTMLElement&&!s.contains(m)&&o(m),t.hold("focus",!0)}),s.addEventListener("focusout",u=>{s.contains(u.relatedTarget)||t.hold("focus",!1)}),{toast:s,undoButton:f}}function ce(e,t,o){let{advice:s,status:i}=o,f=i==="failed",l=i==="undoing";if(e.dataset.status=i,e.querySelector(".undo-toast-message").textContent=f?`${s.failedText} ${o.message}`:o.message,t.textContent=f?s.retryLabel:s.undoLabel,l?(t.setAttribute("aria-disabled","true"),t.setAttribute("aria-busy","true"),t.dataset.pending="true"):(t.removeAttribute("aria-disabled"),t.removeAttribute("aria-busy"),delete t.dataset.pending),s.hotkeys.undo&&!f){let c=w("kbd","undo-toast-hint");c.setAttribute("aria-hidden","true"),c.textContent=D()?"\u2318Z":"Ctrl+Z",t.append(c)}}return se(fe);})();
+
+/* SPDX-SnippetEnd */
 </script>
 <script>
 /* Persistence model, schema 3 (read before changing anything):
@@ -1141,7 +1163,7 @@ function tasksSummary(view) {
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
   // the selection mode's entry (#355): beside the count, outside its live region
-  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", title: "Pick several tasks to mark done, skip, snooze or check at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; render() } }, "Select") : null;
+  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", "data-selfocus": "select", title: "Pick several tasks to mark done, skip, snooze or check at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; tsel.focus = "allnone"; render() } }, "Select") : null;
   return el("div", { class: "summary" },
     el("div", { class: "countrow" }, el("p", { class: "count", role: "status", "aria-live": "polite" }, said,
       LEFT_OUT ? el("a", { class: "linkbtn", href: "#boardtotal", onclick: e => { e.preventDefault(); document.getElementById("boardtotal")?.scrollIntoView({ behavior: "smooth" }) } }, `· ${LEFT_OUT} not for you`) : null,
@@ -1393,7 +1415,9 @@ function listRow(t, on) {
 function viewTasks(m) {
   const view = tasksView(TASKS, TV, acted);
   const limit = tq.limit || PAGE, list = view.shown.slice(0, limit);
-  const head = [statusSegment(), tasksSummary(view)];
+  if (tsel.on) selPrune();
+  // the selection mode replaces the status and count rows on a phone: its own count is pinned under the bar
+  const head = tsel.on && !WIDE.matches ? [] : [statusSegment(), tasksSummary(view)];
   selShownIds = new Set(view.shown.map(t => t.id));
   if (!tsel.on && (TV.f.kind || []).length === 1 && TV.f.kind[0] === "acceptable") head.push(bulkBar(list));
   if (tsel.on) {
@@ -1403,9 +1427,11 @@ function viewTasks(m) {
     const picks = el(WIDE.matches ? "nav" : "div", { class: WIDE.matches ? "llist sellist" : "sellist", role: "group", "aria-label": `${list.length} tasks to pick from` }, ...(list.length ? rows : [tasksEmpty(view)]), more);
     document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
     m.replaceChildren(...[...head,
-      WIDE.matches ? el("div", { class: "ld" }, WIDEST.matches ? tasksSheet({ panel: true }) : null, picks, el("div", { class: "ldetail" }, selPanel(list))) : selPanel(list),
+      ...(WIDE.matches ? [el("div", { class: "ld" }, WIDEST.matches ? tasksSheet({ panel: true }) : null, picks, el("div", { class: "ldetail" }, ...selPanel(list)))] : selPanel(list)),
       WIDE.matches ? null : picks, boardFooter(), tq.sheet && !(WIDE.matches && WIDEST.matches) ? tasksSheet() : null].filter(Boolean));
+    m.classList.toggle("selmode", !WIDE.matches);
     if (focused) m.querySelector(`.selrow[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    selRefocus(m);
     if (moreTask) drawMore();
     return;
   }
@@ -1418,6 +1444,7 @@ function viewTasks(m) {
   }
   const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
   m.classList.toggle("tasks", true);
+  m.classList.remove("selmode");
   const more = rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null;
   if (WIDE.matches && list.length) {
     // the selected task stays selected while it is in view; otherwise the first one is
@@ -1443,53 +1470,69 @@ function viewTasks(m) {
       boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
     if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
     if (focusedRow) (m.querySelector(`.lrow[data-id="${CSS.escape(focusedRow)}"]`) || m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`))?.focus({ preventScroll: true });
+    selRefocus(m);
     if (moreTask) drawMore();
     return;
   }
   m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
     boardFooter(), tq.sheet ? tasksSheet() : null].filter(Boolean));  // a null child would print "null"
   if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+  selRefocus(m);
   if (moreTask) drawMore();
 }
 
-/* ---------- the Tasks selection mode (#355): pick tasks, then Done, Skip, Snooze or Check it once over all of them ---------- */
+/* ---------- the Tasks selection mode (#355): pick tasks, then Done, Skip, Snooze, Copy or Check it once over all of them ---------- */
 /* Each batch action is the card's own action over the picks it applies to (the gate is the card's: More shows Snooze
-   only for a task not done, skipped or snoozed, Check it only on a manual task), declared once here with its scope. The
-   card's other actions are declared `one` or left for later, each with its reason (tw-frontend-ux, selection and bulk
-   actions § 2): Add note, Open on GitHub, Ask the session, Copy prompt or run line, a decision's answer (one task each);
-   Have an agent do it and Close anyway (each, both costly: #373). */
+   only for a task not done, skipped or snoozed, and not past its snooze limit; Check it only on a manual task), declared
+   once here with its scope (tw-frontend-ux, selection and bulk actions § 2). Copy reference is `set`: one text of every
+   pick's reference, written nowhere. The card's other actions are `one`, each about one task: Add note, Open on GitHub,
+   Ask the session, Copy prompt or run line, a decision's answer. Have an agent do it and Close anyway are batch actions
+   left for later, both costly: #373. */
 const SEL_OFF = ["done", "skipped", "snoozed"];
 const SEL_ACTIONS = [
   { k: "done", label: "Done", past: "Marked done", gate: (t, st) => st !== "done", why: "already done" },
   { k: "skip", label: "Skip", past: "Skipped", gate: (t, st) => st !== "skipped", why: "already skipped" },
-  { k: "snooze", label: "Snooze…", past: "Snoozed", gate: (t, st) => !SEL_OFF.includes(st), why: "done, skipped or snoozed already" },
+  { k: "snooze", label: "Snooze…", past: "Snoozed", why: `done, skipped or snoozed already, or snoozed ${SNOOZE_LIMIT} times (do it, drop it or decide it)`,
+    gate: (t, st) => !SEL_OFF.includes(st) && snoozeCount(eventsByTask()[t.id] || []) < SNOOZE_LIMIT },
   { k: "check", label: "Check it", past: "Asked to check", gate: (t, st, d) => !!t.manual_task && !SEL_OFF.includes(st) && !d.checkAsked, why: "not a manual task to do, or a check already asked" },
 ];
-const tsel = { on: false, ids: new Set(), step: null };
+const SEL_SHORT = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check" };
+const SEL_ICON = { done: "circle-check", skip: "ban", snooze: "alarm-clock", check: "search-check" };
+const tsel = { on: false, ids: new Set(), step: null, focus: null, flipRender: -1 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function selEnd() { tsel.on = false; tsel.ids.clear(); tsel.step = null }
 function selPicked() { return TASKS.filter(t => tsel.ids.has(t.id)) }
+/* A pick of a task that left the board is dropped, so it never comes back picked without a word. */
+function selPrune() { const on = new Set(TASKS.map(t => t.id)); for (const id of [...tsel.ids]) if (!on.has(id)) tsel.ids.delete(id) }
 /* What one action would do to the picks: the ones it applies to, the ones it leaves (and why), and whether it asks first.
    The tier (selection and bulk actions § 3): act, then one Undo, when one Undo takes all of it back and every target is
-   shown; ask first, with the count on the button, when a target is hidden by the filters, when Done reaches a manual task
-   (the Mac's `ol done` closes its issue on GitHub, which Undo cannot reopen), and for Check it (each one starts an agent,
-   a cost Undo cannot refund). undo-toast's advise does not take hidden targets or costs yet (undo-toast#13): promoted here. */
+   shown; ask first, with the count on the button, when a target is hidden by the search, filters or status, when Done
+   would speak on GitHub (the receiver comments "Done by the owner." on each issue outside the read-only orgs, and the
+   Mac's `ol done` closes a manual task's issue: a message sent, which Undo retracts but cannot unsend), and for Check it
+   (each one starts an agent, a cost Undo cannot refund). undo-toast's advise does not take hidden targets or costs yet
+   (undo-toast#13): promoted here. */
 function selPlan(k, picked, shownIds) {
   const a = SEL_ACTIONS.find(x => x.k === k), targets = [], left = [];
   for (const t of picked) (a.gate(t, stOf(t), derived(t.id)) ? targets : left).push(t);
   const hidden = targets.filter(t => !shownIds.has(t.id)).length;
   const manual = k === "done" ? targets.filter(t => t.manual_task).length : 0;
-  return { k, a, targets, left, hidden, manual, ask: k === "check" || manual > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
+  const posts = k === "done" ? targets.filter(t => !readOnly(t.org)).length : 0;
+  return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || manual > 0 || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
 }
 function selAskText(plan, extra) {
   const n = plan.targets.length, what = plural(n, "task", "tasks");
   const verb = { done: "Mark", skip: "Skip", snooze: "Snooze", check: "Ask for a check of" }[plan.k];
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
-  if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: the Mac checks each one and closes its issue on GitHub, which Undo cannot reopen.`);
+  if (plan.posts) {
+    const comments = plan.posts - plan.manual;
+    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: the Mac checks each one and closes its issue on GitHub when the check passes.`);
+    if (comments > 0) lines.push(`${plural(comments, "gets", "get")} a comment on GitHub: "Done by the owner."`);
+    lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
+  }
   if (plan.k === "check") lines.push(`Each check starts an agent on the Mac: ${plural(n, "agent", "agents")}.`);
   if (plan.left.length) lines.push(`${plural(plan.left.length, "pick is", "picks are")} left as ${plan.left.length === 1 ? "it is" : "they are"}: ${plan.a.why}.`);
-  const button = { done: `Done ${n}`, skip: `Skip ${n}`, snooze: `Snooze ${n}`, check: `Check ${n}` }[plan.k];
+  const button = `${SEL_SHORT[plan.k]} ${n}`;
   return { title: `${verb} ${what}${plan.k === "done" ? " done" : ""}${plan.k === "snooze" && extra.label ? " until " + extra.label.toLowerCase() : ""}?`, lines, button };
 }
 /* The confirmation answers its own plan: what runs at the yes is what was counted when asked; picks that changed since
@@ -1501,14 +1544,15 @@ function selAsk(plan, extra) {
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
     ...said.lines.map(l => el("p", { class: "small" }, l)),
     el("div", { class: "sub askrow" }, cancel,
-      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { dl.close(); selRun(plan.k, extra, plan.key) } }, said.button))));
+      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { if (!dl.open) return; dl.close(); selRun(plan.k, extra, plan.key) } }, said.button))));
   dl.setAttribute("aria-labelledby", "selask-title");
   if (!dl.open) dl.showModal();
   cancel.focus();
 }
-/* One event per task in one tap, under one tap guard, each carrying the batch's id; one toast; one Undo for the batch. */
+/* One event per task in one tap, under one tap guard, each carrying the batch's id; one toast; one Undo for the batch.
+   The yes of the question skips the tap guard: the dialog is modal, so nothing moved under the finger. */
 function selRun(k, extra = {}, confirmed = null) {
-  if (guard()) { toast("Tap again: the list just changed under your finger"); return }
+  if (confirmed === null && guard()) { toast("Tap again: the list just changed under your finger"); return }
   if (!canWrite()) { toast("Not saved: this view cannot reach the board's store. Reload, or open the board in a browser."); return }
   const plan = selPlan(k, selPicked(), selShown());
   if (!plan.targets.length) { toast(`None of the ${plural(plan.left.length, "pick", "picks")} can take it: ${plan.a.why}.`); return }
@@ -1517,7 +1561,7 @@ function selRun(k, extra = {}, confirmed = null) {
   const batch = "b" + Date.now().toString(36) + rid().slice(0, 4), { label, ...args } = extra;
   const evs = plan.targets.map(t => newEvent(t, k, { ...args, batch }));
   for (const t of plan.targets) acted.add(t.id);
-  evCache = null; selEnd();
+  evCache = null; selEnd(); tsel.focus = "select";
   const msg = `${plan.a.past} ${plural(evs.length, "task", "tasks")}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"} (${plan.a.why})` : "");
   // never both a confirmation and an undo toast for one action: an asked one is acknowledged with a plain toast
   if (plan.ask || typeof UndoToast === "undefined") toast(msg + ". Claude acts on it within a few minutes.");
@@ -1525,53 +1569,77 @@ function selRun(k, extra = {}, confirmed = null) {
   else UndoToast.offerUndo({ message: msg, undo: () => selUndo(evs), context: { reversal: "compensating", cost: "low", count: evs.length, hasTrash: true } });
   render();
 }
-/* Undo takes back what the batch did, where it still stands: a task acted on since keeps its newer action. */
+/* Undo takes back what the batch did, where it still stands: a task acted on since keeps its newer action (event ids
+   start with their time). An event the store does not list yet (a write confirmed before the next poll) still stands,
+   and one already taken back is never taken back twice. */
 function selUndo(evs) {
   if (!canWrite()) return { ok: false };
+  evCache = null;
   let n = 0;
   for (const e of evs) {
-    const t = TASKS.find(x => x.id === e.task_id);
-    if (!t || derived(t.id).ev?.id !== e.id) continue;
-    newEvent(t, "undo", { undoes: e.id, undoes_action: e.action, batch: e.batch }); n++;
+    const t = TASKS.find(x => x.id === e.task_id), cur = t && derived(t.id).ev;
+    if (!t || e.undone || (cur && cur.id !== e.id && cur.id > e.id)) continue;
+    if ((eventsByTask()[t.id] || []).some(x => x.action === "undo" && x.undoes === e.id)) continue;
+    newEvent(t, "undo", { undoes: e.id, undoes_action: e.action, batch: e.batch }); e.undone = true; n++;
   }
   evCache = null; render();
   return { ok: n > 0 };
 }
 let selShownIds = new Set();
 function selShown() { return selShownIds }
-/* A pick: the whole row is the checkbox; the box only shows the state. */
+/* A pick: the whole row is the checkbox; the box only shows the state. A pick changes no row's place, so the tap guard
+   does not hold back the next pick after a redraw the last pick caused. */
 function selRow(t) {
-  const on = tsel.ids.has(t.id), flip = () => { if (guard()) return; on ? tsel.ids.delete(t.id) : tsel.ids.add(t.id); render() };
+  const on = tsel.ids.has(t.id);
+  const flip = () => {
+    if (guard() && lastRender !== tsel.flipRender) return;
+    on ? tsel.ids.delete(t.id) : tsel.ids.add(t.id); render(); tsel.flipRender = lastRender;
+  };
   return el("div", { class: "lrow selrow" + (on ? " picked" : ""), role: "checkbox", "aria-checked": String(on), tabindex: "0", "data-id": t.id,
       onclick: flip, onkeydown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip() } } },
     el("span", { class: "box", "aria-hidden": "true" }, on ? ico("check") : null),
     el("span", { class: "lt" }, t.title || t.ask),
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
-/* The count and the batch actions: above the list on a phone (sticky under the bar), in the detail pane on a wide window. */
+/* After a redraw, the focus goes back to the control that was used (or to what replaced it). */
+function selRefocus(m) {
+  const k = tsel.focus; tsel.focus = null;
+  if (k) m.querySelector(`[data-selfocus="${k}"]`)?.focus({ preventScroll: true });
+}
+const selGo = (focus, fn) => () => { fn(); tsel.focus = focus; render() };
+/* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked
+   at the bottom; on a wide window both sit in the detail pane. */
 function selPanel(list) {
   const picked = selPicked(), shown = selShown(), k = picked.length, hidden = picked.filter(t => !shown.has(t.id)).length, w = canWrite();
   const all = list.length > 0 && list.every(t => tsel.ids.has(t.id));  // All and None act on the rows shown
   const head = el("div", { class: "pile-sel-head" },
-    el("button", { class: "btn", onclick: () => { selEnd(); render() } }, "Cancel"),
-    el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` · ${hidden} hidden by filters` : "") : "Tap tasks to pick them"),
-    el("button", { class: "btn end", onclick: () => { list.forEach(t => all ? tsel.ids.delete(t.id) : tsel.ids.add(t.id)); render() } }, all ? "None" : "All"));
-  const actions = tsel.step === "snooze"
-    ? el("div", { class: "sub", role: "group", "aria-label": "Snooze them until" },
-        el("button", { class: "btn", onclick: () => { tsel.step = null; render() } }, ico("chevron-left"), "Back"),
-        ...SNOOZES.map(([label, until]) => el("button", { class: "btn", disabled: !w || !k, onclick: () => selRun("snooze", { until: until().toISOString(), label }) }, label)))
-    : el("div", { class: "sub" }, ...SEL_ACTIONS.map(a => {
-        const plan = selPlan(a.k, picked, shown), n = plan.targets.length;
-        // applies to K of N: the button says so ("Check 3 of 5"), runs on those, and the toast names the rest
-        const short = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check" }[a.k];
-        const label = k && n < k ? `${short} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.label;
-        // an action none of the picks can take stays in place, aria-disabled, and a tap says why
-        const none = k > 0 && n === 0;
-        return el("button", { class: "btn" + (a.k === "done" ? " good" : ""), disabled: !w || !k, "aria-disabled": none ? "true" : null,
-          onclick: () => none ? toast(`None of them can take it: ${a.why}.`) : a.k === "snooze" ? (tsel.step = "snooze", render()) : selRun(a.k) },
-          ...(a.k === "done" ? [ico("circle-check")] : a.k === "skip" ? [ico("ban")] : a.k === "snooze" ? [ico("alarm-clock")] : [ico("search-check")]), label);
-      }));
-  return el("section", { class: "card selpanel", role: "group", "aria-label": "Selected tasks" }, head, actions);
+    el("button", { class: "btn iconbtn", "aria-label": "Cancel selection", title: "Cancel selection", onclick: selGo("select", selEnd) }, ico("x")),
+    el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` · ${hidden} not shown` : "") : "Tap tasks to pick them"),
+    el("button", { class: "linkbtn", "data-selfocus": "allnone", onclick: selGo("allnone", () => list.forEach(t => all ? tsel.ids.delete(t.id) : tsel.ids.add(t.id))) }, all ? "None" : "All"));
+  let actions;
+  if (tsel.step === "snooze") {
+    actions = el("div", { class: "selacts step", role: "group", "aria-label": "Snooze them until" },
+      el("button", { class: "btn", "data-selfocus": "back", onclick: selGo("snooze", () => { tsel.step = null }) }, ico("chevron-left"), "Back"),
+      ...SNOOZES.map(([label, until], i) => el("button", { class: "btn", "data-selfocus": i ? null : "snooze-first", disabled: !w || !k, onclick: () => selRun("snooze", { until: until().toISOString(), label }) }, label)));
+  } else {
+    const button = a => {
+      const plan = selPlan(a.k, picked, shown), n = plan.targets.length;
+      // applies to K of N: the button says so ("Check 3 of 5"), runs on those, and the toast names the rest
+      const label = k && n < k ? `${SEL_SHORT[a.k]} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.label;
+      // an action none of the picks can take stays in place, aria-disabled, and a tap says why
+      const none = k > 0 && n === 0;
+      return el("button", { class: "btn" + (a.k === "done" ? " good" : ""), "data-selfocus": a.k, disabled: !w || !k, "aria-disabled": none ? "true" : null,
+        onclick: () => none ? toast(`None of them can take it: ${a.why}.`) : a.k === "snooze" ? selGo("snooze-first", () => { tsel.step = "snooze" })() : selRun(a.k) },
+        ico(SEL_ICON[a.k]), label);
+    };
+    const copyRefs = el("button", { class: "btn", "data-selfocus": "copy", disabled: !k, onclick: () => copy(picked.map(refText).join("\n\n"), `${plural(k, "reference", "references")} copied: paste them into a session`) },
+      ico("copy"), "Copy");
+    const [done, skip, snooze, check] = SEL_ACTIONS.map(button);
+    actions = el("div", { class: "selacts", role: "group", "aria-label": "Act on the picks" }, done, skip, snooze, copyRefs, check);
+  }
+  const card = el("section", { class: "card selpanel", role: "group", "aria-label": "Selected tasks" }, head);
+  if (WIDE.matches) { card.append(actions); return [card] }
+  return [card, el("div", { class: "seldock" }, actions)];
 }
 /* ---------- end Tasks selection mode ---------- */
 
@@ -2272,6 +2340,7 @@ function render() {
   for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   if (v === "tasks") TV = tasksFromHash(location.hash);
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
+  if (v !== "tasks") $("#main").classList.remove("selmode");
   if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
   document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
   const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
@@ -2285,9 +2354,9 @@ function render() {
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
-addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); render() });
-addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet() });
-addEventListener("keydown", e => { if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !tq.sheet && !run.sheet && !run.review) { selEnd(); render() } });
+addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); if ($("#selask").open) $("#selask").close(); render() });
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
+  else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
