@@ -32,6 +32,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-023](023-the-board-writes-the-pile-through-signed-plans.md) | The phone board writes the pile: one outbox event, one signed pile plan | accepted |
 | [ADR-024](024-a-manual-tasks-body-can-be-repaired.md) | A manual task's body can be repaired: the lint decides, closer writes | accepted |
 | [ADR-025](025-questions-and-asks-are-kept-loops.md) | Questions and asks are kept loops: openloops keeps them, crowsnest's register is read, not copied | accepted |
+| [ADR-026](026-what-needs-me-is-one-ranked-list.md) | What needs me is one ranked list over sources; the weekly review is a packet built on a schedule | accepted |
 
 ## Where these came from
 

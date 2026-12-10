@@ -373,8 +373,9 @@ def _board_digest(board_dir: Path) -> str | None:
 
 
 def _published(board_dir: Path) -> tuple[str, ...]:
-    """The files a publish sends: the board's, and ``pile.json`` when there is one."""
-    extra = (_board.PILE_FILE,) if (board_dir / _board.PILE_FILE).exists() else ()
+    """The files a publish sends: the board's, and each optional one (``pile.json``,
+    ``needs-me.json``) that exists."""
+    extra = tuple(n for n in _board.OPTIONAL_FILES if (board_dir / n).exists())
     return (*_board.BOARD_FILES, *extra)
 
 

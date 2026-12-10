@@ -1505,6 +1505,60 @@ def review() -> dict[str, Any]:
     return _remind_module().review()
 
 
+def needs_me(
+    *, limit: int | None = None, work_dir: str | None = None
+) -> dict[str, Any]:
+    """What needs you, across every source, ranked (#387): escalations, decisions,
+    reminders that came back, tasks that free others, sessions' asks, other tasks,
+    captures. ``{at, rows, total, shown, counts, labels, sources, listed}``; each row
+    ``{id, source, kind, tier, severity, title, why, url, ref, at, act, rank}``.
+    ``listed`` is false when a source failed (see ``sources``): then the list is short.
+    ``work_dir`` is the board's work folder (default: ``OPENLOOPS_BOARD_WORK``, else the
+    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub."""
+    from openloops import needs_me as _nm
+
+    return _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir), limit=limit)
+
+
+def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
+    """Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;
+    the board's refresh publishes it. Returns ``{path, total, listed, sources}``.
+    The pile is read only from the board's ``pile.json`` (what is published stays in the
+    board's scope), and the file carries the date of the last weekly review kept."""
+    from openloops import needs_me as _nm
+    from openloops.weekly_review import last_review
+
+    data = _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir, board_only=True))
+    data["last_review"] = last_review()
+    path = _nm.write_board(_nm.board_work(work_dir) / "board", data)
+    return {"path": str(path), "total": data["total"], "listed": data["listed"],
+            "sources": data["sources"]}  # fmt: skip
+
+
+def weekly_review(
+    *, deliver: bool = False, work_dir: str | None = None
+) -> dict[str, Any]:
+    """The weekly review packet (#387): :func:`needs_me` plus the method's review of the
+    reminders. With ``deliver``, keep it, put it on the board, publish it (the settings
+    file's ``review.publish``) and send one notice for the week
+    (:func:`openloops.weekly_review.deliver_review`); returns what was done."""
+    from openloops import needs_me as _nm
+
+    packet = _nm.review_packet(
+        needs=_nm.needs_me(
+            sources=_nm.default_sources(work_dir=work_dir, board_only=deliver)
+        )
+    )
+    if not deliver:
+        return packet
+    from openloops import weekly_review as _wr
+
+    return _wr.deliver_review(
+        packet=packet,
+        board_dir=(_nm.board_work(work_dir) / "board") if work_dir else None,
+    )
+
+
 def engage(
     *,
     context: str | None = None,

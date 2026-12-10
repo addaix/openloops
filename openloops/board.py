@@ -50,6 +50,8 @@ from openloops.tasks import TIERS, Task
 __all__ = [
     "BOARD_FILES",
     "PILE_FILE",
+    "NEEDS_ME_FILE",
+    "OPTIONAL_FILES",
     "pile_records",
     "write_pile",
     "DFLT_TITLE",
@@ -171,6 +173,11 @@ BOARD_FILES = ("tasks.json", "runs.json", "board.json", *TEMPLATE_FILES)
 #: The open captures (#268), written beside the board only when the refresh scope asks
 #: for them (:func:`write_pile`); the page shows its Pile tab only when it has items.
 PILE_FILE = "pile.json"
+#: What needs you, ranked (#387): written beside the board by `ol needs-me
+#: --write-board` and the weekly review; the page's Needs me view reads it.
+NEEDS_ME_FILE = "needs-me.json"
+#: Files published with the board when they exist (the refresh and the server read this).
+OPTIONAL_FILES = (PILE_FILE, NEEDS_ME_FILE)
 
 _TIER_RANK = {tier: rank for rank, tier in enumerate(TIERS)}
 

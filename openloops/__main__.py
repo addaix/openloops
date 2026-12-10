@@ -1891,6 +1891,69 @@ def review(*, json_out: bool = False) -> str:
     return "\n".join(lines)
 
 
+def needs_me(
+    *,
+    limit: int = 20,
+    board: str = None,
+    write_board: bool = False,
+    json_out: bool = False,
+) -> str:
+    """What needs you, across reminders, tasks, decisions, sessions' asks and the pile,
+    ranked: escalations first. `--board WORK` reads that board work folder (default: the
+    usual one); `--write-board` writes its `needs-me.json` for the board's Needs me view
+    (the refresh publishes it). `--limit 0` lists every row."""
+    if write_board:
+        out = tools.needs_me_board(work_dir=board)
+        return (
+            json.dumps(out, indent=1)
+            if json_out
+            else (
+                f"wrote {out['path']}: {out['total']} need you"
+                + ("" if out["listed"] else " (a source failed: see ol needs-me)")
+            )
+        )
+    from openloops.needs_me import render_text
+
+    data = tools.needs_me(work_dir=board, limit=limit or None)
+    return (
+        json.dumps(data, indent=1)
+        if json_out
+        else render_text(data, limit=limit or 10**6)
+    )
+
+
+def weekly_review(
+    *, deliver: bool = False, board: str = None, json_out: bool = False
+) -> str:
+    """The weekly review: what needs you, ranked, then your reminders reviewed (GTD).
+    `--deliver` keeps the page, puts it on the board, publishes it (settings file:
+    `review.publish`, a command with {path}) and sends one notice for the week; run it
+    weekly from a scheduler."""
+    out = tools.weekly_review(deliver=deliver, work_dir=board)
+    if json_out:
+        return json.dumps(out, indent=1, default=str)
+    if not deliver:
+        from openloops.needs_me import render_text
+
+        return render_text(out)
+    lines = [f"weekly review: {out['total']} need you; page {out['page']}"]
+    if out.get("board"):
+        lines.append(f"board: {out['board']}")
+    if out.get("link"):
+        lines.append(f"published: {out['link']}")
+    notice = out.get("notice") or {}
+    if notice:
+        lines.append(
+            "notice: already sent this week"
+            if notice.get("replayed")
+            else f"notice: {notice.get('echo') or notice.get('id')}"
+        )
+    lines.extend(f"error: {e}" for e in out.get("errors") or [])
+    if out.get("errors"):
+        raise SystemExit("\n".join(lines))
+    return "\n".join(lines)
+
+
 def engage(
     *,
     context: str = None,
@@ -2973,6 +3036,8 @@ _commands = [
     clarify,
     organise,
     review,
+    needs_me,
+    weekly_review,
     engage,
     capture,
     cancel,
