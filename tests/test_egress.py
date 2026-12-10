@@ -311,3 +311,12 @@ def test_the_assignment_names_found_are_kept(line, found):
     from openloops.egress import find_credentials
 
     assert bool(find_credentials(line)) is found
+
+
+@pytest.mark.parametrize("prefix", ["+", "-", ".", "(", '"', "=", "<", "\n+"])
+def test_a_url_with_a_password_after_a_diff_marker_or_punctuation_is_found(prefix):
+    from openloops.egress import find_credentials
+
+    url = "git+https://user:" + "Ab1" + "x" * 10 + "@example.org/o/r.git"
+    assert find_credentials(prefix + url), prefix
+    assert find_credentials(prefix + url.replace("git+https", "postgres")), prefix
