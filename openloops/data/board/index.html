@@ -1012,7 +1012,9 @@ const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which comes in this same task
 };
-for (const type of ["pointerup", "pointercancel", "blur", "contextmenu"]) addEventListener(type, pressEnded, true);
+for (const type of ["pointerup", "pointercancel", "contextmenu"]) addEventListener(type, pressEnded, true);
+// the window's own blur only: this listener also hears every element's blur, and a textarea blurs mid-tap
+addEventListener("blur", e => { if (e.target === window) pressEnded() }, true);
 function renderAfterTap() { setTimeout(render, 0) }
 function noteBox(key, taskId, label) {
   const ta = el("textarea", { id: "note-" + key, placeholder: "Your answer or note. Saved as you type; posted to GitHub only when you press a button.", "aria-label": label });

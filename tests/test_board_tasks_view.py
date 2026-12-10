@@ -381,7 +381,7 @@ def test_no_render_lands_inside_a_tap():
     assert head.startswith("if (pointerDown) { renderOnUp = true; return }")
     assert PAGE.count("if (needsRender) renderAfterTap()") == 2
     script = (
-        "const on = {}, timers = []; let renders = 0;\n"
+        "const on = {}, timers = [], window = {}; let renders = 0;\n"
         "const addEventListener = (type, fn) => { on[type] = fn };\n"
         "const setTimeout = fn => { timers.push(fn) };\n"
         "const render = () => { if (pointerDown) { renderOnUp = true; return } renders++ };\n"
@@ -392,9 +392,12 @@ on.pointerdown(); renderAfterTap(); run(); out.whileDown = renders;  // its time
 on.pointerup(); run(); out.afterUp = renders;
 on.pointerup(); run(); out.noSecond = renders;
 renderAfterTap(); run(); out.noPointer = renders;
-for (const end of ["pointercancel", "blur", "contextmenu"]) { on.pointerdown(); render(); on[end](); run() }
+for (const end of ["pointercancel", "contextmenu"]) { on.pointerdown(); render(); on[end](); run() }
+on.pointerdown(); render(); on.blur({ target: window }); run();
 out.ends = renders;
-on.pointerdown(); on.blur(); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
+on.pointerdown(); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-tap: still waits
+on.pointerup(); run();
+on.pointerdown(); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
 console.log(JSON.stringify(out));
 """
     )
@@ -409,7 +412,8 @@ console.log(JSON.stringify(out));
         "noSecond": 1,
         "noPointer": 2,
         "ends": 5,
-        "letGo": 6,
+        "textareaBlur": 5,
+        "letGo": 7,
     }
 
 
