@@ -864,7 +864,16 @@ def job_status(
         "platform_supported": sys.platform == "darwin" or scheduled is not None,
         "plist": str(plist_path),
         "installed": plist_path.exists() or scheduled is not None,
-        "scheduled_by": "whenthen" if scheduled is not None else None,
+        "plist_present": plist_path.exists(),
+        "scheduled_by": (
+            "whenthen"
+            if scheduled is not None
+            else "launchd"
+            if plist_path.exists()
+            else None
+        ),
+        # how whenthen was asked (#343): a job it schedules reads absent when it cannot be run
+        "whenthen_runner": " ".join(_wt.runner() or ()) if _wt.available() else None,
         "whenthen": scheduled,
         "pinned_missing": (
             _wt.argv_exists(scheduled["argv"])

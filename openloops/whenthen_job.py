@@ -4,8 +4,9 @@ whenthen is the fleet's scheduler (one clock, run records, ``whenthen status``).
 this package used to install as a launchd agent (the digest sync, the reminder tick, the
 pile nudge, the board receiver, the board refresh) can instead be a whenthen job; this
 module is the one place that knows how. It is used when ``python -m whenthen --help``
-works under the interpreter openloops runs in, and never required: without it the
-installers behave as before.
+works under the interpreter openloops runs in, or else when a ``whenthen`` command is on
+``PATH`` (a ``uv tool`` install, whose interpreter is not openloops'; #343), and never
+required: without it the installers behave as before.
 
 A job's name is its launchd label with the dots turned into dashes
 (``openloops.remind-tick`` -> ``openloops-remind-tick``), so the label still names it.
@@ -14,9 +15,11 @@ A job's name is its launchd label with the dots turned into dashes
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from functools import lru_cache
 from pathlib import Path
 
 INTENTS_DIR = Path(__file__).parent / "data" / "intents"
@@ -26,6 +29,7 @@ __all__ = [
     "job_name",
     "every_flag",
     "whenthen",
+    "runner",
     "available",
     "register",
     "status",
@@ -56,10 +60,14 @@ def every_flag(seconds: int) -> str:
 
 
 def whenthen(*args: str) -> tuple[int, object]:
-    """``python -m whenthen <args>`` under this interpreter: ``(exit code, parsed JSON or text)``."""
-    done = subprocess.run(
-        [sys.executable, "-m", "whenthen", *args], capture_output=True, text=True
-    )
+    """``whenthen <args>`` as :func:`runner` finds it: ``(exit code, parsed JSON or text)``.
+
+    Exit 127 with a sentence when no whenthen can be run here.
+    """
+    command = runner()
+    if command is None:
+        return 127, "whenthen not found: not under this Python, not on PATH"
+    done = subprocess.run([*command, *args], capture_output=True, text=True)
     out = (done.stdout or "").strip() or (done.stderr or "").strip()
     try:
         return done.returncode, json.loads(out)
@@ -67,17 +75,36 @@ def whenthen(*args: str) -> tuple[int, object]:
         return done.returncode, out
 
 
-def available() -> bool:
-    """Whether whenthen can be run under this interpreter (never a hard dependency)."""
+def _answers(command: Sequence[str]) -> bool:
+    """Whether ``command --help`` exits 0 within a minute."""
     try:
-        done = subprocess.run(
-            [sys.executable, "-m", "whenthen", "--help"],
-            capture_output=True,
-            timeout=60,
-        )
+        done = subprocess.run([*command, "--help"], capture_output=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return False
     return done.returncode == 0
+
+
+@lru_cache(maxsize=1)
+def runner() -> tuple[str, ...] | None:
+    """How whenthen is run here: ``python -m whenthen`` under this interpreter, else the
+    ``whenthen`` command on ``PATH``, else ``None``. Asked once per process.
+
+    The second form matters when the two were installed apart (``uv tool install``
+    gives whenthen its own interpreter): a job whenthen schedules must not read as
+    absent because openloops' Python cannot import it (#343).
+    """
+    here = (sys.executable, "-m", "whenthen")
+    if _answers(here):
+        return here
+    on_path = shutil.which("whenthen")
+    if on_path and _answers([on_path]):
+        return (on_path,)
+    return None
+
+
+def available() -> bool:
+    """Whether whenthen can be run here (:func:`runner`; never a hard dependency)."""
+    return runner() is not None
 
 
 def register(

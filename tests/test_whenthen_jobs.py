@@ -12,6 +12,9 @@ import pytest
 
 from openloops import job, whenthen_job as wt
 
+#: The uncached runner, taken before the conftest stubs it for every test.
+_FIND_RUNNER = wt.runner.__wrapped__
+
 
 class FakeWhenthen:
     def __init__(self, *, fail_add=False):
@@ -52,6 +55,7 @@ def fake(monkeypatch, tmp_path):
     f = FakeWhenthen()
     monkeypatch.setattr(wt, "whenthen", f)
     monkeypatch.setattr(wt, "available", lambda: True)
+    monkeypatch.setattr(wt, "runner", lambda: ("python", "-m", "whenthen"))
     removed, restored = [], []
     monkeypatch.setattr(job, "_remove_launchd", removed.append)
     monkeypatch.setattr(job, "_restore_launchd", restored.append)
@@ -219,3 +223,64 @@ def test_the_blocking_nudge_job_runs_the_nudge_at_its_time():
     assert spec["label"] == "openloops.blocking-nudge" and spec["interval"] == 21600
     with pytest.raises(ValueError):
         job.blocking_nudge_job_spec(at="7pm")
+
+
+# #343: a job whenthen schedules must not read as ABSENT.
+
+
+def test_whenthen_is_found_on_path_when_this_python_cannot_import_it(monkeypatch):
+    real = _FIND_RUNNER
+    asked = []
+
+    def answers(command):
+        asked.append(list(command))
+        return command == ["/tools/bin/whenthen"]
+
+    monkeypatch.setattr(wt, "_answers", answers)
+    monkeypatch.setattr(wt.shutil, "which", lambda name: f"/tools/bin/{name}")
+    assert real() == ("/tools/bin/whenthen",)
+    assert asked[0] == [sys.executable, "-m", "whenthen"]  # this Python first
+    monkeypatch.setattr(wt.shutil, "which", lambda name: None)
+    assert real() is None
+
+
+def test_whenthen_says_so_when_none_can_be_run(monkeypatch):
+    code, said = wt.whenthen("show", "x")  # the conftest's runner finds none
+    assert code == 127 and "not found" in said
+
+
+def _status_text(monkeypatch, tmp_path):
+    from openloops import __main__ as cli
+
+    monkeypatch.setattr(job, "_plist_path", lambda label: tmp_path / f"{label}.plist")
+    monkeypatch.setattr(job, "_log_path", lambda label: tmp_path / f"{label}.log")
+    monkeypatch.setattr(job.sys, "platform", "linux")
+    return cli.receiver_job_status()
+
+
+def test_receiver_status_names_the_whenthen_job_and_its_last_run(
+    fake, monkeypatch, tmp_path
+):
+    fake.jobs[wt.job_name(job.RECEIVER_LABEL)] = ()
+    text = _status_text(monkeypatch, tmp_path)
+    assert "scheduler  whenthen: job openloops-board-receiver, active" in text
+    assert "last ok" in text and "ABSENT" not in text
+    assert "plist      not used (whenthen schedules the job)" in text
+
+
+def test_receiver_status_says_how_whenthen_was_asked_when_nothing_schedules_it(
+    fake, monkeypatch, tmp_path
+):
+    text = _status_text(monkeypatch, tmp_path)
+    assert "scheduler  NONE found; no whenthen job (asked: python -m whenthen)" in text
+    assert "ABSENT" in text
+    monkeypatch.setattr(wt, "available", lambda: False)
+    text = _status_text(monkeypatch, tmp_path)
+    assert "whenthen not found (not under this Python, not on PATH)" in text
+
+
+def test_refresh_status_names_its_scheduler(fake, tmp_path):
+    from openloops.board_refresh import refresh_status
+
+    fake.jobs[wt.job_name(job.REFRESH_LABEL)] = ()
+    assert refresh_status(tmp_path)["scheduled_by"] == "whenthen"
