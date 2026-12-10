@@ -403,11 +403,12 @@ def _run_line(task: Task) -> str | None:
     >>> Task.from_mapping({'url': 'https://github.com/a/b/issues/3'}).run is None
     True
     """
-    from openloops.obligations import runbook_line
+    from openloops.obligations import not_runnable, runbook_line
 
     if task.kind != "issue" or not task.command or not _ISSUE_REF.fullmatch(task.id):
         return None
-    if task.not_runnable:  # a line that refuses is not offered (#347)
+    # a line that refuses is not offered (#347): the body's reason, else the command's
+    if task.not_runnable or not_runnable(f"```bash\n{task.command}\n```"):
         return None
     return runbook_line(task.id)
 
@@ -1219,9 +1220,11 @@ def _need_of(labels: Iterable[Any], body: str) -> str:
 
 
 def _not_runnable(body: str) -> str:
-    from openloops.obligations import not_runnable
+    """Why the body's Run it line would refuse; ``""`` without a line (a raw block
+    handed over by hand has nothing to fix)."""
+    from openloops.obligations import has_run_line, not_runnable
 
-    return "; ".join(not_runnable(body))
+    return "; ".join(not_runnable(body)) if has_run_line(body) else ""
 
 
 def _run_line_missing(body: str, ref: str | None) -> bool:

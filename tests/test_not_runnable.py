@@ -143,8 +143,20 @@ def test_the_board_offers_no_runbook_line_for_a_command_that_would_refuse():
     assert record["not_runnable"].startswith("s2: refused by policy")
     assert Task.from_mapping(record).run is None
     assert Task.from_mapping({"url": url, "command": "ls"}).run.endswith("a/b#3")
+    # a record with no body-derived reason (an older tasks.json) is read from its command
+    assert Task.from_mapping({"url": url, "command": "x --to <host>"}).run is None
 
 
 def test_an_inline_only_body_gets_one_finding_not_two():
     found = [f.code for f in check_task(INLINE, ref=REF)]
     assert "not-runnable" in found and "command-inline" not in found
+
+
+def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
+    raw = REFUSED.split("\n\n", 1)[1]
+    out = obligations.owed(
+        verify=False, owners=["acme"], trusted_owners=["acme"],
+        issues_source=lambda **kw: [_issue(raw, 7)],
+    )  # fmt: skip
+    (row,) = out["rows"]
+    assert row["run"] == "" and row["not_runnable"] == ""

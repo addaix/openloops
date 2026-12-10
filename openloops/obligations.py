@@ -268,9 +268,10 @@ class Obligation:
     #: The body asks for a command and names its check but lost its ``**Run it:**`` line
     #: (#299): ``ol run-line-fix REF`` gives the body back with it.
     run_line_missing: bool = False
-    #: Why ``ol runbook-issue`` would refuse the command the body hands out, ``"; "``
-    #: joined (:func:`not_runnable`, #347); ``""`` when it would plan it or there is none.
-    #: ``run`` is ``""`` then: a line that refuses is not offered.
+    #: Why the body's ``**Run it:**`` line would refuse, ``"; "`` joined
+    #: (:func:`not_runnable`, #347); ``""`` when it would plan it, or the body has no such
+    #: line. ``run`` is ``""`` whenever the command would refuse: a line that refuses is
+    #: not offered.
     not_runnable: str = ""
 
     def as_dict(self) -> dict[str, Any]:
@@ -1295,7 +1296,11 @@ def owed(
                 and run_line_missing(
                     issue.get("body") or "", f"{repo}#{int(issue.get('number') or 0)}"
                 ),
-                not_runnable="; ".join(refused),
+                # said only under a Run it line: a raw block handed over by hand has
+                # nothing left to fix (and is offered no run line either way)
+                not_runnable="; ".join(refused)
+                if has_run_line(issue.get("body") or "")
+                else "",
             )
         )
 
