@@ -6,39 +6,52 @@ evidence for tightening or loosening that eligibility test, but a veto is only a
 on the issue, so nothing showed the rate. :func:`veto_counts` reads it: over a window,
 each ``agent-decided`` issue the owner's login opened is
 
-- ``kept``: the board's receiver commented "Kept by the owner.";
-- ``vetoed``: it commented "Vetoed by the owner.";
+- ``kept`` or ``vetoed``: the board's receiver recorded that answer;
+- ``hand``: no board answer, but the owner's login commented by hand (a veto may be
+  written by hand, ``openloops-needs-human``): read it, it is not counted as either;
 - ``closed``: closed with neither (closed by hand: the decision stands);
 - ``unanswered``: open with neither.
 
-Only comments by the authenticated login count, and the newest answer wins. An issue
-someone else opened carries the label without being a record (an issue template can apply
-it), so it is left out and counted as ``not_owner``. Reads only.
+A board answer is a comment by the authenticated login whose last line is the receiver's
+``<!-- ptb:<event> -->`` marker (``receiver.md``'s comment template): its header
+``**Owner, via the phone task board (...):** Keep`` (or ``Veto``), or a line saying "Kept
+by the owner." (or "Vetoed by the owner."), outside the quoted note (``> `` lines, which
+are store text). The newest answer wins, and a newer "Retracted by the owner" (an undo)
+cancels the answer before it. An issue someone else opened carries the label without
+being a record (an issue template can apply it), so it is left out and counted as
+``not_owner``. Reads only.
 
+Limits, all on GitHub's side: a search returns at most 1000 issues per owner, only the
+newest :data:`DFLT_COMMENTS` comments of an issue are read, and the window is on the day
+an issue was opened, not the day it was answered.
+
+>>> veto = "**Owner, via the phone task board (2026-12-01 10:00):** Veto\\n\\n> Keep it\\n\\nA worker reverts it.\\n<!-- ptb:7 -->"
+>>> classify({"state": "OPEN", "comments": [{"author": "me", "body": veto}]}, me="me")
+'vetoed'
 >>> classify({"state": "OPEN", "comments": []}, me="me")
 'unanswered'
->>> classify({"state": "CLOSED", "comments": [
-...     {"author": "me", "body": "Vetoed by the owner.\\n<!-- ptb:1 -->"},
-...     {"author": "x", "body": "Kept by the owner."}]}, me="me")
-'vetoed'
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 __all__ = ["ANSWERS", "STATES", "classify", "veto_counts"]
 
-#: The first words of the receiver's comment for each answer (``receiver.md``, ADR-010).
-ANSWERS: Mapping[str, str] = {
-    "kept": "Kept by the owner.",
-    "vetoed": "Vetoed by the owner.",
+#: How a board comment's own text (not its quoted note) says each answer: the header's
+#: answer, or the receiver's sentence (``receiver.md``, ADR-010).
+ANSWERS: Mapping[str, re.Pattern[str]] = {
+    "kept": re.compile(r"(?im)(?::\*\*\s*Keep\b|\bKept by the owner\b)"),
+    "vetoed": re.compile(r"(?im)(?::\*\*\s*Veto\b|\bVetoed by the owner\b)"),
 }
+_RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b")
+_MARKER = re.compile(r"<!--\s*ptb:[^>]*-->\s*\Z")
 #: Every state a row can have, in the order they are reported.
-STATES = ("kept", "vetoed", "closed", "unanswered")
+STATES = ("kept", "vetoed", "hand", "closed", "unanswered")
 
 DFLT_DAYS = 30
 #: Comments read per issue (the newest), and how long one ``gh`` call may take.
@@ -65,14 +78,26 @@ query($q: String!, $endCursor: String) {
 
 def classify(issue: Mapping[str, Any], *, me: str) -> str:
     """The state of one issue (one of :data:`STATES`), from its ``state`` and its
-    ``comments`` (``{author, body}``, oldest first): the newest answer by ``me`` wins."""
+    ``comments`` (``{author, body}``, oldest first): the newest board answer by ``me``
+    wins, unless a newer retraction cancels it."""
+    by_hand = False
     for comment in reversed(list(issue.get("comments") or ())):
         if comment.get("author") != me:
             continue
-        first = (comment.get("body") or "").lstrip()
-        for state, words in ANSWERS.items():
-            if first.startswith(words):
-                return state
+        body = comment.get("body") or ""
+        if not _MARKER.search(body):
+            by_hand = True
+            continue
+        own = "\n".join(
+            line for line in body.splitlines() if not line.lstrip().startswith(">")
+        )
+        if _RETRACTED.search(own):
+            break  # an undo: the answers before it no longer count
+        said = [state for state, pattern in ANSWERS.items() if pattern.search(own)]
+        if len(said) == 1:
+            return said[0]
+    if by_hand:
+        return "hand"
     return "closed" if str(issue.get("state", "")).upper() == "CLOSED" else "unanswered"
 
 

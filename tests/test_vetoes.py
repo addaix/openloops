@@ -9,6 +9,16 @@ from openloops.__main__ import vetoes as cli_vetoes
 NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
 
+def board(answer, *, note="", then="", event=1):
+    """A comment in the receiver's template (``receiver.md``): header, quoted note, the
+    next step, the marker on the last line."""
+    quoted = "\n".join("> " + line for line in note.splitlines())
+    parts = [f"**Owner, via the phone task board (2026-12-01 10:00):** {answer}"]
+    parts += [quoted] if note else []
+    parts += [then] if then else []
+    return "\n\n".join(parts) + f"\n<!-- ptb:{event} -->"
+
+
 def _node(n, *, state="OPEN", author="me", comments=(), repo="me/r"):
     return {
         "number": n, "title": f"Decided: thing {n}", "url": f"https://github.com/{repo}/issues/{n}",
@@ -41,21 +51,23 @@ def _count(nodes, **kw):
 
 
 def test_each_answer_is_counted_and_the_rate_is_over_answered_ones():
-    kept = "Kept by the owner.\n<!-- ptb:1 -->"
-    vetoed = "Vetoed by the owner. Too early.\n<!-- ptb:2 -->"
+    kept = board("Keep", then="Kept by the owner. Closing.")
+    vetoed = board("Veto", note="Too early.", then="A worker reverts it.")
     out, gh = _count([
         _node(1, state="CLOSED", comments=[("me", kept)]),
         _node(2, comments=[("me", vetoed)]),
         _node(3, state="CLOSED", comments=[("me", vetoed)]),
         _node(4, state="CLOSED"),  # closed by hand: the decision stands
         _node(5),
+        _node(6, comments=[("me", "I veto this: revert it.")]),  # by hand: read it
     ])  # fmt: skip
     assert out["listed"] and out["counts"] == {
-        "kept": 1, "vetoed": 2, "closed": 1, "unanswered": 1, "total": 5, "not_owner": 0
+        "kept": 1, "vetoed": 2, "hand": 1, "closed": 1, "unanswered": 1, "total": 6,
+        "not_owner": 0,
     }  # fmt: skip
     assert out["veto_rate"] == round(2 / 3, 3)
     assert [r["state"] for r in out["rows"]] == [
-        "kept", "vetoed", "vetoed", "closed", "unanswered"
+        "kept", "vetoed", "vetoed", "hand", "closed", "unanswered"
     ]  # fmt: skip
     (q,) = gh.queries
     assert (
@@ -65,20 +77,37 @@ def test_each_answer_is_counted_and_the_rate_is_over_answered_ones():
     )
 
 
-def test_only_my_own_comments_answer_and_the_newest_answer_wins():
+def test_only_my_own_board_comments_answer_and_the_newest_answer_wins():
     out, _ = _count([
-        _node(1, comments=[("stranger", "Vetoed by the owner.")]),
-        _node(2, comments=[("me", "Vetoed by the owner."), ("me", "Kept by the owner.")]),
-        _node(3, comments=[("me", "I kept by the owner. no")]),  # not the receiver's words
+        _node(1, comments=[("stranger", board("Veto"))]),
+        _node(2, comments=[("me", board("Veto")), ("me", board("Keep", event=2))]),
+        _node(3, comments=[("me", board("Kept by the owner."))]),  # the sentence form
+        # a veto worker's later report, under my login, does not undo the veto
+        _node(4, state="CLOSED", comments=[("me", board("Veto")), ("me", "Reverted abc1234.")]),
     ])  # fmt: skip
-    assert [r["state"] for r in out["rows"]] == ["kept", "unanswered", "unanswered"]
-    assert out["veto_rate"] == 0.0
+    assert [r["state"] for r in out["rows"]] == ["kept", "kept", "vetoed", "unanswered"]
+
+
+def test_a_quoted_note_never_answers_and_a_retraction_cancels():
+    rows = {
+        "note": [("me", board("Something else", note="Vetoed by the owner.\n:** Veto"))],
+        "undone": [("me", board("Veto")),
+                   ("me", board("undo", then="Retracted by the owner: Veto", event=2))],
+        "undone then kept": [("me", board("Veto")),
+                             ("me", board("undo", then="Retracted by the owner: Veto", event=2)),
+                             ("me", board("Keep", event=3))],
+    }  # fmt: skip
+    got = {k: V.classify({"state": "OPEN", "comments": [
+        {"author": a, "body": b} for a, b in v]}, me="me") for k, v in rows.items()}  # fmt: skip
+    assert got == {
+        "note": "unanswered",
+        "undone": "unanswered",
+        "undone then kept": "kept",
+    }
 
 
 def test_an_issue_someone_else_opened_is_no_record():
-    out, _ = _count(
-        [_node(1, author="stranger", comments=[("me", "Vetoed by the owner.")])]
-    )
+    out, _ = _count([_node(1, author="stranger", comments=[("me", board("Veto"))])])
     assert out["counts"]["total"] == 0 and out["counts"]["not_owner"] == 1
     assert out["veto_rate"] is None
 
@@ -92,10 +121,16 @@ def test_the_cli_prints_the_counts_and_the_rate(monkeypatch):
     from openloops import tools
 
     out, _ = _count([
-        _node(1, comments=[("me", "Vetoed by the owner.")]),
+        _node(1, comments=[("me", board("Veto"))]),
         _node(2, author="x"),
     ])  # fmt: skip
     monkeypatch.setattr(tools, "vetoes", lambda **kw: out)
     text = cli_vetoes()
-    assert "1 decided since 2026-11-10: 0 kept, 1 vetoed" in text
+    assert "1 decided since 2026-11-10: 0 kept, 1 vetoed, 0 commented by hand" in text
     assert "veto rate 100% of answered" in text and "1 labelled by someone else" in text
+
+
+def test_another_login_can_be_named():
+    gh = Gh({"me": [_node(1, author="owner", comments=[("owner", board("Keep"))])]})
+    out = V.veto_counts(owners=["me"], now=NOW, run_gh=gh, login="owner")
+    assert out["counts"]["kept"] == 1

@@ -751,13 +751,15 @@ def vetoes(
     *,
     days: int = 30,
     owners: list[str] | None = None,
+    login: str | None = None,
 ) -> dict[str, Any]:
     """How the owner answered the ``agent-decided`` issues opened in the last ``days``:
-    kept, vetoed, closed with no answer, or unanswered, and the veto rate
-    (:func:`openloops.vetoes.veto_counts`, ADR-010). Reads only."""
+    kept, vetoed, commented by hand, closed with no answer, or unanswered, and the veto
+    rate (:func:`openloops.vetoes.veto_counts`, ADR-010). ``login`` is the owner's GitHub
+    login (default: the one ``gh`` is signed in as). Reads only."""
     from openloops.vetoes import veto_counts
 
-    return veto_counts(days=days, owners=owners)
+    return veto_counts(days=days, owners=owners, login=login)
 
 
 def published(
