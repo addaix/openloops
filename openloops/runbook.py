@@ -359,13 +359,6 @@ _APOSTROPHE_KEPT = "\ue000"
 _HEREDOC = re.compile(r"<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1")
 
 
-def _in_arithmetic(text: str, i: int) -> bool:
-    """Whether position *i* is inside ``((...))`` or ``$((...))`` on its line, where ``<<``
-    is a shift, not a heredoc."""
-    line = text[text.rfind("\n", 0, i) + 1 : i]
-    return line.count("((") > line.count("))")
-
-
 def _outside_single_quotes(text: str) -> str:
     """*text* without its literal single-quoted text, read as the shell reads quotes: a
     ``'`` inside ``"..."``, after a backslash, in a ``#`` comment or in a heredoc's body
@@ -374,9 +367,12 @@ def _outside_single_quotes(text: str) -> str:
     (``'Bearer <the token>'``) is kept: literal text is not shaped like that."""
     out: list[str] = []
     pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
+    arithmetic = 0  # open ``((`` on this line, outside quotes: there ``<<`` is a shift
     i, n = 0, len(text)
     while i < n:
         c = text[i]
+        if c == "\n":
+            arithmetic = 0
         if c == "\n" and pending:
             out.append(c)
             i += 1
@@ -399,9 +395,11 @@ def _outside_single_quotes(text: str) -> str:
         elif text.startswith("<<<", i):  # a here-string: no body follows
             out.append("<<<")
             i += 3
-        elif (
-            c == "<" and (m := _HEREDOC.match(text, i)) and not _in_arithmetic(text, i)
-        ):
+        elif text.startswith("((", i) or text.startswith("))", i):
+            arithmetic = max(0, arithmetic + (1 if c == "(" else -1))
+            out.append(text[i : i + 2])
+            i += 2
+        elif c == "<" and not arithmetic and (m := _HEREDOC.match(text, i)):
             pending.append(m.group(2))
             out.append(m.group(0))
             i = m.end()

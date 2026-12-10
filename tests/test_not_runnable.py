@@ -191,6 +191,10 @@ def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
         ("cat <<<EOF\necho it's\nEOF\n' <x> 'y'", ["<x>"]),
         ("echo $((1<<n))\necho '<b>'", []),
         ("cat <<\\EOF\nit's <the host>\nEOF\necho 'ok'", ["<the host>"]),
+        # a (( in quotes opens no arithmetic (second fix review of #363)
+        ('echo "((" ; cat <<EOF\nT=<tok>\nEOF', ["<tok>"]),
+        ("echo '((' ; cat <<EOF\nT='<tok>'\nEOF", ["<tok>"]),
+        ("(( x=1<<2 )) && cat <<EOF\nit's <the host>\nEOF\necho 'ok'", ["<the host>"]),
     ],
 )
 def test_quotes_are_read_as_the_shell_reads_them(command, hits):
