@@ -870,7 +870,7 @@ function tasksGo(next, push) {
   viewToUrl(url, push);
   render();
 }
-function setTasksQuery(q, push = false) { tq.limit = 0; tq.sel = null; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
+function setTasksQuery(q, push = false) { tq.limit = 0; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
 function setTasksStatus(st) { if (SHOWS.some(x => x.k === st)) tasksGo({ ...TV, st }, true) }
 function setTasksFilter(k, values, push = true) { if (taskFam(k)) tasksGo({ ...TV, f: { ...TV.f, [k]: [...new Set(values)] } }, push) }
 function setTasksSort(k) { if (TASK_SORTS.some(x => x.k === k)) tasksGo({ ...TV, s: k }, true) }
@@ -1192,7 +1192,7 @@ function listRow(t, on) {
   return el("button", { class: "lrow" + (on ? " on" : ""), "aria-current": on ? "true" : null, "data-id": t.id,
       onclick: () => { tq.sel = t.id; render(); document.querySelector(`.lrow[data-id="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true }) } },
     el("span", { class: "lt" }, t.title || t.ask),
-    el("span", { class: "lm" }, ...tierChips(t), shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
+    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
 function viewTasks(m) {
@@ -1212,7 +1212,10 @@ function viewTasks(m) {
   const more = rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null;
   if (WIDE.matches && list.length) {
     // the selected task stays selected while it is in view; otherwise the first one is
-    const sel = list.find(t => t.id === tq.sel) || view.pinned || list[0];
+    // a query that names a task by its ref selects it once; otherwise the selection stays while in view
+    const named = view.pinned && tq.pinQ !== TV.q ? view.pinned : null;
+    tq.pinQ = view.pinned ? TV.q : null;
+    const sel = named || list.find(t => t.id === tq.sel) || view.pinned || list[0];
     const found = sel === view.pinned && (stOf(sel) !== TV.st || !taskPasses(sel, TV.f))
       ? el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(sel)] || stOf(sel)}${stOf(sel) === TV.st ? ", outside your filters" : ""}.`) : null;
     tq.sel = sel.id;
@@ -1222,7 +1225,7 @@ function viewTasks(m) {
       if (TV.s === "repo" && t.id.split("#")[0] !== group) { group = t.id.split("#")[0]; rows.push(el("h3", { class: "grouphead" }, group)) }
       rows.push(listRow(t, t === sel));
     }
-    const rowHadFocus = !!document.activeElement?.closest?.(".lrow");
+    const focusedRow = document.activeElement?.closest?.(".lrow")?.dataset.id;
     m.replaceChildren(...[...head,
       el("div", { class: "ld" },
         WIDEST.matches ? tasksSheet({ panel: true }) : null,
@@ -1230,7 +1233,7 @@ function viewTasks(m) {
         el("div", { class: "ldetail", tabindex: "-1", role: "region", "aria-label": "Selected task" }, found, card(sel))),
       boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
     if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
-    if (rowHadFocus) m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`)?.focus({ preventScroll: true });
+    if (focusedRow) (m.querySelector(`.lrow[data-id="${CSS.escape(focusedRow)}"]`) || m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`))?.focus({ preventScroll: true });
     if (moreTask) drawMore();
     return;
   }
@@ -1781,7 +1784,7 @@ function pileGroups(removed) {
   return groups;
 }
 const pileSel = new Set();      // rows picked in selection mode (#300)
-let pileSelecting = false, pileSelDrop = false;
+let pileSelecting = false, pileSelDrop = false, pileArmed = "";  // pileArmed: the batch action waiting for its second tap
 const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
 let pileMode = {};            // number -> "edit" | "drop"
 /* The view's one write path: one immutable outbox event per item, never the store another way. */
@@ -1829,14 +1832,23 @@ function viewPile(m) {
     c.canTakeBack ? el("div", { class: "actions" }, el("button", { class: "btn", disabled: !w, title: "Takes this capture back: once filed, its item is closed as not planned",
       onclick: () => pileWrite("pile:new", "undo", { undoes: c.id, undoes_action: "pile_capture" }, "Taken back.") }, "Take back")) : null));
   for (const n of [...pileSel]) if (!every.some(r => r.number === n)) pileSel.delete(n);  // left the pile since
-  const endSel = () => { pileSel.clear(); pileSelecting = pileSelDrop = false };
+  const endSel = () => { pileSel.clear(); pileSelecting = pileSelDrop = false; pileArmed = "" };
   if (pileSelecting) {
     document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
     const picked = every.filter(r => pileSel.has(r.number)), k = picked.length, hidden = picked.filter(r => !rows.includes(r)).length, batch = "b" + Date.now().toString(36) + rid().slice(0, 4);
     const each = (action, extra = {}) => picked.map(r => ["pile:" + r.number, action, { ...extra, words: r.words, batch }]);
-    // a pick hidden by the search is still acted on: it is named, and asked about once (#339 review)
+    // A pick hidden by the search is still acted on: it is named, and the action takes a second tap
+    // (#339 review). Not a confirm dialog: the claude.ai frame the board runs in ignores it.
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const hiddenNote = hidden ? ` (${hidden} hidden by search)` : "";
-    const sure = verb => !hidden || confirm(`${verb} ${k} captures? ${hidden} of them are hidden by the search.`);
+    const sure = verb => {
+      if (!hidden || pileArmed === verb) { pileArmed = ""; return true }
+      if (guard()) return false;
+      pileArmed = verb; render();
+      toast(`${plural(hidden, "of them is", "of them are")} hidden by the search: tap ${verb} again to ${verb.toLowerCase()} all ${k}`);
+      return false;
+    };
+    const armed = verb => pileArmed === verb ? `Tap again: ${verb} ${plural(k, "capture", "captures")}` : null;
     const drop = reason => { if (sure("Drop") && pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`)) endSel() };
     const all = rows.length > 0 && rows.every(r => pileSel.has(r.number));  // All and None act on what is shown
     // Done leads (it leaves the mode); the actions are the batch forms of the row's Copy, Drop… and Delete. Edit stays on
@@ -1848,14 +1860,14 @@ function viewPile(m) {
           el("button", { class: "btn end", onclick: () => { rows.forEach(r => all ? pileSel.delete(r.number) : pileSel.add(r.number)); render() } }, all ? "None" : "All"));
     kids.push(el("section", { class: "card pile pile-sel", role: "group", "aria-label": "Selected captures" }, head,
       pileSelDrop ? el("div", { class: "pile-form" },
-          el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w || !k, onclick: () => drop(reason) }, reason))),
+          el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w || !k, onclick: () => drop(reason) }, pileArmed === "Drop" ? `${reason}: tap again` : reason))),
           el("div", { class: "pile-line" }, pileBox("pile-drop-batch", "Or say why", `Why drop ${k}`),
             el("button", { class: "btn", disabled: !w || !k, onclick: () => { const reason = noteFor("pile-drop-batch"); if (!reason) { toast("Say why, or pick a reason"); return }
-              setDraft("pile-drop-batch", "", true); drop(reason) } }, "Drop")))
+              setDraft("pile-drop-batch", "", true); drop(reason) } }, armed("Drop") || "Drop")))
         : el("div", { class: "sub" },
           el("button", { class: "btn", disabled: !k, onclick: () => copy(picked.map(r => r.copy).join("\n—\n\n"), `Copied ${k}: paste them into a session`) }, "Copy"),
           PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, hidden ? `Drop ${k}…` : "Drop…") : null,
-          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (sure("Delete") && pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) endSel() } }, hidden ? `Delete ${k}` : "Delete") : null)));
+          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (sure("Delete") && pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) endSel() } }, armed("Delete") || (hidden ? `Delete ${k}` : "Delete")) : null)));
   } else if (rows.length > 1) kids.push(el("div", { class: "actions pile-copyall" },
     el("button", { class: "btn", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`),
     el("button", { class: "btn", title: "Pick several captures to copy, drop or delete at once", onclick: () => { if (guard()) return; pileSelecting = true; pileOpen.clear(); render() } }, "Select")));

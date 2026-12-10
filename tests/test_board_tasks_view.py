@@ -335,4 +335,5 @@ def test_a_pile_batch_names_and_confirms_picks_hidden_by_the_search():
         'sure("Drop") && pileWriteMany' in sel
         and 'sure("Delete") && pileWriteMany' in sel
     )
-    assert "confirm(" in sel
+    # a second tap, never confirm(): the claude.ai frame the board runs in ignores dialogs
+    assert "confirm(" not in PAGE and "Tap again" in sel
