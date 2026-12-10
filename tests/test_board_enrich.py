@@ -146,9 +146,9 @@ def test_an_enrich_does_not_overwrite_the_timers_last_tick(work):
 def test_enrich_and_refresh_take_the_same_lock(work):
     import fcntl
 
-    with open(work / ".board.lock", "w") as held:
+    with open(work / "board.lock", "w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
-        with open(work / ".board.lock", "w") as other:
+        with open(work / "board.lock", "w") as other:
             with pytest.raises(BlockingIOError):  # a second holder cannot get it
                 fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert _refresh.enrich_board.__wrapped__ and _refresh.refresh_board.__wrapped__

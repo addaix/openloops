@@ -768,7 +768,7 @@ def refresh_status(
 
 @contextlib.contextmanager
 def _work_lock(work: Path):
-    """Hold ``WORK/.board.lock`` while the board is rewritten, so a timed refresh and an
+    """Hold ``WORK/board.lock`` while the board is rewritten, so a timed refresh and an
     ``enrich_board`` never interleave (one would write back the other's stale list).
     Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""
     try:
@@ -777,7 +777,7 @@ def _work_lock(work: Path):
         yield
         return
     work.mkdir(parents=True, exist_ok=True)
-    with open(work / ".board.lock", "w") as handle:
+    with open(work / "board.lock", "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
             yield
