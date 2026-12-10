@@ -826,6 +826,12 @@ def test_a_heading_that_only_starts_like_history_is_current():
         "That run of the build broke; please run `make clean`.",
         "No run of the job passed, so run `pytest -x` yourself.",
         "We then run the build, and you run `make deploy`.",
+        # an agent in a subordinate clause, or a new doer before then (third review of #362)
+        "If we run `a` and it fails, run `b`.",
+        "Once we paste `a`, run `b` yourself.",
+        "After we run `a`, then run `b`.",
+        "We will run `a` and you then paste `b`.",
+        "Claude will run `a`, and you should then type `b`.",
         "It has not run yet, so run `x`.",
         "Do one run of `make test` and paste the output.",
         "Try any run of `pytest`.",
@@ -861,6 +867,8 @@ def test_a_plural_history_heading_keeps_a_record(heading):
         # a verb joined to an agent's is the agent's (review of #362)
         "The agent will run the build, then type `x`.",
         "We will run it and paste `x`.",
+        "We\u2019ll run `x`.",
+        "We will run it then paste `x`.",
     ],
 )
 def test_a_past_run_a_sentence_end_or_an_agent_is_no_ask(line):

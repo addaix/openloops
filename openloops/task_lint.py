@@ -603,8 +603,18 @@ def _current_lines(body: str) -> list[str]:
 
 
 #: The text between an agent's verb and the next one when that next verb has the same
-#: doer: no sentence ends, and the verb follows ``and``/``then``/a comma directly.
-_SAME_DOER = re.compile(r"^[^.!?;]*(?:,|\band|\bthen)\s+(?:then\s+)?$", re.IGNORECASE)
+#: doer: no sentence ends, and the verb follows ``and``/a comma (``then`` after them, or
+#: after at most one object word: "run it then paste"); "and you then" is a new doer.
+_SAME_DOER = re.compile(
+    r"^(?:[^.!?;]*(?:,|\band)\s+(?:then\s+)?|[^.!?;,\s]*\s*(?:\S+\s+)?then\s+)$",
+    re.IGNORECASE,
+)
+#: An open subordinate clause: the agent's verb in it does not make the main clause the
+#: agent's ("if we run `a` and it fails, run `b`").
+_SUBORDINATE = re.compile(
+    r"\b(?:if|when|whenever|once|after|before|until|unless|while|as soon as)\b[^,;.!?]*$",
+    re.IGNORECASE,
+)
 
 
 def _owner_runs(line: str) -> bool:
@@ -645,8 +655,9 @@ def _owner_runs(line: str) -> bool:
             continue
         sentence = re.split(r"[.!?;]\s+", before)[-1]
         code = line[masked.rindex("`", 0, match.end() - 1) : match.end()]
-        if _AGENT_RUNS.search(before):
-            agent_end = match.end("verb")
+        if _AGENT_RUNS.search(before.replace("\u2019", "'")):
+            if not _SUBORDINATE.search(sentence):
+                agent_end = match.end("verb")
             continue
         if _ON_DEVICE.search(sentence) or _UI_PATH.fullmatch(code):
             continue
