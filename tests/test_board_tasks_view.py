@@ -293,3 +293,32 @@ def test_a_recommendation_written_a_little_differently_still_fills_its_option():
         None,
         None,
     ]
+
+
+def test_the_pile_search_matches_words_and_numbers_folded():
+    """The Pile tab's search (#339): every token in an item's number or words."""
+    out = _run(
+        TASKS,
+        """
+        const items = [{ number: 12, words: "Réviser le café\\nsecond line" }, { number: 7, first: "Call the bank" }];
+        const hit = q => items.filter(r => pileMatch(r, queryTokens(q))).map(r => r.number);
+        out.accent = hit("cafe"); out.second = hit("second"); out.num = hit("#12");
+        out.both = hit("call bank"); out.none = hit("call cafe"); out.all = hit("");
+        """,
+    )
+    assert out["accent"] == [12] and out["second"] == [12] and out["num"] == [12]
+    assert out["both"] == [7] and out["none"] == [] and out["all"] == [12, 7]
+
+
+def test_the_page_uses_one_type_scale_of_four_sizes():
+    """#339: every font size on the page is one of the four steps."""
+    sizes = set(re.findall(r"--fs-\d:\s*(\d+)px", PAGE))
+    assert sizes == {"13", "15", "17", "20"}
+    css = PAGE[: PAGE.index("</style>")]
+    loose = re.findall(r"font(?:-size)?:[^;}]*?\b\d*\.?\d+(?:rem|px)\b(?!/)", css)
+    loose = [x for x in loose if "/20px" not in x]  # a line height, not a size
+    assert loose == [], loose
+    inline = re.findall(
+        r"font-size:\s*[\d.]+(?:rem|px|em)", PAGE[PAGE.index("</style>") :]
+    )
+    assert inline == []

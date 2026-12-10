@@ -93,10 +93,12 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 
 ## B3. Layout (Tasks view)
 
-- **The bar (sticky):** the view switcher, the search field ("Search N tasks", 16 px so iOS does not zoom), the Filter-and-sort button with a count badge. `/` or Cmd/Ctrl-K focuses the search.
+- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; on the Pile tab "Search N in the pile", #339; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel). `/` or Cmd/Ctrl-K focuses the search.
 - **Above the list (scrolls away):** the status segment (To do, Maybe, Snoozed, Done, Skipped, each with its count under the current search and filters); then "N of M to do", the applied filters as removable pills joined by "and", and Clear all.
 - **The list:** 60 cards, then "Show 60 more (k not shown yet)"; the board total line closes the list.
-- **At 1000 px and wider:** two columns of cards in a 1180 px wrap. A list-and-detail layout is the next step (a follow-up issue), not this one.
+- **From 840 px (#339):** list and detail. On the left, one row per task (its title on two lines at most, then the ref and minutes in mono); on the right, the selected task's card in full, sticky as the list scrolls. The first task is selected until another is picked; up and down arrows move along the rows.
+- **From 1200 px:** the filters and the order are a panel that stays open on the left of the list, in a 1440 px wrap: the same controls as the sheet, without its Show button.
+- **Type (#339):** four sizes, `--fs-1` to `--fs-4` (13, 15, 17, 20 px); inputs use 17 px.
 
 ## B4. The card
 
