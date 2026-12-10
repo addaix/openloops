@@ -323,3 +323,11 @@ def test_a_url_with_a_password_after_a_diff_marker_or_punctuation_is_found(prefi
     url = "git+https://user:" + "Ab1" + "x" * 10 + "@example.org/o/r.git"
     assert find_credentials(prefix + url), prefix
     assert find_credentials(prefix + url.replace("git+https", "postgres")), prefix
+
+
+@pytest.mark.parametrize("scheme", ["Https", "a" * 40, "x_ftp"])
+def test_a_long_or_capitalised_scheme_is_still_found(scheme):
+    """The scheme is read back from `://`, at most 32 characters: longer ones still match."""
+    from openloops.egress import find_credentials
+
+    assert find_credentials(scheme + "://user:" + "Ab1" + "x" * 10 + "@example.org")
