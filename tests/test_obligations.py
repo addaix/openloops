@@ -38,6 +38,15 @@ NOW = datetime(2026, 8, 20, tzinfo=timezone.utc)
 TRUSTED = ("acme",)
 
 
+@pytest.fixture(autouse=True)
+def _open_world_guard(monkeypatch):
+    """The predicates here are names (``done``, ``owed``), not programs: these tests are
+    about rows and states, so unknown programs read as before the allowlist (#289)."""
+    import openloops.predicate_safety as predicate_safety
+
+    monkeypatch.setattr(predicate_safety, "UNKNOWN_PROGRAM", "read")
+
+
 def issue(
     number: int = 1,
     *,

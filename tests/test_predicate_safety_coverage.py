@@ -97,4 +97,5 @@ def test_simple_commands_reads_redirects_as_part_of_no_command():
     assert simple_commands('echo "unterminated') == []
     assert simple_commands("ls 2>/dev/null") == [["ls"]]
     assert simple_commands("a 2> f; b") == [["a"], ["b"]]
-    assert simple_commands("cat <(ls) x") == [["cat"], ["ls"], ["x"]]
+    # a process substitution is an argument: `x` is still cat's (#289)
+    assert simple_commands("cat <(ls) x") == [["cat", "x"], ["ls"]]

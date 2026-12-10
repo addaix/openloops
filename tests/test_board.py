@@ -366,7 +366,10 @@ def test_the_page_can_show_only_what_was_opened_this_week():
     assert "new Date(+m[1], m[2] - 1, +m[3])" in page
     assert "new Date(t.created)" not in page
     # An old `?opened=` link is turned into the new address once, at load.
-    assert "legacyTasksHash(location.search)" in page and 'u.searchParams.delete("opened")' in page
+    assert (
+        "legacyTasksHash(location.search)" in page
+        and 'u.searchParams.delete("opened")' in page
+    )
 
 
 # --------------------------------------------------------------------------------
