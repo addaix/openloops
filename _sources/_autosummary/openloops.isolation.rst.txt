@@ -1,0 +1,19 @@
+openloops.isolation
+===================
+
+.. automodule:: openloops.isolation
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PYTHON_NAME
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      isolated_env
+      python_shims
+   

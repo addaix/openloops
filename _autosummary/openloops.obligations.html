@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=2ee56bdf"></script>
+    <script src="../_static/documentation_options.js?v=cf225cc4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.199" />
+  <meta name="docsearch:version" content="0.1.200" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -339,6 +339,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
@@ -604,7 +605,7 @@ fields that a plain <code class="docutils literal notranslate"><span class="pre"
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.obligations.parse_verify" title="openloops.obligations.parse_verify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_verify</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(predicate,</span> <span class="pre">verify_text)</span></code> for an issue body.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.obligations.shell_predicate" title="openloops.obligations.shell_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_predicate</span></code></a>(command, *[, timeout, env])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.obligations.shell_predicate" title="openloops.obligations.shell_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_predicate</span></code></a>(command, *[, timeout, env, ...])</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">run_predicate</span></code>: run the command in a subshell, bounded in time.</p></td>
 </tr>
 </tbody>
@@ -965,8 +966,11 @@ is the difference between a row that reads <code class="docutils literal notrans
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.obligations.shell_predicate">
-<span class="sig-prename descclassname"><span class="pre">openloops.obligations.</span></span><span class="sig-name descname"><span class="pre">shell_predicate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/obligations.html#shell_predicate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.obligations.shell_predicate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.obligations.</span></span><span class="sig-name descname"><span class="pre">shell_predicate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">isolate_python</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/obligations.html#shell_predicate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.obligations.shell_predicate" title="Link to this definition">#</a></dt>
 <dd><p>The default <code class="docutils literal notranslate"><span class="pre">run_predicate</span></code>: run the command in a subshell, bounded in time.</p>
+<p>With <em>isolate_python</em> (the default), a python the command starts by name runs code
+from its command line or input isolated (<code class="docutils literal notranslate"><span class="pre">-I</span></code>), so a module planted in the folder
+is never imported (<a class="reference internal" href="openloops.isolation.html#module-openloops.isolation" title="openloops.isolation"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.isolation</span></code></a>, #320).</p>
 <p>The exit status is the answer and nothing else is interpreted. Anything that is not
 an exit status — a timeout, a shell that would not start — comes back as
 <code class="docutils literal notranslate"><span class="pre">status=None</span></code>, which is <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, which is <code class="docutils literal notranslate"><span class="pre">?</span></code>.</p>

@@ -25,6 +25,7 @@
 - [openloops.facets](openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.inline_code](openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
+- [openloops.isolation](openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.

@@ -104,9 +104,9 @@ Why *command* is refused as a predicate, or `""` if it only reads.
 'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
 >>> write_effect("echo 'unbalanced")
 'unparseable'
->>> write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')
+>>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='read'), write_effect('seq 3')
 ('', '')
->>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')
+>>> write_effect('ffmpeg -i a.mp4 b.mp3')
 'ffmpeg is not known to only read (#289)'
 ```
 

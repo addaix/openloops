@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=2ee56bdf"></script>
+    <script src="../../_static/documentation_options.js?v=cf225cc4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.199" />
+  <meta name="docsearch:version" content="0.1.200" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1511,8 +1511,13 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_PREDICATE_TIMEOUT</span><span class="p">,</span>
     <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">isolate_python</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PredicateOutcome</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The default ``run_predicate``: run the command in a subshell, bounded in time.</span>
+
+<span class="sd">    With *isolate_python* (the default), a python the command starts by name runs code</span>
+<span class="sd">    from its command line or input isolated (``-I``), so a module planted in the folder</span>
+<span class="sd">    is never imported (:mod:`openloops.isolation`, #320).</span>
 
 <span class="sd">    The exit status is the answer and nothing else is interpreted. Anything that is not</span>
 <span class="sd">    an exit status — a timeout, a shell that would not start — comes back as</span>
@@ -1548,6 +1553,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="k">as</span> <span class="n">scratch</span><span class="p">:</span>
         <span class="n">out_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">scratch</span><span class="p">,</span> <span class="s2">"out"</span><span class="p">)</span>
         <span class="n">err_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">scratch</span><span class="p">,</span> <span class="s2">"err"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">isolate_python</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.isolation</span><span class="w"> </span><span class="kn">import</span> <span class="n">isolated_env</span>
+
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">env</span> <span class="o">=</span> <span class="n">isolated_env</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">scratch</span><span class="p">,</span> <span class="s2">"bin"</span><span class="p">),</span> <span class="n">env</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">PredicateOutcome</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"the predicate could not be run: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">out_path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out_file</span><span class="p">,</span> <span class="nb">open</span><span class="p">(</span><span class="n">err_path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">err_file</span><span class="p">:</span>
                 <span class="n">process</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span>  <span class="c1"># noqa: S602 - running it IS the job</span>
@@ -1672,7 +1684,13 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"permission denied"</span><span class="p">,</span>
     <span class="s2">"http 401"</span><span class="p">,</span>
     <span class="s2">"http 403"</span><span class="p">,</span>
+    <span class="c1"># a python too old to know -I (#320): nothing was observed</span>
+    <span class="s2">"unknown option: -i"</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="c1">#: The last line of a python run isolated (-I, #320) that could not import a module the</span>
+<span class="c1">#: folder or the user site provided: nothing was observed. Only as the last line, so a</span>
+<span class="c1">#: check script or a test run that reports a missing module still answers.</span>
+<span class="n">NOT_AN_ANSWER_LAST_LINE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"modulenotfounderror: no module named"</span><span class="p">,)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">not_an_answer</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">output</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1697,7 +1715,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STATUSES</span> <span class="ow">or</span> <span class="n">status</span> <span class="o">&gt;</span> <span class="mi">128</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">: the predicate could not be run"</span>
     <span class="n">lowered</span> <span class="o">=</span> <span class="p">(</span><span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">shape</span> <span class="ow">in</span> <span class="n">lowered</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STDERR</span><span class="p">):</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">lowered</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">shape</span> <span class="ow">in</span> <span class="n">lowered</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STDERR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+        <span class="n">NOT_AN_ANSWER_LAST_LINE</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">: the check itself failed, so nothing was observed"</span>
     <span class="k">return</span> <span class="s2">""</span>
 

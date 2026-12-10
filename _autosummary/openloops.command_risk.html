@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=2ee56bdf"></script>
+    <script src="../_static/documentation_options.js?v=cf225cc4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.199" />
+  <meta name="docsearch:version" content="0.1.200" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -339,6 +339,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
@@ -529,7 +530,8 @@ they run at <code class="docutils literal notranslate"><span class="pre">show</s
 (<em>verbs</em>), at most <em>operands</em> operands after them, and only the options listed
 (<em>flags</em>, and <em>values</em> taking a value as <code class="docutils literal notranslate"><span class="pre">--opt</span> <span class="pre">V</span></code> or <code class="docutils literal notranslate"><span class="pre">--opt=V</span></code>). With
 <em>any_args</em>, any operands and options follow the verbs except those in <em>refused</em>
-(<code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span></code> but not <code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">--fix</span></code>), and one of <em>requires</em> if it is set.</p>
+(<code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span></code> but not <code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">--fix</span></code>), and one of <em>requires</em> if it is set.
+A <code class="docutils literal notranslate"><span class="pre">*</span></code> among the verbs stands for any one word that is no option (<code class="docutils literal notranslate"><span class="pre">service</span> <span class="pre">*</span> <span class="pre">status</span></code>).</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
@@ -543,6 +545,8 @@ they run at <code class="docutils literal notranslate"><span class="pre">show</s
 <span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">ReadForm</span><span class="p">((</span><span class="s1">'check'</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'--fix'</span><span class="p">,</span> <span class="s1">'-o'</span><span class="p">}))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">f</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'check'</span><span class="p">,</span> <span class="s1">'-q'</span><span class="p">,</span> <span class="s1">'src'</span><span class="p">]),</span> <span class="n">f</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'check'</span><span class="p">,</span> <span class="s1">'--fix=true'</span><span class="p">]),</span> <span class="n">f</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'check'</span><span class="p">,</span> <span class="s1">'-oout'</span><span class="p">])</span>
 <span class="go">(True, False, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ReadForm</span><span class="p">((</span><span class="s1">'*'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">))</span><span class="o">.</span><span class="n">matches</span><span class="p">([</span><span class="s1">'nginx'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">])</span>
+<span class="go">True</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

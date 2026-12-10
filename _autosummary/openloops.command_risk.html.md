@@ -75,6 +75,7 @@ One way a program that also writes does only read: the words that open it
 (*flags*, and *values* taking a value as `--opt V` or `--opt=V`). With
 *any_args*, any operands and options follow the verbs except those in *refused*
 (`ruff check` but not `ruff check --fix`), and one of *requires* if it is set.
+A `*` among the verbs stands for any one word that is no option (`service * status`).
 
 #### matches(args)
 
@@ -88,6 +89,8 @@ False
 >>> f = ReadForm(('check',), any_args=True, refused=frozenset({'--fix', '-o'}))
 >>> f.matches(['check', '-q', 'src']), f.matches(['check', '--fix=true']), f.matches(['check', '-oout'])
 (True, False, False)
+>>> ReadForm(('*', 'status')).matches(['nginx', 'status'])
+True
 ```
 
 * **Return type:**

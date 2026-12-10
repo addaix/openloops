@@ -148,7 +148,7 @@ An owner you did not name is never executed, and never silently believed:
 | [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.                                                                                                                                                                       |
 | [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                                                                                                                                                                                 |
 | [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                                                                                                                                                                                |
-| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.                                                                                                                                                                 |
+| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env, ...]) | The default `run_predicate`: run the command in a subshell, bounded in time.                                                                                                                                                                 |
 
 ### Classes
 
@@ -468,9 +468,13 @@ A discharged row (its check passes) stays: it is done, whatever its snooze.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.obligations.shell_predicate(command, , timeout=20.0, env=None)
+### openloops.obligations.shell_predicate(command, , timeout=20.0, env=None, isolate_python=True)
 
 The default `run_predicate`: run the command in a subshell, bounded in time.
+
+With *isolate_python* (the default), a python the command starts by name runs code
+from its command line or input isolated (`-I`), so a module planted in the folder
+is never imported ([`openloops.isolation`](openloops.isolation.html.md#module-openloops.isolation), #320).
 
 The exit status is the answer and nothing else is interpreted. Anything that is not
 an exit status — a timeout, a shell that would not start — comes back as

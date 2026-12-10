@@ -88,6 +88,7 @@
    facets
    gtd
    inline_code
+   isolation
    job
    loops
    method

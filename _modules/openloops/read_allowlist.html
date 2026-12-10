@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=2ee56bdf"></script>
+    <script src="../../_static/documentation_options.js?v=cf225cc4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.199" />
+  <meta name="docsearch:version" content="0.1.200" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -773,7 +773,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"seq ps readlink uptime pgrep lsof dig du df host nslookup id groups whoami uname "</span>
     <span class="s2">"sw_vers vm_stat iostat netstat column xxd od hexdump strings nm otool mdls mdfind "</span>
     <span class="s2">"comm join paste fold nl expand unexpand numfmt factor expr getconf locale "</span>
-    <span class="s2">"printenv lpstat pdfinfo system_profiler ioreg top"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="s2">"printenv lpstat pdfinfo system_profiler ioreg top pg_isready"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
 <span class="p">)</span>
 <span class="c1">#: Tools that run the project's own tests and checks, accepted as the project's own code</span>
 <span class="c1">#: is (``python x.py``): judged by name even when run from ``.venv/bin/``.</span>
@@ -788,7 +788,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (*verbs*), at most *operands* operands after them, and only the options listed</span>
 <span class="sd">    (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``). With</span>
 <span class="sd">    *any_args*, any operands and options follow the verbs except those in *refused*</span>
-<span class="sd">    (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set."""</span>
+<span class="sd">    (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set.</span>
+<span class="sd">    A ``*`` among the verbs stands for any one word that is no option (``service * status``)."""</span>
 
     <span class="n">verbs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">operands</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
@@ -811,8 +812,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        &gt;&gt;&gt; f = ReadForm(('check',), any_args=True, refused=frozenset({'--fix', '-o'}))</span>
 <span class="sd">        &gt;&gt;&gt; f.matches(['check', '-q', 'src']), f.matches(['check', '--fix=true']), f.matches(['check', '-oout'])</span>
 <span class="sd">        (True, False, False)</span>
+<span class="sd">        &gt;&gt;&gt; ReadForm(('*', 'status')).matches(['nginx', 'status'])</span>
+<span class="sd">        True</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)])</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">:</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)])</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="n">word</span> <span class="o">==</span> <span class="n">verb</span> <span class="ow">or</span> <span class="p">(</span><span class="n">verb</span> <span class="o">==</span> <span class="s2">"*"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">verb</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">rest</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verbs</span><span class="p">)</span> <span class="p">:])</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">any_args</span><span class="p">:</span>
@@ -933,7 +940,27 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="s2">"defaults"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"read-type"</span><span class="p">,</span> <span class="s2">"domains"</span><span class="p">,</span> <span class="s2">"find"</span><span class="p">),</span>
     <span class="s2">"systemctl"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">,</span> <span class="s2">"list-units"</span><span class="p">,</span> <span class="s2">"list-timers"</span><span class="p">)</span>
-    <span class="o">+</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"list-unit-files"</span><span class="p">,</span> <span class="s2">"is-active"</span><span class="p">,</span> <span class="s2">"is-enabled"</span><span class="p">,</span> <span class="s2">"is-failed"</span><span class="p">),</span>
+    <span class="o">+</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"list-unit-files"</span><span class="p">,</span> <span class="s2">"is-active"</span><span class="p">,</span> <span class="s2">"is-enabled"</span><span class="p">,</span> <span class="s2">"is-failed"</span><span class="p">)</span>
+    <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span>  <span class="c1"># the user's own units: `systemctl --user is-active x`</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--user"</span><span class="p">,</span> <span class="n">verb</span><span class="p">),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">verb</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">,</span> <span class="s2">"list-units"</span><span class="p">,</span> <span class="s2">"list-timers"</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="s2">"list-unit-files"</span><span class="p">,</span> <span class="s2">"is-active"</span><span class="p">,</span> <span class="s2">"is-enabled"</span><span class="p">,</span> <span class="s2">"is-failed"</span><span class="p">)</span>
+    <span class="p">),</span>
+    <span class="s2">"ffmpeg"</span><span class="p">:</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-version"</span><span class="p">,)),</span> <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-hide_banner"</span><span class="p">,</span> <span class="s2">"-version"</span><span class="p">))),</span>
+    <span class="s2">"ffprobe"</span><span class="p">:</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-version"</span><span class="p">,)),),</span>
+    <span class="s2">"yt-dlp"</span><span class="p">:</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--version"</span><span class="p">,)),),</span>
+    <span class="s2">"tailscale"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="c1"># `--web --listen` serves the status page to the network</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"status"</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--web"</span><span class="p">,</span> <span class="s2">"--listen"</span><span class="p">})),</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"version"</span><span class="p">,)),</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"ip"</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="p">),</span>
+    <span class="c1"># socket statistics; `-K` / `--kill` closes the sockets it lists, `-D` dumps into a file</span>
+    <span class="s2">"ss"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">ReadForm</span><span class="p">(</span>
+            <span class="p">(),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-K"</span><span class="p">,</span> <span class="s2">"--kill"</span><span class="p">,</span> <span class="s2">"-D"</span><span class="p">,</span> <span class="s2">"--diag"</span><span class="p">})</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="s2">"journalctl"</span><span class="p">:</span> <span class="p">(</span>
         <span class="n">ReadForm</span><span class="p">(</span>
             <span class="p">(),</span>
@@ -947,8 +974,28 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="s2">"xattr"</span><span class="p">:</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-w"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">})),),</span>
     <span class="s2">"docker"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">,</span> <span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"images"</span><span class="p">,</span> <span class="s2">"inspect"</span><span class="p">,</span> <span class="s2">"logs"</span><span class="p">)</span>
+    <span class="o">+</span> <span class="n">_verbs</span><span class="p">(</span>
+        <span class="s2">"compose ps"</span><span class="p">,</span> <span class="s2">"compose ls"</span><span class="p">,</span> <span class="s2">"compose images"</span><span class="p">,</span> <span class="s2">"compose logs"</span><span class="p">,</span> <span class="s2">"compose top"</span>
+    <span class="p">)</span>
     <span class="o">+</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--version"</span><span class="p">,)),),</span>
+    <span class="s2">"docker-compose"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="s2">"images"</span><span class="p">,</span> <span class="s2">"logs"</span><span class="p">,</span> <span class="s2">"top"</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">),</span>
+    <span class="s2">"service"</span><span class="p">:</span> <span class="p">(</span><span class="n">ReadForm</span><span class="p">((</span><span class="s2">"*"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)),</span> <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--status-all"</span><span class="p">,))),</span>
+    <span class="c1"># a certificate's text; -out writes it, -req/-signkey/-CA sign a new one</span>
+    <span class="s2">"openssl"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">ReadForm</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"x509"</span><span class="p">,),</span>
+            <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-out"</span><span class="p">,</span> <span class="s2">"-req"</span><span class="p">,</span> <span class="s2">"-signkey"</span><span class="p">,</span> <span class="s2">"-CA"</span><span class="p">,</span> <span class="s2">"-CAkey"</span><span class="p">,</span> <span class="s2">"-key"</span><span class="p">}),</span>
+            <span class="n">single_dash_long</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"version"</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="p">),</span>
     <span class="s2">"agent-trash"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"where"</span><span class="p">),</span>
+    <span class="c1"># read verbs the open manual tasks' Verify lines use (#289's flip)</span>
+    <span class="s2">"correspond"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">,</span> <span class="s2">"requirements"</span><span class="p">,</span> <span class="s2">"capabilities"</span><span class="p">),</span>
+    <span class="s2">"keeptabs"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"pending"</span><span class="p">),</span>
+    <span class="s2">"priv"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"secrets check"</span><span class="p">),</span>
+    <span class="s2">"hatchway"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"check"</span><span class="p">),</span>
     <span class="s2">"projreg"</span><span class="p">:</span> <span class="p">(</span>
         <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"search"</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--sem"</span><span class="p">})),</span>
         <span class="o">*</span><span class="n">_verbs</span><span class="p">(</span><span class="s2">"show"</span><span class="p">),</span>
