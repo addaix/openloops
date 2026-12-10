@@ -362,6 +362,7 @@ def test_a_failed_whenthen_rm_still_removes_the_launchd_agent(
         wt, "whenthen", lambda *a: (1, "locked") if a[0] == "rm" else real(*a)
     )
     monkeypatch.setattr(job.sys, "platform", "darwin")
+    monkeypatch.setattr(job.os, "getuid", lambda: 501, raising=False)  # none on Windows
     plist = tmp_path / "remind.plist"
     plist.write_text("<plist/>")
     monkeypatch.setattr(job, "_plist_path", lambda label: plist)
