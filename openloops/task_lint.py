@@ -177,9 +177,18 @@ NOUN_MARKERS = (
     "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
     "previous", "background", "nightly", "second",
 )  # fmt: skip
-#: A word right before the verb that makes it a state, not an ask: "has not run",
-#: "at run time", "was run".
-NOT_AN_ASK_BEFORE = ("has", "have", "had", "not", "be", "been", "was", "were", "at")
+#: A word right before the verb that makes it a state, not an ask: "has run",
+#: "at run time", "was run". ``have``/``had`` after ``you`` is still the owner's ask
+#: ("once you have run `x`"), and ``not`` only after an auxiliary (#353):
+#: "has not run" is a state, "why not run `x`" an ask.
+NOT_AN_ASK_BEFORE = ("has", "have", "had", "be", "been", "was", "were", "at")
+#: The auxiliaries that make ``not`` + verb a state.
+NOT_AFTER = (
+    "has", "have", "had", "was", "were", "is", "are", "do", "does", "did",
+)  # fmt: skip
+#: Before ``<verb> of``, these make the verb a noun as well (#353): "the last run of
+#: `x` took 3 min", "no run of `pytest` has passed". Without ``of`` they open a clause.
+NOUN_BEFORE_OF = ("last", "first", "that", "this", "no", "one", "any")
 #: A verb followed by these words is no ask to run code ("run out of"); ``of`` only after
 #: ``type`` ("type of"), since "a run of `tests/x.py`" is one.
 NOT_AN_ASK_AFTER = ("'s", "out")
@@ -189,7 +198,7 @@ _INLINE_RUN = re.compile(
     rf"(?<![\w'-])(?P<verb>(?:re-?)?(?:{'|'.join(RUN_VERBS)}))\b"
     rf"(?!{'|'.join(map(re.escape, (NOT_AN_ASK_AFTER[0], *(' ' + w for w in NOT_AN_ASK_AFTER[1:]))))}\b)"
     r"(?<!type(?= of\b))"
-    r"(?:[^\n`.!?]|\b(?:e\.g|i\.e|etc|vs)\.|[.!?](?!\s|$)){0,60}`[^`\n]+`",
+    r"(?:[^\n`.!?]|\b(?:e\.g|i\.e|vs)\.|\betc\.(?!\s+(?-i:[A-Z]))|[.!?](?!\s|$)){0,60}`[^`\n]+`",
     re.IGNORECASE,
 )
 _SHELL = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
@@ -216,7 +225,8 @@ HISTORY_WORDS = (
     "history", "previous", "earlier", "old ask", "original ask", "superseded",
     "what was tried", "changelog",
 )  # fmt: skip
-_HISTORY = re.compile(rf"(?:{'|'.join(map(re.escape, HISTORY_WORDS))})\b")
+# a plural counts too: "## Old asks" (#353)
+_HISTORY = re.compile(rf"(?:{'|'.join(map(re.escape, HISTORY_WORDS))})s?\b")
 #: Who, as the verb's own subject, runs the command instead of the owner ("the agent
 #: will run `x`"); ``I`` only as a capital.
 AGENT_NAMES = (
@@ -242,6 +252,9 @@ AGENT_MODALS = (
 _AGENT_RUNS = re.compile(
     rf"(?:\b(?i:{'|'.join(map(re.escape, AGENT_NAMES))})|\bI)"
     rf"(?:\s*(?i:{'|'.join(map(re.escape, AGENT_MODALS))})(?:\s+then)?)*\s+$"
+    # a pronoun cannot be the object of the owner's verb, so ``then`` may follow it
+    # directly: "we then run `x`" (#353)
+    r"|(?:\b(?i:we)|\bI)\s+then\s+$"
 )
 #: A line that is an index entry: it opens with another issue (``owner/repo#N``, an
 #: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.
@@ -594,8 +607,19 @@ def _owner_runs(line: str) -> bool:
     masked = _CODE_SPAN.sub(lambda m: "`" + "x" * (len(m.group(0)) - 2) + "`", line)
     for match in _INLINE_RUN.finditer(masked):
         before = masked[max(0, match.start("verb") - 200) : match.start("verb")]
-        word = re.search(r"([\w']+)[ \t]+$", before)
-        if word and word.group(1).lower() in (*NOUN_MARKERS, *NOT_AN_ASK_BEFORE):
+        words = [w.lower() for w in re.findall(r"[\w']+", before[-80:])]
+        prev = words[-1] if words and re.search(r"[\w'][ \t]+$", before) else ""
+        prev2 = words[-2] if len(words) > 1 else ""
+        after = masked[match.end("verb") : match.end("verb") + 4].lower()
+        if (
+            prev in NOUN_MARKERS
+            or (
+                prev in NOT_AN_ASK_BEFORE
+                and not (prev in ("have", "had") and prev2 == "you")
+            )
+            or (prev == "not" and prev2 in NOT_AFTER)
+            or (prev in NOUN_BEFORE_OF and after == " of ")
+        ):
             continue
         sentence = re.split(r"[.!?;]\s+", before)[-1]
         code = line[masked.rindex("`", 0, match.end() - 1) : match.end()]
