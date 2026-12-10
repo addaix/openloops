@@ -387,17 +387,18 @@ def test_no_render_lands_inside_a_tap():
         "const render = () => { if (pointerDown) { renderOnUp = true; return } renders++ };\n"
         + block
         + """
-const out = {}, run = () => timers.splice(0).forEach(f => f());
-on.pointerdown(); renderAfterTap(); run(); out.whileDown = renders;  // its timer fires mid-press: it waits
+const out = {}, run = () => timers.splice(0).forEach(f => f()), mouse = { pointerType: "mouse" };
+on.pointerdown(mouse); renderAfterTap(); run(); out.whileDown = renders;  // its timer fires mid-press: it waits
 on.pointerup(); run(); out.afterUp = renders;
 on.pointerup(); run(); out.noSecond = renders;
 renderAfterTap(); run(); out.noPointer = renders;
-for (const end of ["pointercancel", "contextmenu"]) { on.pointerdown(); render(); on[end](); run() }
-on.pointerdown(); render(); on.blur({ target: window }); run();
+for (const end of ["pointercancel", "contextmenu"]) { on.pointerdown(mouse); render(); on[end](); run() }
+on.pointerdown(mouse); render(); on.blur({ target: window }); run();
 out.ends = renders;
-on.pointerdown(); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-tap: still waits
+on.pointerdown(mouse); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-tap: still waits
 on.pointerup(); run();
-on.pointerdown(); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
+on.pointerdown(mouse); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;
+on.pointerdown({ pointerType: "touch" }); render(); out.touch = renders;  // a tap's click comes later: never wait  // a press that never ended
 console.log(JSON.stringify(out));
 """
     )
@@ -414,6 +415,7 @@ console.log(JSON.stringify(out));
         "ends": 5,
         "textareaBlur": 5,
         "letGo": 7,
+        "touch": 8,
     }
 
 
