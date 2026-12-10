@@ -1432,6 +1432,8 @@ REFUSED_FIX = (
     "give it a tool verb the policy allows (`<tool> config set ...`), or drop the "
     "**Run it:** line and hand over the raw block"
 )
+#: The same, for a body that already hands the block over raw (no Run it line).
+REFUSED_RAW = "hand it over as the raw block it is; ol runbook-issue will not run it"
 
 
 def not_runnable(body: str) -> list[str]:
@@ -1481,9 +1483,8 @@ def not_runnable(body: str) -> list[str]:
             )
         level, reasons = risk_floor(block)
         if level == "refuse":
-            problems.append(
-                f"s{n}: refused by policy ({', '.join(reasons)}): {REFUSED_FIX}"
-            )
+            fix = REFUSED_FIX if has_run_line(body) else REFUSED_RAW
+            problems.append(f"s{n}: refused by policy ({', '.join(reasons)}): {fix}")
     return problems
 
 

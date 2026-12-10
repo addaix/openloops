@@ -15,7 +15,8 @@ What is checked, by code:
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
 - ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a
   **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
-  refuses; :func:`openloops.obligations.not_runnable`). An error with a Run it line.
+  refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under
+  a Run it line, which promises the run.
 - ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or
   the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
@@ -437,14 +438,14 @@ def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
 def _runnable_findings(body: str) -> list[Finding]:
     from openloops.obligations import has_run_line, not_runnable
 
-    problems = not_runnable(body)
+    # only a Run it line promises a run; a raw block handed over is not checked here
+    problems = not_runnable(body) if has_run_line(body) else []
     if not problems:
         return []
     return [
         Finding(
             "not-runnable",
-            # a Run it line promises a run that refuses; without one it is a heads-up
-            "error" if has_run_line(body) else "warning",
+            "error",
             f"not runnable yet: {'; '.join(problems)}",
             "author",
         )

@@ -349,7 +349,8 @@ _PLACEHOLDER = re.compile(
     r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
 _SINGLE_QUOTED = re.compile(r"'[^']*'")
-#: A ``<...>`` span on one line: an apostrophe in it is a word's, not a quote's.
+#: A ``<...>`` span on one line: when it reads as a placeholder (``<the account's
+#: address>``), an apostrophe in it is a word's, not a quote's.
 _ANGLED = re.compile(r"<[^<>\n]*>")
 #: Stands in for that apostrophe while quotes are stripped (a private-use character).
 _APOSTROPHE_KEPT = "\ue000"
@@ -372,8 +373,13 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     text = text or ""
     if not command:
         return sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
+
     # an apostrophe inside <...> must not pair with a later quote and hide the span
-    kept = _ANGLED.sub(lambda m: m.group(0).replace("'", _APOSTROPHE_KEPT), text)
+    def keep(m: re.Match) -> str:
+        swapped = m.group(0).replace("'", _APOSTROPHE_KEPT)
+        return swapped if _PLACEHOLDER.fullmatch(swapped) else m.group(0)
+
+    kept = _ANGLED.sub(keep, text)
     searched = _SINGLE_QUOTED.sub("", kept)
     return sorted(
         {

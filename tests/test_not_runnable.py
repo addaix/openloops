@@ -1,6 +1,8 @@
 """#347: a manual task whose command ``ol runbook-issue`` would refuse is flagged, in ``ol
 owed`` and by the body validator, before anyone types the line."""
 
+import pytest
+
 from openloops import obligations
 from openloops.__main__ import _owed_report
 from openloops.obligations import not_runnable, run_line_missing, with_run_line
@@ -78,7 +80,7 @@ def test_the_validator_flags_it_an_error_under_a_run_line():
     assert "not-runnable" not in {f.code for f in check_task(STDIN, ref=REF)}
     bare = PLACEHOLDER.split("\n\n", 1)[1]  # the same body without its Run it line
     found = {f.code: f.level for f in check_task(bare, ref=REF)}
-    assert found["not-runnable"] == "warning"
+    assert "not-runnable" not in found  # nothing promises a run: no lint finding
     # nor is a Run it line asked for, or added by --fix, over a command that refuses
     assert "run-line-missing" not in found
     assert not run_line_missing(bare, REF)
@@ -100,6 +102,24 @@ def test_an_apostrophe_in_a_placeholder_does_not_pair_with_a_later_quote():
     assert placeholder_hits("sort <in.txt>out.txt") == ["<in.txt>"]
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "awk '$2<10' data > small.txt && sed -i 's/<br>//g' small.txt",
+        "grep '<title' page.html > t.txt && sed 's/<title>//' t.txt",
+        "python3 -c 'print(1<2)' > out && printf '<p>%s</p>' x",
+    ],
+)
+def test_quoted_angle_text_across_a_redirect_is_not_a_placeholder(command):
+    assert placeholder_hits(command) == []
+
+
+def test_a_raw_refused_block_is_told_to_stay_raw():
+    raw = REFUSED.split("\n\n", 1)[1]  # no Run it line
+    (why,) = not_runnable(raw)
+    assert "hand it over as the raw block" in why and "drop the" not in why
+
+
 def test_run_line_fix_says_why_no_line_is_added(capsys):
     from openloops import tools
 
@@ -113,10 +133,15 @@ def test_run_line_fix_says_why_no_line_is_added(capsys):
 
 
 def test_the_board_offers_no_runbook_line_for_a_command_that_would_refuse():
-    from openloops.tasks import Task
+    from openloops.tasks import Task, heuristic_classify
 
     url = "https://github.com/a/b/issues/3"
-    assert Task.from_mapping({"url": url, "command": "x --to <host>"}).run is None
+    two = with_run_line(
+        f"```bash\nls\n```\n\n```bash\nsudo tee /etc/x < y\n```\n{VERIFY}", "a/b#3"
+    )
+    record = heuristic_classify({"url": url, "repo": "a/b", "id": "a/b#3", "body": two})
+    assert record["not_runnable"].startswith("s2: refused by policy")
+    assert Task.from_mapping(record).run is None
     assert Task.from_mapping({"url": url, "command": "ls"}).run.endswith("a/b#3")
 
 

@@ -1483,9 +1483,15 @@ def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
         print(f"{result['ref']} is {result['state']}: nothing to fix", file=sys.stderr)
         raise SystemExit(1)
     if result.get("not_runnable"):
+        from openloops.obligations import has_run_line
+
+        said = (
+            "its Run it line refuses: fix the command or drop the line"
+            if has_run_line(result["body"])
+            else "no Run it line for a command that would refuse"
+        )
         print(
-            f"{result['ref']}: no Run it line for a command that would refuse - "
-            + "; ".join(result["not_runnable"]),
+            f"{result['ref']}: {said} - " + "; ".join(result["not_runnable"]),
             file=sys.stderr,
         )
         raise SystemExit(1)
