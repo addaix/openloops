@@ -251,7 +251,7 @@ def test_the_card_keeps_its_secondary_actions_in_more_and_the_note_on_demand():
     assert "noteOpen.has(key) || draftOf(key).trim()" in card
     assert "Copy reference" not in card and "Snooze" not in card
     more = PAGE[
-        PAGE.index("function drawMore() {") : PAGE.index("function tasksSheet()")
+        PAGE.index("function drawMore() {") : PAGE.index("function tasksSheet(")
     ]
     for label in (
         "Skip",
