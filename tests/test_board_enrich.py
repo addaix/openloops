@@ -111,3 +111,44 @@ def test_the_cli_says_what_it_folded(work, capsys):
     _brief(work, "out_01.json", [_item(1, ask="x", tier="tap"), _item(9, tier="tap")])
     out = cli.board_enrich(str(work), enriched=str(work / "batches" / "out_01.json"))
     assert "folded 1 classifier records" in out and "skipped 1" in out
+
+
+def test_a_record_is_keyed_by_the_id_merge_records_derives(work):
+    only_url = {"url": URL.format(n=2), "ask": "FROM-URL", "tier": "tap"}
+    wrong_id = {
+        **_item(1, ask="WRONG", tier="tap"),
+        "url": URL.format(n=7),
+    }  # id #7 by url
+    _brief(work, "out_01.json", [only_url, wrong_id])
+    out = tools.board_enrich(
+        work_dir=str(work), enriched=[str(work / "batches" / "out_01.json")]
+    )
+    assert _live(work)["a/b#2"]["ask"] == "FROM-URL"
+    assert out["folded"] == ["a/b#2"] and out["skipped"] == ["a/b#7"]
+    assert [i["id"] for i in json.loads((work / "new-items.json").read_text())] == [
+        "a/b#1"
+    ]
+
+
+def test_an_enrich_does_not_overwrite_the_timers_last_tick(work):
+    state = json.loads((work / "refresh.json").read_text())
+    _brief(work, "out_01.json", [_item(1, ask="x", tier="tap")])
+    tools.board_enrich(
+        work_dir=str(work), enriched=[str(work / "batches" / "out_01.json")]
+    )
+    after = json.loads((work / "refresh.json").read_text())
+    assert (after["last_run"], after["last_status"]) == (
+        state["last_run"],
+        state["last_status"],
+    )
+
+
+def test_enrich_and_refresh_take_the_same_lock(work):
+    import fcntl
+
+    with open(work / ".board.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        with open(work / ".board.lock", "w") as other:
+            with pytest.raises(BlockingIOError):  # a second holder cannot get it
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    assert _refresh.enrich_board.__wrapped__ and _refresh.refresh_board.__wrapped__

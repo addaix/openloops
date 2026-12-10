@@ -46,6 +46,8 @@ keys). It never calls a model.
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -764,6 +766,37 @@ def refresh_status(
     }
 
 
+@contextlib.contextmanager
+def _work_lock(work: Path):
+    """Hold ``WORK/.board.lock`` while the board is rewritten, so a timed refresh and an
+    ``enrich_board`` never interleave (one would write back the other's stale list).
+    Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - POSIX only
+        yield
+        return
+    work.mkdir(parents=True, exist_ok=True)
+    with open(work / ".board.lock", "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _locked(func):
+    """Run *func* (whose first argument is the work folder) under :func:`_work_lock`."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        work_dir = args[0] if args else kwargs["work_dir"]
+        with _work_lock(Path(work_dir).expanduser()):
+            return func(*args, **kwargs)
+
+    return wrapper
+
+
 def _rebuild_board(
     work: Path,
     records: Sequence[Mapping[str, Any]],
@@ -829,6 +862,7 @@ def _publish_board(
         outcome["published"] = True
 
 
+@_locked
 def enrich_board(
     work_dir: str | Path,
     enriched: Sequence[str],
@@ -880,9 +914,14 @@ def enrich_board(
     destination = scope["publish_to"] if publish is not None else None
 
     on_board = {t["id"] for t in live}
-    given = _tasks.load_records(list(enriched))
-    folded = [r for r in given if r.get("id") in on_board]
-    skipped = [r["id"] for r in given if r.get("id") and r["id"] not in on_board]
+    # The id a record is keyed by is the one merge_records derives (from its url).
+    given = [
+        _tasks.Task.from_mapping(r).as_dict()
+        for r in _tasks.load_records(list(enriched))
+    ]
+    given = [r for r in given if r.get("id")]
+    folded = [r for r in given if r["id"] in on_board]
+    skipped = [r["id"] for r in given if r["id"] not in on_board]
     new_by_id = {r["id"]: r for r in folded}
     records = [
         _tasks.merge_records([t], [new_by_id[t["id"]]], briefs=(1,))[0]
@@ -905,9 +944,7 @@ def enrich_board(
     state = {
         **load_state(work),
         "kit_hash": installed["kit_hash"],
-        "last_run": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "last_status": "enriched",
-    }
+    }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {
         "folded": sorted(new_by_id),
@@ -923,6 +960,7 @@ def enrich_board(
     return outcome
 
 
+@_locked
 def refresh_board(
     work_dir: str | Path,
     *,
