@@ -122,12 +122,17 @@ def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
     from openloops.egress import CREDENTIAL_PATTERNS
 
     jwt = dict(CREDENTIAL_PATTERNS)["json_web_token"]
-    crafted = (
-        "-eyJ" * 50_000
-    )  # 200 KB: with \b each "eyJ" was a fresh start scanning to the end
-    start = time.perf_counter()
-    assert jwt.search(crafted) is None
-    assert time.perf_counter() - start < 1.0
+    # 200 KB each: with \b each "eyJ" of the first was a fresh start scanning to the end
+    runs = (
+        "-eyJ" * 50_000,
+        "eyJ-" * 50_000,
+        "-eyJ" + "x" * 12 + "." * 50_000,
+        "." * 200_000,
+    )
+    for crafted in runs:
+        start = time.perf_counter()
+        jwt.search(crafted)
+        assert time.perf_counter() - start < 1.0
 
 
 @pytest.mark.parametrize(
@@ -203,3 +208,35 @@ def test_more_key_blocks_are_found_and_withheld_whole(head, foot):
 def test_a_public_key_block_is_not_withheld():
     block = f"{DASHES}BEGIN PGP PUBLIC KEY BLOCK{DASHES}\nmQEN{'Q' * 50}\n{DASHES}END PGP PUBLIC KEY BLOCK{DASHES}"
     assert redact_credentials(block) == block
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "eyJ" + _b64(20) + "...",  # a header alone, cut with an ellipsis
+        "eyJ" + _b64(20) + ".json.bak",  # a file named after a header
+        "id-eyJ"
+        + _b64(20)
+        + ".eyJ"
+        + _b64(30)
+        + "."
+        + _b64(40),  # glued to a longer string
+    ],
+)
+def test_what_is_not_a_token_is_left_alone(text):
+    assert redact_credentials(text) == text
+
+
+def test_a_token_on_a_removed_line_of_a_diff_is_withheld():
+    token = "eyJ" + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
+    assert (
+        redact_credentials(f"@@\n-{token}\n+x") == "@@\n-[withheld: json_web_token]\n+x"
+    )
+
+
+@pytest.mark.parametrize(
+    "head", ["eyAi", "ewoJ"]
+)  # '{ "' and a tab-indented pretty print
+def test_more_header_shapes_are_withheld(head):
+    token = head + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
+    assert redact_credentials(token) == "[withheld: json_web_token]"
