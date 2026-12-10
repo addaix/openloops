@@ -152,20 +152,27 @@ class RemindSettings:
         return cls(**kwargs)
 
     def __post_init__(self) -> None:
-        """Refuse a bad morning or re-arm setting once, where it is read, with its name."""
+        """Refuse a bad morning or re-arm setting once, where it is read, with its name.
+
+        The time zone is not resolved here: it is read when it is used (a machine without
+        tz data then fails at that point, with its own message), as before.
+        """
         try:
-            self.rearm
+            self._rearm(zone=None)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"reminder settings: {exc}") from None
 
     @property
     def rearm(self) -> _loops.Rearm:
         """The re-arm policy :func:`openloops.loops.evaluate` applies (#389)."""
+        return self._rearm(zone=self.zone)
+
+    def _rearm(self, *, zone) -> _loops.Rearm:
         return _loops.Rearm(
             cap=self.rearm_cap,
             daily_budget=self.rearm_budget,
             morning=self.morning,
-            zone=self.zone,
+            zone=zone,
             fresh_for=timedelta(days=self.rearm_fresh_days),
         )
 

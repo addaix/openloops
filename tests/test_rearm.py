@@ -223,3 +223,10 @@ def test_the_cap_and_budget_are_settings():
         R.RemindSettings.from_env({"OPENLOOPS_REMIND_REARM_CAP": "two"})
     with pytest.raises(ValueError, match="FRESH_DAYS"):
         R.RemindSettings.from_env({"OPENLOOPS_REMIND_REARM_FRESH_DAYS": "nan"})
+
+
+def test_settings_do_not_resolve_the_time_zone_when_built():
+    """A machine without tz data (Windows without tzdata) can still build the settings."""
+    s = R.RemindSettings(tz="Mars/Base")  # not resolved here
+    with pytest.raises(ValueError, match="unknown time zone"):
+        s.rearm
