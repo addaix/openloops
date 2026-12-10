@@ -39,8 +39,8 @@ h2 { font: 700 var(--fs-3)/1.2 var(--f-display); margin: 0; text-wrap: balance }
 .navtoggle[aria-expanded="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 #navpanel { padding-top: 4px }
 .tally { font: 400 var(--fs-1) var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums }
-nav.views { display: flex; gap: 6px; margin-top: 10px }
-nav.views a { flex: 1; text-align: center; padding: 10px 8px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; min-height: 44px }
+nav.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-top: 10px }
+nav.views a { white-space: nowrap; text-align: center; padding: 10px 8px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; min-height: 44px }
 nav.views a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
 .filters { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px 2px; scrollbar-width: none }
 .filters::-webkit-scrollbar { display: none }
@@ -424,6 +424,33 @@ main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
 /* SPDX-SnippetEnd */
 /* the board's palette for the vendored toast: an inverse surface in each mode, the accent that reads on it */
 .undo-toast-region { --undo-toast-bg: var(--fg); --undo-toast-fg: var(--bg); --undo-toast-accent: var(--accent-inv) }
+/* Needs me (#387): one ranked list across every source, a section per tier */
+.nm { display: grid; gap: 6px; max-width: 760px; margin: 0 auto; min-width: 0 }
+.nm-head { padding: 2px 2px 0 }
+.nm-tiers { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 0 -2px 2px; padding: 2px; scrollbar-width: none }
+.nm-tiers::-webkit-scrollbar { display: none }
+.nm-tiers a { text-decoration: none; white-space: nowrap }
+.nm-sec { display: grid; gap: 6px; align-content: start; min-width: 0 }
+.nm-h { margin: 10px 2px 0; font: 700 var(--fs-3)/1.3 var(--f-display); display: flex; gap: 8px; align-items: baseline; scroll-margin-top: calc(var(--bar-h, 0px) + 8px) }
+.nm-h .n { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+ol.nm { padding: 0; margin: 0; list-style: none }
+.nm-row { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 3px; min-width: 0 }
+.nm-row.high { border-left: 4px solid var(--warn) }
+.nm-row .t { font: 600 var(--fs-2)/1.35 var(--f-body); color: var(--fg); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.nm-row a.t { text-decoration: none } .nm-row a.t:hover { text-decoration: underline }
+.nm-row a.t::after { content: ""; position: absolute; inset: 0; border-radius: var(--r) }
+.nm-row a.t:focus-visible { outline: none } .nm-row a.t:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px }
+.nm-row .w { font-size: var(--fs-1); color: var(--muted); overflow-wrap: anywhere }
+.nm-row .m { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+.nm-row .m > * { position: relative; z-index: 1 }
+.nm-row .m a { color: var(--muted) }
+.nm-row .m .linkbtn { font-family: var(--f-body) }
+.nm-more { justify-self: start }
+@media (min-width: 1100px) {
+  .v-needs .wrap { max-width: 1400px }
+  .nm { max-width: none }
+  .nm-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start }
+}
 </style>
 
 <div class="wrap">
@@ -437,7 +464,7 @@ main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
     <div class="sync" id="sync" role="status" aria-live="polite">Starting…</div>
     <div id="navpanel" hidden>
       <nav class="views">
-        <a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="#pile" id="v-pile" hidden>Pile</a>
+        <a href="#needs" id="v-needs" hidden>Needs me</a><a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="#pile" id="v-pile" hidden>Pile</a>
       </nav>
     </div>
     <div id="banner" class="banner" hidden></div>
@@ -1115,7 +1142,7 @@ $("#q").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); tasksGo(TV, true) }
   else if (e.key === "Escape" && (TV.q || e.target.value)) { e.preventDefault(); e.target.value = ""; setTasksQuery("", true) }
 });
-$("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || !location.hash) viewToUrl(tasksToHash(TV), true) });
+$("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || (!location.hash && defaultView() === "tasks")) viewToUrl(tasksToHash(TV), true) });
 function openTasksSheet() {
   tq.sheet = true; tq.sheetFrom = tasksToHash(TV);
   history.pushState(null, "", location.hash || tq.sheetFrom); committedUrl = location.hash;
@@ -1135,7 +1162,7 @@ addEventListener("keydown", e => {
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
-  if (location.hash && !location.hash.startsWith("#tasks") && !onPile()) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
+  if ((location.hash || "#" + defaultView()) && !(location.hash || "#" + defaultView()).startsWith("#tasks") && !onPile()) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
 });
 
 /* --- the status segment: one choice, each with its count under the current search and filters --- */
@@ -2355,21 +2382,21 @@ function render() {
   evCache = null;
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
-  const v = (location.hash || "#tasks").slice(1).split("?")[0];
+  const v = (location.hash || "#" + defaultView()).slice(1).split("?")[0];
   if (v === "run") runFromUrl();
-  for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
+  for (const k of ["needs", "tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   if (v === "tasks") TV = tasksFromHash(location.hash);
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
   if (v !== "tasks") { $("#main").classList.remove("selmode"); document.documentElement.style.removeProperty("--undo-toast-dock") }
   if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
-  document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
-  const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
+  document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
+  const VIEW = { needs: "Needs me", tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
   $("#navlabel").textContent = VIEW;
-  $("#tally").textContent = v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
+  $("#tally").textContent = v === "needs" && NEEDS ? `${NEEDS.total} need you` : v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine();
   document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else viewTasks(m);
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else if (v === "needs") viewNeeds(m); else viewTasks(m);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
@@ -2378,6 +2405,62 @@ addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = f
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
+
+/* ---------- Needs me (#387): needs-me.json, written on the Mac by `ol needs-me --write-board` ---------- */
+let NEEDS = null;           // {at, rows, total, counts, labels, sources, last_review} or null when the board has none
+const NM_OPEN = new Set();  // tiers shown in full
+const NM_FIRST = 5;         // rows a tier shows before "Show all"
+const NM_SHORT = { escalated: "Past due", decide: "Decide", fired: "Came back", unblock: "Frees work", asks: "Asked", task: "Other tasks", capture: "Captures" };  // the jump chips' labels
+/* needs-me.json as the view reads it: the plain list or the weekly packet's `needs_me`, plain objects only. */
+function needsData(p) {
+  const n = p && typeof p === "object" ? (p.needs_me && typeof p.needs_me === "object" ? { ...p.needs_me, last_review: p.last_review || p.at } : p) : null;
+  if (!n || !Array.isArray(n.rows)) return null;
+  return { ...n, rows: n.rows.filter(r => r && typeof r === "object" && typeof r.title === "string"), counts: n.counts || {}, labels: n.labels || {}, sources: n.sources || {} };
+}
+/* Where a row's tap goes: a task opens its card on the board, a capture the Pile tab, an ask its turn. */
+function nmTarget(r) {
+  if (r.source === "tasks") return "#tasks?q=" + encodeURIComponent(r.ref || "");
+  if (r.source === "pile") return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
+  return /^https:\/\//.test(r.url || "") ? r.url : null;
+}
+function nmRow(r) {
+  const go = nmTarget(r), ext = go && !go.startsWith("#");
+  const title = go ? el("a", { class: "t", href: go, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, r.title) : el("span", { class: "t" }, r.title);
+  const gh = r.source !== "tasks" || !/^https:\/\//.test(r.url || "") ? null : el("a", { href: r.url, target: "_blank", rel: "noopener", "aria-label": `${r.ref} on GitHub` }, r.ref);
+  return el("li", { class: "nm-row" + (r.severity === "high" ? " high" : "") }, title, el("div", { class: "w" }, r.why || ""),
+    el("div", { class: "m" }, gh || (r.source === "pile" || r.source === "loops" ? null : el("span", {}, r.ref || "")),
+      r.act ? el("button", { class: "linkbtn", type: "button", title: r.act, onclick: () => copy(r.act, "Copied: paste it in a terminal") }, r.source === "loops" ? "Copy done command" : "Copy command") : null));
+}
+function viewNeeds(m) {
+  if (!NEEDS) { m.replaceChildren(el("p", { class: "empty" }, "No Needs me list on this board yet. On the Mac: ol needs-me --write-board")); return }
+  const tiers = Object.keys(NEEDS.labels).length ? Object.keys(NEEDS.labels) : [...new Set(NEEDS.rows.map(r => r.tier))];
+  const failed = Object.entries(NEEDS.sources).filter(([, s]) => s && !s.ok && !s.missing).map(([k, s]) => `${k} (${s.error || "failed"})`);
+  const kids = [el("p", { class: "nm-head small" },
+    `Most pressing first · ${NEEDS.at ? ago(NEEDS.at) : "?"}` + (NEEDS.last_review ? ` · review ${ago(NEEDS.last_review)}` : ""))];
+  if (failed.length) kids.push(el("p", { class: "banner", role: "status" }, `Not read, so this list is short of them: ${failed.join("; ")}`));
+  else if (NEEDS.listed === false) kids.push(el("p", { class: "banner", role: "status" }, "A source was not read, so this list may be short."));
+  if (NEEDS.held) kids.push(el("p", { class: "small" }, `${NEEDS.held} left off this page: it looked like it held a credential (ol needs-me on the Mac shows it).`));
+  const present = tiers.filter(t => NEEDS.rows.some(r => r.tier === t));
+  if (present.length > 1) kids.push(el("nav", { class: "nm-tiers", "aria-label": "Jump to" },
+    ...present.map(t => el("a", { class: "chip", href: "#needs", onclick: e => { e.preventDefault(); document.getElementById("nm-" + t)?.scrollIntoView({ block: "start" }) } },
+      NM_SHORT[t] || NEEDS.labels[t] || t, " ", el("span", { class: "n" }, String(NEEDS.counts[t] ?? NEEDS.rows.filter(r => r.tier === t).length))))));
+  const secs = [];
+  for (const t of present) {
+    const rows = NEEDS.rows.filter(r => r.tier === t), open = NM_OPEN.has(t), shown = open ? rows : rows.slice(0, NM_FIRST);
+    const more = rows.length <= NM_FIRST ? null : el("button", { class: "linkbtn nm-more", "aria-expanded": String(open), onclick: () => {
+      open ? NM_OPEN.delete(t) : NM_OPEN.add(t); render();
+      if (open) document.getElementById("nm-" + t)?.scrollIntoView({ block: "start" });  // collapsing: keep the tier in view
+    } }, open ? "Show fewer" : `Show all ${rows.length}`);
+    secs.push(el("section", { class: "nm-sec", "aria-labelledby": "nm-" + t },
+      el("h2", { class: "nm-h", id: "nm-" + t }, NEEDS.labels[t] || t, el("span", { class: "n" }, String(rows.length))),
+      el("ol", { class: "nm", role: "list" }, ...shown.map(nmRow)), more));
+  }
+  if (secs.length) kids.push(el("div", { class: "nm-secs" }, ...secs));
+  if (!present.length) kids.push(el("p", { class: "empty" }, failed.length || NEEDS.listed === false ? "Nothing listed, but a source was not read: see above." : "Nothing needs you right now."));
+  m.replaceChildren(el("div", { class: "nm" }, ...kids));
+}
+const defaultView = () => NEEDS ? "needs" : "tasks";
+/* ---------- end needs me view ---------- */
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
 const byId = docs => Object.fromEntries(docs.map(d => [d.id, d.data()]));
@@ -2399,7 +2482,7 @@ if (typeof UndoToast !== "undefined") UndoToast.mountUndoToast({ regionLabel: "U
 async function boot() {
   let c = null;
   try {
-    const [t, r, k, c_, p] = await Promise.all([fetch("tasks.json").then(x => { GATHERED = x.headers.get("last-modified"); return x.json() }), fetch("runs.json").then(x => x.json()), fetch("kit.html").then(x => x.text()), fetch("board.json").then(x => x.ok ? x.json() : null).catch(() => null), fetch("pile.json").then(x => x.ok ? x.json() : null).catch(() => null)]);
+    const [t, r, k, c_, p, nm] = await Promise.all([fetch("tasks.json").then(x => { GATHERED = x.headers.get("last-modified"); return x.json() }), fetch("runs.json").then(x => x.json()), fetch("kit.html").then(x => x.text()), fetch("board.json").then(x => x.ok ? x.json() : null).catch(() => null), fetch("pile.json").then(x => x.ok ? x.json() : null).catch(() => null), fetch("needs-me.json").then(x => x.ok ? x.json() : null).catch(() => null)]);
     c = c_;
     TASKS = t.filter(x => x.status !== "not-for-user"); LEFT_OUT = t.length - TASKS.length; RUNS = r; KIT = k;
     if (c && Array.isArray(c.read_only_orgs)) {
@@ -2413,6 +2496,7 @@ async function boot() {
     if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
     ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
     $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD, PILE_ON);
+    NEEDS = needsData(nm); $("#v-needs").hidden = !NEEDS;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }
   committedUrl = location.hash;

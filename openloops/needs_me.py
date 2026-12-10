@@ -1,0 +1,736 @@
+"""What needs me: one ranked list of the exceptions across every source (#387).
+
+Each **source** turns one kind of record into rows; :func:`rank` orders them; and
+:func:`needs_me` runs the sources and returns the ranked rows with a per-source report, so
+a source that failed is said, never read as "nothing needs you". The same rows feed the
+board's Needs me view (``needs-me.json``, written by :func:`write_board`) and the weekly
+review packet (:func:`review_packet`), so the two never disagree.
+
+A row is a flat, JSON-ready dict:
+
+``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,
+``ask``, ``question``, ``capture``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
+:data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or
+``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since
+when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or
+``""``).
+
+The order is the tiers first, then severity, then the oldest: escalations (a deadline
+passed, a reminder that stopped pushing) above decisions, above reminders that came back,
+above manual tasks that free other work, above what sessions asked (an ask never outranks
+an escalation, or the asks fill the top), above the other open manual tasks, above
+captures not yet sorted.
+
+>>> from datetime import datetime, timezone
+>>> now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+>>> rows = [
+...     {"id": "pile:5", "tier": "capture", "severity": "low", "at": "2026-12-01T00:00:00Z", "ref": "5", "title": "a"},
+...     {"id": "loop:x", "tier": "escalated", "severity": "high", "at": "2026-12-09T00:00:00Z", "ref": "x", "title": "b"},
+... ]
+>>> [r["id"] for r in rank(rows)]
+['loop:x', 'pile:5']
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from openloops import loops as _loops
+
+__all__ = [
+    "TIERS",
+    "SEVERITIES",
+    "TIER_LABELS",
+    "NEEDS_ME_FILE",
+    "DFLT_STALE_TASK",
+    "DFLT_STALE_CAPTURE",
+    "rank",
+    "loop_rows",
+    "task_rows",
+    "pile_rows",
+    "ask_rows",
+    "default_sources",
+    "SourceMissing",
+    "scrubbed",
+    "board_work",
+    "needs_me",
+    "write_board",
+    "review_packet",
+    "render_text",
+]
+
+#: The tiers, most urgent first. A row's tier is set by its source.
+TIERS = ("escalated", "decide", "fired", "unblock", "asks", "task", "capture")
+#: What each tier is called on a page.
+TIER_LABELS = {
+    "escalated": "Past due or stopped reminding",
+    "decide": "Decisions",
+    "fired": "Reminders that came back",
+    "unblock": "Tasks that free other work",
+    "asks": "Asked in sessions",
+    "task": "Other tasks",
+    "capture": "Captures to sort",
+}
+SEVERITIES = ("high", "medium", "low")
+#: The file the board's Needs me view reads, beside ``tasks.json``.
+NEEDS_ME_FILE = "needs-me.json"
+#: A manual task with no check for this long says so ("not checked for 3 weeks").
+DFLT_STALE_TASK = timedelta(days=14)
+#: A capture older than this is overdue for sorting (it rises to medium).
+DFLT_STALE_CAPTURE = timedelta(days=3)
+
+Row = dict[str, Any]
+Source = Callable[[datetime], Iterable[Mapping[str, Any]]]
+
+
+def _iso(value: Any) -> str | None:
+    """An ISO time with a ``Z``, from a datetime or a stored string (a bare date is midnight UTC)."""
+    if not value:
+        return None
+    if (
+        isinstance(value, str) and len(value.strip()) == 10
+    ):  # a bare date: that day, UTC
+        value = f"{value.strip()}T00:00:00Z"
+    try:
+        return _loops.iso(_loops.to_utc(value))
+    except (TypeError, ValueError):
+        try:
+            return _loops.iso(_loops.to_utc(f"{value}T00:00:00Z"))
+        except (TypeError, ValueError):
+            return None
+
+
+def _days(now: datetime, then: str | None) -> int | None:
+    if not then:
+        return None
+    return max(0, (now - _loops.to_utc(then)).days)
+
+
+def _ago(days: int | None) -> str:
+    if days is None:
+        return ""
+    if days == 0:
+        return "today"
+    if days < 14:
+        return f"{days} day{'s' if days != 1 else ''} ago"
+    return f"{days // 7} weeks ago"
+
+
+def _row(source: str, ref: str, **fields: Any) -> Row:
+    """A row with every key present, so every surface can read every row the same way."""
+    row = {
+        "id": f"{source}:{ref}",
+        "source": source,
+        "kind": "",
+        "tier": "task",
+        "severity": "medium",
+        "title": "",
+        "why": "",
+        "url": None,
+        "ref": ref,
+        "issue": None,
+        "at": None,
+        "act": "",
+    }
+    row.update(fields)
+    row["title"] = " ".join(str(row["title"]).split())
+    return row
+
+
+# -- ranking ------------------------------------------------------------------------
+
+
+def _issue_key(ref: Any) -> str | None:
+    """``owner/repo#N`` in lower case when ``ref`` names an issue, else ``None``."""
+    text = str(ref or "").strip().lower()
+    return text if "/" in text and "#" in text else None
+
+
+def rank(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    tiers: tuple[str, ...] = TIERS,
+) -> list[Row]:
+    """The rows in order, an issue named by two rows kept once (in its higher tier), each
+    numbered ``rank`` from 1. Pure.
+
+    A row with a tier not in ``tiers`` goes last, never dropped. Rows merge on an issue
+    (``issue``, else ``ref``) only across sources: two asks about one issue stay two rows,
+    and the merged row keeps the others' title and why under ``merged``.
+    """
+    tier_of = {t: i for i, t in enumerate(tiers)}
+    sev_of = {s: i for i, s in enumerate(SEVERITIES)}
+
+    def key(row: Mapping[str, Any]) -> tuple:
+        return (
+            tier_of.get(row.get("tier"), len(tiers)),
+            sev_of.get(row.get("severity"), len(SEVERITIES)),
+            row.get("at") or "9999",
+            str(row.get("title") or ""),
+            str(row.get("id") or ""),
+        )
+
+    kept: dict[str, Row] = {}
+    for row in sorted((dict(r) for r in rows), key=key):
+        own = f"{row.get('source')}:{row.get('id')}"
+        issue = _issue_key(row.get("issue") or row.get("ref"))
+        first = kept.get(issue) if issue else None
+        if first is not None and first.get("source") != row.get("source"):
+            first.setdefault("also", []).append(row.get("source"))
+            first.setdefault("merged", []).append(
+                {
+                    "source": row.get("source"),
+                    "title": row.get("title"),
+                    "why": row.get("why"),
+                }
+            )
+            continue
+        if issue and first is None:
+            kept[issue] = row
+        else:
+            kept[own if own not in kept else f"{own}:{len(kept)}"] = row
+    return [{**row, "rank": i} for i, row in enumerate(kept.values(), start=1)]
+
+
+# -- sources (pure over their records) -----------------------------------------------
+
+
+def loop_rows(
+    loops: Iterable[_loops.Loop],
+    now: datetime,
+    *,
+    rearm: _loops.Rearm = _loops.DFLT_REARM,
+) -> list[Row]:
+    """Reminders that need you: past their deadline, came back unanswered, or still on
+    the In list (a capture or an agent's proposal). Pure.
+
+    A loop that fired and will not push again (its re-arm cap spent, too old, #389) is an
+    escalation: nothing else will bring it back.
+    """
+    now = _loops.to_utc(now)
+    rows = []
+    for loop in loops:
+        if not loop.open:
+            continue
+        act = f"ol done {loop.id}"
+        fired = _loops.fired_at(loop)
+        due = _loops.to_utc(loop.due) if loop.due else None
+        if due and due < now:
+            rows.append(_row("loops", loop.id, kind="loop", tier="escalated",
+                             severity="high", title=loop.title,
+                             why=f"was due {_ago(_days(now, loop.due))}",
+                             at=_iso(loop.due), act=act))  # fmt: skip
+        elif fired is not None:
+            pushes = _loops.rearms(loop) + 1
+            coming = loop.state == "submitted" or _loops.rearm_left(loop, now, rearm)
+            if coming:
+                why = f"came back unanswered ({pushes} push{'es' if pushes > 1 else ''}); it comes back again"
+                tier, severity = "fired", "medium"
+            else:
+                why = f"came back {_ago(_days(now, _loops.iso(fired)))} and stopped reminding ({pushes} push{'es' if pushes > 1 else ''})"
+                tier, severity = "escalated", "medium"
+            rows.append(_row("loops", loop.id, kind="loop", tier=tier, severity=severity,
+                             title=loop.title, why=why, at=_loops.iso(fired), act=act))  # fmt: skip
+        elif loop.proposed_by or loop.list == "in":
+            why = (
+                f"proposed by {loop.proposed_by}: accept, change or drop"
+                if loop.proposed_by
+                else "captured, not clarified"
+            )
+            rows.append(_row("loops", loop.id, kind="capture", tier="capture",
+                             severity="low", title=loop.title, why=why,
+                             at=_iso(loop.created),
+                             act=f"ol organise {loop.id} next" + (" --accept" if loop.proposed_by else "")))  # fmt: skip
+    return rows
+
+
+_DECIDE_NEEDS = frozenset({"decision", "question"})
+_LEFT_OUT = frozenset({"not-for-user", "likely-done", "stale"})
+
+
+def task_rows(
+    tasks: Iterable[Mapping[str, Any]],
+    now: datetime,
+    *,
+    stale_after: timedelta = DFLT_STALE_TASK,
+) -> list[Row]:
+    """The board's task records (``tasks.json``, :class:`openloops.tasks.Task`) as rows.
+
+    Left out: what the board leaves out (``not-for-user``, ``likely-done``, ``stale``) and
+    what waits on another open issue (``blocked_by``). A decision is ``decide``; a manual
+    task that frees other issues is ``unblock``; any other manual task is ``task``, and
+    says when it was last checked. Pure.
+    """
+    now = _loops.to_utc(now)
+    rows = []
+    for t in tasks:
+        if t.get("status", "open") in _LEFT_OUT or t.get("blocked_by"):
+            continue
+        ref = str(t.get("id") or t.get("ref") or "")
+        if not ref:
+            continue
+        labels = set(_strings(t.get("task_labels")))
+        impact = str(t.get("impact") or "").lower()
+        severity = impact if impact in SEVERITIES else "medium"
+        if "irreversible" in labels or "needs/money" in labels:
+            severity = "high" if severity != "high" else severity
+        since = _iso(t.get("created"))
+        common = dict(title=t.get("title") or ref, url=t.get("url"), at=since,
+                      severity=severity)  # fmt: skip
+        decision = t.get("decision") if isinstance(t.get("decision"), Mapping) else {}
+        if t.get("need") in _DECIDE_NEEDS or "do/decide" in labels or t.get("decision"):
+            rec = decision.get("recommendation")
+            why = (
+                f"recommended: {rec}"
+                if rec
+                else (t.get("ask") or "a decision only you can make")
+            )
+            rows.append(_row("tasks", ref, kind="decision", tier="decide",
+                             why=_clip(why), act="", **common))  # fmt: skip
+            continue
+        if not t.get("manual_task"):
+            continue
+        frees = _strings(t.get("unblocks"))
+        checked = t.get("checked_at")
+        days = _days(now, _iso(checked)) if checked else None
+        if days is None:
+            check_note = "never checked"
+        elif timedelta(days=days) >= stale_after:
+            check_note = f"last checked {_ago(days)}"
+        else:
+            check_note = ""
+        act = (
+            t.get("run")
+            if isinstance(t.get("run"), str) and t.get("run")
+            else f"ol done {ref}"
+        )
+        if frees:
+            why = f"frees {len(frees)}: {', '.join(frees[:3])}" + (
+                "…" if len(frees) > 3 else ""
+            )
+            rows.append(_row("tasks", ref, kind="task", tier="unblock",
+                             why=why + (f"; {check_note}" if check_note else ""),
+                             act=act, **common))  # fmt: skip
+        else:
+            age = _ago(_days(now, since))
+            why = f"open since {age}" if age else "open"
+            rows.append(_row("tasks", ref, kind="task", tier="task",
+                             why=why + (f"; {check_note}" if check_note else ""),
+                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}))  # fmt: skip
+    return rows
+
+
+def _strings(value: Any) -> list[str]:
+    """A list of strings from a value a record may hold as one string, a list, or nothing."""
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value if v]
+    return []
+
+
+def _clip(text: str, limit: int = 160) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def pile_rows(
+    items: Iterable[Mapping[str, Any]],
+    now: datetime,
+    *,
+    repo: str | None = None,
+    stale_after: timedelta = DFLT_STALE_CAPTURE,
+) -> list[Row]:
+    """Open captures on the pile (``pile.json``'s items, or :func:`openloops.pile.items`):
+    each is a capture to sort, and one older than ``stale_after`` rises to medium. Pure.
+
+    A row links to its issue only when the item carries a ``url``: the board's
+    ``pile.json`` carries none, on purpose (ADR-022), and none is made up from ``repo``."""
+    now = _loops.to_utc(now)
+    rows = []
+    for item in items:
+        number = item.get("number")
+        if number is None:
+            continue
+        since = _iso(item.get("created"))
+        days = _days(now, since)
+        stale = days is not None and timedelta(days=days) >= stale_after
+        url = item.get("url") if isinstance(item.get("url"), str) else None
+        rows.append(_row("pile", f"pile#{number}", kind="capture", tier="capture",
+                         severity="medium" if stale else "low",
+                         title=item.get("title") or item.get("words") or f"pile #{number}",
+                         why=f"captured {_ago(days)}, not sorted" if days is not None else "captured, not sorted",
+                         url=url, at=since, act="ol pile"))  # fmt: skip
+    return rows
+
+
+def ask_rows(asks: Iterable[Mapping[str, Any]]) -> list[Row]:
+    """Questions and asks from sessions (``tools.asks()`` records, #386) as rows. Pure.
+
+    ``asked_by: session`` is a session's ask of you; ``asked_by: person`` is a question you
+    put to a session, still unanswered (``open``) or answered and not read (``unread``).
+    Each ask keeps its own ``ref`` (its id, else a hash of its session and text); the
+    first issue its ``refs`` name is its ``issue``, so :func:`rank` shows it once with
+    that issue's task.
+    """
+    rows = []
+    for a in asks:
+        state = a.get("state", "open")
+        if state not in ("open", "unread"):
+            continue
+        links = a.get("links") or {}
+        session = a.get("session_name") or a.get("session_id") or "a session"
+        refs = [r for r in (a.get("refs") or []) if _issue_key(r)]
+        if a.get("asked_by") == "person":
+            why = (
+                f"you asked {session}; answered, not read"
+                if state == "unread"
+                else f"you asked {session}; no answer yet"
+            )
+            kind = "question"
+        else:
+            why = f"{session} asks ({a.get('kind') or 'ask'})"
+            kind = "ask"
+        sev = a.get("severity")
+        own = (
+            a.get("id")
+            or "ask-"
+            + hashlib.sha256(
+                f"{a.get('session_id') or session}\n{a.get('text') or ''}".encode()
+            ).hexdigest()[:12]
+        )
+        rows.append(_row("asks", str(own), kind=kind, issue=refs[0] if refs else None,
+                         tier="asks", severity=sev if sev in SEVERITIES else "medium",
+                         title=_clip(a.get("text") or "", 200), why=why,
+                         url=links.get("turn") or links.get("session"),
+                         at=_iso(a.get("said_at") or a.get("first_seen")),
+                         asked_by=a.get("asked_by") or "session"))  # fmt: skip
+    return rows
+
+
+# -- the default sources (I/O lives here) ---------------------------------------------
+
+
+class SourceMissing(LookupError):
+    """A source this install does not have (or a board that does not carry it): reported
+    as ``missing``, and it does not make the list "not listed". Any other error does."""
+
+
+def board_work(work_dir: str | Path | None = None) -> Path:
+    """The board's work folder: ``work_dir``, else ``OPENLOOPS_BOARD_WORK``, else
+    ``~/.local/share/openloops/board-work``."""
+    if work_dir:
+        return Path(work_dir).expanduser()
+    env = os.environ.get("OPENLOOPS_BOARD_WORK")
+    return (
+        Path(env).expanduser()
+        if env
+        else Path.home() / ".local/share/openloops/board-work"
+    )
+
+
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _loops_source(
+    store: Mapping[str, Any] | None = None, settings: Any = None
+) -> Source:
+    def read(now: datetime) -> list[Row]:
+        from openloops import remind as _remind
+
+        s = settings or _remind.RemindSettings.from_env()
+        found = store if store is not None else _remind.loops_store()
+        loops, skipped = _remind._load(found)
+        rows = loop_rows(loops, now, rearm=s.rearm)
+        if skipped:
+            return {
+                "rows": rows,
+                "partial": f"{len(skipped)} reminder file(s) could not be read",
+            }
+        return rows
+
+    return read
+
+
+def _tasks_source(work: Path) -> Source:
+    def read(now: datetime) -> list[Row]:
+        path = work / "board" / "tasks.json"
+        if path.exists():
+            data = _read_json(path)
+            if not isinstance(data, list):
+                raise ValueError(f"{path.name} is not a list of tasks")
+            return task_rows(data, now)
+        # No board: the open manual tasks, without running their checks.
+        from openloops.obligations import owed
+
+        report = owed(verify=False)
+        if not report.get("listed", False):
+            raise RuntimeError(
+                report.get("error") or "the manual tasks could not be listed"
+            )
+        tasks = [{"id": r.get("ref") or f"{r.get('repo')}#{r.get('number')}",
+                  "url": r.get("url"), "title": r.get("title"),
+                  "created": r.get("created") or r.get("created_at"),
+                  "unblocks": r.get("blocks"), "manual_task": True}
+                 for r in report.get("rows", []) if r.get("repo") or r.get("ref")]  # fmt: skip
+        rows = task_rows(tasks, now)
+        if report.get("truncated"):
+            return {"rows": rows, "partial": "the manual-task list was cut short"}
+        return rows
+
+    return read
+
+
+def _pile_source(work: Path, *, board_only: bool = False) -> Source:
+    def read(now: datetime) -> list[Row]:
+        path = work / "board" / "pile.json"
+        if path.exists():
+            data = _read_json(path)
+            return pile_rows(data.get("items") or [], now, repo=data.get("repo"))
+        if board_only:  # the pile is out of the board's scope (ADR-022): not read
+            raise SourceMissing("not on the board (ol board-refresh WORK --pile on)")
+        from openloops import pile as _pile
+
+        repo = _pile.pile_repo()
+        return pile_rows([i.as_dict() for i in _pile.items(repo=repo)], now, repo=repo)
+
+    return read
+
+
+def _asks_source() -> Source:
+    def read(now: datetime) -> list[Row]:
+        from openloops import tools
+
+        asks = getattr(tools, "asks", None)
+        if asks is None:
+            raise SourceMissing(
+                "not installed: this openloops has no asks source (#386)"
+            )
+        return ask_rows(asks().get("asks") or [])
+
+    return read
+
+
+def default_sources(
+    *, work_dir: str | Path | None = None, board_only: bool = False
+) -> dict[str, Source]:
+    """The sources :func:`needs_me` reads by default: reminders (the loops store), tasks
+    (the board's ``tasks.json``, else the open manual tasks), the pile (the board's
+    ``pile.json``, else the pile repository), and sessions' asks (``tools.asks``, when
+    this openloops has it). Each reads files already on disk where it can.
+
+    ``board_only``: for what is published (the board, the weekly page), the pile is read
+    only from ``pile.json``, so a pile kept off the board stays off it."""
+    work = board_work(work_dir)
+    return {
+        "loops": _loops_source(),
+        "tasks": _tasks_source(work),
+        "pile": _pile_source(work, board_only=board_only),
+        "asks": _asks_source(),
+    }
+
+
+# -- the list -------------------------------------------------------------------------
+
+
+def needs_me(
+    *,
+    sources: Mapping[str, Source] | None = None,
+    now: datetime | None = None,
+    limit: int | None = None,
+    tiers: tuple[str, ...] = TIERS,
+) -> dict[str, Any]:
+    """Every source's rows, ranked, with what each source did.
+
+    Returns ``{at, rows, total, shown, counts, sources, listed}``: ``rows`` the ranked
+    rows (the first ``limit`` when given), ``counts`` per tier over all of them,
+    ``sources`` per source ``{ok, rows, error}``, and ``listed`` false when a source
+    failed (its rows are missing, so a short list is not "nothing needs you"). A source
+    that is ``not installed`` does not make ``listed`` false.
+    """
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    sources = default_sources() if sources is None else sources
+    all_rows: list[Row] = []
+    report: dict[str, dict[str, Any]] = {}
+    for name, read in sources.items():
+        try:
+            got = read(now)
+            partial = None
+            if isinstance(got, Mapping):  # {"rows": [...], "partial": "why"}
+                partial = got.get("partial")
+                got = got.get("rows") or []
+            got = [dict(r) for r in got]
+        except SourceMissing as exc:
+            report[name] = {"ok": False, "rows": 0, "error": str(exc), "missing": True}
+            continue
+        except (
+            Exception
+        ) as exc:  # a failed source is reported, never raised: the rest still show
+            report[name] = {
+                "ok": False,
+                "rows": 0,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+            continue
+        report[name] = {"ok": not partial, "rows": len(got), "error": partial or None}
+        all_rows.extend(got)
+    ranked = rank(all_rows, tiers=tiers)
+    counts = {t: 0 for t in tiers}
+    for row in ranked:
+        tier = row.get("tier")
+        counts[tier] = counts.get(tier, 0) + 1
+    shown = ranked if limit is None else ranked[: max(limit, 0)]
+    return {
+        "at": _loops.iso(now),
+        "rows": shown,
+        "total": len(ranked),
+        "shown": len(shown),
+        "counts": counts,
+        "labels": {t: TIER_LABELS.get(t, t) for t in tiers},
+        "sources": report,
+        "listed": all(r["ok"] or r.get("missing") for r in report.values()),
+    }
+
+
+def write_board(
+    board_dir: str | Path,
+    data: Mapping[str, Any],
+) -> Path:
+    """Write ``data`` (a :func:`needs_me` result, or a :func:`review_packet`) as the
+    board's ``needs-me.json``, atomically, mode 0644 like the board's other files (the
+    publisher keeps modes, and the host's web server reads it).
+
+    Every text goes through :func:`openloops.egress.scrub` (the board is published to a
+    host): home paths are rewritten, and a row that looks like it holds a credential is
+    left out and counted in ``held`` rather than published."""
+    from openloops.egress import scrub
+
+    folder = Path(board_dir).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / NEEDS_ME_FILE
+    text = json.dumps(_scrubbed_record(data, scrub), indent=1, ensure_ascii=False)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(text + "\n", encoding="utf-8")
+    tmp.chmod(0o644)
+    os.replace(tmp, path)
+    return path
+
+
+def scrubbed(data: Mapping[str, Any]) -> dict:
+    """``data`` (a :func:`needs_me` result or a :func:`review_packet`) as it may leave the
+    machine: every text through :func:`openloops.egress.scrub`, a row holding a
+    credential held back and counted in ``held``."""
+    from openloops.egress import scrub
+
+    return _scrubbed_record(data, scrub)
+
+
+def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> dict:
+    """``data`` scrubbed, each needs-me row on its own: one that cannot be is held."""
+
+    def needs(env: Mapping[str, Any]) -> dict[str, Any]:
+        rows, held = [], 0
+        for row in env.get("rows") or []:
+            try:
+                rows.append(_scrubbed(row, scrub))
+            except (
+                Exception
+            ):  # a credential, or egress's own postcondition: never published
+                held += 1
+        rest = {k: v for k, v in env.items() if k != "rows"}
+        try:
+            rest = _scrubbed(rest, scrub)
+        except Exception:
+            rest = {k: v for k, v in rest.items() if k != "sources"}
+        return {**rest, "rows": rows, "held": held}
+
+    if "needs_me" in data:
+        out = {**{k: v for k, v in data.items() if k not in ("needs_me", "review")},
+               "needs_me": needs(data["needs_me"])}  # fmt: skip
+        if data.get("review") is not None:
+            review = dict(data["review"])
+            sections = []
+            for section in review.get("sections") or []:
+                kept = []
+                for row in section.get("rows") or []:
+                    try:
+                        kept.append(_scrubbed(row, scrub))
+                    except Exception:
+                        continue
+                sections.append({**section, "rows": kept})
+            out["review"] = {**review, "sections": sections}
+        return out
+    return needs(data)
+
+
+def _scrubbed(value: Any, scrub: Callable[[str], str]) -> Any:
+    if isinstance(value, str):
+        return scrub(value)
+    if isinstance(value, Mapping):
+        return {k: _scrubbed(v, scrub) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrubbed(v, scrub) for v in value]
+    return value
+
+
+# -- the weekly packet ---------------------------------------------------------------
+
+
+def review_packet(
+    *,
+    needs: Mapping[str, Any] | None = None,
+    review: Mapping[str, Any] | None = None,
+    now: datetime | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """The weekly review: what needs you (:func:`needs_me`) and the method's review of the
+    reminders (:func:`openloops.remind.review`: In to clarify, Waiting For to chase,
+    Someday to keep or drop), in one record. ``needs`` and ``review`` are the seams."""
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    if needs is None:
+        needs = needs_me(sources=default_sources(board_only=True), now=now, limit=limit)
+    if review is None:
+        from openloops import remind as _remind
+
+        review = _remind.review(now=now)
+    return {"at": _loops.iso(now), "kind": "weekly-review", "needs_me": dict(needs),
+            "review": dict(review)}  # fmt: skip
+
+
+def render_text(data: Mapping[str, Any], *, limit: int = 20) -> str:
+    """Plain text of a :func:`needs_me` result or a :func:`review_packet`, for a terminal."""
+    needs = data.get("needs_me", data)
+    lines = [f"Needs you: {needs.get('total', 0)} ({needs.get('at')})"]
+    for name, src in (needs.get("sources") or {}).items():
+        if not src.get("ok"):
+            lines.append(f"  ! {name}: {src.get('error')}")
+    tier = None
+    for row in list(needs.get("rows") or [])[:limit]:
+        if row["tier"] != tier:
+            tier = row["tier"]
+            lines.append(
+                f"\n{TIER_LABELS.get(tier, tier)} ({needs['counts'].get(tier, 0)})"
+            )
+        lines.append(f"  {row['rank']:>3}. {row['title']}  [{row['ref']}]")
+        lines.append(
+            f"       {row['why']}" + (f"  {row['url']}" if row.get("url") else "")
+        )
+    more = needs.get("total", 0) - min(limit, len(needs.get("rows") or []))
+    if more > 0:
+        lines.append(f"\n… and {more} more")
+    review = data.get("review")
+    if review:
+        lines.append("\nWeekly review of your reminders")
+        for section in review.get("sections") or []:
+            if section.get("rows"):
+                lines.append(f"  {section['name']}: {len(section['rows'])}")
+                for r in section["rows"][:5]:
+                    lines.append(f"    - {r['title']} ({r['why']})")
+    return "\n".join(lines)

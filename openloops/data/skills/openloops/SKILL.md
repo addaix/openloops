@@ -5,7 +5,9 @@ description: >-
   session and repository by running `ol` and synthesising its answers. Commands:
   `ol owed` = 'what manual tasks do I have / what do I owe' (re-checks each
   issue's Verify line); `ol blocked` = 'what is blocked / newly unblocked';
-  `ol review` = the weekly review; bare `ol` = what sessions left open. Triggers:
+  `ol needs-me` = one ranked list of everything that needs the owner (reminders,
+  decisions, tasks, sessions' asks, captures); `ol review` = the weekly review of
+  reminders; bare `ol` = what sessions left open. Triggers:
   'what needs my attention', 'anything waiting on me', 'catch me up', 'what did I
   miss', 'what are my agents doing', 'what do I owe', 'what am I blocked on',
   'what can I start now', 'morning briefing', 'is anything stuck'; also before
@@ -25,6 +27,10 @@ is a failure of this skill, not a use of it.
 
 If `ol` is not on the PATH, say so and stop rather than guessing: `pip install
 openloops`. Two of the three commands also need the GitHub CLI (`gh`) logged in.
+
+## First: one ranked list
+
+`ol needs-me` answers "what needs me?" in one list, most pressing first: past-due or silent reminders, then decisions, then reminders that came back, then tasks that free other work, then what sessions asked, then other tasks, then captures to sort. Each row says why it is there now. If it prints a `!` line, that source was not read and the list is short of it: say so. `ol weekly-review` is the same list plus the review of the reminders; `--deliver` is for the weekly job, not for a question. Use the commands below when the owner asks about one kind.
 
 ## The three commands, and which question each one answers
 
