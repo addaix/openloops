@@ -114,6 +114,30 @@ def _since_organised(loop: _loops.Loop) -> datetime:
     return _loops.to_utc(loop.created)
 
 
+def _came_back(loop: _loops.Loop) -> bool:
+    """It fired and nobody answered: waiting for you now, or re-armed to push again (#389)."""
+    return loop.state == "input-required" or (
+        loop.state == "submitted" and _loops.rearms(loop) > 0
+    )
+
+
+def _fired_why(loop: _loops.Loop) -> str | None:
+    """Why a loop that came back and is still open is in the review, or ``None``.
+
+    A loop the tick brought back again (``rearmed``, #389) is waiting for its next push,
+    but it fired and nobody answered, so it stays here rather than under coming up.
+    """
+    if loop.state == "input-required":
+        n = _loops.rearms(loop)
+        return "came back and is still open" + (f" (pushed {n + 1} times)" if n else "")
+    if _loops.rearms(loop) and loop.remind_at and _loops.fired_at(loop):
+        return (
+            f"came back {_loops.rearms(loop)} time(s) unanswered; "
+            f"pushed again {loop.remind_at}"
+        )
+    return None
+
+
 @dataclass(frozen=True)
 class GTD:
     """Getting Things Done. The keyword fields are the method's tunable rules.
@@ -312,8 +336,9 @@ class GTD:
             due = _loops.to_utc(loop.due) if loop.due else None
             if due and due < now:
                 rows["overdue"].append(_row(loop, f"was due {loop.due}"))
-            if loop.state == "input-required":
-                rows["fired"].append(_row(loop, "came back and is still open"))
+            fired = _fired_why(loop)
+            if fired:
+                rows["fired"].append(_row(loop, fired))
             near = [
                 (label, when)
                 for label, when in (
@@ -325,7 +350,7 @@ class GTD:
                 )
                 if when and now < when <= soon
             ]
-            if near and loop.state != "input-required":
+            if near and not fired:
                 label, when = min(near, key=lambda lw: lw[1])
                 rows["coming_up"].append(_row(loop, f"{label} {_loops.iso(when)}"))
             if loop.list == WAITING:
@@ -444,8 +469,9 @@ class GTD:
         for loop in loops:
             if not loop.open or loop.list != NEXT or loop.proposed_by:
                 continue
-            if loop.remind_at and _loops.to_utc(loop.remind_at) > now:
-                continue
+            came_back = _came_back(loop)
+            if loop.remind_at and _loops.to_utc(loop.remind_at) > now and not came_back:
+                continue  # deferred; but one that fired and is waiting to be re-pushed is due now
             if context and loop.contexts and context not in loop.contexts:
                 continue
             if minutes is not None and loop.minutes and loop.minutes > minutes:
@@ -461,7 +487,7 @@ class GTD:
         def priority(loop):
             return (
                 loop.due or _FAR,
-                0 if loop.state == "input-required" else 1,
+                0 if _came_back(loop) else 1,
                 loop.created,
                 loop.id,
             )
@@ -471,7 +497,7 @@ class GTD:
             why = []
             if loop.due:
                 why.append(f"due {loop.due}")
-            if loop.state == "input-required":
+            if _came_back(loop):
                 why.append("came back to you")
             if loop.minutes:
                 why.append(f"{loop.minutes} min")

@@ -37,6 +37,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from collections.abc import Callable, Iterator, Mapping, MutableMapping
@@ -109,6 +110,15 @@ class RemindSettings:
     morning: str = "09:00"
     #: Another ``deliver``, as ``module:factory`` (``OPENLOOPS_REMIND_DELIVER``; see :func:`load_deliver`).
     deliver: str | None = None
+    #: A reminder that fired and is still open comes back the next morning at most this
+    #: many times (``OPENLOOPS_REMIND_REARM_CAP``; 0 turns it off; #389).
+    rearm_cap: int = _loops.DFLT_REARM.cap
+    #: At most this many re-armed pushes on one morning, across all loops
+    #: (``OPENLOOPS_REMIND_REARM_BUDGET``).
+    rearm_budget: int = _loops.DFLT_REARM.daily_budget
+    #: A loop whose last push is older than this many days is not pushed again; it waits
+    #: in the weekly review (``OPENLOOPS_REMIND_REARM_FRESH_DAYS``).
+    rearm_fresh_days: float = _loops.DFLT_REARM.fresh_for.total_seconds() / 86400
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RemindSettings:
@@ -125,7 +135,46 @@ class RemindSettings:
             kwargs["morning"] = env["OPENLOOPS_REMIND_MORNING"]
         if env.get("OPENLOOPS_REMIND_DELIVER"):
             kwargs["deliver"] = env["OPENLOOPS_REMIND_DELIVER"]
+        for key, name, kind in (
+            ("rearm_cap", "OPENLOOPS_REMIND_REARM_CAP", int),
+            ("rearm_budget", "OPENLOOPS_REMIND_REARM_BUDGET", int),
+            ("rearm_fresh_days", "OPENLOOPS_REMIND_REARM_FRESH_DAYS", float),
+        ):
+            if env.get(name):
+                try:
+                    kwargs[key] = kind(env[name])
+                    if kind is float and not math.isfinite(kwargs[key]):
+                        raise ValueError
+                except ValueError:
+                    raise ValueError(
+                        f"{name}={env[name]!r} is not a number of the right kind ({kind.__name__})"
+                    ) from None
         return cls(**kwargs)
+
+    def __post_init__(self) -> None:
+        """Refuse a bad morning or re-arm setting once, where it is read, with its name.
+
+        The time zone is not resolved here: it is read when it is used (a machine without
+        tz data then fails at that point, with its own message), as before.
+        """
+        try:
+            self._rearm(zone=None)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"reminder settings: {exc}") from None
+
+    @property
+    def rearm(self) -> _loops.Rearm:
+        """The re-arm policy :func:`openloops.loops.evaluate` applies (#389)."""
+        return self._rearm(zone=self.zone)
+
+    def _rearm(self, *, zone) -> _loops.Rearm:
+        return _loops.Rearm(
+            cap=self.rearm_cap,
+            daily_budget=self.rearm_budget,
+            morning=self.morning,
+            zone=zone,
+            fresh_for=timedelta(days=self.rearm_fresh_days),
+        )
 
     @property
     def horizon(self) -> timedelta:
@@ -500,6 +549,12 @@ def _push_text(
             )
             + f" or you drop it (ol done {loop.id})."
         )
+    elif _loops.rearms(loop):
+        n = _loops.rearms(loop) + 1
+        text += (
+            f" Back a {_ordinal(n)} time, as it is still open"
+            f" (ol done {loop.id}, or snooze it); after the last it waits in your weekly review."
+        )
     return title[:120], text
 
 
@@ -629,6 +684,20 @@ def _apply(
         if kind == "disarm":
             deliver.cancel(loop)
             return _loops.mark(loop, now, "disarmed", armed=None)
+        if kind == "rearm":
+            at = _loops.to_utc(action["at"])
+            shown = local(at, settings.zone)
+            return _loops.mark(
+                loop,
+                now,
+                "rearmed",
+                state="submitted",
+                remind_at=action["at"],
+                armed=None,
+                detail={"for": action["at"], "count": action["count"]},
+                note=f"came back unanswered; back {shown:%a %d %b %H:%M} "
+                f"({action['count']} of {settings.rearm_cap})",
+            )
     except DeliveryError as exc:
         return _failed(loop, now, f"{kind}: {exc}")
     raise ValueError(f"unknown action {kind!r}")
@@ -645,7 +714,9 @@ def _failed(loop: Loop, now: datetime, note: str) -> Loop:
 
 def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
     """Evaluate one loop now, apply what it needs, save it."""
-    for action in _loops.evaluate([loop], now, horizon=settings.horizon):
+    # One loop alone cannot see the morning's budget: only the tick, over every loop,
+    # brings a fired loop back.
+    for action in _loops.evaluate([loop], now, horizon=settings.horizon, rearm=None):
         loop = _apply(loop, action, deliver=deliver, settings=settings, now=now)
     store[loop.id] = loop
     return loop
@@ -1260,7 +1331,12 @@ def task_closed(
 def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
     """Close each open loop whose ``done_when`` issue is closed. GitHub is asked at most
     every :data:`DFLT_ISSUE_CHECK` per loop, and always just before a push is due."""
-    due = {a["id"] for a in _loops.evaluate(loops, now, horizon=settings.horizon)}
+    due = {
+        a["id"]
+        for a in _loops.evaluate(
+            loops, now, horizon=settings.horizon, rearm=settings.rearm
+        )
+    }
     kept = []
     for loop in loops:
         issue = _issue_of(loop) if loop.open else None
@@ -1411,7 +1487,9 @@ def tick(
         counts=counts,
     )
     by_id = {loop.id: loop for loop in loops}
-    for action in _loops.evaluate(loops, now, horizon=settings.horizon):
+    for action in _loops.evaluate(
+        loops, now, horizon=settings.horizon, rearm=settings.rearm
+    ):
         seen = by_id[action["id"]]
         try:
             current = store[seen.id]
@@ -1419,7 +1497,9 @@ def tick(
             continue
         if current != seen:
             # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
-            redo = _loops.evaluate([current], now, horizon=settings.horizon)
+            redo = _loops.evaluate(
+                [current], now, horizon=settings.horizon, rearm=None
+            )  # changed meanwhile: judged again, and brought back by a later tick
             if not redo:
                 continue
             action = redo[0]

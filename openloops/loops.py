@@ -39,7 +39,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 __all__ = [
@@ -59,6 +59,12 @@ __all__ = [
     "to_utc",
     "iso",
     "repeat_gap_days",
+    "Rearm",
+    "DFLT_REARM",
+    "OWNER_EVENTS",
+    "fired_at",
+    "rearms",
+    "rearm_left",
 ]
 
 #: The lifecycle, in A2A's names (the same as equerry's desk Item).
@@ -259,11 +265,26 @@ def __getattr__(name: str) -> Any:
 
 
 def mark(
-    loop: Loop, now: datetime, event: str, *, by: str = "tick", **changes: Any
+    loop: Loop,
+    now: datetime,
+    event: str,
+    *,
+    by: str = "tick",
+    detail: Mapping[str, Any] | None = None,
+    **changes: Any,
 ) -> Loop:
-    """A copy with ``changes`` applied and one log entry appended."""
+    """A copy with ``changes`` applied and one log entry appended (``detail`` adds keys to it)."""
     note = changes.pop("note", None)
-    entry = _event(to_utc(now), event, by, **({"note": note} if note else {}))
+    clash = sorted(set(detail or {}) & {"at", "event", "by", "note"})
+    if clash:
+        raise ValueError(f"a log entry's detail cannot set {', '.join(clash)}")
+    entry = _event(
+        to_utc(now),
+        event,
+        by,
+        **(dict(detail or {})),
+        **({"note": note} if note else {}),
+    )
     return replace(loop, log=(*loop.log, entry), **changes)
 
 
@@ -322,11 +343,176 @@ def repeat_gap_days(repeat: Mapping[str, Any], *, since_start: timedelta) -> int
     return max(every, 1)
 
 
+#: Log events that are someone filing the loop (not the tick): a re-arm count starts
+#: again after one of them, and a fired loop they touched is no longer "unanswered".
+OWNER_EVENTS = frozenset({"created", "snoozed", "organised", "until-done"})
+
+
+@dataclass(frozen=True)
+class Rearm:
+    """How a reminder that fired and is still open comes back (#389).
+
+    It comes back at the next ``morning`` (local time in ``zone``; ``None`` is this
+    machine's zone) at least ``min_gap`` after it fired, at most ``cap`` times after the
+    first push (``0`` turns re-arming off). At most ``daily_budget`` re-armed pushes land
+    on one morning across all loops: one that finds its morning full takes the next
+    morning with room, as long as that is within ``fresh_for`` of its last push. A loop
+    whose last push is older than ``fresh_for``, whose ``cap`` is spent, or that finds
+    no morning with room in time is not pushed again: it waits in the weekly review.
+    Loops that ``repeat`` have their own cadence and proposals never push, so neither is
+    re-armed.
+    """
+
+    cap: int = 2
+    daily_budget: int = 3
+    morning: str = "09:00"
+    zone: tzinfo | None = None
+    fresh_for: timedelta = timedelta(days=2)
+    min_gap: timedelta = timedelta(hours=6)
+
+    def __post_init__(self) -> None:
+        """Refuse a negative cap, budget or window and a morning that is not ``H:MM``."""
+        if self.cap < 0 or self.daily_budget < 0:
+            raise ValueError("a re-arm cap and daily budget are counts: 0 or more")
+        if not self.fresh_for >= timedelta(0) or not self.min_gap >= timedelta(0):
+            raise ValueError("a re-arm window is a duration: 0 or more")
+        _hour_minute(self.morning)
+
+    def morning_after(self, when: datetime) -> datetime:
+        """The first ``morning`` at least ``min_gap`` after ``when``, in UTC.
+
+        >>> r = Rearm(zone=timezone.utc)
+        >>> r.morning_after(datetime(2026, 12, 1, 15, tzinfo=timezone.utc)).isoformat()
+        '2026-12-02T09:00:00+00:00'
+        >>> r.morning_after(datetime(2026, 12, 1, 0, 30, tzinfo=timezone.utc)).isoformat()
+        '2026-12-01T09:00:00+00:00'
+        """
+        hour, minute = _hour_minute(self.morning)
+        earliest = to_utc(when) + self.min_gap
+        day = earliest.astimezone(self.zone).date()
+        while True:
+            naive = datetime(day.year, day.month, day.day, hour, minute)
+            local = naive.replace(tzinfo=self.zone) if self.zone else naive.astimezone()
+            if to_utc(local) >= earliest:
+                return to_utc(local)
+            day += timedelta(days=1)
+
+    def day_of(self, when: datetime | str) -> str:
+        """The local date of ``when``, for counting the budget."""
+        return to_utc(when).astimezone(self.zone).date().isoformat()
+
+
+def _hour_minute(text: str) -> tuple[int, int]:
+    """``"9:00"`` or ``"09:00"`` as ``(9, 0)``; anything else is refused."""
+    try:
+        hour, minute = (int(x) for x in str(text).split(":"))
+    except ValueError:
+        raise ValueError(f"a morning is a time of day as H:MM, not {text!r}") from None
+    if not (0 <= hour < 24 and 0 <= minute < 60):
+        raise ValueError(f"a morning is a time of day as H:MM, not {text!r}")
+    return hour, minute
+
+
+DFLT_REARM = Rearm()
+
+
+def _since_owner(loop: Loop) -> tuple[Mapping[str, Any], ...]:
+    """The log entries after the last time someone filed the loop."""
+    for i in range(len(loop.log) - 1, -1, -1):
+        if loop.log[i].get("event") in OWNER_EVENTS:
+            return loop.log[i + 1 :]
+    return loop.log
+
+
+def fired_at(loop: Loop) -> datetime | None:
+    """When the loop last came back (pushed) since someone last filed it; ``None`` if not.
+
+    >>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    >>> loop = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
+    >>> fired_at(loop).isoformat()
+    '2026-12-01T09:00:00+00:00'
+    """
+    for entry in reversed(_since_owner(loop)):
+        if entry.get("event") == "woke" and entry.get("at"):
+            return to_utc(entry["at"])
+    return None
+
+
+def rearms(loop: Loop) -> int:
+    """How many times the tick brought it back since someone last filed it."""
+    return sum(1 for e in _since_owner(loop) if e.get("event") == "rearmed")
+
+
+def rearm_left(
+    loop: Loop, now: datetime, policy: Rearm = DFLT_REARM
+) -> datetime | None:
+    """The first morning a fired, open loop could come back under ``policy`` (never
+    before ``now``); ``None`` when it will not (cap spent, too old, a proposal, a
+    repeating loop, or not fired). The daily budget is not applied here
+    (:func:`evaluate` applies it across loops)."""
+    if (
+        not loop.open
+        or loop.state != "input-required"
+        or loop.proposed_by
+        or loop.repeat is not None
+        or policy.cap <= 0
+        or rearms(loop) >= policy.cap
+    ):
+        return None
+    fired = fired_at(loop)
+    now = to_utc(now)
+    if fired is None or now - fired > policy.fresh_for:
+        return None
+    first = policy.morning_after(fired)
+    if first <= now:  # the tick ran late (a sleeping laptop): the next morning from now
+        first = policy.morning_after(now - policy.min_gap)
+    return first if first - fired <= policy.fresh_for else None
+
+
+def _rearm_actions(
+    loops: list[Loop], now: datetime, policy: Rearm
+) -> list[dict[str, Any]]:
+    """``rearm`` actions for fired, open loops, within each morning's budget."""
+    used: dict[str, int] = {}
+    for loop in loops:
+        for entry in loop.log:
+            if entry.get("event") == "rearmed" and entry.get("for"):
+                day = policy.day_of(entry["for"])
+                used[day] = used.get(day, 0) + 1
+    candidates = []
+    for loop in loops:
+        at = rearm_left(loop, now, policy)
+        if at is not None:
+            due = (
+                to_utc(loop.due)
+                if loop.due
+                else datetime.max.replace(tzinfo=timezone.utc)
+            )
+            candidates.append((due, fired_at(loop), loop.id, loop, at))
+    actions = []
+    for _, fired, _, loop, at in sorted(candidates, key=lambda c: c[:3]):
+        # A full morning: the next one with room, while still within the window.
+        while used.get(policy.day_of(at), 0) >= policy.daily_budget:
+            at = policy.morning_after(at)
+            if at - fired > policy.fresh_for:
+                at = None
+                break
+        if at is None:
+            continue  # no room in time: it waits, and the review lists it
+        day = policy.day_of(at)
+        used[day] = used.get(day, 0) + 1
+        actions.append(
+            {"action": "rearm", "id": loop.id, "at": iso(at), "count": rearms(loop) + 1}
+        )
+    return actions
+
+
 def evaluate(
     loops: Iterable[Loop],
     now: datetime,
     *,
     horizon: timedelta = DFLT_HORIZON,
+    rearm: Rearm | None = DFLT_REARM,
 ) -> list[dict[str, Any]]:
     """What a runner should do now, as data. Pure: same loops and ``now``, same actions.
 
@@ -340,6 +526,9 @@ def evaluate(
       owner (``input-required``).
     - ``disarm``: closed but still armed, or moved (snoozed) outside the horizon while
       armed at its old time: cancel the channel's copy.
+    - ``rearm``: fired and still open, so it comes back at ``at`` (the next morning),
+      under the ``rearm`` policy (:class:`Rearm`: a cap per loop, a budget per morning;
+      ``None`` turns it off). A loop the policy will not bring back waits in the review.
 
     Proposals (``proposed_by`` set) never produce a delivery.
 
@@ -350,6 +539,7 @@ def evaluate(
     [('deliver', 'late')]
     """
     now = to_utc(now)
+    loops = list(loops)
     actions: list[dict[str, Any]] = []
     for loop in loops:
         armed_at = (loop.armed or {}).get("at")
@@ -383,4 +573,6 @@ def evaluate(
                 )
         elif when - now <= horizon and not armed_here:
             actions.append({"action": "arm", "id": loop.id, "at": loop.remind_at})
+    if rearm is not None:
+        actions.extend(_rearm_actions(loops, now, rearm))
     return actions
