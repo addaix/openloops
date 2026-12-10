@@ -1643,6 +1643,8 @@ def write_effect(command: str, *, unknown_program: str | None = None) -> str:
     mode_token = _UNKNOWN.set(mode)
     try:
         return _write_effect(command)
+    except RecursionError:  # nested past what Python can follow: never a pass
+        return "nested too deeply to read"
     finally:
         _UNKNOWN.reset(mode_token)
 
@@ -1678,7 +1680,7 @@ class _Unreadable(Exception):
     """Where a ``$(...)`` closes cannot be told for certain."""
 
 
-def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
+def _substitution_unreadable(text: str, *, depth: int = 0, strict: bool = True) -> str:
     r"""A refusal for a ``$(...)`` read wrongly by this module's word reading, or whose
     body, read as bash reads it, writes.
 
@@ -1705,11 +1707,18 @@ def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
     """
     # A level read from an outer double-quoted word keeps `\$(` where bash, which drops
     # that backslash in double quotes, has `$(`: judged both ways.
-    for read in dict.fromkeys((text, text.replace("\\$(", "$(").replace("\\${", "${"))):
+    reads = [text]
+    if (
+        depth
+    ):  # text a carrier re-parses: bash dropped `\$`'s backslash in double quotes
+        reads.append(text.replace("\\$(", "$(").replace("\\${", "${"))
+    for read in dict.fromkeys(reads):
         bodies: list[tuple[int, int]] = []
         try:
             _bash_scan(read, 0, "", bodies=bodies)
         except _Unreadable:
+            if not strict:
+                return ""  # an early pass: the level's own reading says why
             return "a substitution whose end cannot be read (#352)"
         for start, end in bodies:
             if why := _check(read[start:end], depth=depth + 1):
@@ -2168,7 +2177,8 @@ def _joined_lines(text: str) -> str:
         elif c == "\\":
             if text[i + 1 : i + 2] != "\n":
                 out.append(text[i : i + 2])
-            i, prev = i + 2, ""
+                prev = "\\"  # `\ #`: an escaped space starts no word, so no comment
+            i += 2
             continue
         elif quote == '"':
             quote = "" if c == '"' else quote
@@ -2195,6 +2205,12 @@ def _check_level(command: str, *, depth: int) -> str:
                 return reason
     # line continuations, comments, then `$'...'`, read as the shell reads them, once
     # the bodies are out; at every level, so text `bash -c` or `eval` reads is joined too
+    # `$(` bodies read as bash reads them, before the comment stripper, which knows
+    # nothing of the quoting `$(` restarts, can drop their code (#352 review)
+    if why := _substitution_unreadable(
+        _joined_lines(command), depth=depth, strict=False
+    ):
+        return why
     command, unreadable = _decode_ansi_c(_strip_comments(_joined_lines(command)))
     if unreadable:
         return "ANSI-C quoting ($'...') with escapes that cannot be read"
@@ -4088,7 +4104,7 @@ def _strip_comments(text: str) -> str:
     >>> _strip_comments("true # don't\ntouch x"), _strip_comments("echo 'a #b' c#d $#")
     ('true \ntouch x', "echo 'a #b' c#d $#")
     """
-    out, i, n, single, double = [], 0, len(text), False, False
+    out, i, n, single, double, escaped = [], 0, len(text), False, False, -1
     while i < n:
         c = text[i]
         if single:
@@ -4096,6 +4112,7 @@ def _strip_comments(text: str) -> str:
         elif c == "\\":
             out.append(text[i : i + 2])
             i += 2
+            escaped = i  # `echo \ #;touch x`: the `#` after an escaped space is a word
             continue
         elif c == '"':
             double = not double
@@ -4108,7 +4125,11 @@ def _strip_comments(text: str) -> str:
                 out.append(text[i : j + 1])
                 i, single = j + 1, False
                 continue
-        elif c == "#" and not double and (i == 0 or text[i - 1] in " \t\n;&|()"):
+        elif (
+            c == "#"
+            and not double
+            and (i == 0 or (text[i - 1] in " \t\n;&|()" and i != escaped))
+        ):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
