@@ -764,6 +764,165 @@ def refresh_status(
     }
 
 
+def _rebuild_board(
+    work: Path,
+    records: Sequence[Mapping[str, Any]],
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    scope: Mapping[str, Any],
+    config: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build *records* into a temporary folder and install it over ``WORK/board``, keeping
+    an edited ``kit.html``. Returns what the build and the install report."""
+    board_dir = work / "board"
+    store = config.get("store") or {}
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
+        built = _board.build_board(
+            records,
+            tmp,
+            candidates=candidates,
+            specs=_board.run_specs(scope["run_specs"]) if scope["run_specs"] else None,
+            extras=_board.run_extras(scope["run_extras"]),
+            title=config.get("title") or _board.DFLT_TITLE,
+            session=config.get("session"),
+            read_only_orgs=config.get("read_only_orgs") or (),
+            machine=config.get("machine"),
+            store=store.get("kind", "artifact"),
+            api=store.get("api"),
+            moved_to=config.get("moved_to"),
+            links=config.get("links"),
+        )
+        installed = _install_board(
+            Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
+        )
+    return built, installed
+
+
+def _publish_board(
+    work: Path,
+    board_dir: Path,
+    publish: Callable[[Path], None] | None,
+    destination: str | None,
+    state: Mapping[str, Any],
+    digest: str | None,
+    outcome: dict[str, Any],
+) -> None:
+    """Publish *board_dir* when it differs from what was last published; a failure raises
+    :class:`PublishError` and the next run retries."""
+    unpublished = (
+        state.get("last_published") != digest
+        or state.get("last_published_to") != destination
+    )
+    if publish is not None and digest and unpublished:
+        try:
+            publish(board_dir)
+        except Exception as exc:  # any publisher's failure, named as one
+            raise PublishError(
+                f"publishing {board_dir} to {destination or 'the publisher'} failed "
+                f"(the local board is up to date; the next run retries): {exc}"
+            ) from exc
+        _save_state(
+            work,
+            {**state, "last_published": digest, "last_published_to": destination},
+        )
+        outcome["published"] = True
+
+
+def enrich_board(
+    work_dir: str | Path,
+    enriched: Sequence[str],
+    *,
+    publish_to: str | None = None,
+    publish: Callable[[Path], None] | None = None,
+    settings: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Fold classifier-brief records into the live board, in one step (#388).
+
+    ``enriched`` are record files written by the classifier brief (globs allowed). Only
+    a record whose id is still in the live ``tasks.json`` is folded (a card that closed
+    while the classifier ran is not brought back); it replaces the heuristic record
+    (:func:`openloops.tasks.merge_records`, brief rules), the folded ids leave
+    ``new-items.json``, the board is rebuilt with the saved settings (an edited
+    ``kit.html`` is kept) and published like a refresh. No sweep, no model. Returns
+    ``folded``, ``skipped`` (ids no longer on the board), ``remaining`` (items still
+    waiting in ``new-items.json``) and ``published``.
+
+    >>> import json, tempfile, pathlib
+    >>> from openloops import board_refresh as br
+    >>> tmp = pathlib.Path(tempfile.mkdtemp())
+    >>> (tmp / 'board').mkdir()
+    >>> live = [{'id': 'a/b#1', 'url': 'u1', 'title': 'T', 'tier': 'browser'}]
+    >>> _ = (tmp / 'board' / 'tasks.json').write_text(json.dumps(live))
+    >>> _ = (tmp / 'new-items.json').write_text(json.dumps([{'id': 'a/b#1'}]))
+    >>> _ = (tmp / 'out_1.json').write_text(json.dumps([
+    ...     {'id': 'a/b#1', 'url': 'u1', 'tier': 'tap', 'ask': 'Say yes'},
+    ...     {'id': 'a/b#9', 'url': 'u9', 'tier': 'tap'}]))
+    >>> r = enrich_board(tmp, [str(tmp / 'out_*.json')], settings={'title': 'Mine'})
+    >>> r['folded'], r['skipped'], r['remaining']
+    (['a/b#1'], ['a/b#9'], 0)
+    >>> [(t['tier'], t['ask']) for t in json.loads((tmp / 'board' / 'tasks.json').read_text())]
+    [('tap', 'Say yes')]
+    """
+    work = Path(work_dir).expanduser()
+    board_dir = work / "board"
+    tasks_path = board_dir / "tasks.json"
+    live = _live_tasks(tasks_path)
+    if not live:
+        raise ValueError(
+            f"no live board to fold into: {tasks_path} is missing or empty"
+        )
+    scope = remember_scope(work, publish_to=publish_to)
+    config = _board_settings(board_dir / "board.json", settings)
+    store = config.get("store") or {}
+    if publish is None and scope["publish_to"]:
+        publish = dir_publisher(scope["publish_to"])
+    destination = scope["publish_to"] if publish is not None else None
+
+    on_board = {t["id"] for t in live}
+    given = _tasks.load_records(list(enriched))
+    folded = [r for r in given if r.get("id") in on_board]
+    skipped = [r["id"] for r in given if r.get("id") and r["id"] not in on_board]
+    new_by_id = {r["id"]: r for r in folded}
+    records = [
+        _tasks.merge_records([t], [new_by_id[t["id"]]], briefs=(1,))[0]
+        if t["id"] in new_by_id
+        else t
+        for t in live
+    ]
+    candidates = _read_json(work / CANDIDATES_FILE, default={}, kind=dict).get(
+        "candidates", []
+    )
+    built, installed = _rebuild_board(
+        work, records, candidates, scope=scope, config=config
+    )
+    waiting = [
+        item
+        for item in _read_json(work / NEW_ITEMS_FILE, default=[], kind=list)
+        if not (isinstance(item, dict) and item.get("id") in new_by_id)
+    ]
+    _write_json(work / NEW_ITEMS_FILE, waiting)
+    state = {
+        **load_state(work),
+        "kit_hash": installed["kit_hash"],
+        "last_run": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "last_status": "enriched",
+    }
+    _save_state(work, state)
+    outcome: dict[str, Any] = {
+        "folded": sorted(new_by_id),
+        "skipped": sorted(skipped),
+        "remaining": len(waiting),
+        "tasks": built["tasks"],
+        "published": False,
+        "needs_republish": store.get("kind", "artifact") == "artifact",
+    }
+    _publish_board(
+        work, board_dir, publish, destination, state, _board_digest(board_dir), outcome
+    )
+    return outcome
+
+
 def refresh_board(
     work_dir: str | Path,
     *,
@@ -971,27 +1130,9 @@ def refresh_board(
             )
             _with_edges(records, edges or _blockers.blocked_edges, scope["owners"])
             work.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
-                built = _board.build_board(
-                    records,
-                    tmp,
-                    candidates=candidates,
-                    specs=_board.run_specs(scope["run_specs"])
-                    if scope["run_specs"]
-                    else None,
-                    extras=_board.run_extras(scope["run_extras"]),
-                    title=config.get("title") or _board.DFLT_TITLE,
-                    session=config.get("session"),
-                    read_only_orgs=config.get("read_only_orgs") or (),
-                    machine=config.get("machine"),
-                    store=store.get("kind", "artifact"),
-                    api=store.get("api"),
-                    moved_to=config.get("moved_to"),
-                    links=config.get("links"),
-                )
-                installed = _install_board(
-                    Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
-                )
+            built, installed = _rebuild_board(
+                work, records, candidates, scope=scope, config=config
+            )
             _save_state(
                 work,
                 {
@@ -1040,21 +1181,5 @@ def refresh_board(
         "last_status": outcome.get("status"),
     }
     _save_state(work, state)
-    unpublished = (
-        state.get("last_published") != digest
-        or state.get("last_published_to") != destination
-    )
-    if publish is not None and digest and unpublished:
-        try:
-            publish(board_dir)
-        except Exception as exc:  # any publisher's failure, named as one
-            raise PublishError(
-                f"publishing {board_dir} to {destination or 'the publisher'} failed "
-                f"(the local board is up to date; the next run retries): {exc}"
-            ) from exc
-        _save_state(
-            work,
-            {**state, "last_published": digest, "last_published_to": destination},
-        )
-        outcome["published"] = True
+    _publish_board(work, board_dir, publish, destination, state, digest, outcome)
     return outcome

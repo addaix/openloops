@@ -72,6 +72,7 @@ __all__ = [
     "vetoes",
     "board_gather",
     "board_classify",
+    "board_enrich",
     "board_build",
     "remind",
     "loops",
@@ -901,6 +902,23 @@ def board_build(
         moved_to=moved_to,
         links=_board.load_links(links) if links else None,
     )
+
+
+def board_enrich(
+    *,
+    work_dir: str,
+    enriched: list[str],
+    publish_to: str | None = None,
+) -> dict[str, Any]:
+    """Fold classifier-brief records into the live board in one step (``ol board-enrich``).
+
+    ``enriched`` are record files (globs allowed) written by the classifier brief. Only
+    records whose id is still on the live board are folded; each replaces the heuristic
+    record, the folded ids leave ``new-items.json``, and the board is rebuilt with its
+    saved settings and published like a refresh. Writes into ``work_dir`` and
+    ``publish_to``; no sweep, no model.
+    """
+    return _refresh.enrich_board(work_dir, enriched, publish_to=publish_to)
 
 
 def board_refresh(

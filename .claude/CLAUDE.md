@@ -77,7 +77,7 @@ the records.
 - `tools.py` — **the single surface all dispatch goes through** (CLI today, MCP/HTTP
   later): plain functions taking/returning flat JSON-ready dicts — `sync`, `ls`,
   `show`, `status`, `owed`, `blocked`, `dashboard`, `published`, `board_*`, `remind`, `loops`, `done`, `snooze`, `remind_tick`, `runbook_*`, `method`, `clarify`, `organise`, `capture`, `cancel`, `review`, `engage`, `pile*`.
-- `board_refresh.py` — `refresh_board()`: the model-free board rebuild on a timer (ADR-012; `ol board-refresh`, `ol install-refresh-job`). `merge_refresh()` is the pure merge; the scope and the last-published hash live in `WORK/refresh.json`.
+- `board_refresh.py` — `enrich_board()` (`ol board-enrich`, #388: fold classifier-brief records into the live board, drop the folded ids from `new-items.json`, rebuild and publish; no sweep) and `refresh_board()`: the model-free board rebuild on a timer (ADR-012; `ol board-refresh`, `ol install-refresh-job`). `merge_refresh()` is the pure merge; the scope and the last-published hash live in `WORK/refresh.json`.
 - `job.py` — the periodic-job (launchd `StartInterval`) design: no daemon, ADR-006; also the board-receiver job (ADR-011).
 - `receiver_tick.py` — run by that job, nothing imports it: a no-model check of the
   board store (HTTP), then `exec` of `claude -p` only if work is pending; it also moves a board run-plan request's receipt to ready/approved/ran from this machine's plans (`plan_receipts`). The one module

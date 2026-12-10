@@ -37,6 +37,14 @@ It guesses tier, pattern, minutes and deep links from titles and bodies. It cann
 ol board-classify WORK/candidates.json --enriched 'WORK/batches/out_*.json' --out WORK/records.json
 ```
 
+**Clearing the backlog of a live board** (`WORK/new-items.json`, the items the timer refresh only guessed at): fan the brief over `new-items.json` the same way, then run one command instead of a stage-3 rebuild:
+
+```bash
+ol board-enrich WORK --enriched 'WORK/batches/out_*.json'
+```
+
+It overlays each brief record onto the live `tasks.json` (the brief's wins), skips records whose card closed meanwhile, removes the folded ids from `new-items.json`, rebuilds with the saved `board.json` settings (an edited `kit.html` is kept) and publishes as `ol board-refresh` does (`--publish-to`, saved). Do not run it while a refresh is running.
+
 ## 3. Build
 
 ```bash
