@@ -130,6 +130,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "dashboard",
         "published",
         "in_flight",
+        "vetoes",
         "lint_body",
         "task_lint",
         "board_gather",

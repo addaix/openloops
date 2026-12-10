@@ -69,6 +69,7 @@ __all__ = [
     "dashboard",
     "published",
     "in_flight",
+    "vetoes",
     "board_gather",
     "board_classify",
     "board_build",
@@ -744,6 +745,19 @@ def in_flight(
     from openloops.claims import in_flight as _in_flight
 
     return _in_flight(owners=owners, stale_days=stale_days)
+
+
+def vetoes(
+    *,
+    days: int = 30,
+    owners: list[str] | None = None,
+) -> dict[str, Any]:
+    """How the owner answered the ``agent-decided`` issues opened in the last ``days``:
+    kept, vetoed, closed with no answer, or unanswered, and the veto rate
+    (:func:`openloops.vetoes.veto_counts`, ADR-010). Reads only."""
+    from openloops.vetoes import veto_counts
+
+    return veto_counts(days=days, owners=owners)
 
 
 def published(
@@ -2396,6 +2410,7 @@ _dispatch_funcs = [
     dashboard,
     published,
     in_flight,
+    vetoes,
     lint_body,
     task_lint,
     board_gather,
