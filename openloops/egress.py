@@ -91,13 +91,22 @@ def _secret_assignment() -> re.Pattern:
     """
     # A leading `GITHUB_` / `MY-` style prefix is part of the name, not a separator, so
     # `\btoken\b` alone never matches `GITHUB_TOKEN` — the commonest shape of all.
+    # Linear on any input (#381): a name starts only where no name character precedes it,
+    # so a run of `a_a_a...` is one start, not one per word; each prefix word is one run of
+    # letters and digits and its separators, so the words split one way only; and a prefix
+    # word never starts with `secret` or `credential`, so the open-ended keyword that takes
+    # the rest of the name is tried once, at its first word, not at every word of
+    # `secret_secret_...`.
     key = (
-        r"(?:[A-Za-z0-9]+[_-])*"
-        r"(?:api[_-]?key|secret[_-]?\w*|passwd|password|access[_-]?token|"
-        r"auth[_-]?token|token|credential\w*)"
+        r"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*"
+        r"(?:secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"
+        r"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token)"
     )
-    value = r"(?=[^'\"\s]*[A-Za-z])(?=[^'\"\s]*\d)[A-Za-z0-9+/=_\-.]{16,}"
-    return re.compile(rf"(?i)(?<![A-Za-z0-9]){key}\b\s*[:=]\s*['\"]?({value})['\"]?")
+    # a letter and a digit within the value itself, looked for in its first 256 characters:
+    # unbounded, each start of `token=token=...` scanned to the end of the text (#381)
+    chars = r"[A-Za-z0-9+/=_\-.]"
+    value = rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
+    return re.compile(rf"(?i)(?<![A-Za-z0-9_\-]){key}\b\s*[:=]\s*['\"]?({value})['\"]?")
 
 
 #: Named credential patterns, checked in order. Most are well-known vendor prefixes,
@@ -162,7 +171,11 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.
     (
         "url_inline_password",
-        re.compile(r"\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]{6,}@"),
+        # the scheme is read back from `://`, at most 32 of its characters: with \b and an
+        # open-ended scheme, each word of `a-a-a...` was a fresh start scanning to the end
+        # (#381). Bounded, any start costs at most 32 steps, and every URL main found is
+        # still found: after a diff's `+`, `++` or `--`, after `_`, in `Git+https`.
+        re.compile(r"[a-z0-9+.\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"),
     ),
     ("secret_assignment", _secret_assignment()),
 )
