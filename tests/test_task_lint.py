@@ -557,6 +557,28 @@ def test_the_cli_exits_1_on_an_error_finding_and_0_on_a_clean_draft(tmp_path, ca
     assert cli.task_lint(body_file=str(good)) == "ok"
 
 
+def test_exit_zero_on_findings_tells_findings_from_a_failed_run(
+    tmp_path, capsys, monkeypatch
+):
+    from openloops import __main__ as cli, tools
+
+    bad = tmp_path / "bad.md"
+    bad.write_text("**Ask:** x\n")
+    with pytest.raises(SystemExit) as exc:  # default: an error finding exits 1
+        cli.task_lint(body_file=str(bad))
+    assert exc.value.code == 1
+    capsys.readouterr()
+    assert cli.task_lint(body_file=str(bad), exit_zero_on_findings=True) == ""
+    assert "verify-missing" in capsys.readouterr().out  # still reported, exit 0
+    # a run that could not list is still a failure (2), whatever the flag says
+    monkeypatch.setattr(
+        tools, "task_lint_all", lambda **kw: {"listed": False, "error": "no gh"}
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+
+
 def test_the_cli_writes_the_repaired_body_without_touching_github(tmp_path):
     from openloops import __main__ as cli
 
@@ -843,7 +865,9 @@ def test_an_owner_ask_after_not_or_you_have_is_flagged(line):
     assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
 
 
-@pytest.mark.parametrize("heading", ["## Old asks", "## Original asks", "### Previous asks"])
+@pytest.mark.parametrize(
+    "heading", ["## Old asks", "## Original asks", "### Previous asks"]
+)
 def test_a_plural_history_heading_keeps_a_record(heading):
     body = f"**Ask:** decide.\n\n{heading}\nRun `make deploy` first." + _V
     assert "command-inline" not in codes(body)

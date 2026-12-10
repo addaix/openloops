@@ -1493,6 +1493,7 @@ def task_lint(
     dry_run: bool = False,
     all: bool = False,
     owners: str = None,
+    exit_zero_on_findings: bool = False,
 ) -> str:
     """Check a manual-task body against ADR-024, and repair what needs no judgement.
 
@@ -1503,6 +1504,8 @@ def task_lint(
     Browser prompt): additive, idempotent, under the closer's five conditions, no comment.
     `--dry-run` (with `--fix`) says what would be repaired and writes nothing. `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
     it repairs each one it may. Exit 0: no error-level finding; 1: errors; 2: could not read.
+    `--exit-zero-on-findings` makes a scheduled sweep tell the two apart: error-level findings
+    still print but exit 0, so only a failed run (exit 2, or a crash) reads as failed.
     """
     import sys
     from pathlib import Path
@@ -1535,6 +1538,8 @@ def task_lint(
         out = json.dumps(report, indent=1) if json_out else _task_lint_all_lines(report)
         if any(row["errors"] for row in report["rows"]):
             print(out)
+            if exit_zero_on_findings:
+                return ""
             raise SystemExit(1)
         return out
     try:
@@ -1568,6 +1573,8 @@ def task_lint(
     out = json.dumps(result, indent=1) if json_out else _task_lint_lines(result)
     if not result["ok"]:
         print(out)
+        if exit_zero_on_findings:
+            return ""
         raise SystemExit(1)
     return out
 
