@@ -1680,7 +1680,7 @@ class _Unreadable(Exception):
     """Where a ``$(...)`` closes cannot be told for certain."""
 
 
-def _substitution_unreadable(text: str, *, depth: int = 0, strict: bool = True) -> str:
+def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
     r"""A refusal for a ``$(...)`` read wrongly by this module's word reading, or whose
     body, read as bash reads it, writes.
 
@@ -1717,8 +1717,10 @@ def _substitution_unreadable(text: str, *, depth: int = 0, strict: bool = True) 
         try:
             _bash_scan(read, 0, "", bodies=bodies)
         except _Unreadable:
-            if not strict:
-                return ""  # an early pass: the level's own reading says why
+            try:
+                _tokens(read)
+            except ValueError:
+                return "unparseable"  # an unterminated quote, said as the reading says it
             return "a substitution whose end cannot be read (#352)"
         for start, end in bodies:
             if why := _check(read[start:end], depth=depth + 1):
@@ -2207,9 +2209,7 @@ def _check_level(command: str, *, depth: int) -> str:
     # the bodies are out; at every level, so text `bash -c` or `eval` reads is joined too
     # `$(` bodies read as bash reads them, before the comment stripper, which knows
     # nothing of the quoting `$(` restarts, can drop their code (#352 review)
-    if why := _substitution_unreadable(
-        _joined_lines(command), depth=depth, strict=False
-    ):
+    if why := _substitution_unreadable(_joined_lines(command), depth=depth):
         return why
     command, unreadable = _decode_ansi_c(_strip_comments(_joined_lines(command)))
     if unreadable:

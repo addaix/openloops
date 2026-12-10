@@ -70,6 +70,7 @@ from openloops.predicate_safety import write_effect
         "grep -c x f\\ #; touch M3",
         'echo "$(echo \'""\'"x #"; touch z1)"\necho ")"',
         '"${x:-' * 3000,
+        'echo "$(echo \'""\'"x #"; touch z5)"; echo $(echo "a)b")\necho ")"',
         "gh auth status -t",  # prints a token
         "kubectl get secret/x -o yaml",
         "kubectl get Secret x -o json",
@@ -96,6 +97,8 @@ def test_refused(command):
         "ss -tlnp",
         "openloopsfn42() { ls; }; openloopsfn42",  # defined and called at the top level
         "echo $(( 1 << 3 ))",
+        "ls # don't",
+        "x=$(git rev-parse HEAD) # can't fail",
         'rg -F "\\$(" scripts/',
         'grep -q "\\${HOME:-" install.sh',
         'test "$(cat <<<x)" = x',
