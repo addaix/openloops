@@ -58,6 +58,7 @@ from typing import Any, NamedTuple
 # The one `gh` shell-out and the owner rule live in `obligations` (see the note in
 # `blockers`); this module reuses them rather than growing a second copy.
 from openloops.obligations import (
+    SKIP_ARCHIVED,
     DFLT_LABEL,
     DFLT_LIST_TIMEOUT,
     GhRateLimited,
@@ -672,7 +673,15 @@ def gather(
 
     queries: list[tuple[str, str, list[str]]] = []
     for owner in resolved:
-        base = ["--owner", owner, "--state", "open", "--limit", str(limit)]
+        base = [
+            "--owner",
+            owner,
+            SKIP_ARCHIVED,
+            "--state",
+            "open",
+            "--limit",
+            str(limit),
+        ]
         queries.append(
             (
                 owner,
