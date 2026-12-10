@@ -37,6 +37,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from collections.abc import Callable, Iterator, Mapping, MutableMapping
@@ -142,11 +143,20 @@ class RemindSettings:
             if env.get(name):
                 try:
                     kwargs[key] = kind(env[name])
+                    if kind is float and not math.isfinite(kwargs[key]):
+                        raise ValueError
                 except ValueError:
                     raise ValueError(
                         f"{name}={env[name]!r} is not a number of the right kind ({kind.__name__})"
                     ) from None
         return cls(**kwargs)
+
+    def __post_init__(self) -> None:
+        """Refuse a bad morning or re-arm setting once, where it is read, with its name."""
+        try:
+            self.rearm
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"reminder settings: {exc}") from None
 
     @property
     def rearm(self) -> _loops.Rearm:
@@ -697,9 +707,9 @@ def _failed(loop: Loop, now: datetime, note: str) -> Loop:
 
 def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
     """Evaluate one loop now, apply what it needs, save it."""
-    for action in _loops.evaluate(
-        [loop], now, horizon=settings.horizon, rearm=settings.rearm
-    ):
+    # One loop alone cannot see the morning's budget: only the tick, over every loop,
+    # brings a fired loop back.
+    for action in _loops.evaluate([loop], now, horizon=settings.horizon, rearm=None):
         loop = _apply(loop, action, deliver=deliver, settings=settings, now=now)
     store[loop.id] = loop
     return loop
@@ -1481,8 +1491,8 @@ def tick(
         if current != seen:
             # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
             redo = _loops.evaluate(
-                [current], now, horizon=settings.horizon, rearm=settings.rearm
-            )
+                [current], now, horizon=settings.horizon, rearm=None
+            )  # changed meanwhile: judged again, and brought back by a later tick
             if not redo:
                 continue
             action = redo[0]

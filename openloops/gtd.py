@@ -114,6 +114,13 @@ def _since_organised(loop: _loops.Loop) -> datetime:
     return _loops.to_utc(loop.created)
 
 
+def _came_back(loop: _loops.Loop) -> bool:
+    """It fired and nobody answered: waiting for you now, or re-armed to push again (#389)."""
+    return loop.state == "input-required" or (
+        loop.state == "submitted" and _loops.rearms(loop) > 0
+    )
+
+
 def _fired_why(loop: _loops.Loop) -> str | None:
     """Why a loop that came back and is still open is in the review, or ``None``.
 
@@ -462,8 +469,9 @@ class GTD:
         for loop in loops:
             if not loop.open or loop.list != NEXT or loop.proposed_by:
                 continue
-            if loop.remind_at and _loops.to_utc(loop.remind_at) > now:
-                continue
+            came_back = _came_back(loop)
+            if loop.remind_at and _loops.to_utc(loop.remind_at) > now and not came_back:
+                continue  # deferred; but one that fired and is waiting to be re-pushed is due now
             if context and loop.contexts and context not in loop.contexts:
                 continue
             if minutes is not None and loop.minutes and loop.minutes > minutes:
@@ -479,7 +487,7 @@ class GTD:
         def priority(loop):
             return (
                 loop.due or _FAR,
-                0 if loop.state == "input-required" else 1,
+                0 if _came_back(loop) else 1,
                 loop.created,
                 loop.id,
             )
@@ -489,7 +497,7 @@ class GTD:
             why = []
             if loop.due:
                 why.append(f"due {loop.due}")
-            if loop.state == "input-required":
+            if _came_back(loop):
                 why.append("came back to you")
             if loop.minutes:
                 why.append(f"{loop.minutes} min")

@@ -65,20 +65,68 @@ def test_the_cap_stops_it_and_the_review_keeps_it():
     assert "pushed 3 times" in fired["rows"][0]["why"]
 
 
-def test_the_budget_lets_only_so_many_back_on_one_morning_deadlines_first():
+def test_the_budget_lets_only_so_many_back_on_one_morning_the_rest_take_the_next():
     loops = [_fired(f"l{i}", at=NOW - timedelta(minutes=i)) for i in range(5)]
     loops[4] = L.Loop.from_dict({**loops[4].to_dict(), "due": "2026-12-03T00:00:00Z"})
-    ids = [a["id"] for a in _rearm_actions(loops)]
-    # The one with a deadline first, then the oldest pushes; two wait for the review.
-    assert ids == ["l4", "l3", "l2"]
+    got = [(a["id"], a["at"][:10]) for a in _rearm_actions(loops)]
+    # The one with a deadline first, then the oldest pushes; the 4th and 5th wait a day.
+    assert got == [
+        ("l4", "2026-12-02"), ("l3", "2026-12-02"), ("l2", "2026-12-02"),
+        ("l1", "2026-12-03"), ("l0", "2026-12-03"),
+    ]  # fmt: skip
 
 
 def test_the_budget_counts_what_is_already_coming_back_that_morning():
     earlier = [
         _rearmed(_fired(f"e{i}", at=NOW - timedelta(hours=2)), NOW, 1) for i in range(2)
     ]
-    ids = [a["id"] for a in _rearm_actions([*earlier, _fired("x"), _fired("y")])]
-    assert ids == ["x"]  # 2 already set for that morning, budget 3
+    got = [
+        (a["id"], a["at"][:10])
+        for a in _rearm_actions([*earlier, _fired("x"), _fired("y")])
+    ]
+    assert got == [
+        ("x", "2026-12-02"),
+        ("y", "2026-12-03"),
+    ]  # 2 already set for the 2nd
+
+
+def test_no_morning_with_room_in_time_leaves_it_for_the_review():
+    tight = L.Rearm(zone=UTC, daily_budget=1, fresh_for=timedelta(hours=20))
+    got = [a["id"] for a in _rearm_actions([_fired("a"), _fired("b")], policy=tight)]
+    assert got == ["a"]
+
+
+def test_a_late_tick_brings_it_back_the_next_morning_from_now_not_in_the_past():
+    late = NOW + timedelta(hours=20)  # the laptop slept through the 09:00 it was due
+    (action,) = _rearm_actions([_fired("a")], now=late)
+    assert action["at"] == "2026-12-03T09:00:00Z"
+
+
+def test_a_loop_that_fires_after_midnight_comes_back_that_morning_not_the_next():
+    night = datetime(2026, 12, 2, 0, 30, tzinfo=UTC)
+    (action,) = _rearm_actions([_fired("a", at=night)], now=night)
+    assert action["at"] == "2026-12-02T09:00:00Z"
+    early = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)  # less than min_gap before 09:00
+    (action,) = _rearm_actions([_fired("b", at=early)], now=early)
+    assert action["at"] == "2026-12-03T09:00:00Z"
+
+
+def test_only_the_tick_over_every_loop_rearms_never_a_one_loop_settle():
+    store, deliver = {}, _Fake()
+    store["a"] = _fired("a")
+    R._settle(store["a"], store=store, deliver=deliver, settings=SETTINGS, now=NOW)
+    assert store["a"].state == "input-required" and L.rearms(store["a"]) == 0
+
+
+def test_a_rearmed_loop_is_still_what_to_do_now():
+    loop = _rearmed(_fired("a"), NOW, 1)
+    assert [r["id"] for r in GTD().engage([loop], NOW)] == ["a"]
+    assert "came back to you" in GTD().engage([loop], NOW)[0]["why"]
+
+
+def test_a_log_detail_cannot_overwrite_the_entry():
+    with pytest.raises(ValueError, match="cannot set at"):
+        L.mark(_fired("a"), NOW, "x", detail={"at": "then"})
 
 
 def test_a_loop_that_fired_long_ago_waits_in_the_review_instead():
@@ -115,6 +163,11 @@ def test_a_bad_policy_is_refused():
         L.Rearm(cap=-1)
     with pytest.raises(ValueError):
         L.Rearm(morning="nine")
+    assert (
+        L.Rearm(morning="9:00").morning == "9:00"
+    )  # what the morning setting has always taken
+    with pytest.raises(ValueError, match="morning"):
+        R.RemindSettings(morning="25:00")
 
 
 class _Fake:
@@ -168,3 +221,5 @@ def test_the_cap_and_budget_are_settings():
     assert out["actions"] == {} and store["a"].state == "input-required"
     with pytest.raises(ValueError, match="OPENLOOPS_REMIND_REARM_CAP"):
         R.RemindSettings.from_env({"OPENLOOPS_REMIND_REARM_CAP": "two"})
+    with pytest.raises(ValueError, match="FRESH_DAYS"):
+        R.RemindSettings.from_env({"OPENLOOPS_REMIND_REARM_FRESH_DAYS": "nan"})
