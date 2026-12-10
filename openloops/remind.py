@@ -702,6 +702,48 @@ def _warning(pending: str | None, settings: RemindSettings) -> dict[str, str]:
     return {"warning": UNCANCELLABLE_NOTE.format(at=f"{shown:%a %d %b %H:%M}")}
 
 
+def returns_of(loop: Loop) -> tuple[int, str | None]:
+    """How often the same want came back as a later capture (its log's ``returned``
+    events, one per source), and when it last did (#361)."""
+    seen: dict[str, str] = {}
+    for entry in loop.log:
+        if entry.get("event") == "returned":
+            key = str(entry.get("source") or entry.get("at"))
+            seen[key] = max(seen.get(key, ""), str(entry.get("at") or ""))
+    return len(seen), (max(seen.values()) or None) if seen else None
+
+
+def returned(
+    ref: str,
+    *,
+    source: str,
+    by: str = "owner",
+    store: MutableMapping[str, Loop] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Record on loop REF that ``source`` (a later capture's URL) asked for it again: one
+    ``returned`` event in its append-only log, nothing else changed (its state, list and
+    push stay as they are). Recording the same source twice changes nothing (#361)."""
+    if not (source or "").strip():
+        raise ValueError("name the capture that came back (source=, its URL)")
+    store = loops_store() if store is None else store
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    loop = find(store, ref)
+    if not loop.open:
+        raise ValueError(
+            f"{loop.id} is {loop.state}: a return recorded there is never listed; "
+            "make a new loop for the want that came back"
+        )
+    if any(
+        e.get("event") == "returned" and e.get("source") == source for e in loop.log
+    ):
+        return {**_summary(loop), "recorded": False}
+    event = {"at": _loops.iso(now), "event": "returned", "by": by, "source": source}
+    loop = replace(loop, log=(*loop.log, event))
+    store[loop.id] = loop
+    return {**_summary(loop), "recorded": True}
+
+
 def _summary(loop: Loop) -> dict[str, Any]:
     last = loop.log[-1] if loop.log else {}
     return {
@@ -718,6 +760,8 @@ def _summary(loop: Loop) -> dict[str, Any]:
         "snoozes": loop.snoozes,
         "repeat": dict(loop.repeat) if loop.repeat is not None else None,
         "done_when": dict(loop.done_when) if loop.done_when else None,
+        "returns": returns_of(loop)[0],
+        "last_returned": returns_of(loop)[1],
         "last_event": last.get("event"),
         "last_note": last.get("note"),
         "source": dict(loop.source) if loop.source else None,
@@ -967,9 +1011,14 @@ def until_done(
 def list_loops(
     *,
     state: str = "open",
+    sort: str = "soonest",
     store: Mapping[str, Loop] | None = None,
 ) -> list[dict[str, Any]]:
-    """Loops as summaries, soonest first. ``state``: ``open``, ``closed``, ``all`` or one A2A state."""
+    """Loops as summaries, soonest first. ``state``: ``open``, ``closed``, ``all`` or one A2A state.
+
+    ``sort="returns"`` lists first the loops whose want came back most often (#361)."""
+    if sort not in SORTS:
+        raise ValueError(f"unknown sort {sort!r}; expected one of {SORTS}")
     store = loops_store() if store is None else store
     rows = []
     for loop in _load(store)[0]:
@@ -981,7 +1030,14 @@ def list_loops(
         ):
             rows.append(_summary(loop))
     far = "9999"
-    return sorted(rows, key=lambda r: (r["remind_at"] or far, r["id"]))
+    rows.sort(key=lambda r: (r["remind_at"] or far, r["id"]))
+    if sort == "returns":
+        rows.sort(key=lambda r: -r["returns"])  # stable: soonest first within a count
+    return rows
+
+
+#: How :func:`list_loops` can order what it lists (``ol pile`` has oldest and returns).
+SORTS = ("soonest", "returns")
 
 
 def done(
