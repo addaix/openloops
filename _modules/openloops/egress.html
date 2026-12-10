@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=386d82f3"></script>
+    <script src="../../_static/documentation_options.js?v=9c1506ea"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.212" />
+  <meta name="docsearch:version" content="0.1.213" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -808,13 +808,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="c1"># A leading `GITHUB_` / `MY-` style prefix is part of the name, not a separator, so</span>
     <span class="c1"># `\btoken\b` alone never matches `GITHUB_TOKEN` — the commonest shape of all.</span>
+    <span class="c1"># Linear on any input (#381): a name starts only where no name character precedes it,</span>
+    <span class="c1"># so a run of `a_a_a...` is one start, not one per word; each prefix word is one run of</span>
+    <span class="c1"># letters and digits and its separators, so the words split one way only; and a prefix</span>
+    <span class="c1"># word never starts with `secret` or `credential`, so the open-ended keyword that takes</span>
+    <span class="c1"># the rest of the name is tried once, at its first word, not at every word of</span>
+    <span class="c1"># `secret_secret_...`.</span>
     <span class="n">key</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">r</span><span class="s2">"(?:[A-Za-z0-9]+[_-])*"</span>
-        <span class="sa">r</span><span class="s2">"(?:api[_-]?key|secret[_-]?\w*|passwd|password|access[_-]?token|"</span>
-        <span class="sa">r</span><span class="s2">"auth[_-]?token|token|credential\w*)"</span>
+        <span class="sa">r</span><span class="s2">"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*"</span>
+        <span class="sa">r</span><span class="s2">"(?:secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"</span>
+        <span class="sa">r</span><span class="s2">"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token)"</span>
     <span class="p">)</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?=[^'</span><span class="se">\"</span><span class="s2">\s]*[A-Za-z])(?=[^'</span><span class="se">\"</span><span class="s2">\s]*\d)[A-Za-z0-9+/=_\-.]{16,}"</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b\s*[:=]\s*['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span><span class="p">)</span>
+    <span class="c1"># a letter and a digit within the value itself, looked for in its first 256 characters:</span>
+    <span class="c1"># unbounded, each start of `token=token=...` scanned to the end of the text (#381)</span>
+    <span class="n">chars</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9+/=_\-.]"</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?[A-Za-z])(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?\d)</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">16,</span><span class="se">}}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b\s*[:=]\s*['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span><span class="p">)</span>
 
 
 <span class="c1">#: Named credential patterns, checked in order. Most are well-known vendor prefixes,</span>
@@ -879,7 +888,11 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.</span>
     <span class="p">(</span>
         <span class="s2">"url_inline_password"</span><span class="p">,</span>
-        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]{6,}@"</span><span class="p">),</span>
+        <span class="c1"># the scheme is read back from `://`, at most 32 of its characters: with \b and an</span>
+        <span class="c1"># open-ended scheme, each word of `a-a-a...` was a fresh start scanning to the end</span>
+        <span class="c1"># (#381). Bounded, any start costs at most 32 steps, and every URL main found is</span>
+        <span class="c1"># still found: after a diff's `+`, `++` or `--`, after `_`, in `Git+https`.</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[a-z0-9+.\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"</span><span class="p">),</span>
     <span class="p">),</span>
     <span class="p">(</span><span class="s2">"secret_assignment"</span><span class="p">,</span> <span class="n">_secret_assignment</span><span class="p">()),</span>
 <span class="p">)</span>
