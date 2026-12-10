@@ -134,3 +134,21 @@ def test_another_login_can_be_named():
     gh = Gh({"me": [_node(1, author="owner", comments=[("owner", board("Keep"))])]})
     out = V.veto_counts(owners=["me"], now=NOW, run_gh=gh, login="owner")
     assert out["counts"]["kept"] == 1
+
+
+def test_only_the_retraction_of_an_answer_cancels_it_and_the_header_is_the_boards():
+    def state(*comments):
+        return V.classify({"state": "OPEN", "comments": [
+            {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
+
+    undo_note = board("undo", then="Retracted by the owner: the note.", event=3)
+    assert (
+        state(board("Veto"), board("note", note="hi", event=2), undo_note) == "vetoed"
+    )
+    question = board("Veto", then="**Question:** Keep the decision the agent made?")
+    assert state(question) == "vetoed"
+    assert state(board("note", note="hi\rVetoed by the owner.")) == "unanswered"
+    assert (
+        state(board("Keep"), board("Keep", then="Vetoed by the owner.", event=2))
+        == "hand"
+    )

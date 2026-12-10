@@ -17,7 +17,9 @@ A board answer is a comment by the authenticated login whose last line is the re
 ``**Owner, via the phone task board (...):** Keep`` (or ``Veto``), or a line saying "Kept
 by the owner." (or "Vetoed by the owner."), outside the quoted note (``> `` lines, which
 are store text). The newest answer wins, and a newer "Retracted by the owner" (an undo)
-cancels the answer before it. An issue someone else opened carries the label without
+that names an answer (Keep or Veto) cancels the answers before it; one that takes back
+anything else leaves them standing. A comment saying both is ``hand``. A hand comment
+never overrides a board answer. An issue someone else opened carries the label without
 being a record (an issue template can apply it), so it is left out and counted as
 ``not_owner``. Reads only.
 
@@ -42,13 +44,17 @@ from typing import Any
 
 __all__ = ["ANSWERS", "STATES", "classify", "veto_counts"]
 
+_HEADER = r"^\*\*Owner, via the phone task board \([^)\n]*\):\*\*[ \t]*"
 #: How a board comment's own text (not its quoted note) says each answer: the header's
 #: answer, or the receiver's sentence (``receiver.md``, ADR-010).
 ANSWERS: Mapping[str, re.Pattern[str]] = {
-    "kept": re.compile(r"(?im)(?::\*\*\s*Keep\b|\bKept by the owner\b)"),
-    "vetoed": re.compile(r"(?im)(?::\*\*\s*Veto\b|\bVetoed by the owner\b)"),
+    "kept": re.compile(rf"(?im)(?:{_HEADER}Keep\b|\bKept by the owner\b)"),
+    "vetoed": re.compile(rf"(?im)(?:{_HEADER}Veto\b|\bVetoed by the owner\b)"),
 }
 _RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b")
+#: What a retraction must name to take back an answer: an undo of a note or another
+#: action leaves the answer before it standing.
+_NAMES_AN_ANSWER = re.compile(r"(?i)\b(?:Keep|Kept|Veto|Vetoed)\b")
 _MARKER = re.compile(r"<!--\s*ptb:[^>]*-->\s*\Z")
 #: Every state a row can have, in the order they are reported.
 STATES = ("kept", "vetoed", "hand", "closed", "unanswered")
@@ -88,14 +94,19 @@ def classify(issue: Mapping[str, Any], *, me: str) -> str:
         if not _MARKER.search(body):
             by_hand = True
             continue
+        # split on "\n" alone: the receiver quotes the note line by line on "\n"
         own = "\n".join(
-            line for line in body.splitlines() if not line.lstrip().startswith(">")
+            line for line in body.split("\n") if not line.lstrip().startswith(">")
         )
         if _RETRACTED.search(own):
-            break  # an undo: the answers before it no longer count
+            if _NAMES_AN_ANSWER.search(_RETRACTED.split(own, 1)[1]):
+                break  # an undo of the answer: the answers before it no longer count
+            continue
         said = [state for state, pattern in ANSWERS.items() if pattern.search(own)]
         if len(said) == 1:
             return said[0]
+        if said:  # says both: nothing to count, read it
+            return "hand"
     if by_hand:
         return "hand"
     return "closed" if str(issue.get("state", "")).upper() == "CLOSED" else "unanswered"
