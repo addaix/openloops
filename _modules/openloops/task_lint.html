@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6b5ad8dd"></script>
+    <script src="../../_static/documentation_options.js?v=5ca252b7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.201" />
+  <meta name="docsearch:version" content="0.1.202" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -891,9 +891,22 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"every"</span><span class="p">,</span> <span class="s2">"another"</span><span class="p">,</span> <span class="s2">"other"</span><span class="p">,</span> <span class="s2">"same"</span><span class="p">,</span> <span class="s2">"dry"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"print"</span><span class="p">,</span> <span class="s2">"ci"</span><span class="p">,</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="s2">"previous"</span><span class="p">,</span> <span class="s2">"background"</span><span class="p">,</span> <span class="s2">"nightly"</span><span class="p">,</span> <span class="s2">"second"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<span class="c1">#: A word right before the verb that makes it a state, not an ask: "has not run",</span>
-<span class="c1">#: "at run time", "was run".</span>
-<span class="n">NOT_AN_ASK_BEFORE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"has"</span><span class="p">,</span> <span class="s2">"have"</span><span class="p">,</span> <span class="s2">"had"</span><span class="p">,</span> <span class="s2">"not"</span><span class="p">,</span> <span class="s2">"be"</span><span class="p">,</span> <span class="s2">"been"</span><span class="p">,</span> <span class="s2">"was"</span><span class="p">,</span> <span class="s2">"were"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">)</span>
+<span class="c1">#: A word right before the verb that makes it a state, not an ask: "has run",</span>
+<span class="c1">#: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you</span>
+<span class="c1">#: have run `x`"; "you had run" tells the past), and ``not`` only after an auxiliary (#353):</span>
+<span class="c1">#: "has not run" is a state, "why not run `x`" an ask.</span>
+<span class="n">NOT_AN_ASK_BEFORE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"has"</span><span class="p">,</span> <span class="s2">"have"</span><span class="p">,</span> <span class="s2">"had"</span><span class="p">,</span> <span class="s2">"be"</span><span class="p">,</span> <span class="s2">"been"</span><span class="p">,</span> <span class="s2">"was"</span><span class="p">,</span> <span class="s2">"were"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">)</span>
+<span class="c1">#: The auxiliaries and modals that make ``not`` + verb a state or a prohibition ("has</span>
+<span class="c1">#: not run", "must not run"); their ``n't`` forms count the same ("hasn't run").</span>
+<span class="n">NOT_AFTER</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"has"</span><span class="p">,</span> <span class="s2">"have"</span><span class="p">,</span> <span class="s2">"had"</span><span class="p">,</span> <span class="s2">"was"</span><span class="p">,</span> <span class="s2">"were"</span><span class="p">,</span> <span class="s2">"is"</span><span class="p">,</span> <span class="s2">"are"</span><span class="p">,</span> <span class="s2">"do"</span><span class="p">,</span> <span class="s2">"does"</span><span class="p">,</span> <span class="s2">"did"</span><span class="p">,</span>
+    <span class="s2">"will"</span><span class="p">,</span> <span class="s2">"would"</span><span class="p">,</span> <span class="s2">"should"</span><span class="p">,</span> <span class="s2">"shall"</span><span class="p">,</span> <span class="s2">"must"</span><span class="p">,</span> <span class="s2">"can"</span><span class="p">,</span> <span class="s2">"could"</span><span class="p">,</span> <span class="s2">"may"</span><span class="p">,</span> <span class="s2">"might"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: ``n't`` forms whose stem is not the auxiliary itself.</span>
+<span class="n">_NT_STEMS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"won't"</span><span class="p">:</span> <span class="s2">"will"</span><span class="p">,</span> <span class="s2">"can't"</span><span class="p">:</span> <span class="s2">"can"</span><span class="p">,</span> <span class="s2">"shan't"</span><span class="p">:</span> <span class="s2">"shall"</span><span class="p">}</span>
+<span class="c1">#: Before ``&lt;verb&gt; of``, these make the verb a noun as well (#353): "the last run of</span>
+<span class="c1">#: `x` took 3 min", "no run of `pytest` has passed". Without ``of`` they open a clause.</span>
+<span class="n">NOUN_BEFORE_OF</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"last"</span><span class="p">,</span> <span class="s2">"first"</span><span class="p">,</span> <span class="s2">"that"</span><span class="p">,</span> <span class="s2">"this"</span><span class="p">,</span> <span class="s2">"no"</span><span class="p">)</span>
 <span class="c1">#: A verb followed by these words is no ask to run code ("run out of"); ``of`` only after</span>
 <span class="c1">#: ``type`` ("type of"), since "a run of `tests/x.py`" is one.</span>
 <span class="n">NOT_AN_ASK_AFTER</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"'s"</span><span class="p">,</span> <span class="s2">"out"</span><span class="p">)</span>
@@ -903,7 +916,7 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">rf</span><span class="s2">"(?&lt;![\w'-])(?P&lt;verb&gt;(?:re-?)?(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">RUN_VERBS</span><span class="p">)</span><span class="si">}</span><span class="s2">))\b"</span>
     <span class="sa">rf</span><span class="s2">"(?!</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">NOT_AN_ASK_AFTER</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="o">*</span><span class="p">(</span><span class="s1">' '</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">NOT_AN_ASK_AFTER</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))))</span><span class="si">}</span><span class="s2">\b)"</span>
     <span class="sa">r</span><span class="s2">"(?&lt;!type(?= of\b))"</span>
-    <span class="sa">r</span><span class="s2">"(?:[^\n`.!?]|\b(?:e\.g|i\.e|etc|vs)\.|[.!?](?!\s|$)){0,60}`[^`\n]+`"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"(?:[^\n`.!?]|\b(?:e\.g|i\.e|vs)\.|\betc\.(?!\s+(?-i:[A-Z]))|[.!?](?!\s|$)){0,60}`[^`\n]+`"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_SHELL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"shell-session"</span><span class="p">})</span>
@@ -930,7 +943,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"history"</span><span class="p">,</span> <span class="s2">"previous"</span><span class="p">,</span> <span class="s2">"earlier"</span><span class="p">,</span> <span class="s2">"old ask"</span><span class="p">,</span> <span class="s2">"original ask"</span><span class="p">,</span> <span class="s2">"superseded"</span><span class="p">,</span>
     <span class="s2">"what was tried"</span><span class="p">,</span> <span class="s2">"changelog"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<span class="n">_HISTORY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">HISTORY_WORDS</span><span class="p">))</span><span class="si">}</span><span class="s2">)\b"</span><span class="p">)</span>
+<span class="c1"># a plural counts too: "## Old asks" (#353)</span>
+<span class="n">_HISTORY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">HISTORY_WORDS</span><span class="p">))</span><span class="si">}</span><span class="s2">)s?\b"</span><span class="p">)</span>
 <span class="c1">#: Who, as the verb's own subject, runs the command instead of the owner ("the agent</span>
 <span class="c1">#: will run `x`"); ``I`` only as a capital.</span>
 <span class="n">AGENT_NAMES</span> <span class="o">=</span> <span class="p">(</span>
@@ -956,6 +970,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_AGENT_RUNS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">rf</span><span class="s2">"(?:\b(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">AGENT_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">)|\bI)"</span>
     <span class="sa">rf</span><span class="s2">"(?:\s*(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">AGENT_MODALS</span><span class="p">))</span><span class="si">}</span><span class="s2">)(?:\s+then)?)*\s+$"</span>
+    <span class="c1"># a pronoun cannot be the object of the owner's verb, so ``then`` may follow it</span>
+    <span class="c1"># directly: "we then run `x`" (#353)</span>
+    <span class="sa">r</span><span class="s2">"|(?:\b(?i:we)|\bI)\s+then\s+$"</span>
 <span class="p">)</span>
 <span class="c1">#: A line that is an index entry: it opens with another issue (``owner/repo#N``, an</span>
 <span class="c1">#: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.</span>
@@ -1314,6 +1331,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">out</span>
 
 
+<span class="c1">#: The text between an agent's verb and the next one when that next verb has the same</span>
+<span class="c1">#: doer: no sentence ends, and the verb follows ``and``/a comma (``then`` after them, or</span>
+<span class="c1">#: after at most one object word: "run it then paste"); "and you then" is a new doer.</span>
+<span class="n">_SAME_DOER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^(?:[^.!?;]*(?:,|\band)\s+(?:then\s+)?|[^.!?;,\s]*\s*(?:[^.!?;,\s]+\s+)?then\s+)$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: An open subordinate clause: the agent's verb in it does not make the main clause the</span>
+<span class="c1">#: agent's ("if we run `a` and it fails, run `b`").</span>
+<span class="n">_SUBORDINATE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(?:if|when|whenever|once|after|before|until|unless|while|as soon as)\b[^,;.!?]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_owner_runs</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether some inline command on *line* is the owner's to run (#345): its verb is no</span>
 <span class="sd">    noun, its subject is no agent, the line is no index entry, the code is no place in an</span>
@@ -1321,18 +1353,42 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="s2">"Verify"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">_ISSUE_ENTRY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">masked</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"`"</span> <span class="o">+</span> <span class="s2">"x"</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"`"</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_INLINE_RUN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">masked</span><span class="p">):</span>
+    <span class="c1"># each verb is tried in turn: a skipped one must not swallow a later ask in its gap</span>
+    <span class="n">pos</span><span class="p">,</span> <span class="n">agent_end</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="k">while</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">_INLINE_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">masked</span><span class="p">,</span> <span class="n">pos</span><span class="p">):</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">before</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">200</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span>
-        <span class="n">word</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([\w']+)[ \t]+$"</span><span class="p">,</span> <span class="n">before</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">word</span> <span class="ow">and</span> <span class="n">word</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">NOUN_MARKERS</span><span class="p">,</span> <span class="o">*</span><span class="n">NOT_AN_ASK_BEFORE</span><span class="p">):</span>
+        <span class="c1"># a verb joined to an agent's ("we will run it and paste `x`") is the agent's too;</span>
+        <span class="c1"># a new subject ("and you run `x`") or a new sentence ends that</span>
+        <span class="k">if</span> <span class="n">agent_end</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">_SAME_DOER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="n">masked</span><span class="p">[</span><span class="n">agent_end</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span>
+        <span class="p">):</span>
+            <span class="n">agent_end</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">agent_end</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">w</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w']+"</span><span class="p">,</span> <span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="mi">80</span><span class="p">:]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\u2019</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"'"</span><span class="p">))</span>
+        <span class="p">]</span>
+        <span class="n">prev</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w'][ \t]+$"</span><span class="p">,</span> <span class="n">before</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">prev2</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">after</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="n">stem</span> <span class="o">=</span> <span class="n">_NT_STEMS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prev</span><span class="p">,</span> <span class="n">prev</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"n't"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">prev</span> <span class="ow">in</span> <span class="n">NOUN_MARKERS</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">prev</span> <span class="ow">in</span> <span class="n">NOT_AN_ASK_BEFORE</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">prev</span> <span class="o">==</span> <span class="s2">"have"</span> <span class="ow">and</span> <span class="n">prev2</span> <span class="o">==</span> <span class="s2">"you"</span><span class="p">))</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">prev</span> <span class="o">==</span> <span class="s2">"not"</span> <span class="ow">and</span> <span class="n">prev2</span> <span class="ow">in</span> <span class="n">NOT_AFTER</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">stem</span> <span class="ow">in</span> <span class="n">NOT_AFTER</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">prev</span> <span class="ow">in</span> <span class="n">NOUN_BEFORE_OF</span> <span class="ow">and</span> <span class="n">after</span> <span class="o">==</span> <span class="s2">" of "</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">sentence</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[.!?;]\s+"</span><span class="p">,</span> <span class="n">before</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">code</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">masked</span><span class="o">.</span><span class="n">rindex</span><span class="p">(</span><span class="s2">"`"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()]</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">_AGENT_RUNS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
-            <span class="ow">or</span> <span class="n">_ON_DEVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
-            <span class="ow">or</span> <span class="n">_UI_PATH</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">code</span><span class="p">)</span>
-        <span class="p">):</span>
+        <span class="k">if</span> <span class="n">_AGENT_RUNS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\u2019</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"'"</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_SUBORDINATE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">sentence</span><span class="p">):</span>
+                <span class="n">agent_end</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">_ON_DEVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_UI_PATH</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">code</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">return</span> <span class="kc">False</span>
