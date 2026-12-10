@@ -1,0 +1,49 @@
+openloops.asks
+==============
+
+.. automodule:: openloops.asks
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PERSON
+      SESSION
+      QUESTION
+      DECISION
+      MANUAL
+      OPEN
+      UNREAD
+      ANSWERED
+      FILED
+      DROPPED
+      WITHDRAWN
+      SEVERITY
+      DFLT_DISCOVER_DAYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_kind
+      asks_store
+      covered_by
+      drop
+      from_register_row
+      issue_refs
+      ledger_asks
+      merge
+      rank
+      refresh
+      reply_asks
+      said_epoch
+      transcript_ask
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Ask
+      Reading
+   

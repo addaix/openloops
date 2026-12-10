@@ -8,6 +8,7 @@
 - [openloops](index.html.md): An &#42;&#42;open loop&#42;&#42; is a commitment that outlived the session that made it and that
 - [API reference](api.html.md): | &#96;openloops&#96;   | What your Claude Code sessions were doing — kept after the transcripts are gone.  ...
 - [openloops](_autosummary/openloops.html.md): What your Claude Code sessions were doing — kept after the transcripts are gone.
+- [openloops.asks](_autosummary/openloops.asks.html.md): Questions and asks as open loops: what a person asked a session, and what a session
 - [openloops.base](_autosummary/openloops.base.html.md): Data structures shared across openloops: what a session is, and what a digest is.
 - [openloops.block_nudge](_autosummary/openloops.block_nudge.html.md): One daily reminder while a manual task blocks other work (ADR-015 §5).
 - [openloops.blockers](_autosummary/openloops.blockers.html.md): The other kind of open loop: the one that points at a repository, not at a person.
@@ -61,7 +62,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 15:18 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 15:23 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

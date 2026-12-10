@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=60641c4d"></script>
+    <script src="../../_static/documentation_options.js?v=887ebf8f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.217" />
+  <meta name="docsearch:version" content="0.1.218" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3288,6 +3288,122 @@ window.runMermaid = runMermaid;</script>
     <span class="n">pile_nudge</span><span class="p">,</span>
     <span class="n">blocking_nudge</span><span class="p">,</span>
 <span class="p">]</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------------------</span>
+<span class="c1"># Questions and asks (#386, ADR-025)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_asks_module</span><span class="p">():</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks</span> <span class="k">as</span> <span class="n">_asks</span>
+
+    <span class="k">return</span> <span class="n">_asks</span>
+
+
+<span class="c1">#: What ``asks(state=...)`` accepts beside one state.</span>
+<span class="n">ASK_STATE_GROUPS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"listed"</span><span class="p">,</span> <span class="s2">"resolved"</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">asks</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"listed"</span><span class="p">,</span>
+    <span class="n">asked_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The questions the person asked their sessions and the asks sessions made of the</span>
+<span class="sd">    person, kept until answered, filed or dropped (:mod:`openloops.asks`, ADR-025).</span>
+
+<span class="sd">    ``refresh=False`` (the default) reads only the kept records: no subprocess, no</span>
+<span class="sd">    network, no model, so a page or a job can call it often. ``refresh=True`` first reads</span>
+<span class="sd">    every source once (crowsnest's questions register, the session ledgers, the</span>
+<span class="sd">    transcripts, one ``gh`` search for the owed issues an ask may name) and saves.</span>
+
+<span class="sd">    ``state`` is ``listed`` (``open`` and ``unread``, most pressing first), ``resolved``,</span>
+<span class="sd">    ``all``, or one state. ``asked_by`` keeps one direction (``person`` or ``session``).</span>
+<span class="sd">    Each ask is a flat dict (:class:`openloops.asks.Ask`): ``id``, ``asked_by``, ``kind``,</span>
+<span class="sd">    ``text``, ``state``, ``said_at``, ``said_at_basis``, ``session_id``,</span>
+<span class="sd">    ``session_name``, ``turn`` (``t-&lt;turn&gt;`` is its anchor on a session page), ``links``,</span>
+<span class="sd">    ``refs``, ``answer``, ``severity`` (``review``: below escalations), ``first_seen``.</span>
+<span class="sd">    Text that looks like a credential is withheld per field, and home paths rewritten,</span>
+<span class="sd">    before it leaves (``withheld`` counts them).</span>
+
+<span class="sd">    &gt;&gt;&gt; asks(store={})["counts"]["listed"]</span>
+<span class="sd">    0</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span><span class="p">,</span> <span class="n">scrub</span>
+
+    <span class="n">a</span> <span class="o">=</span> <span class="n">_asks_module</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">ASK_STATE_GROUPS</span><span class="p">,</span> <span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">LISTED</span><span class="p">,</span> <span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">RESOLVED</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"unknown state </span><span class="si">{</span><span class="n">state</span><span class="si">!r}</span><span class="s2">; expected one of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="o">*</span><span class="n">ASK_STATE_GROUPS</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">LISTED</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">RESOLVED</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">asked_by</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">PERSON</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">SESSION</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown asked_by </span><span class="si">{</span><span class="n">asked_by</span><span class="si">!r}</span><span class="s2">; expected person or session"</span><span class="p">)</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">asks_store</span><span class="p">(</span><span class="n">create</span><span class="o">=</span><span class="n">refresh</span><span class="p">)</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+    <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)[</span><span class="s2">"records"</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">meta</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">last_refresh</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">every</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">records</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"listed"</span><span class="p">:</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">rank</span><span class="p">(</span><span class="n">every</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"resolved"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">RESOLVED</span><span class="p">,</span>
+            <span class="s2">"all"</span><span class="p">:</span> <span class="p">(</span><span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">LISTED</span><span class="p">,</span> <span class="o">*</span><span class="n">a</span><span class="o">.</span><span class="n">RESOLVED</span><span class="p">),</span>
+        <span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="p">(</span><span class="n">state</span><span class="p">,))</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">state</span> <span class="ow">in</span> <span class="n">keep</span><span class="p">),</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="o">-</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">said_epoch</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">said_at</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">asked_by</span><span class="p">:</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">chosen</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">asked_by</span> <span class="o">==</span> <span class="n">asked_by</span><span class="p">]</span>
+    <span class="n">withheld</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">clean</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">nonlocal</span> <span class="n">withheld</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">scrub</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">CredentialFound</span> <span class="k">as</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">withheld</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"[withheld: credential-shaped text (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">pattern_name</span><span class="si">}</span><span class="s2">)]"</span>
+
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">:</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">,</span> <span class="s2">"cwd"</span><span class="p">,</span> <span class="s2">"session_name"</span><span class="p">):</span>
+            <span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">clean</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">else</span> <span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"links"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">clean</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="p">[</span><span class="s2">"links"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">clean</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">row</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]]</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"listed"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">listed</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">every</span><span class="p">:</span>
+        <span class="n">counts</span><span class="p">[</span><span class="n">x</span><span class="o">.</span><span class="n">state</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">asked_by</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">counts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"asks"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
+        <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span>
+        <span class="s2">"refreshed_at"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refreshed_at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+        <span class="s2">"sources"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sources"</span><span class="p">,</span> <span class="p">{}),</span>
+        <span class="s2">"withheld"</span><span class="p">:</span> <span class="n">withheld</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">asks_drop</span><span class="p">(</span>
+    <span class="n">ask_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Stop listing one ask (or question): it is marked ``dropped`` and stays so, even if a</span>
+<span class="sd">    source still shows it. ``ask_id`` may be a unique prefix. Raises ``KeyError`` when it</span>
+<span class="sd">    names no ask or several."""</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">_asks_module</span><span class="p">()</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">asks_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">a</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">ask_id</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
 
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>

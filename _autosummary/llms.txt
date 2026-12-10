@@ -6,6 +6,7 @@
 ## Pages in this subsection
 
 - [openloops](openloops.html.md): What your Claude Code sessions were doing — kept after the transcripts are gone.
+- [openloops.asks](openloops.asks.html.md): Questions and asks as open loops: what a person asked a session, and what a session
 - [openloops.base](openloops.base.html.md): Data structures shared across openloops: what a session is, and what a digest is.
 - [openloops.block_nudge](openloops.block_nudge.html.md): One daily reminder while a manual task blocks other work (ADR-015 §5).
 - [openloops.blockers](openloops.blockers.html.md): The other kind of open loop: the one that points at a repository, not at a person.
