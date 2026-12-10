@@ -2,6 +2,8 @@
 
 Research report, deep tier, 2026-11-19. Design question: how a reminders and task system in which AI agents (coding agents and a secretary agent) capture, clarify and organise for one person should implement GTD, and which mechanisms to borrow from other systems. No private material was used. Companion to the in-house reminders report [1], whose sections on prospective memory, implementation intentions, offloading, timing rules and escalation are not repeated here.
 
+**See also:** crowsnest's research on triage for a many-session report, which applies GTD and inbox UX to the live-session page ([triage-ux.md](https://github.com/addaix/crowsnest/blob/main/crowsnest/data/skills/crowsnest-report/references/triage-ux.md)), and [the note on the two reviews](../reviews.md): `ol review` here, the review band there.
+
 ## Summary and recommendation
 
 **Main finding.** GTD is a set of *lists plus one review ritual*, and the ritual is what fails: practitioners report the Weekly Review is the step they drop, after which the lists go stale and trust collapses [2][3][4] (anecdotal: no empirical study of GTD adherence was found, and the one scholarly treatment is theoretical [5]). An agent-run system can fix exactly that failure, because the clerical half of every GTD step (capture, sorting, staleness checks, preparing the review) is work agents do well, while the half that makes the system trusted (deciding what you are committed to) must stay with the person.

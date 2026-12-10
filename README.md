@@ -663,7 +663,7 @@ ol review                                            # the weekly review as exce
 ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
 ```
 
-Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (`--accept`), and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
+`ol review` is the review to do weekly; crowsnest's review band, on its report page, is a different and shorter one over live sessions ([what each covers](docs/reviews.md)). Agents do the clerical half (capture with a source, a proposed clarification, the review prepared in advance); a loop an agent made is a proposal until you accept it (`--accept`), and a proposal never pushes. Another method is a class with the same five operations (`openloops.method.Method`), passed as `method=`.
 
 How it survives a sleeping machine: a reminder due within three days is handed to ntfy at once as a *scheduled* message, whose sequence id is the loop's id. ntfy delivers it at the time whatever your laptop is doing. `ol done` and `ol snooze` cancel or replace it under the same id, but ntfy.sh does not honour that today (measured 2026-11-19): the original push may still arrive, and both commands say so when it can. The hourly tick arms reminders as they come within three days (ntfy's limit), records the ones that fired, and delivers late, saying how late, anything that was never armed.
 
