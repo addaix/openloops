@@ -91,6 +91,7 @@ WRITING_SURFACES = frozenset(
         "close_issue",  # ADR-020: on the owner's spoken word
         "check_record",  # ADR-021: one verdict comment through closer, never a close
         "task_lint",  # ADR-024: `--fix` repairs a body through closer.repair_body
+        "sweep_close",  # ADR-015 §6: `--close` closes a task the sweep saw fail then pass twice
     }
 )
 
@@ -161,7 +162,7 @@ def test_no_surface_exposes_a_mutating_operation():
 
 #: The GitHub-writing entry points a surface can call (closer's and word_close's).
 WRITE_ENTRY_POINTS = frozenset(
-    {"task_done", "close_on_word", "record_check", "repair_body"}
+    {"task_done", "close_on_word", "record_check", "repair_body", "sweep"}
 )
 #: Every surface that calls one of them: `ol done` (ADR-015 §2) and WRITING_SURFACES.
 CALLS_A_WRITER = frozenset({"done"}) | WRITING_SURFACES
