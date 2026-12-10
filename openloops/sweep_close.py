@@ -6,12 +6,15 @@ through :func:`openloops.obligations.owed` and keeps what it saw in a small loca
 one JSON record per task (:func:`observations_store`). A task whose check passes is
 closed by the sweep only when all of these hold (:func:`decide`):
 
-1. an agent filed it (its body carries the ``<!-- needs-human -->`` marker);
+1. an agent filed it (its body ends with the ``<!-- needs-human -->`` marker, alone on
+   its line, outside fenced code: :func:`openloops.task_lint.marker_lines`);
 2. it is in the person's own tracker (the writer's five conditions,
    :func:`openloops.closer.refusal`, checked again at the close);
 3. its check is a pure read (``owed`` runs no other);
-4. its check was observed failing at least once since it was filed;
-5. it passed twice, at least :data:`DFLT_MIN_GAP` apart, with no fail between.
+4. its check, the same command as now, was observed failing at least once since it was
+   filed (a Verify line edited since starts the record again);
+5. it then passed, and passed again at least :data:`DFLT_MIN_GAP` later, with no fail and
+   no unknown result between.
 
 Otherwise the row says "looks done" and names what is missing: the close is the
 person's one tap. :func:`recheck_closed` re-runs the checks of the tasks closed in the
@@ -25,6 +28,8 @@ the core imports this module.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
@@ -62,30 +67,80 @@ def _stamp(when: datetime) -> str:
 
 
 def _when(text: str) -> datetime | None:
+    """An ISO time, read as UTC when it names no zone; ``None`` when it is not one."""
     try:
-        return datetime.fromisoformat((text or "").replace("Z", "+00:00"))
+        when = datetime.fromisoformat((text or "").replace("Z", "+00:00"))
     except ValueError:
         return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-def observe(record: Mapping[str, Any], state: str, now: datetime) -> dict[str, Any]:
-    """*record* after one look at the task's check: a fail sets ``failed`` (the first
-    one seen) and ``last_failed`` and clears the passes; a pass is added to ``passes``;
-    anything else (``unknown``) changes nothing. Pure.
+def check_id(command: str | None) -> str:
+    """What a record binds to: a short hash of the check's command (``""`` for none)."""
+    command = (command or "").strip()
+    return hashlib.sha256(command.encode()).hexdigest()[:16] if command else ""
 
-    >>> r = observe({}, 'open', datetime(2026, 12, 1, tzinfo=timezone.utc))
-    >>> r = observe(r, 'discharged', datetime(2026, 12, 2, tzinfo=timezone.utc))
-    >>> r['failed'], r['passes']
-    ('2026-12-01T00:00:00Z', ['2026-12-02T00:00:00Z'])
+
+def _clean(record: Any) -> dict[str, Any]:
+    """A stored record in its expected shape; anything else reads as no record."""
+    if not isinstance(record, Mapping):
+        return {}
+    out = {k: record.get(k) for k in ("check", "failed", "last_failed", "passes")}
+    out = {k: v for k, v in out.items() if isinstance(v, str)}
+    passes = record.get("passes")
+    if isinstance(passes, list) and all(isinstance(p, str) for p in passes):
+        out["passes"] = passes[-2:]
+    return out
+
+
+def observe(
+    record: Mapping[str, Any], state: str, now: datetime, *, check: str = ""
+) -> dict[str, Any]:
+    """*record* after one look at the task's check. Pure.
+
+    A record holds the ``check`` it was made with (:func:`check_id`); a different check
+    starts it again. A fail sets ``last_failed`` (and ``failed``, the first one seen) and
+    clears the passes; a pass keeps the first pass since then and the latest one; anything
+    else (``unknown``: the check could not answer) clears the passes, since it may have
+    hidden a fail.
+
+    >>> day = lambda d: datetime(2026, 12, d, tzinfo=timezone.utc)
+    >>> r = observe({}, 'open', day(1))
+    >>> for d in (2, 3, 4):
+    ...     r = observe(r, 'discharged', day(d))
+    >>> r['last_failed'], r['passes']
+    ('2026-12-01T00:00:00Z', ['2026-12-02T00:00:00Z', '2026-12-04T00:00:00Z'])
+    >>> observe(r, 'discharged', day(5), check='other')['passes']
+    ['2026-12-05T00:00:00Z']
     """
-    out = {"failed": "", "last_failed": "", "passes": [], **record}
+    out = _clean(record)
+    if out.get("check", "") != check:
+        out = {}
+    out = {"check": check, "failed": "", "last_failed": "", "passes": [], **out}
     if state == OPEN:
         out["failed"] = out["failed"] or _stamp(now)
         out["last_failed"] = _stamp(now)
         out["passes"] = []
     elif state == DISCHARGED:
-        out["passes"] = [*out["passes"], _stamp(now)][-2:]
+        out["passes"] = [*out["passes"][:1], _stamp(now)]
+    else:
+        out["passes"] = []
     return out
+
+
+def agent_filed(body: str) -> bool:
+    r"""Whether *body* ends with the needs-human marker, alone on its line, outside fenced
+    code (what :mod:`openloops.task_lint` counts as the marker).
+
+    >>> agent_filed("Ask.\n\n<!-- needs-human -->\n")
+    True
+    >>> agent_filed("Agents write `<!-- needs-human -->` at the end.")
+    False
+    """
+    from openloops.task_lint import marker_lines
+
+    lines = str(body or "").replace("\r\n", "\n").rstrip().split("\n")
+    return bool(lines) and (len(lines) - 1) in marker_lines(lines)
 
 
 def decide(
@@ -105,18 +160,45 @@ def decide(
     if not agent_filed:
         missing.append("not filed by an agent")
     created = _when(str(row.get("created") or ""))
-    failed = _when(str(record.get("failed") or ""))
+    failed = _when(str(record.get("last_failed") or ""))
     if failed is None or (created is not None and failed < created):
         missing.append("never seen failing since it was filed")
     passes = [p for p in (_when(s) for s in record.get("passes") or ()) if p]
     if len(passes) < 2:
         missing.append("passed once so far")
-    elif passes[-1] - passes[-2] < min_gap:
-        missing.append(f"its two passes are less than {min_gap} apart")
+    elif passes[-1] - passes[0] < min_gap:
+        missing.append(f"its passes are less than {min_gap} apart")
     return (LOOKS_DONE, missing) if missing else (CLOSE, [])
 
 
-def sweep(
+@contextlib.contextmanager
+def _one_pass_at_a_time(store: MutableMapping[str, str]):
+    """Hold a lock beside the default store while a pass reads and writes its records, so
+    a job and a manual run never interleave; another store is the caller's to guard."""
+    root = getattr(store, "root", None)
+    try:
+        import fcntl
+    except ImportError:  # no flock (Windows): one pass at a time is the caller's
+        fcntl = None
+    if root is None or fcntl is None:
+        yield
+        return
+    lock_path = (
+        Path(root).parent / f"{Path(root).name}.lock"
+    )  # outside the store's keys
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise BlockingIOError("another sweep pass is running") from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def sweep_and_close(
     *,
     close: bool = False,
     owners: Sequence[str] | None = None,
@@ -130,9 +212,12 @@ def sweep(
     """One pass: re-check every open manual task, record what was seen, and decide.
 
     Returns ``{"rows": [...], "closed": [...], "looks_done": [...]}``: each row is
-    ``{ref, title, state, decision, missing, action}``, ``action`` being what the writer
-    did on a ``close`` decision (``closed``, ``refused``, ``open``...; ``""`` without
-    ``close=True``, when only the decision is reported).
+    ``{ref, title, state, decision, missing, action, reason}``. On a ``close`` decision
+    the writer is asked, for real with ``close=True`` and as a dry run without (its own
+    conditions and the check once more, nothing written): ``action`` is its answer
+    (``closed``, ``refused``, ``open``, ``error``...) and ``reason`` its reason; a task it
+    would not close is listed as "looks done" with that reason. A task whose record cannot
+    be read or written is reported (``action`` ``error``) and the pass goes on.
 
     Seams: ``issues=`` (default: ``gh`` search of the open ``manual-task`` issues of
     *owners*), ``store=`` (:func:`observations_store`), ``owed=``
@@ -147,40 +232,59 @@ def sweep(
     if issues is None:
         issues = obligations.gh_issues(owners=owners)
     marked = {
-        f"{_repo_of(i)}#{i.get('number')}": AGENT_MARKER in str(i.get("body") or "")
+        f"{_repo_of(i)}#{i.get('number')}": agent_filed(str(i.get("body") or ""))
         for i in issues
     }
     report = (owed or obligations.owed)(owners=owners, issues_source=list(issues))
     rows, closed, looks_done = [], [], []
-    for row in report.get("rows", ()):
-        ref = f"{row['repo']}#{row['number']}"
-        try:
-            record = json.loads(store[_key(ref)])
-        except (KeyError, ValueError):
-            record = {}
-        record = observe(record, str(row.get("state")), now)
-        store[_key(ref)] = json.dumps(record, sort_keys=True)
-        decision, missing = decide(
-            row, record, agent_filed=marked.get(ref, False), min_gap=min_gap
-        )
-        action = ""
-        if decision == CLOSE and close:
-            action = _close(ref, now=now, closer=closer).get("action", "")
-            if action == "closed":
-                closed.append(ref)
-        elif decision == LOOKS_DONE:
-            looks_done.append(ref)
-        rows.append(
-            {
-                "ref": ref,
-                "title": row.get("title", ""),
-                "state": row.get("state"),
-                "decision": decision,
-                "missing": missing,
-                "action": action,
-            }
-        )
+    with _one_pass_at_a_time(store):
+        for row in report.get("rows", ()):
+            ref = f"{row['repo']}#{row['number']}"
+            out = {"ref": ref, "title": row.get("title", ""), "state": row.get("state"),
+                   "decision": "", "missing": [], "action": "", "reason": ""}  # fmt: skip
+            rows.append(out)
+            try:
+                record = _read(store, ref)
+                record = observe(
+                    record,
+                    str(row.get("state")),
+                    now,
+                    check=check_id(row.get("predicate")),
+                )
+                store[_key(ref)] = json.dumps(record, sort_keys=True)
+            except (KeyError, OSError, TypeError, ValueError) as exc:
+                out.update(action="error", reason=f"its record: {exc}")
+                continue
+            decision, missing = decide(
+                row, record, agent_filed=marked.get(ref, False), min_gap=min_gap
+            )
+            out.update(decision=decision, missing=missing)
+            if decision == CLOSE:
+                said = _close(ref, now=now, closer=closer, dry_run=not close)
+                out.update(
+                    action=str(said.get("action", "")),
+                    reason=str(said.get("reason", "")),
+                )
+                if out["action"] == "closed" and close:
+                    closed.append(ref)
+                elif out["action"] != "closed":
+                    out.update(
+                        decision=LOOKS_DONE, missing=[out["reason"] or out["action"]]
+                    )
+            if out["decision"] == LOOKS_DONE:
+                looks_done.append(ref)
     return {"rows": rows, "closed": closed, "looks_done": looks_done}
+
+
+def _read(store: Mapping[str, str], ref: str) -> dict[str, Any]:
+    try:
+        text = store[_key(ref)]
+    except KeyError:
+        return {}
+    try:
+        return _clean(json.loads(text))
+    except ValueError:
+        return {}
 
 
 def _close(
@@ -188,9 +292,11 @@ def _close(
     *,
     now: datetime,
     closer: Callable[..., Mapping[str, Any]] | None,
+    dry_run: bool,
 ) -> Mapping[str, Any]:
     """Close *ref* through the one writer: nothing ran, its check is run once more, and
-    the writer's own conditions decide (ADR-015 §4)."""
+    the writer's own conditions decide (ADR-015 §4). The comment's attempt id
+    (``sweep-<day>-closed``) says the sweep closed it."""
     if closer is None:
         from openloops import closer as writer
 
@@ -200,7 +306,7 @@ def _close(
         ref,
         attempt=lambda action: f"sweep-{day:%Y%m%d}-{action}",
         outcome="check-only",
-        by="the sweep (its check failed once, then passed twice)",
+        dry_run=dry_run,
     )
 
 
@@ -212,20 +318,23 @@ def recheck_closed(
     owed: Callable[..., Mapping[str, Any]] | None = None,
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """The manual tasks closed in the last *days* whose check fails now: a Done that was
-    not done. Reads only; each row is ``{ref, title, state, evidence}``.
+    """The manual tasks closed as completed in the last *days* whose check fails now: a
+    Done that was not done. Reads only; each row is ``{ref, title, state, evidence}``.
 
-    ``issues=`` defaults to a ``gh`` search of the tasks closed since then.
+    ``issues=`` defaults to a ``gh`` search of the tasks closed since then; an owner the
+    search could not read, or one with more closed tasks than one search returns, is a
+    row of its own with ``state`` ``?``, so a silent "nothing to reopen" never hides it.
     """
     from openloops import obligations
 
     now = now or datetime.now(timezone.utc)
     owners = list(owners or obligations.configured_owners())
+    gaps: list[dict[str, Any]] = []
     if issues is None:
         since = (now - timedelta(days=days)).date().isoformat()
-        issues = _closed_since(owners, since)
+        issues, gaps = _closed_since(owners, since)
     report = (owed or obligations.owed)(owners=owners, issues_source=list(issues))
-    return [
+    return gaps + [
         {
             "ref": f"{row['repo']}#{row['number']}",
             "title": row.get("title", ""),
@@ -237,31 +346,47 @@ def recheck_closed(
     ]
 
 
-def _closed_since(owners: Sequence[str], since: str) -> list[dict[str, Any]]:
-    """The ``manual-task`` issues of *owners* closed on or after *since* (``gh``)."""
+#: The most closed tasks one owner's search returns.
+DFLT_SEARCH_LIMIT = 100
+
+
+def _closed_since(
+    owners: Sequence[str], since: str, *, limit: int = DFLT_SEARCH_LIMIT
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The ``manual-task`` issues of *owners* closed as completed on or after *since*
+    (``gh``), and a ``?`` row per owner that could not be read in full."""
     import subprocess
 
     from openloops.obligations import DFLT_LABEL
 
     out: list[dict[str, Any]] = []
+    gaps: list[dict[str, Any]] = []
+
+    def gap(owner: str, why: str) -> None:
+        gaps.append({"ref": owner, "title": "", "state": "?", "evidence": why})
+
     for owner in dict.fromkeys(owners):
         command = [
             "gh", "search", "issues", "--owner", owner, "--label", DFLT_LABEL,
-            "--state", "closed", "--closed", f">={since}", "--limit", "100",
+            "--state", "closed", "--closed", f">={since}", "--limit", str(limit),
             "--json", "createdAt,number,repository,title,url,body",
+            "--", "reason:completed",
         ]  # fmt: skip
         try:
             done = subprocess.run(  # noqa: S603 - a fixed gh read
                 command, capture_output=True, text=True, timeout=60, check=False
             )
-        except (OSError, subprocess.TimeoutExpired):
+            found = json.loads(done.stdout or "[]") if done.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+            gap(owner, f"the search failed: {exc}")
             continue
-        if done.returncode == 0:
-            try:
-                out += json.loads(done.stdout or "[]")
-            except ValueError:
-                continue
-    return out
+        if found is None:
+            gap(owner, f"the search failed: {(done.stderr or '').strip()[:200]}")
+            continue
+        if len(found) >= limit:
+            gap(owner, f"{limit} or more closed since {since}: only {limit} re-checked")
+        out += found
+    return out, gaps
 
 
 __all__ = [
@@ -272,7 +397,9 @@ __all__ = [
     "LOOKS_DONE",
     "decide",
     "observations_store",
+    "agent_filed",
+    "check_id",
     "observe",
     "recheck_closed",
-    "sweep",
+    "sweep_and_close",
 ]

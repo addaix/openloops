@@ -25,7 +25,7 @@ def issue(n=1, *, body=MARKED, created="2026-11-30T00:00:00Z"):
     }
 
 
-def fake_owed(states):
+def fake_owed(states, predicate="test -f x"):
     """An ``owed`` that reports each issue in the given state, by number."""
 
     def owed(*, owners, issues_source):
@@ -37,6 +37,7 @@ def fake_owed(states):
                     "title": i["title"],
                     "created": i["createdAt"],
                     "state": states[i["number"]],
+                    "predicate": predicate,
                     "evidence": "",
                 }
                 for i in issues_source
@@ -52,16 +53,22 @@ class Closer:
 
     def __call__(self, ref, **kwargs):
         self.calls.append((ref, kwargs["outcome"], kwargs["attempt"]("closed")))
-        return {"action": self.action}
+        self.dry_runs = [*getattr(self, "dry_runs", []), kwargs["dry_run"]]
+        return {
+            "action": self.action,
+            "reason": "" if self.action == "closed" else "not yours",
+        }
 
 
-def run(states, *, store, issues=None, at=T0, close=True, closer=None):
-    return sw.sweep(
+def run(
+    states, *, store, issues=None, at=T0, close=True, closer=None, predicate="test -f x"
+):
+    return sw.sweep_and_close(
         close=close,
         owners=["me"],
         issues=issues or [issue()],
         store=store,
-        owed=fake_owed(states),
+        owed=fake_owed(states, predicate),
         closer=closer,
         now=at,
     )
@@ -80,7 +87,7 @@ def test_fail_then_two_passes_apart_closes_through_the_writer():
     assert closer.calls == [("me/r#1", "check-only", "sweep-20261201-closed")]
 
 
-def test_without_close_it_decides_and_writes_nothing():
+def test_without_close_it_asks_the_writer_only_as_a_dry_run():
     store, closer = {}, Closer()
     for hours, state in ((0, OPEN), (1, DISCHARGED), (2, DISCHARGED)):
         result = run(
@@ -91,8 +98,8 @@ def test_without_close_it_decides_and_writes_nothing():
             closer=closer,
         )
     assert result["rows"][0]["decision"] == sw.CLOSE
-    assert result["rows"][0]["action"] == ""
-    assert closer.calls == []
+    assert result["closed"] == []
+    assert closer.dry_runs == [True]
 
 
 @pytest.mark.parametrize(
@@ -129,13 +136,107 @@ def test_two_passes_too_close_together_do_not_close():
     assert closer.calls == []
 
 
-def test_an_unknown_check_changes_nothing_and_a_fail_before_filing_does_not_count():
-    record = sw.observe({}, OPEN, T0)
-    assert sw.observe(record, UNKNOWN, T0 + timedelta(hours=1)) == record
-    row = {"state": DISCHARGED, "created": "2026-12-02T00:00:00Z"}
-    late = {"failed": "2026-12-01T00:00:00Z", "passes": ["2026-12-03T00:00:00Z"] * 2}
+def test_an_unknown_result_breaks_the_run_of_passes():
+    """It may have hidden a fail: pass, unknown, pass is one pass."""
+    store, closer = {}, Closer()
+    for hours, state in ((0, OPEN), (1, DISCHARGED), (2, UNKNOWN), (3, DISCHARGED)):
+        result = run(
+            {1: state}, store=store, at=T0 + timedelta(hours=hours), closer=closer
+        )
+    assert result["rows"][0]["missing"] == ["passed once so far"]
+    assert closer.calls == []
+
+
+def test_a_fail_before_filing_does_not_count_and_a_naive_time_reads_as_utc():
+    row = {"state": DISCHARGED, "created": "2026-12-02T00:00:00"}
+    late = {
+        "last_failed": "2026-12-01T00:00:00Z",
+        "passes": ["2026-12-03T00:00:00Z", "2026-12-03T01:00:00Z"],
+    }
     _, missing = sw.decide(row, late, agent_filed=True)
-    assert "never seen failing since it was filed" in missing
+    assert missing == ["never seen failing since it was filed"]
+
+
+def test_a_reused_key_counts_the_latest_fail_not_the_first():
+    row = {"state": DISCHARGED, "created": "2026-12-02T00:00:00Z"}
+    record = {"failed": "2026-01-01T00:00:00Z", "last_failed": "2026-12-02T01:00:00Z",
+              "passes": ["2026-12-03T00:00:00Z", "2026-12-03T01:00:00Z"]}  # fmt: skip
+    assert sw.decide(row, record, agent_filed=True) == (sw.CLOSE, [])
+
+
+def test_an_edited_verify_line_starts_the_record_again():
+    """The fail and the passes must come from the same check."""
+    store, closer = {}, Closer()
+    run({1: OPEN}, store=store, closer=closer, predicate="test -f /nonexistent")
+    for hours in (1, 2):
+        result = run({1: DISCHARGED}, store=store, at=T0 + timedelta(hours=hours),
+                     closer=closer, predicate="true")  # fmt: skip
+    assert "never seen failing since it was filed" in result["rows"][0]["missing"]
+    assert closer.calls == []
+
+
+def test_frequent_passes_still_close_once_the_first_is_far_enough_back():
+    """A job every five minutes: the gap is from the first pass since the fail."""
+    store, closer = {}, Closer()
+    run({1: OPEN}, store=store, closer=closer)
+    for minutes in (5, 10, 15):
+        result = run(
+            {1: DISCHARGED},
+            store=store,
+            at=T0 + timedelta(minutes=minutes),
+            closer=closer,
+        )
+    assert result["closed"] == ["me/r#1"]
+
+
+@pytest.mark.parametrize(
+    ("body", "filed"),
+    [
+        (MARKED, True),
+        ("**Ask:** x.\n\n<!-- needs-human -->", True),
+        ("Agents write `<!-- needs-human -->` at the end.", False),
+        ("Example:\n```\n<!-- needs-human -->\n```", False),
+        ("<!-- needs-human -->\n\nmore prose after it", False),
+    ],
+)
+def test_the_marker_counts_only_alone_on_the_last_line_outside_code(body, filed):
+    assert sw.agent_filed(body) is filed
+
+
+def test_a_bad_record_is_reported_and_the_pass_goes_on():
+    store = {"me/r/1.json": "[1, 2]", "me/r/2.json": '{"passes": null}'}
+    result = run({1: OPEN, 2: OPEN}, store=store, issues=[issue(1), issue(2)])
+    assert [r["action"] for r in result["rows"]] == ["", ""]
+    assert json.loads(store["me/r/1.json"])["last_failed"]
+
+
+def test_a_record_the_store_refuses_is_an_error_row(tmp_path):
+    store = sw.observations_store(tmp_path / "obs")
+    bad = dict(issue(1), repository={"nameWithOwner": "../../evil"})
+
+    def owed(*, owners, issues_source):
+        return {
+            "rows": [
+                {
+                    "repo": "../../evil",
+                    "number": 1,
+                    "title": "t",
+                    "state": OPEN,
+                    "predicate": "x",
+                }
+            ]
+        }
+
+    result = sw.sweep_and_close(
+        owners=["me"], issues=[bad], store=store, owed=owed, now=T0
+    )
+    assert result["rows"][0]["action"] == "error"
+
+
+def test_two_passes_never_interleave(tmp_path):
+    store = sw.observations_store(tmp_path / "obs")
+    with sw._one_pass_at_a_time(store), pytest.raises(BlockingIOError):
+        run({1: OPEN}, store=store)
 
 
 def test_what_it_saw_is_kept_one_record_per_task():
@@ -146,14 +247,17 @@ def test_what_it_saw_is_kept_one_record_per_task():
 
 
 def test_the_writer_still_decides():
-    """A ``close`` decision goes through the writer, whose conditions can refuse."""
+    """A ``close`` decision goes through the writer, whose conditions can refuse: the
+    row then looks done, with the writer's reason."""
     store, closer = {}, Closer(action="refused")
     for hours, state in ((0, OPEN), (1, DISCHARGED), (2, DISCHARGED)):
         result = run(
             {1: state}, store=store, at=T0 + timedelta(hours=hours), closer=closer
         )
     assert result["closed"] == []
+    assert result["looks_done"] == ["me/r#1"]
     assert result["rows"][0]["action"] == "refused"
+    assert result["rows"][0]["missing"] == ["not yours"]
 
 
 def test_a_closed_task_whose_check_fails_now_comes_back_into_view():
@@ -170,20 +274,34 @@ def test_the_cli_lists_what_looks_done_and_what_would_close(monkeypatch):
     from openloops import __main__ as cli
 
     def fake_sweep(*, close):
-        assert close is False
+        assert close is False  # the CLI's default
         return {
             "rows": [
-                {"ref": "me/r#1", "title": "a", "decision": sw.CLOSE, "missing": [], "action": ""},
+                {"ref": "me/r#1", "title": "a", "decision": sw.CLOSE, "missing": [], "action": "closed"},
                 {"ref": "me/r#2", "title": "b", "decision": sw.LOOKS_DONE, "missing": ["passed once so far"], "action": ""},
                 {"ref": "me/r#3", "title": "c", "decision": "", "missing": [], "action": ""},
+                {"ref": "me/r#4", "title": "d", "decision": "", "missing": [], "action": "error", "reason": "its record: bad"},
             ],
             "closed": [],
             "looks_done": ["me/r#2"],
         }  # fmt: skip
 
-    monkeypatch.setattr(sw, "sweep", fake_sweep)
+    monkeypatch.setattr(sw, "sweep_and_close", fake_sweep)
     out = cli.sweep_close()
     assert out.splitlines() == [
         "me/r#1  would close (pass --close)  a",
         "me/r#2  looks done (passed once so far)  b",
+        "me/r#4  error (its record: bad)  d",
     ]
+
+
+def test_an_owner_the_recheck_could_not_read_is_a_row_of_its_own(monkeypatch):
+    import subprocess
+
+    class Done:
+        returncode, stdout, stderr = 1, "", "HTTP 502"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
+    rows = sw.recheck_closed(owners=["me"], owed=fake_owed({}), now=T0)
+    assert [(r["ref"], r["state"]) for r in rows] == [("me", "?")]
+    assert "HTTP 502" in rows[0]["evidence"]

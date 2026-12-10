@@ -1365,7 +1365,10 @@ def sweep_close(
     check fails now. Run it from a periodic job to have the passes counted."""
     from openloops import sweep_close as sweeper
 
-    result = sweeper.sweep(close=close)
+    try:
+        result = sweeper.sweep_and_close(close=close)
+    except BlockingIOError as exc:
+        return f"({exc}: try again when it ends)"
     if recheck:
         result["reopen_candidates"] = sweeper.recheck_closed()
     if json_out:
@@ -1373,13 +1376,20 @@ def sweep_close(
     lines = []
     for row in result["rows"]:
         if row["decision"] == sweeper.CLOSE:
-            done = row["action"] or "would close (pass --close)"
+            done = row["action"] if close else "would close (pass --close)"
             lines.append(f"{row['ref']}  {done}  {row['title']}")
+        elif row["action"] == "error":
+            lines.append(f"{row['ref']}  error ({row['reason']})  {row['title']}")
         elif row["decision"] == sweeper.LOOKS_DONE:
             why = "; ".join(row["missing"])
             lines.append(f"{row['ref']}  looks done ({why})  {row['title']}")
     for row in result.get("reopen_candidates", ()):
-        lines.append(f"{row['ref']}  closed, but its check fails now  {row['title']}")
+        said = (
+            f"? ({row['evidence']})"
+            if row["state"] == "?"
+            else "closed, but its check fails now"
+        )
+        lines.append(f"{row['ref']}  {said}  {row['title']}".rstrip())
     return "\n".join(lines) or "(no task looks done)"
 
 
