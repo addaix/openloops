@@ -105,3 +105,142 @@ def test_a_pgp_private_key_block_is_found_and_withheld_whole():
     )  # no END
     with pytest.raises(ValueError):
         scrub(block)
+
+
+# ------------------------------------------------------------------- #379
+
+
+def _b64(n, c="x"):
+    return (
+        c * n
+    )  # base64url-shaped filler, built here: no key-shaped literal in the repo
+
+
+def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
+    import time
+
+    from openloops.egress import CREDENTIAL_PATTERNS
+
+    jwt = dict(CREDENTIAL_PATTERNS)["json_web_token"]
+    # 200 KB each: with \b each "eyJ" of the first was a fresh start scanning to the end
+    runs = (
+        "-eyJ" * 50_000,
+        "eyJ-" * 50_000,
+        "--eyJ" * 40_000,
+        "x--eyJ" * 33_000,
+        "-eyJ" + "x" * 12 + "." * 50_000,
+        "." * 200_000,
+    )
+    for crafted in runs:
+        start = time.perf_counter()
+        jwt.search(crafted)
+        assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "eyJ"
+        + _b64(20)
+        + "."
+        + _b64(30)
+        + "."
+        + _b64(40),  # a payload that is not JSON
+        "eyJ"
+        + _b64(20)
+        + ".."
+        + _b64(16)
+        + "."
+        + _b64(40)
+        + "."
+        + _b64(22),  # a JWE, alg dir
+        "eyJ"
+        + _b64(20)
+        + "."
+        + _b64(30)
+        + "."
+        + _b64(16)
+        + "."
+        + _b64(40)
+        + "."
+        + _b64(22),
+        "ewog"
+        + _b64(20)
+        + "."
+        + "eyJ"
+        + _b64(30)
+        + "."
+        + _b64(40),  # a pretty-printed header
+    ],
+)
+def test_more_token_shapes_are_withheld_whole(token):
+    shown = redact_credentials(f"x {token} y")
+    assert shown == "x [withheld: json_web_token] y"
+
+
+def test_a_standard_base64_signature_is_withheld_whole():
+    sig = _b64(20, "A") + "+" + _b64(10, "B") + "/" + _b64(12, "C") + "=="
+    token = "eyJ" + _b64(20) + ".eyJ" + _b64(30) + "." + sig
+    assert redact_credentials(f"{token} end") == "[withheld: json_web_token] end"
+
+
+@pytest.mark.parametrize(
+    "head, foot",
+    [
+        (
+            f"{DASHES}BEGIN PGP SECRET KEY BLOCK{DASHES}",
+            f"{DASHES}END PGP SECRET KEY BLOCK{DASHES}",
+        ),
+        (
+            f"{DASHES[:4]} BEGIN SSH2 ENCRYPTED PRIVATE KEY {DASHES[:4]}",
+            f"{DASHES[:4]} END SSH2 ENCRYPTED PRIVATE KEY {DASHES[:4]}",
+        ),
+    ],
+)
+def test_more_key_blocks_are_found_and_withheld_whole(head, foot):
+    from openloops.egress import scrub
+
+    body = "AAAAB3" + "Q" * 300
+    block = f"{head}\nComment: x\n{body}\n{foot}\nafter"
+    assert redact_credentials(block) == "[withheld: private_key_block]\nafter"
+    with pytest.raises(ValueError):
+        scrub(block)
+
+
+def test_a_public_key_block_is_not_withheld():
+    block = f"{DASHES}BEGIN PGP PUBLIC KEY BLOCK{DASHES}\nmQEN{'Q' * 50}\n{DASHES}END PGP PUBLIC KEY BLOCK{DASHES}"
+    assert redact_credentials(block) == block
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "eyJ" + _b64(20) + "...",  # a header alone, cut with an ellipsis
+        "eyJ" + _b64(20) + ".json.bak",  # a file named after a header
+        "id-eyJ"
+        + _b64(20)
+        + ".eyJ"
+        + _b64(30)
+        + "."
+        + _b64(40),  # glued to a longer string
+    ],
+)
+def test_what_is_not_a_token_is_left_alone(text):
+    assert redact_credentials(text) == text
+
+
+@pytest.mark.parametrize(
+    "dashes", ["-", "--", "---"]
+)  # a removed diff line, a "--" separator
+def test_a_token_after_dashes_is_withheld(dashes):
+    token = "eyJ" + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
+    shown = redact_credentials(f"@@\n{dashes}{token}\n+x")
+    assert shown == f"@@\n{dashes}[withheld: json_web_token]\n+x"
+
+
+@pytest.mark.parametrize(
+    "head", ["eyAi", "ewoJ"]
+)  # '{ "' and a tab-indented pretty print
+def test_more_header_shapes_are_withheld(head):
+    token = head + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
+    assert redact_credentials(token) == "[withheld: json_web_token]"

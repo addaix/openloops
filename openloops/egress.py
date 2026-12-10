@@ -43,6 +43,9 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+#: One base64url character, the alphabet of a JWT's parts.
+_B64 = r"[A-Za-z0-9_\-]"
+
 __all__ = [
     "CredentialFound",
     "CREDENTIAL_PATTERNS",
@@ -129,15 +132,33 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("google_oauth_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_\-]{20,}\b")),
-    # header, payload and the signature after them, so a redaction never leaves the signature shown (#366)
+    # A JWS (header.payload.signature) or a JWE (five parts), whole, so a redaction never leaves the signature
+    # shown (#366). The header is base64url JSON: "eyJ" for '{"', "eyAi" for '{ "', "ewog"/"ewoJ" when
+    # pretty-printed; the payload need not be JSON (#379). It starts only where no word character precedes it,
+    # and after one to three dashes only when no word character precedes them (a removed line of a diff,
+    # "-eyJ...", a "--" separator): a
+    # token glued to a longer string cannot be told from it, and the restriction keeps the match linear on a
+    # crafted run of "-eyJ-eyJ..." (with \b each "eyJ" was a fresh start scanning to the end: quadratic, #379).
     (
         "json_web_token",
         re.compile(
-            r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*"
+            # a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;
+            # a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,
+            # cut with "..." or followed by ".json", is not a token.
+            rf"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
+            rf"(?:eyJ|ewog|ewoJ|eyAi){_B64}{{10,}}\."
+            rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*(?:\.{_B64}*\.{_B64}*)?"
+            rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.{_B64}*)"
         ),
     ),
-    # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...) and PGP ("PGP PRIVATE KEY BLOCK", #366)
-    ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")),
+    # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
+    # BLOCK" from tools other than GnuPG, #379) and ssh.com's SSH2 header (four dashes and a space around "BEGIN SSH2 ENCRYPTED PRIVATE KEY") (#379)
+    (
+        "private_key_block",
+        re.compile(
+            r"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}"
+        ),
+    ),
     # A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.
     (
         "url_inline_password",
@@ -324,10 +345,9 @@ def find_credentials(
 
 
 #: A whole private key, header to footer (or to the end of the text).
-_DASHES = "-" * 5
 _KEY_BLOCK = re.compile(
-    rf"{_DASHES}BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}.*?"
-    rf"(?:{_DASHES}END [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}|\Z)",
+    r"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}.*?"
+    r"(?:-{4,5} ?END [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}|\Z)",
     re.DOTALL,
 )
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
