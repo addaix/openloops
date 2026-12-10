@@ -93,10 +93,12 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 
 ## B3. Layout (Tasks view)
 
-- **The bar (sticky):** the view switcher, the search field ("Search N tasks", 16 px so iOS does not zoom), the Filter-and-sort button with a count badge. `/` or Cmd/Ctrl-K focuses the search.
+- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; on the Pile tab "Search N in the pile", #339; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel). `/` or Cmd/Ctrl-K focuses the search.
 - **Above the list (scrolls away):** the status segment (To do, Maybe, Snoozed, Done, Skipped, each with its count under the current search and filters); then "N of M to do", the applied filters as removable pills joined by "and", and Clear all.
 - **The list:** 60 cards, then "Show 60 more (k not shown yet)"; the board total line closes the list.
-- **At 1000 px and wider:** two columns of cards in a 1180 px wrap. A list-and-detail layout is the next step (a follow-up issue), not this one.
+- **From 840 px (#339):** list and detail. On the left, one row per task (its title on two lines at most, then its tier chip, the ref and minutes in mono); on the right, the selected task's card in full, its title at the largest size, sticky as the list scrolls. The first task is selected until another is picked; up and down arrows move along the rows.
+- **From 1200 px:** the filters and the order are a panel that stays open on the left of the list, in a 1440 px wrap: the same controls as the sheet, without its Show button.
+- **Type (#339):** four sizes, `--fs-1` to `--fs-4` (13, 15, 17, 20 px); inputs use 17 px.
 
 ## B4. The card
 
@@ -129,3 +131,5 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 | 2026-12-08 | "Runnable by command" becomes Kind = Command; picking for a run plan stays in the Run view | Two surfaces for one list (SF-31) |
 | 2026-12-08 | Impact sort is named "Unblocks most" | `impact` on a task means reversibility; the sort counts what closing it frees |
 | 2026-12-08 | Desktop list-and-detail and a selection mode are follow-ups | They change the view's structure; this change keeps it |
+| 2026-12-10 | List and detail from 840 px, the filter panel from 1200 px, four type sizes; the selection mode stays a follow-up (#355) | #339; a list row carries the tier chip, so what he can do now shows without opening a card |
+| 2026-12-10 | The Pile stays one 720 px column on a wide window; the status segment stays above the three columns | Deferred from #339's design review: the pile is short and read top to bottom; moving the segment over the list is a layout change of its own |

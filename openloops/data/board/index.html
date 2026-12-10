@@ -10,6 +10,8 @@
   --tap: #1d7a4f; --browser: #2361b8; --session: #6b3fb0; --physical: #b0571d; --mac: #7a7f8a;
   --done: #1d7a4f; --warn: #a3610b; --warn-soft: #fbf0dc; --warn-ink: #7a4806; --done-ink: #145c3a;
   --f-display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  /* one type scale, four steps (#339); 17px for inputs, so a phone does not zoom on focus */
+  --fs-1: 13px; --fs-2: 15px; --fs-3: 17px; --fs-4: 20px;
   --f-body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --r: 10px;
@@ -25,86 +27,86 @@
   --tap: #5cc794; --browser: #7aa7ff; --session: #b994f0; --physical: #f0a06a; --mac: #9aa0ab;
   --done: #5cc794; --warn: #f0b75a; --warn-soft: #3a2f1b; --warn-ink: #f0b75a; --done-ink: #5cc794; color-scheme: dark }
 * { box-sizing: border-box }
-body { background: var(--bg); color: var(--fg); font: 16px/1.45 var(--f-body); margin: 0;
+body { background: var(--bg); color: var(--fg); font: var(--fs-2)/1.45 var(--f-body); margin: 0;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
 .wrap { max-width: 720px; margin: 0 auto }
 header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 8px 6px; border-bottom: 1px solid var(--line) }
-h1 { font: 700 1.35rem/1.1 var(--f-display); margin: 0; letter-spacing: -.01em }
-h2 { font: 700 1.15rem/1.2 var(--f-display); margin: 0; text-wrap: balance }
+h1 { font: 700 var(--fs-4)/1.1 var(--f-display); margin: 0; letter-spacing: -.01em }
+h2 { font: 700 var(--fs-3)/1.2 var(--f-display); margin: 0; text-wrap: balance }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px }
-.navtoggle { min-height: 44px; font: 700 1.05rem var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 44px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.navtoggle { min-height: 44px; font: 700 var(--fs-3) var(--f-display); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; min-height: 44px; cursor: pointer; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .navtoggle[aria-expanded="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 #navpanel { padding-top: 4px }
-.tally { font: 400 .85rem var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums }
+.tally { font: 400 var(--fs-1) var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums }
 nav.views { display: flex; gap: 6px; margin-top: 10px }
 nav.views a { flex: 1; text-align: center; padding: 10px 8px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; min-height: 44px }
 nav.views a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
 .filters { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px 2px; scrollbar-width: none }
 .filters::-webkit-scrollbar { display: none }
-.chip { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 8px 12px; font: 600 .85rem var(--f-body); min-height: 38px; cursor: pointer }
+.chip { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 8px 12px; font: 600 var(--fs-1) var(--f-body); min-height: 38px; cursor: pointer }
 @media (pointer: coarse) { .chip { min-height: 44px } }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
-.chip .n { font: 400 .75rem var(--f-mono); opacity: .75; margin-left: 4px }
-.pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 .9rem var(--f-body); cursor: pointer }
+.chip .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 4px }
+.pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 400 var(--fs-2) var(--f-body); cursor: pointer }
 .pick input { width: 22px; height: 22px; accent-color: var(--accent) }
 pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
 main { display: grid; gap: 12px; padding-top: 14px }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; min-width: 0 }
 .card.is-done { opacity: .55 }
-.meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font: 400 .8rem var(--f-mono); color: var(--muted) }
-.tier { font: 700 .72rem var(--f-mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; color: var(--surface); background: var(--muted) }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+.tier { font: 700 var(--fs-1) var(--f-mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; color: var(--surface); background: var(--muted) }
 .tier.tap { background: var(--tap) } .tier.browser { background: var(--browser) } .tier.session { background: var(--session) }
 .tier.physical { background: var(--physical) } .tier.mac-only { background: var(--mac) }
-.flag { font: 600 .8rem var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn-ink) }
+.flag { font: 600 var(--fs-1) var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn-ink) }
 .flag.ok { background: var(--accent-soft); color: var(--done-ink) }
-.ask { font: 600 1.05rem/1.35 var(--f-body); margin: 0 }
-.orig { color: var(--muted); font-size: .85rem; margin: 0; overflow-wrap: anywhere }
-.note-src { color: var(--muted); font-size: .85rem; margin: 0 }
-.decision { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; display: grid; gap: 4px; font-size: .92rem }
+.ask { font: 600 var(--fs-3)/1.35 var(--f-body); margin: 0 }
+.orig { color: var(--muted); font-size: var(--fs-1); margin: 0; overflow-wrap: anywhere }
+.note-src { color: var(--muted); font-size: var(--fs-1); margin: 0 }
+.decision { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; display: grid; gap: 4px; font-size: var(--fs-2) }
 .decision ul { margin: 0; padding-left: 18px }
 .decision .rec { font-weight: 700 }
 .decision .rv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px }
-.risk { border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; font: 600 .75rem var(--f-body) }
+.risk { border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; font: 600 var(--fs-1) var(--f-body) }
 .risk-low { color: var(--done) } .risk-medium { color: var(--warn) } .risk-high { color: var(--physical) } .risk-uncalibrated { color: var(--muted) }
-pre.prompt { margin: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font: 400 .8rem/1.45 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow: auto }
+pre.prompt { margin: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font: 400 var(--fs-1)/1.45 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow: auto }
 .links { display: flex; flex-wrap: wrap; gap: 6px }
-.links a { font-size: .85rem; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere }
+.links a { font-size: var(--fs-1); color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere }
 .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
-.btn { min-height: 48px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: 700 .9rem var(--f-body); cursor: pointer; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; padding: 4px; touch-action: manipulation }
+.btn { min-height: 48px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: 700 var(--fs-2) var(--f-body); cursor: pointer; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; padding: 4px; touch-action: manipulation }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
 .btn.good { color: var(--done); border-color: var(--done) }
 .btn:focus-visible, .chip:focus-visible, nav.views a:focus-visible, .links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 .sub { display: flex; flex-wrap: wrap; gap: 6px }
-.sub .btn { min-height: 40px; flex: 1; font-weight: 600; font-size: .82rem }
-textarea { width: 100%; min-height: 64px; font: 400 .9rem var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px }
+.sub .btn { min-height: 40px; flex: 1; font-weight: 600; font-size: var(--fs-1) }
+textarea { width: 100%; min-height: 64px; font: 400 var(--fs-3) var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px }
 .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100vw - 32px) }
 .empty { color: var(--muted); padding: 24px 4px; text-align: center }
-.banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: .85rem; margin-top: 8px }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: var(--fs-1); margin-top: 8px }
 .run h2 { margin-bottom: 2px }
-.run ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: .92rem }
+.run ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--fs-2) }
 .run .items { display: grid; gap: 6px }
 .run .item { display: flex; gap: 8px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; min-width: 0 }
-.run .item > div { min-width: 0; overflow-wrap: anywhere; font-size: .9rem }
+.run .item > div { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-2) }
 .run .item .btn { min-height: 40px; flex: none; padding: 4px 12px }
 .kit h2 { margin-top: 6px }
 summary { cursor: pointer; padding: 8px 0; min-height: 40px }
-.kit p, .kit li { font-size: .95rem; max-width: 65ch }
+.kit p, .kit li { font-size: var(--fs-2); max-width: 65ch }
 .kit a { color: var(--accent) }
-.kit .refs { font-size: .82rem; color: var(--muted) }
-.small { font-size: .8rem; color: var(--muted) }
-.sync { font: 600 .78rem var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
+.kit .refs { font-size: var(--fs-1); color: var(--muted) }
+.small { font-size: var(--fs-1); color: var(--muted) }
+.sync { font: 600 var(--fs-1) var(--f-mono); margin-top: 4px; display: flex; gap: 8px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none }
 .sync::-webkit-scrollbar { display: none }
 .sync .ok { color: var(--done) } .sync .bad { color: var(--warn) } .sync .err { color: #c0362c }
-.sync button { font: 600 .78rem var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
-.receipt { font: 600 .75rem var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); text-decoration: none }
+.sync button { font: 600 var(--fs-1) var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
+.receipt { font: 600 var(--fs-1) var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); text-decoration: none }
 .receipt.failed { background: var(--warn-soft); color: #c0362c }
 .reqs h2 { margin: 0 0 8px }
 .reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
 .req:last-child { border-bottom: 0 }
-.reqs summary, .runline summary, .runbar summary, .pile summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9rem }
+.reqs summary, .runline summary, .runbar summary, .pile summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-2) }
 .runbar summary { list-style: none }
 .runbar summary::before { content: "\25B8"; width: 1.2em; color: var(--muted) }
 .runbar details[open] > summary::before { content: "\25BE" }
@@ -121,8 +123,10 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .runline .btn { padding: 4px 14px }
 .receipt.ready { background: var(--done-ink); color: var(--surface) }
 .receipt.busy { background: transparent; color: var(--muted); border: 1px solid var(--line) }
-.sortby select { font: inherit; font-size: .9rem; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
-.draft { font: 400 .75rem var(--f-mono); color: var(--muted) }
+.sortby select { font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
+.draft { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+.pile-found { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2) }
+.pile-found .linkbtn { font-size: var(--fs-2) }
 .btn.warn { color: var(--warn); border-color: var(--warn) }
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px }
 .picker .btn { min-height: 48px }
@@ -137,7 +141,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .pile-sel .sub { flex-wrap: wrap }
 .pile-sel .btn { min-height: 44px; min-width: 44px; padding-inline: 12px }
 .pile-sel-head { display: flex; gap: 10px; align-items: center }
-.pile-sel-head strong { font: 600 1rem var(--f-body); color: var(--fg) }
+.pile-sel-head strong { font: 600 var(--fs-2) var(--f-body); color: var(--fg) }
 .pile-sel-head .end { margin-left: auto }
 .card.pile[role="checkbox"] { cursor: pointer }
 .pile-check { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 2px solid var(--muted); border-radius: 8px; font-weight: 700 }
@@ -147,25 +151,26 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .blocker { background: #c0362c; color: #fff; border-radius: 8px; padding: 10px 12px; font-weight: 700; margin-top: 8px }
 .acted { outline: 2px solid var(--done); outline-offset: -2px }
 .seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface) }
-.segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 .88rem var(--f-body); cursor: pointer }
+.segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); cursor: pointer }
 .segb[aria-pressed="true"] { background: var(--fg); color: var(--bg) }
-.segb .n, .pick .n { font: 400 .75rem var(--f-mono); opacity: .75; margin-left: 6px }
+.segb .n, .pick .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 6px }
 .sumline { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; scrollbar-width: none }
 .sumline > * { flex: none }
-.pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 .8rem var(--f-body); min-height: 36px; cursor: pointer }
-.conn { font: 400 .78rem var(--f-mono); color: var(--muted) }
+.pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 var(--fs-1) var(--f-body); min-height: 36px; cursor: pointer }
+.conn { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
 .sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
 .fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
-.fam legend { font: 700 .95rem var(--f-display); padding: 0 8px 0 0 }
+.fam legend { font: 700 var(--fs-2) var(--f-display); padding: 0 8px 0 0 }
 .pick.zero { color: var(--muted) }
+.pick.zero .n { opacity: 1 }  /* a dimmed muted "0" fell under 4.5:1 (#339 design review) */
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
-.linkbtn { border: 0; background: none; color: var(--accent); font: 600 .85rem var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
+.linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
-.xbtn { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 1rem; cursor: pointer }
+.xbtn { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
 .selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
-.selbar .selcount { flex: 1; font: 600 .9rem var(--f-body) }
+.selbar .selcount { flex: 1; font: 600 var(--fs-2) var(--f-body) }
 .selbar .btn.primary { flex: none }
 main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
@@ -173,52 +178,54 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .sumline .pill { min-height: 44px }
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
-.idtext { font: 600 .85rem var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .openlink { display: inline-flex; align-items: center; justify-content: center; text-decoration: none }
 /* ---------- the Tasks view (#336): search in the bar, status segment, compact cards, the More dialog; docs/DESIGN.md § Board ---------- */
 .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted) }
 .find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent-soft) }
-.find input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: 400 16px var(--f-body); padding: 0; outline: none }
+.find input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: 400 var(--fs-3) var(--f-body); padding: 0; outline: none }
+/* `hidden` wins over a component's own display (the Filter button showed on every view, #339) */
+[hidden] { display: none !important }
 .iconbtn { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer }
-.iconbtn .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 .75rem/20px var(--f-body) }
+.iconbtn .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 var(--fs-1)/20px var(--f-body) }
 .iconbtn:focus-visible, .cardhead:focus-visible, .mrow:focus-visible, .ref:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 .seg.status .segb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px; line-height: 1.15 }
 .seg.status .segb .n { margin: 0 }
 .summary { display: grid; gap: 6px }
-.summary .count { margin: 0; font: 600 .95rem var(--f-body); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px }
-.summary .count .linkbtn { min-height: 32px; font-size: .85rem }
+.summary .count { margin: 0; font: 600 var(--fs-2) var(--f-body); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px }
+.summary .count .linkbtn { min-height: 32px; font-size: var(--fs-1) }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
 .pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px }
 .pill .ico { width: 14px; height: 14px }
 .boardtotal { text-align: center; padding: 8px 4px }
 .showmore { width: 100% }
 .found { margin: 0; color: var(--accent) }
-.grouphead { margin: 6px 0 0; font: 700 .95rem var(--f-display); display: flex; gap: 8px; align-items: baseline }
-.grouphead .n { font: 400 .8rem var(--f-mono); color: var(--muted) }
+.grouphead { margin: 6px 0 0; font: 700 var(--fs-2) var(--f-display); display: flex; gap: 8px; align-items: baseline }
+.grouphead .n { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 /* the card */
-.card .meta { font: 400 .82rem var(--f-body); gap: 4px 10px }
-.tier { font: 600 .8rem var(--f-body); text-transform: none; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; background: transparent; color: var(--fg); border: 1px solid var(--line) }
+.card .meta { font: 400 var(--fs-1) var(--f-body); gap: 4px 10px }
+.tier { font: 600 var(--fs-1) var(--f-body); text-transform: none; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; background: transparent; color: var(--fg); border: 1px solid var(--line) }
 .tier::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted) }
 .tier.tap::before { background: var(--tap) } .tier.browser::before { background: var(--browser) } .tier.session::before { background: var(--session) }
 .tier.physical::before { background: var(--physical) } .tier.mac-only::before { background: var(--mac) }
 .tier.tap, .tier.browser, .tier.session, .tier.physical, .tier.mac-only { background: transparent }
-.ref { display: inline-flex; align-items: center; gap: 3px; font: 600 .82rem var(--f-mono); color: var(--accent); text-decoration: none; min-height: 32px }
+.ref { display: inline-flex; align-items: center; gap: 3px; font: 600 var(--fs-1) var(--f-mono); color: var(--accent); text-decoration: none; min-height: 32px }
 .ref .ico { width: 13px; height: 13px }
 @media (pointer: coarse) { .ref { min-height: 44px } }
 .cardhead { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: start; text-align: left; background: none; border: 0; padding: 0; margin: 0; color: var(--fg); font: inherit; cursor: pointer; min-height: 44px }
-.cardhead .ask { grid-column: 1; font: 700 1.05rem/1.3 var(--f-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
-.cardhead .sub1 { grid-column: 1; color: var(--muted); font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.cardhead .ask { grid-column: 1; font: 700 var(--fs-3)/1.3 var(--f-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.cardhead .sub1 { grid-column: 1; color: var(--muted); font-size: var(--fs-2); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
 .cardhead .ico { grid-column: 2; grid-row: 1; margin-top: 3px; color: var(--muted); transition: transform .15s }
 .cardhead[aria-expanded="true"] .ico { transform: rotate(180deg) }
 .cardhead[aria-expanded="true"] .ask, .cardhead[aria-expanded="true"] .sub1 { -webkit-line-clamp: unset }
 .opts { display: grid; gap: 6px }
-.opts .q { margin: 0; font-size: .92rem; flex: 1; min-width: 0 }
+.opts .q { margin: 0; font-size: var(--fs-2); flex: 1; min-width: 0 }
 .qrow { display: flex; gap: 8px; align-items: center }
 .qrow .btn.more { flex: none; width: 48px; min-height: 44px; padding: 0 }
 .opts .btn { min-height: 44px; flex-direction: column; gap: 0; padding: 6px 12px; font-weight: 600; text-align: center }
-.opts .btn .cap { font: 600 .78rem var(--f-body) }
-.card .rec { margin: 0; font-size: .92rem }
+.opts .btn .cap { font: 600 var(--fs-1) var(--f-body) }
+.card .rec { margin: 0; font-size: var(--fs-2) }
 pre.prompt.one { max-height: none; white-space: pre; overflow: hidden; text-overflow: ellipsis }
 pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; max-height: none; overflow: hidden }
 .foot { display: flex; gap: 6px }
@@ -226,24 +233,38 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .foot .btn.more { flex: none; width: 48px; padding: 0; margin-left: auto }
 .composer { display: grid; gap: 6px }
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
-.details .orig { color: var(--fg); font-size: .92rem }
+.details .orig { color: var(--fg); font-size: var(--fs-2) }
 /* More: a dialog, a bottom sheet on a phone */
 .moredlg { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--fg) }
 .moredlg::backdrop { background: rgb(0 0 0 / .45) }
 .morebody { display: grid; gap: 2px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)) }
 .morewhat { margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
-.mrow { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: 600 1rem var(--f-body); text-align: left; text-decoration: none; cursor: pointer }
+.mrow { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); text-align: left; text-decoration: none; cursor: pointer }
 .mrow:hover { background: var(--surface) }
 .mrow[disabled] { opacity: .45; cursor: not-allowed }
 .mrow.warn { color: var(--warn) }
 .moredlg hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100% }
 @media (min-width: 840px) { .moredlg { margin: auto; width: 520px; border-radius: 16px; max-height: 80vh } }
-/* a wide window: two columns of cards in the Tasks view */
-@media (min-width: 1000px) {
+/* a wide window (#339): a list of rows beside the selected card; from 1200 px the filters as a panel beside them */
+@media (min-width: 840px) {
   .v-tasks .wrap { max-width: 1180px }
-  main.tasks { grid-template-columns: 1fr 1fr; align-items: start }
-  main.tasks > :not(.card) { grid-column: 1 / -1 }
   main.tasks > .seg.status { max-width: 720px }
+  .ld { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 16px; align-items: start }
+  .llist { display: grid; gap: 2px; align-content: start; max-height: calc(100vh - var(--bar-h, 120px) - 24px); overflow: auto; position: sticky; top: calc(var(--bar-h, 120px) + 8px) }
+  .lrow { display: grid; gap: 2px; text-align: left; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--fg); padding: 8px 10px; min-height: 44px; cursor: pointer; font: inherit }
+  .lrow:hover { background: var(--surface) }
+  .lrow.on { background: var(--accent-soft); border-color: var(--accent) }
+  .lrow .lt { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+  .lrow .lm { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+  .ldetail .cardhead .ask { font-size: var(--fs-4) }  /* the main pane's top level */
+  .lrow .lm .tier { font-size: var(--fs-1); padding: 1px 6px; margin-right: 6px; text-transform: none; letter-spacing: 0 }
+  .ldetail { position: sticky; top: calc(var(--bar-h, 120px) + 8px); outline: none }
+}
+@media (min-width: 1200px) {
+  .v-tasks .wrap { max-width: 1440px }
+  .ld { grid-template-columns: 260px minmax(280px, 2fr) 3fr }
+  .fpanel { display: grid; gap: 10px; align-content: start; position: sticky; top: calc(var(--bar-h, 120px) + 8px); max-height: calc(100vh - var(--bar-h, 120px) - 24px); overflow: auto; padding-right: 4px }
+  .fpanel h2 { font-size: var(--fs-3) }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
@@ -826,6 +847,11 @@ function primaryAction(t) {
   if (t.prompt) return "prompt";
   return "open";
 }
+/* The Pile tab's search (#339): an item stays when every token is in its number or its words. */
+function pileMatch(r, tokens) {
+  const h = fold("#" + r.number + " " + (r.words || r.first || ""));
+  return tokens.every(tok => h.includes(tok));
+}
 /* ---------- end of the Tasks view's pure part ---------- */
 
 /* ---------- the Tasks view (#336): the bar's search and filter button, the status segment, what is shown, the cards, the sheet ----------
@@ -834,7 +860,7 @@ function primaryAction(t) {
    pill, Clear) pushes one, so Back undoes it. */
 let TV = { ...TASKS_DEFAULT, f: {} };
 let LEFT_OUT = 0, GATHERED = null;          // tasks the board leaves out (status not-for-user), and when tasks.json was written
-const tq = { sheet: false, more: false, limit: 0 };
+const tq = { sheet: false, more: false, limit: 0, sel: null };
 const PAGE = 60;
 const expanded = new Set(), noteOpen = new Set();
 function tasksGo(next, push) {
@@ -863,18 +889,37 @@ const famLabel = (k, x) => taskFam(k)?.values.find(y => y.value === x)?.label ||
 const applied = () => Object.entries(TV.f).filter(([k, x]) => x.length && taskFam(k));
 
 /* --- the bar: search field and the Filter-and-sort button, shown in the Tasks view only --- */
-function tasksBar(on) {
-  $("#find").hidden = !on; $("#fbtn").hidden = !on; $("#tally").hidden = on;
-  if (!on) return;
+function tasksBar(on, pile = false) {
+  $("#find").hidden = !(on || pile); $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on || pile;
   const q = $("#q");
+  if (pile) {  // the same field searches the pile's items (#339)
+    if (document.activeElement !== q && q.value !== PQ) q.value = PQ;
+    q.placeholder = `Search ${PILE.length} in the pile`; q.setAttribute("aria-label", "Search the pile");
+    return;
+  }
+  if (!on) return;
+  q.setAttribute("aria-label", "Search tasks");
   if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
   q.placeholder = `Search ${TASKS.length} tasks`;
   const n = applied().length + (TV.s !== "suggested" ? 1 : 0);
   $("#fbadge").hidden = !n; $("#fbadge").textContent = n;
   $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
 }
-$("#q").addEventListener("input", e => setTasksQuery(e.target.value));
+const onPile = () => (location.hash || "").startsWith("#pile");
+/* The pile's query lives in the address (`#pile?q=...`), so a reload or a shared link keeps it. */
+let PQ = "";
+function setPileQuery(q) {
+  PQ = String(q || "");
+  history.replaceState(null, "", PQ ? "#pile?q=" + encodeURIComponent(PQ) : "#pile"); committedUrl = location.hash;
+  render(); lastRender = 0;
+}
+$("#q").addEventListener("input", e => onPile() ? setPileQuery(e.target.value) : setTasksQuery(e.target.value));
 $("#q").addEventListener("keydown", e => {
+  if (onPile()) {
+    if (e.key === "Enter") { e.preventDefault(); e.target.blur() }
+    else if (e.key === "Escape" && (PQ || e.target.value)) { e.preventDefault(); e.target.value = ""; setPileQuery("") }
+    return;
+  }
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); tasksGo(TV, true) }
   else if (e.key === "Escape" && (TV.q || e.target.value)) { e.preventDefault(); e.target.value = ""; setTasksQuery("", true) }
 });
@@ -898,7 +943,7 @@ addEventListener("keydown", e => {
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
-  if (location.hash && !location.hash.startsWith("#tasks")) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
+  if (location.hash && !location.hash.startsWith("#tasks") && !onPile()) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
 });
 
 /* --- the status segment: one choice, each with its count under the current search and filters --- */
@@ -1098,7 +1143,7 @@ function drawMore() {
 }
 
 /* --- Filter and sort: a sheet with the order, then one section per family, with conjunctive counts --- */
-function tasksSheet() {
+function tasksSheet({ panel = false } = {}) {
   const fams = taskFamilies().filter(f => f.open || tq.more);
   const section = fam => {
     let vals = fam.values.map(x => x.value);
@@ -1113,17 +1158,41 @@ function tasksSheet() {
   };
   const result = tasksView(TASKS, TV, acted).shown.length;
   const close = closeTasksSheet;
+  const body = [
+    el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
+      TASK_SORTS.map(x => el("option", { value: x.k, selected: TV.s === x.k ? "" : null }, x.label)))),
+    el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
+    ...fams.map(section),
+    el("button", { class: "btn", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)")];
+  const reset = el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
+  // From 1200 px the same controls are a panel that stays open beside the list (#339): no sheet, no Show button.
+  if (panel) return el("aside", { class: "fpanel", "aria-label": "Filter and sort" }, el("h2", {}, "Filter and sort"), ...body, el("div", { class: "sub" }, reset));
   return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filter and sort", onclick: e => { if (e.target === e.currentTarget) close() } },
     el("div", { class: "sheetbody" },
       el("div", { class: "sheethead" }, el("h2", {}, "Filter and sort"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, ico("x"))),
-      el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
-        TASK_SORTS.map(x => el("option", { value: x.k, selected: TV.s === x.k ? "" : null }, x.label)))),
-      el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
-      ...fams.map(section),
-      el("button", { class: "btn", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)"),
-      el("div", { class: "sub sheetfoot" },
-        el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset"),
+      ...body,
+      el("div", { class: "sub sheetfoot" }, reset,
         el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`))));
+}
+
+/* The window's width decides the Tasks layout (#339): a phone gets cards; from 840 px a list of rows beside the selected
+   card in full; from 1200 px the filters as a panel that stays open. A change of width redraws. */
+const WIDE = matchMedia("(min-width: 840px)"), WIDEST = matchMedia("(min-width: 1200px)");
+WIDE.addEventListener?.("change", () => render()); WIDEST.addEventListener?.("change", () => { if (WIDEST.matches && tq.sheet) closeTasksSheet(); else render() });
+/* One row of the desktop list: the task's head and its ref and time; a tap shows its card beside the list. */
+/* Up and down arrows move along the list's rows, and show each one's card. */
+addEventListener("keydown", e => {
+  if (!(e.key === "ArrowDown" || e.key === "ArrowUp") || !document.activeElement?.classList.contains("lrow")) return;
+  const rows = [...document.querySelectorAll(".lrow")], i = rows.indexOf(document.activeElement), next = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
+  if (!next) return;
+  e.preventDefault(); tq.sel = next.dataset.id; render();
+  document.querySelector(`.lrow[data-id="${CSS.escape(tq.sel)}"]`)?.focus();
+});
+function listRow(t, on) {
+  return el("button", { class: "lrow" + (on ? " on" : ""), "aria-current": on ? "true" : null, "data-id": t.id,
+      onclick: () => { tq.sel = t.id; render(); document.querySelector(`.lrow[data-id="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true }) } },
+    el("span", { class: "lt" }, t.title || t.ask),
+    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
 function viewTasks(m) {
@@ -1140,9 +1209,36 @@ function viewTasks(m) {
   }
   const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
   m.classList.toggle("tasks", true);
-  m.replaceChildren(...head, ...(list.length ? cards : [tasksEmpty(view)]),
-    rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null,
-    boardFooter(), tq.sheet ? tasksSheet() : null);
+  const more = rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null;
+  if (WIDE.matches && list.length) {
+    // the selected task stays selected while it is in view; otherwise the first one is
+    // a query that names a task by its ref selects it once; otherwise the selection stays while in view
+    const named = view.pinned && tq.pinQ !== TV.q ? view.pinned : null;
+    tq.pinQ = view.pinned ? TV.q : null;
+    const sel = named || list.find(t => t.id === tq.sel) || view.pinned || list[0];
+    const found = sel === view.pinned && (stOf(sel) !== TV.st || !taskPasses(sel, TV.f))
+      ? el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(sel)] || stOf(sel)}${stOf(sel) === TV.st ? ", outside your filters" : ""}.`) : null;
+    tq.sel = sel.id;
+    const rows = [];
+    let group = null;
+    for (const t of list) {
+      if (TV.s === "repo" && t.id.split("#")[0] !== group) { group = t.id.split("#")[0]; rows.push(el("h3", { class: "grouphead" }, group)) }
+      rows.push(listRow(t, t === sel));
+    }
+    const focusedRow = document.activeElement?.closest?.(".lrow")?.dataset.id;
+    m.replaceChildren(...[...head,
+      el("div", { class: "ld" },
+        WIDEST.matches ? tasksSheet({ panel: true }) : null,
+        el("nav", { class: "llist", "aria-label": `${list.length} tasks` }, ...rows, more),
+        el("div", { class: "ldetail", tabindex: "-1", role: "region", "aria-label": "Selected task" }, found, card(sel))),
+      boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
+    if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+    if (focusedRow) (m.querySelector(`.lrow[data-id="${CSS.escape(focusedRow)}"]`) || m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`))?.focus({ preventScroll: true });
+    if (moreTask) drawMore();
+    return;
+  }
+  m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
+    boardFooter(), tq.sheet ? tasksSheet() : null].filter(Boolean));  // a null child would print "null"
   if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
   if (moreTask) drawMore();
 }
@@ -1688,7 +1784,7 @@ function pileGroups(removed) {
   return groups;
 }
 const pileSel = new Set();      // rows picked in selection mode (#300)
-let pileSelecting = false, pileSelDrop = false;
+let pileSelecting = false, pileSelDrop = false, pileArmed = null;  // {verb, key}: the batch action waiting for its second tap
 const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
 let pileMode = {};            // number -> "edit" | "drop"
 /* The view's one write path: one immutable outbox event per item, never the store another way. */
@@ -1710,7 +1806,13 @@ function pileBox(key, placeholder, label, initial = "") {
   return ta;
 }
 function viewPile(m) {
-  const rows = pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts), kids = [], w = canWrite();
+  const every = pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts), kids = [], w = canWrite();
+  // the search narrows what is shown; a capture picked before it stays picked (and counted) while hidden
+  const tokens = queryTokens(PQ), hits = every.filter(r => pileMatch(r, tokens));
+  const rows = Object.assign(hits, { captures: every.captures.filter(c => pileMatch({ number: "", first: c.first }, tokens)), removed: every.removed });
+  const found = tokens.length ? el("div", { class: "pile-found", role: "status" },
+    el("span", {}, rows.length ? `${rows.length} of ${every.length} match` : `No pile item matches \u201c${PQ.trim()}\u201d`),
+    el("button", { class: "linkbtn", onclick: () => { $("#q").value = ""; setPileQuery("") } }, "Clear")) : null;
   /* Each form clears its draft (and closes its panel) BEFORE pileWrite redraws, so the redraw shows it empty: a second tap
      can never send the same words twice. A refused write (no store, a tap under a moving list) puts the words back. */
   const submit = (key, task, action, extra, said, after = () => {}) => {
@@ -1724,35 +1826,52 @@ function viewPile(m) {
       pileBox("pile-capture", "Capture a thought", "Capture"),
       el("button", { class: "btn primary", disabled: !w, onclick: send }, "Capture"))));
   }
+  if (found) kids.push(found);  // under Capture: the search narrows the list, not the capture box
   for (const c of rows.captures) kids.push(el("section", { class: "card pile" },
     el("div", { class: "meta" }, el("span", {}, c.status)), el("p", { class: "ask" }, c.first),
     c.canTakeBack ? el("div", { class: "actions" }, el("button", { class: "btn", disabled: !w, title: "Takes this capture back: once filed, its item is closed as not planned",
       onclick: () => pileWrite("pile:new", "undo", { undoes: c.id, undoes_action: "pile_capture" }, "Taken back.") }, "Take back")) : null));
-  for (const n of [...pileSel]) if (!rows.some(r => r.number === n)) pileSel.delete(n);  // left the pile since
-  const endSel = () => { pileSel.clear(); pileSelecting = pileSelDrop = false };
+  for (const n of [...pileSel]) if (!every.some(r => r.number === n)) pileSel.delete(n);  // left the pile since
+  const endSel = () => { pileSel.clear(); pileSelecting = pileSelDrop = false; pileArmed = null };
   if (pileSelecting) {
     document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
-    const picked = rows.filter(r => pileSel.has(r.number)), k = picked.length, batch = "b" + Date.now().toString(36) + rid().slice(0, 4);
+    const picked = every.filter(r => pileSel.has(r.number)), k = picked.length, hidden = picked.filter(r => !rows.includes(r)).length, batch = "b" + Date.now().toString(36) + rid().slice(0, 4);
     const each = (action, extra = {}) => picked.map(r => ["pile:" + r.number, action, { ...extra, words: r.words, batch }]);
-    const drop = reason => { if (pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`)) endSel() };
-    const all = pileSel.size === rows.length;
+    // A pick hidden by the search is still acted on: it is named, and the action takes a second tap
+    // (#339 review). Not a confirm dialog: the claude.ai frame the board runs in ignores it.
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const hiddenNote = hidden ? ` (${hidden} hidden by search)` : "";
+    // the arm answers one toast: the same action on the same picks under the same search, within a minute
+    const armKey = picked.map(r => r.number).sort((a, b) => a - b).join(",") + "|" + PQ;
+    const isArmed = verb => pileArmed && pileArmed.verb === verb && pileArmed.key === armKey && Date.now() - pileArmed.at < 60000;
+    const sure = verb => {
+      if (!hidden) return true;
+      if (guard()) { toast("Tap again: the list just changed under your finger"); return false }  // the arm stays
+      if (isArmed(verb)) { pileArmed = null; return true }
+      pileArmed = { verb, key: armKey, at: Date.now() }; render();
+      toast(`${plural(hidden, "of them is", "of them are")} hidden by the search: tap ${verb} again to ${verb.toLowerCase()} all ${k}`);
+      return false;
+    };
+    const armed = verb => isArmed(verb) ? `Tap again: ${verb} ${plural(k, "capture", "captures")}` : null;
+    const drop = reason => { const ok = sure("Drop") && pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`); if (ok) { endSel(); render() } return ok };
+    const all = rows.length > 0 && rows.every(r => pileSel.has(r.number));  // All and None act on what is shown
     // Done leads (it leaves the mode); the actions are the batch forms of the row's Copy, Drop… and Delete. Edit stays on
     // the row: it changes one item's words, so it has no batch form.
     const head = pileSelDrop
-      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; render() } }, "Back"), el("strong", {}, `Why drop ${k}?`))
+      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; render() } }, "Back"), el("strong", {}, `Why drop ${k}${hiddenNote}?`))
       : el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { endSel(); render() } }, "Done"),
-          el("strong", { "aria-live": "polite" }, k ? `${k} selected` : "Tap captures to pick them"),
-          el("button", { class: "btn end", onclick: () => { if (all) pileSel.clear(); else rows.forEach(r => pileSel.add(r.number)); render() } }, all ? "None" : "All"));
+          el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` \u00b7 ${hidden} hidden by search` : "") : "Tap captures to pick them"),
+          el("button", { class: "btn end", onclick: () => { rows.forEach(r => all ? pileSel.delete(r.number) : pileSel.add(r.number)); render() } }, all ? "None" : "All"));
     kids.push(el("section", { class: "card pile pile-sel", role: "group", "aria-label": "Selected captures" }, head,
       pileSelDrop ? el("div", { class: "pile-form" },
-          el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w || !k, onclick: () => drop(reason) }, reason))),
+          el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w || !k, onclick: () => drop(reason) }, isArmed("Drop") ? `${reason}: tap again` : reason))),
           el("div", { class: "pile-line" }, pileBox("pile-drop-batch", "Or say why", `Why drop ${k}`),
             el("button", { class: "btn", disabled: !w || !k, onclick: () => { const reason = noteFor("pile-drop-batch"); if (!reason) { toast("Say why, or pick a reason"); return }
-              setDraft("pile-drop-batch", "", true); drop(reason) } }, "Drop")))
+              if (drop(reason)) setDraft("pile-drop-batch", "", true) } }, armed("Drop") || "Drop")))
         : el("div", { class: "sub" },
           el("button", { class: "btn", disabled: !k, onclick: () => copy(picked.map(r => r.copy).join("\n—\n\n"), `Copied ${k}: paste them into a session`) }, "Copy"),
-          PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, "Drop…") : null,
-          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) endSel() } }, "Delete") : null)));
+          PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, hidden ? `Drop ${k}…` : "Drop…") : null,
+          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (sure("Delete") && pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) { endSel(); render() } } }, armed("Delete") || (hidden ? `Delete ${k}` : "Delete")) : null)));
   } else if (rows.length > 1) kids.push(el("div", { class: "actions pile-copyall" },
     el("button", { class: "btn", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`),
     el("button", { class: "btn", title: "Pick several captures to copy, drop or delete at once", onclick: () => { if (guard()) return; pileSelecting = true; pileOpen.clear(); render() } }, "Select")));
@@ -1790,7 +1909,7 @@ function viewPile(m) {
     }
     kids.push(el("section", { class: "card pile" },
       el("div", { class: "meta" }, el("span", {}, "#" + r.number), ...r.meta.map(x => el("span", {}, x))),
-      r.rest ? el("details", {}, el("summary", { class: "ask" }, r.first), el("p", { class: "orig", style: "white-space:pre-wrap;font-size:1rem" }, r.rest)) : el("p", { class: "ask" }, r.first),
+      r.rest ? el("details", {}, el("summary", { class: "ask" }, r.first), el("p", { class: "orig", style: "white-space:pre-wrap;font-size: var(--fs-2)" }, r.rest)) : el("p", { class: "ask" }, r.first),
       el("div", { class: "actions" }, el("button", { class: "btn", title: "Copies the capture and the pile item to report back on", onclick: () => copy(r.copy, "Copied: paste it into a session") }, "Copy"),
         PILE_ON ? el("button", { class: "btn", "aria-expanded": String(open), onclick: toggle }, open ? "Less ▴" : "More ▾") : null),
       panel));
@@ -1802,7 +1921,7 @@ function viewPile(m) {
         el("button", { class: "btn", disabled: !w, onclick: () => pileWriteMany(g.items.map(y => ["pile:" + y.number, "undo", { undoes: y.ev.id, undoes_action: y.ev.action }]),
           k === 1 ? "Undone. The Mac puts it back on the pile." : `Undone ${k}. The Mac puts them back on the pile.`) }, "Undo")) })));
   if (PILE_HELD) kids.push(el("p", { class: "small" }, `${PILE_HELD} capture${PILE_HELD > 1 ? "s" : ""} held back: ${PILE_HELD > 1 ? "they look like they hold" : "it looks like it holds"} a credential. See ${PILE_HELD > 1 ? "them" : "it"} with \`ol pile\` on the Mac.`));
-  if (!rows.length && !rows.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
+  if (!every.length && !every.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
   m.replaceChildren(...kids);
 }
 /* ---------- end pile view ---------- */
@@ -1817,11 +1936,13 @@ function render() {
   if (v === "run") runFromUrl();
   for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   if (v === "tasks") TV = tasksFromHash(location.hash);
-  document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks");
+  if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
+  document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
   const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
   $("#navlabel").textContent = VIEW;
   $("#tally").textContent = v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine();
+  document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
   if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else viewTasks(m);
 }
