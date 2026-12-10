@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f1074277"></script>
+    <script src="../../_static/documentation_options.js?v=c6ffc81d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.195" />
+  <meta name="docsearch:version" content="0.1.196" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -937,6 +937,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: The issue asks for a command and names its check but its body lost the ``**Run</span>
     <span class="c1">#: it:**`` line (#299); the card says so (``ol run-line-fix``).</span>
     <span class="n">run_line_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: Why ``ol runbook-issue`` would refuse the body's command (#347), ``""`` when it</span>
+    <span class="c1">#: would plan it: the card then offers no run line.</span>
+    <span class="n">not_runnable</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="c1">#: What the owner is asked besides doing: ``"question"`` or ``"decision"`` (a label or</span>
     <span class="c1">#: the ``needs-human`` marker, :data:`ASK_LABELS_BY_NEED`), ``""`` for none.</span>
     <span class="n">need</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
@@ -1123,9 +1126,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; Task.from_mapping({'url': 'https://github.com/a/b/issues/3'}).run is None</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_line</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">not_runnable</span><span class="p">,</span> <span class="n">runbook_line</span>
 
     <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"issue"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">command</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_ISSUE_REF</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">id</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="c1"># a line that refuses is not offered (#347): the body's reason, else the command's</span>
+    <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">not_runnable</span> <span class="ow">or</span> <span class="n">not_runnable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"```bash</span><span class="se">\n</span><span class="si">{</span><span class="n">task</span><span class="o">.</span><span class="n">command</span><span class="si">}</span><span class="se">\n</span><span class="s2">```"</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">runbook_line</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
 
@@ -1922,6 +1928,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">[],</span>
             <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
             <span class="ow">and</span> <span class="n">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">)),</span>
+            <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="n">_not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="s2">"need"</span><span class="p">:</span> <span class="n">_need_of</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span> <span class="n">body</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
             <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
@@ -1951,6 +1958,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="s2">"question"</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">marker</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"question"</span>
     <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why the body's Run it line would refuse; ``""`` without a line (a raw block</span>
+<span class="sd">    handed over by hand has nothing to fix)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_run_line</span><span class="p">,</span> <span class="n">not_runnable</span>
+
+    <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">))</span> <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1992,6 +2007,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">_BODY_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"run_line_missing"</span><span class="p">,</span>
+    <span class="s2">"not_runnable"</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">,</span>
@@ -2003,6 +2019,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="n">_BODY_DEFAULTS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>

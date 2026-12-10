@@ -32,6 +32,7 @@ no network, no model.
 | [`parse_ref`](#openloops.runbook.parse_ref)(ref)                         | `(owner, repo, number)` from `o/r#3`, `o/r/3` or an issue URL.                                                                                    |
 | [`plan_hash`](#openloops.runbook.plan_hash)(plan)                        | sha256 over what runs: each step's `HASHED_FIELDS`, in order.                                                                                     |
 | [`validate`](#openloops.runbook.validate)(plan, \*[, discussed, check]) | What is wrong with *plan*, as messages; `[]` when it may be approved and run.                                                                     |
+| [`placeholder_hits`](#openloops.runbook.placeholder_hits)(text, \*[, command])  | The values still to fill in that *text* holds (`<public-url>`, `YOUR_TOKEN`), sorted, each once.                                                  |
 | [`placeholders`](#openloops.runbook.placeholders)(plan)                     | Each step whose note or command still holds a value to fill in (`<public-url>`).                                                                  |
 | [`counts`](#openloops.runbook.counts)(plan)                           | The one-line summary: steps that run unattended, need hands, wait for a yes; held items.                                                          |
 | [`split`](#openloops.runbook.split)(plan)                            | The plan as two: what runs without the owner, then what needs him at the terminal.                                                                |
@@ -131,6 +132,26 @@ plain words what it asks for before the owner copies a command that says yes to 
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.runbook.placeholder_hits(text, , command=True)
+
+The values still to fill in that *text* holds (`<public-url>`, `YOUR_TOKEN`),
+sorted, each once. In a `command`, single-quoted text is literal and not searched.
+A heredoc’s marker (`<<EOF`) and a spaced redirect (`<in >out`) are not
+placeholders; a heredoc’s body is searched (a config it writes can hold one), and
+so is anything the shell would read as one: an unspaced `<in.txt>` is flagged.
+
+```pycon
+>>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
+['<the token>']
+>>> placeholder_hits("echo '<b>'")
+[]
+>>> placeholder_hits("x --to <the account's address> --name 'Bob'")
+["<the account's address>"]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.runbook.placeholders(plan)
 

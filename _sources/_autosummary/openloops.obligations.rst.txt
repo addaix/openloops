@@ -20,6 +20,7 @@ openloops.obligations
       set_aside_snoozed
       configured_owners
       gh_issues
+      not_runnable
       owed
       parse_session
       parse_verify

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f1074277"></script>
+    <script src="../_static/documentation_options.js?v=c6ffc81d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.195" />
+  <meta name="docsearch:version" content="0.1.196" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -449,6 +449,10 @@ predicate is run unattended, so it must exist, be read-only, and <em>exit</em> n
 task is not done (<code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">`cmd`</span> <span class="pre">prints</span> <span class="pre">`3`</span> <span class="pre">`</span></code> exits 0 whatever it prints).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-missing</span></code>: a shell block, so <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> should be the first line.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">command-inline</span></code>: the step says “run this” but the command is not in a shell block.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">not-runnable</span></code>: <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> would refuse the command the body hands out (a
+<strong>Run it:</strong> line over inline code only, a placeholder in a block, a step the risk floor
+refuses, a Verify that writes; <a class="reference internal" href="openloops.obligations.html#openloops.obligations.not_runnable" title="openloops.obligations.not_runnable"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.not_runnable()</span></code></a>). Only under
+a Run it line, which promises the run.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">browser-prompt-missing</span></code> / <code class="docutils literal notranslate"><span class="pre">browser-prompt-unsafe</span></code>: browser steps in a list item or
 the Ask line need a <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code> for Claude in Chrome, with stop rules; the
 escape hatch is <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span> <span class="pre">none:</span> <span class="pre">&lt;reason&gt;</span></code>. Blocking (an error) only when a

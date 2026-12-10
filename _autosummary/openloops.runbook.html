@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f1074277"></script>
+    <script src="../_static/documentation_options.js?v=c6ffc81d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.195" />
+  <meta name="docsearch:version" content="0.1.196" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -475,13 +475,16 @@ no network, no model.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.validate" title="openloops.runbook.validate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate</span></code></a>(plan, *[, discussed, check])</p></td>
 <td><p>What is wrong with <em>plan</em>, as messages; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when it may be approved and run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.placeholders" title="openloops.runbook.placeholders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholders</span></code></a>(plan)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.placeholder_hits" title="openloops.runbook.placeholder_hits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholder_hits</span></code></a>(text, *[, command])</p></td>
+<td><p>The values still to fill in that <em>text</em> holds (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">YOUR_TOKEN</span></code>), sorted, each once.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.placeholders" title="openloops.runbook.placeholders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placeholders</span></code></a>(plan)</p></td>
 <td><p>Each step whose note or command still holds a value to fill in (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.counts" title="openloops.runbook.counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counts</span></code></a>(plan)</p></td>
 <td><p>The one-line summary: steps that run unattended, need hands, wait for a yes; held items.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook.split" title="openloops.runbook.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>(plan)</p></td>
 <td><p>The plan as two: what runs without the owner, then what needs him at the terminal.</p></td>
 </tr>
 </tbody>
@@ -609,6 +612,29 @@ plain words what it asks for before the owner copies a command that says yes to 
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook.placeholder_hits">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook.</span></span><span class="sig-name descname"><span class="pre">placeholder_hits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook.html#placeholder_hits"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook.placeholder_hits" title="Link to this definition">#</a></dt>
+<dd><p>The values still to fill in that <em>text</em> holds (<code class="docutils literal notranslate"><span class="pre">&lt;public-url&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">YOUR_TOKEN</span></code>),
+sorted, each once. In a <code class="docutils literal notranslate"><span class="pre">command</span></code>, single-quoted text is literal and not searched.
+A heredoc’s marker (<code class="docutils literal notranslate"><span class="pre">&lt;&lt;EOF</span></code>) and a spaced redirect (<code class="docutils literal notranslate"><span class="pre">&lt;in</span> <span class="pre">&gt;out</span></code>) are not
+placeholders; a heredoc’s body is searched (a config it writes can hold one), and
+so is anything the shell would read as one: an unspaced <code class="docutils literal notranslate"><span class="pre">&lt;in.txt&gt;</span></code> is flagged.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">placeholder_hits</span><span class="p">(</span><span class="s2">"gh secret set X --body &lt;the token&gt; &amp;&amp; cat &lt;&lt;EOF &gt; f"</span><span class="p">)</span>
+<span class="go">['&lt;the token&gt;']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">placeholder_hits</span><span class="p">(</span><span class="s2">"echo '&lt;b&gt;'"</span><span class="p">)</span>
+<span class="go">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">placeholder_hits</span><span class="p">(</span><span class="s2">"x --to &lt;the account's address&gt; --name 'Bob'"</span><span class="p">)</span>
+<span class="go">["&lt;the account's address&gt;"]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -789,6 +815,7 @@ command on the screen while the shell runs all of it (#254).</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.counts"><code class="docutils literal notranslate"><span class="pre">counts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.held_steps"><code class="docutils literal notranslate"><span class="pre">held_steps()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.parse_ref"><code class="docutils literal notranslate"><span class="pre">parse_ref()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.placeholder_hits"><code class="docutils literal notranslate"><span class="pre">placeholder_hits()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.placeholders"><code class="docutils literal notranslate"><span class="pre">placeholders()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.plan_hash"><code class="docutils literal notranslate"><span class="pre">plan_hash()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook.split"><code class="docutils literal notranslate"><span class="pre">split()</span></code></a></li>

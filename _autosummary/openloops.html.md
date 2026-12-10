@@ -374,13 +374,14 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False)
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One open `manual-task` issue, with the verdict its own predicate returned.
 
-`run` is `runbook_line()` when the body carries a shell block, else `''`.
+`run` is `runbook_line()` when the body carries a shell block that
+`ol runbook-issue` would plan, else `''` (`not_runnable` says why not).
 `session` is the optional `**Session:**` field (the id or link of the session that
 opened the issue), `''` when absent. `verify` is the `**Verify:**` field exactly as the issue wrote it and
 `predicate` is the runnable command extracted from it — both are carried so a
@@ -408,6 +409,13 @@ a check was run and did not pass.
 #### blocks *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The issues the body’s `**Blocks:**` line names (`owner/repo#N`), unverified.
+
+#### not_runnable *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+Why the body’s `**Run it:**` line would refuse, `"; "` joined
+([`not_runnable()`](#openloops.Obligation.not_runnable), #347); `""` when it would plan it, or the body has no such
+line. `run` is `""` whenever the command would refuse: a line that refuses is
+not offered.
 
 #### run_line_missing *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 

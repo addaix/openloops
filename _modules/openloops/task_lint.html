@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f1074277"></script>
+    <script src="../../_static/documentation_options.js?v=c6ffc81d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.195" />
+  <meta name="docsearch:version" content="0.1.196" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,6 +727,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).</span>
 <span class="sd">- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.</span>
 <span class="sd">- ``command-inline``: the step says "run this" but the command is not in a shell block.</span>
+<span class="sd">- ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a</span>
+<span class="sd">  **Run it:** line over inline code only, a placeholder in a block, a step the risk floor</span>
+<span class="sd">  refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under</span>
+<span class="sd">  a Run it line, which promises the run.</span>
 <span class="sd">- ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or</span>
 <span class="sd">  the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the</span>
 <span class="sd">  escape hatch is ``**Browser prompt:** none: &lt;reason&gt;``. Blocking (an error) only when a</span>
@@ -1160,6 +1164,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_runnable_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_run_line</span><span class="p">,</span> <span class="n">not_runnable</span>
+
+    <span class="c1"># only a Run it line promises a run; a raw block handed over is not checked here</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">Finding</span><span class="p">(</span>
+            <span class="s2">"not-runnable"</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"not runnable yet: </span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"author"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span>
 
@@ -1285,11 +1306,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
         <span class="o">*</span><span class="n">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_run_line_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_runnable_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_browser_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_marker_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="p">(</span><span class="n">_label_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]),</span>
     <span class="p">]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">"not-runnable"</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="p">):</span>  <span class="c1"># the same fault, said once</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="o">!=</span> <span class="s2">"command-inline"</span><span class="p">]</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
 
 

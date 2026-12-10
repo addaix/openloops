@@ -140,14 +140,15 @@ An owner you did not name is never executed, and never silently believed:
 
 ### Functions
 
-| [`set_aside_snoozed`](#openloops.obligations.set_aside_snoozed)(report, snoozed)                | Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.    |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once: one list for `ol owed` and the board. |
-| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.             |
-| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.             |
-| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                       |
-| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                      |
-| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.       |
+| [`set_aside_snoozed`](#openloops.obligations.set_aside_snoozed)(report, snoozed)                | Move the rows of snoozed tasks from `rows` to `snoozed`, and out of the counts.                                                                                                                                                              |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`configured_owners`](#openloops.obligations.configured_owners)(\*[, timeout])                  | Whose repositories to search, resolved once: one list for `ol owed` and the board.                                                                                                                                                           |
+| [`gh_issues`](#openloops.obligations.gh_issues)(\*, owners[, label, state, limit, ...]) | The default `issues_source`: the open `manual-task` issues, from `gh`.                                                                                                                                                                       |
+| [`not_runnable`](#openloops.obligations.not_runnable)(body)                                | Why `ol runbook-issue` would refuse the command *body* hands out, read from the body alone (#347): `[]` when it would plan it, or when the body hands out no command (no shell block and no `**Run it:**` line: a task for someone's hands). |
+| [`owed`](#openloops.obligations.owed)(\*[, verify, owners, trusted_owners, ...])   | The open `manual-task` obligations, each re-checked against the world.                                                                                                                                                                       |
+| [`parse_session`](#openloops.obligations.parse_session)(body)                               | The `**Session:**` field of an issue body, `''` when absent.                                                                                                                                                                                 |
+| [`parse_verify`](#openloops.obligations.parse_verify)(body)                                | `(predicate, verify_text)` for an issue body.                                                                                                                                                                                                |
+| [`shell_predicate`](#openloops.obligations.shell_predicate)(command, \*[, timeout, env])      | The default `run_predicate`: run the command in a subshell, bounded in time.                                                                                                                                                                 |
 
 ### Classes
 
@@ -184,7 +185,7 @@ Raised only by the listing path, and never propagated to a caller of [`owed()`](
 it becomes `listed: False` plus an `error`, which every surface must render as
 `?`. Turning it into an empty list would be the one unrecoverable bug here.
 
-### openloops.obligations.OBLIGATION_FIELDS *= ('repo', 'number', 'title', 'url', 'created', 'age_days', 'state', 'verify', 'predicate', 'evidence', 'documents', 'session', 'run', 'attempted', 'blocks', 'run_line_missing')*
+### openloops.obligations.OBLIGATION_FIELDS *= ('repo', 'number', 'title', 'url', 'created', 'age_days', 'state', 'verify', 'predicate', 'evidence', 'documents', 'session', 'run', 'attempted', 'blocks', 'run_line_missing', 'not_runnable')*
 
 Every key on every row, whatever the issue happened to say. A row shape that varies
 by issue makes `row["predicate"]` a coin flip and makes a JSON schema a lie.
@@ -194,13 +195,14 @@ by issue makes `row["predicate"]` a coin flip and makes a JSON schema a lie.
 The three states, in the order a reader cares about them. `open` is
 [`openloops.base.OPEN`](openloops.base.html.md#openloops.base.OPEN): a loop that is still open is the same idea either way.
 
-### *class* openloops.obligations.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False)
+### *class* openloops.obligations.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One open `manual-task` issue, with the verdict its own predicate returned.
 
-`run` is `runbook_line()` when the body carries a shell block, else `''`.
+`run` is `runbook_line()` when the body carries a shell block that
+`ol runbook-issue` would plan, else `''` (`not_runnable` says why not).
 `session` is the optional `**Session:**` field (the id or link of the session that
 opened the issue), `''` when absent. `verify` is the `**Verify:**` field exactly as the issue wrote it and
 `predicate` is the runnable command extracted from it — both are carried so a
@@ -228,6 +230,13 @@ a check was run and did not pass.
 #### blocks *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The issues the body’s `**Blocks:**` line names (`owner/repo#N`), unverified.
+
+#### not_runnable *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+Why the body’s `**Run it:**` line would refuse, `"; "` joined
+([`not_runnable()`](#openloops.obligations.not_runnable), #347); `""` when it would plan it, or the body has no such
+line. `run` is `""` whenever the command would refuse: a line that refuses is
+not offered.
 
 #### run_line_missing *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
@@ -292,6 +301,33 @@ Returns whatever `gh` returned, unparsed and unjudged: a list of dicts with
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.obligations.not_runnable(body)
+
+Why `ol runbook-issue` would refuse the command *body* hands out, read from the
+body alone (#347): `[]` when it would plan it, or when the body hands out no
+command (no shell block and no `**Run it:**` line: a task for someone’s hands).
+
+The reasons are the ones the run plan gives, so whoever hands the task out fixes
+the issue first, not the owner after typing the line: no fenced shell block (inline
+code only), a placeholder left in a block, a step the risk floor refuses, a Verify
+that writes (it is every step’s check). What
+needs I/O (an unknown flag, the issue’s state, a comment) is still `runbook-issue`’s
+to find.
+
+```pycon
+>>> not_runnable("**Run it:** `cd ~ && ol runbook-issue a/b#3`\nRun `x set <the address>`.")
+['no fenced shell block (```bash): ol runbook-issue runs only a block, never inline code']
+>>> not_runnable("```bash\nx set --to <the address>\n```")
+['s1: a placeholder <the address> in the command: put the real value in the issue']
+>>> not_runnable("```bash\nread -rs T && x login --token-stdin <<<\"$T\"\n```")
+[]
+>>> not_runnable("Click Save.")
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
 

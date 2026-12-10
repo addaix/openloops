@@ -13,6 +13,7 @@ openloops.runbook
       parse_ref
       plan_hash
       validate
+      placeholder_hits
       placeholders
       counts
       split

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f1074277"></script>
+    <script src="../../_static/documentation_options.js?v=c6ffc81d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.195" />
+  <meta name="docsearch:version" content="0.1.196" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -868,6 +868,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"PredicateOutcome"</span><span class="p">,</span>
     <span class="s2">"configured_owners"</span><span class="p">,</span>
     <span class="s2">"gh_issues"</span><span class="p">,</span>
+    <span class="s2">"not_runnable"</span><span class="p">,</span>
     <span class="s2">"owed"</span><span class="p">,</span>
     <span class="s2">"parse_session"</span><span class="p">,</span>
     <span class="s2">"parse_verify"</span><span class="p">,</span>
@@ -961,7 +962,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">Obligation</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One open `manual-task` issue, with the verdict its own predicate returned.</span>
 
-<span class="sd">    ``run`` is :func:`runbook_line` when the body carries a shell block, else ``''``.</span>
+<span class="sd">    ``run`` is :func:`runbook_line` when the body carries a shell block that</span>
+<span class="sd">    ``ol runbook-issue`` would plan, else ``''`` (``not_runnable`` says why not).</span>
 <span class="sd">    ``session`` is the optional ``**Session:**`` field (the id or link of the session that</span>
 <span class="sd">    opened the issue), ``''`` when absent. ``verify`` is the ``**Verify:**`` field exactly as the issue wrote it and</span>
 <span class="sd">    ``predicate`` is the runnable command extracted from it — both are carried so a</span>
@@ -991,6 +993,11 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: The body asks for a command and names its check but lost its ``**Run it:**`` line</span>
     <span class="c1">#: (#299): ``ol run-line-fix REF`` gives the body back with it.</span>
     <span class="n">run_line_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: Why the body's ``**Run it:**`` line would refuse, ``"; "`` joined</span>
+    <span class="c1">#: (:func:`not_runnable`, #347); ``""`` when it would plan it, or the body has no such</span>
+    <span class="c1">#: line. ``run`` is ``""`` whenever the command would refuse: a line that refuses is</span>
+    <span class="c1">#: not offered.</span>
+    <span class="n">not_runnable</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Obligation.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.Obligation.as_dict">[docs]</a>
@@ -2001,6 +2008,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[:</span><span class="n">limit</span><span class="p">]:</span>
         <span class="n">repo</span> <span class="o">=</span> <span class="n">_repo_of</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="n">repo</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">refused</span> <span class="o">=</span> <span class="n">not_runnable</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="n">command</span><span class="p">,</span> <span class="n">verify_text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="n">state</span><span class="p">,</span> <span class="n">evidence</span> <span class="o">=</span> <span class="n">_verdict</span><span class="p">(</span>
             <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
@@ -2026,13 +2034,19 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">documents</span><span class="o">=</span><span class="n">document_links</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">session</span><span class="o">=</span><span class="n">parse_session</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">run</span><span class="o">=</span><span class="n">runbook_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">refused</span>
                 <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                 <span class="n">attempted</span><span class="o">=</span><span class="s2">"attempted"</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span>
                 <span class="n">blocks</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">blocks_line_refs</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)),</span>
-                <span class="n">run_line_missing</span><span class="o">=</span><span class="n">run_line_missing</span><span class="p">(</span>
+                <span class="n">run_line_missing</span><span class="o">=</span><span class="ow">not</span> <span class="n">refused</span>
+                <span class="ow">and</span> <span class="n">run_line_missing</span><span class="p">(</span>
                     <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">),</span>
+                <span class="c1"># said only under a Run it line: a raw block handed over by hand has</span>
+                <span class="c1"># nothing left to fix (and is offered no run line either way)</span>
+                <span class="n">not_runnable</span><span class="o">=</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refused</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
@@ -2149,7 +2163,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A manual task that asks for a command and names its check, but whose body lost the</span>
 <span class="sd">    ``**Run it:**`` line (#299): it would be handed over as a raw shell block, skipping</span>
-<span class="sd">    the re-check, the review, the verify and the close.</span>
+<span class="sd">    the re-check, the review, the verify and the close. Never for a command the line</span>
+<span class="sd">    would refuse (:func:`not_runnable`, #347): a line that refuses is not asked for.</span>
 
 <span class="sd">    &gt;&gt;&gt; run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")</span>
 <span class="sd">    True</span>
@@ -2160,7 +2175,72 @@ window.runMermaid = runMermaid;</script>
         <span class="nb">bool</span><span class="p">(</span><span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
         <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="p">)</span>
+
+
+<span class="c1">#: What to do about a step the risk floor refuses (#347).</span>
+<span class="n">REFUSED_FIX</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"give it a tool verb the policy allows (`&lt;tool&gt; config set ...`), or drop the "</span>
+    <span class="s2">"**Run it:** line and hand over the raw block"</span>
+<span class="p">)</span>
+<span class="c1">#: The same, for a body that already hands the block over raw (no Run it line).</span>
+<span class="n">REFUSED_RAW</span> <span class="o">=</span> <span class="s2">"hand it over as the raw block it is; ol runbook-issue will not run it"</span>
+
+
+<div class="viewcode-block" id="not_runnable">
+<a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.not_runnable">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Why ``ol runbook-issue`` would refuse the command *body* hands out, read from the</span>
+<span class="sd">    body alone (#347): ``[]`` when it would plan it, or when the body hands out no</span>
+<span class="sd">    command (no shell block and no ``**Run it:**`` line: a task for someone's hands).</span>
+
+<span class="sd">    The reasons are the ones the run plan gives, so whoever hands the task out fixes</span>
+<span class="sd">    the issue first, not the owner after typing the line: no fenced shell block (inline</span>
+<span class="sd">    code only), a placeholder left in a block, a step the risk floor refuses, a Verify</span>
+<span class="sd">    that writes (it is every step's check). What</span>
+<span class="sd">    needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s</span>
+<span class="sd">    to find.</span>
+
+<span class="sd">    &gt;&gt;&gt; not_runnable("**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3`\\nRun `x set &lt;the address&gt;`.")</span>
+<span class="sd">    ['no fenced shell block (```bash): ol runbook-issue runs only a block, never inline code']</span>
+<span class="sd">    &gt;&gt;&gt; not_runnable("```bash\\nx set --to &lt;the address&gt;\\n```")</span>
+<span class="sd">    ['s1: a placeholder &lt;the address&gt; in the command: put the real value in the issue']</span>
+<span class="sd">    &gt;&gt;&gt; not_runnable("```bash\\nread -rs T &amp;&amp; x login --token-stdin &lt;&lt;&lt;\\"$T\\"\\n```")</span>
+<span class="sd">    []</span>
+<span class="sd">    &gt;&gt;&gt; not_runnable("Click Save.")</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">risk_floor</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholder_hits</span>
+
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">blocks</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="p">[</span>
+                <span class="s2">"no fenced shell block (```bash): ol runbook-issue runs only a block, "</span>
+                <span class="s2">"never inline code"</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+            <span class="k">else</span> <span class="p">[]</span>
+        <span class="p">)</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">check</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">check</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">check</span><span class="p">)):</span>
+        <span class="c1"># every step's check is the Verify line, and a plan refuses a check that writes</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the Verify writes (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">): a check must only read"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">block</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">blocks</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">hits</span> <span class="o">:=</span> <span class="n">placeholder_hits</span><span class="p">(</span><span class="n">block</span><span class="p">):</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"s</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: a placeholder </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span><span class="si">}</span><span class="s2"> in the command: put the real "</span>
+                <span class="s2">"value in the issue"</span>
+            <span class="p">)</span>
+        <span class="n">level</span><span class="p">,</span> <span class="n">reasons</span> <span class="o">=</span> <span class="n">risk_floor</span><span class="p">(</span><span class="n">block</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"refuse"</span><span class="p">:</span>
+            <span class="n">fix</span> <span class="o">=</span> <span class="n">REFUSED_FIX</span> <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">else</span> <span class="n">REFUSED_RAW</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"s</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: refused by policy (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">fix</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">problems</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
