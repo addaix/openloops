@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f8dad6ae"></script>
+    <script src="../../_static/documentation_options.js?v=33534663"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.203" />
+  <meta name="docsearch:version" content="0.1.204" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -761,6 +761,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"CredentialFound"</span><span class="p">,</span>
     <span class="s2">"CREDENTIAL_PATTERNS"</span><span class="p">,</span>
     <span class="s2">"EXAMPLE_KEYS"</span><span class="p">,</span>
+    <span class="s2">"redact_credentials"</span><span class="p">,</span>
     <span class="s2">"apply_aliases"</span><span class="p">,</span>
     <span class="s2">"default_aliases"</span><span class="p">,</span>
     <span class="s2">"find_credentials"</span><span class="p">,</span>
@@ -1044,6 +1045,48 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">examples</span><span class="p">):</span>
                 <span class="n">hits</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()))</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span></div>
+
+
+
+<span class="c1">#: A whole private key, header to footer (or to the end of the text).</span>
+<span class="n">_DASHES</span> <span class="o">=</span> <span class="s2">"-"</span> <span class="o">*</span> <span class="mi">5</span>
+<span class="n">_KEY_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">BEGIN [A-Z ]*PRIVATE KEY</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">.*?"</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">END [A-Z ]*PRIVATE KEY</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">|\Z)"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an</span>
+<span class="c1">#: HTTP bearer token printed by a check.</span>
+<span class="n">_REDACT_ALSO</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span><span class="s2">"bearer_token"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}"</span><span class="p">)),</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="redact_credentials">
+<a class="viewcode-back" href="../../_autosummary/openloops.egress.html#openloops.redact_credentials">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">redact_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">examples</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">EXAMPLE_KEYS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* with every credential-pattern hit replaced by ``[withheld: &lt;pattern&gt;]``:</span>
+<span class="sd">    for text that is shown or kept but never meant to carry one, such as a check's</span>
+<span class="sd">    output (#357). A documented example key is left as it is.</span>
+
+<span class="sd">    &gt;&gt;&gt; redact_credentials("token ghp_" + "a" * 36 + " ok")</span>
+<span class="sd">    'token [withheld: github_token] ok'</span>
+<span class="sd">    &gt;&gt;&gt; redact_credentials("nothing here")</span>
+<span class="sd">    'nothing here'</span>
+<span class="sd">    """</span>
+    <span class="n">examples</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">examples</span><span class="p">)</span>
+    <span class="c1"># a key's body, not only its header line; to the end when no END line follows</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_KEY_BLOCK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[withheld: private_key_block]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">,</span> <span class="o">*</span><span class="n">_REDACT_ALSO</span><span class="p">):</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+            <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="p">(</span>
+                <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">examples</span><span class="p">)</span>
+                <span class="k">else</span> <span class="sa">f</span><span class="s2">"[withheld: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">]"</span>
+            <span class="p">),</span>
+            <span class="n">text</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">text</span></div>
 
 
 

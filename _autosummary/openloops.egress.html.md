@@ -48,15 +48,16 @@ openloops.egress.CredentialFound: credential-shaped text (github_token) at offse
 
 ### Functions
 
-| [`apply_aliases`](#openloops.egress.apply_aliases)(text[, aliases])         | Replace each alias at a path boundary, longest key first.                                                             |
-|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| [`default_aliases`](#openloops.egress.default_aliases)()                      | The rewrites applied when a caller supplies none: this machine's home → `~`.                                          |
-| [`find_credentials`](#openloops.egress.find_credentials)(text, \*[, examples]) | Every credential-pattern hit, as `(pattern_name, offset)` pairs.                                                      |
-| [`find_absolute_paths`](#openloops.egress.find_absolute_paths)(text[, aliases])   | Home paths — literal or encoded — still present after rewriting, with offsets.                                        |
-| [`rewrite_paths`](#openloops.egress.rewrite_paths)(text[, aliases])         | Apply the aliases, then rewrite every home path they did not cover.                                                   |
-| [`scan`](#openloops.egress.scan)(text, \*[, aliases, where])       | Report egress violations instead of raising — for auditing many files at once.                                        |
-| [`scan_files`](#openloops.egress.scan_files)(paths, \*[, aliases])       | Run [`scan()`](#openloops.egress.scan) over each readable text file, accumulating every problem. |
-| [`scrub`](#openloops.egress.scrub)(text, \*[, aliases, where])      | Rewrite paths and raise on credentials.                                                                               |
+| [`redact_credentials`](#openloops.egress.redact_credentials)(text, \*[, examples])   | *text* with every credential-pattern hit replaced by `[withheld: <pattern>]`: for text that is shown or kept but never meant to carry one, such as a check's output (#357).   |
+|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`apply_aliases`](#openloops.egress.apply_aliases)(text[, aliases])             | Replace each alias at a path boundary, longest key first.                                                                                                                     |
+| [`default_aliases`](#openloops.egress.default_aliases)()                          | The rewrites applied when a caller supplies none: this machine's home → `~`.                                                                                                  |
+| [`find_credentials`](#openloops.egress.find_credentials)(text, \*[, examples])     | Every credential-pattern hit, as `(pattern_name, offset)` pairs.                                                                                                              |
+| [`find_absolute_paths`](#openloops.egress.find_absolute_paths)(text[, aliases])       | Home paths — literal or encoded — still present after rewriting, with offsets.                                                                                                |
+| [`rewrite_paths`](#openloops.egress.rewrite_paths)(text[, aliases])             | Apply the aliases, then rewrite every home path they did not cover.                                                                                                           |
+| [`scan`](#openloops.egress.scan)(text, \*[, aliases, where])           | Report egress violations instead of raising — for auditing many files at once.                                                                                                |
+| [`scan_files`](#openloops.egress.scan_files)(paths, \*[, aliases])           | Run [`scan()`](#openloops.egress.scan) over each readable text file, accumulating every problem.                                                         |
+| [`scrub`](#openloops.egress.scrub)(text, \*[, aliases, where])          | Rewrite paths and raise on credentials.                                                                                                                                       |
 
 ### Exceptions
 
@@ -165,6 +166,22 @@ that is one of the *examples* (vendor documentation keys) is not a credential; p
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### openloops.egress.redact_credentials(text, , examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
+
+*text* with every credential-pattern hit replaced by `[withheld: <pattern>]`:
+for text that is shown or kept but never meant to carry one, such as a check’s
+output (#357). A documented example key is left as it is.
+
+```pycon
+>>> redact_credentials("token ghp_" + "a" * 36 + " ok")
+'token [withheld: github_token] ok'
+>>> redact_credentials("nothing here")
+'nothing here'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### openloops.egress.rewrite_paths(text, aliases=None)
 

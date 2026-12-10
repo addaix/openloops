@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f8dad6ae"></script>
+    <script src="../../_static/documentation_options.js?v=33534663"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.203" />
+  <meta name="docsearch:version" content="0.1.204" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2618,6 +2618,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_ARITH</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>  <span class="c1"># marks a `$((` or a `((` command on the parenthesis stack</span>
+<span class="n">_ARITH_UNREADABLE</span> <span class="o">=</span> <span class="s2">"an arithmetic expansion that cannot be read"</span>
 <span class="n">_GROUP</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>  <span class="c1"># marks a `(` inside arithmetic: grouping, no subshell</span>
 
 
@@ -2722,7 +2723,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">found</span><span class="o">.</span><span class="n">current</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
             <span class="k">continue</span>
         <span class="n">found</span><span class="o">.</span><span class="n">operator</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">result</span><span class="p">(),</span> <span class="s2">""</span>
+    <span class="c1"># the same reason the strict reading gives, though its callers only list names (#357)</span>
+    <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">result</span><span class="p">(),</span> <span class="n">_ARITH_UNREADABLE</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">unreadable</span> <span class="k">else</span> <span class="s2">""</span>
 
 
 <span class="n">_HEREDOC</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -2924,10 +2926,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
 
 
+<span class="c1">#: In a ``$(...)`` span of a here-document body read by a plain parenthesis count, what</span>
+<span class="c1">#: that count cannot follow: a comment, a line break, a nested here-document (#357).</span>
+<span class="n">_BODY_SPAN_UNREADABLE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|[\s;&amp;|()&lt;&gt;])#|\n|&lt;&lt;"</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_level</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">command</span><span class="p">,</span> <span class="n">bodies</span> <span class="o">=</span> <span class="n">_strip_heredocs</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">:</span>  <span class="c1"># an unquoted here-document expands $(...) and backticks</span>
-        <span class="k">for</span> <span class="n">inner</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">_substitutions</span><span class="p">(</span><span class="n">body</span><span class="p">),</span> <span class="o">*</span><span class="n">_backtick_bodies</span><span class="p">(</span><span class="n">body</span><span class="p">)]:</span>
+        <span class="n">spans</span> <span class="o">=</span> <span class="n">_substitutions</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_BODY_SPAN_UNREADABLE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">span</span><span class="p">)</span> <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="s2">"a $(...) in a here-document body that holds a comment, a line break "</span>
+                <span class="s2">"or another here-document: where it ends cannot be read here"</span>
+            <span class="p">)</span>
+        <span class="k">for</span> <span class="n">inner</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">spans</span><span class="p">,</span> <span class="o">*</span><span class="n">_backtick_bodies</span><span class="p">(</span><span class="n">body</span><span class="p">)]:</span>
             <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_check</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">reason</span>
     <span class="c1"># line continuations, comments, then `$'...'`, read as the shell reads them, once</span>
@@ -3063,7 +3076,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">is_output</span> <span class="ow">and</span> <span class="n">target</span> <span class="o">!=</span> <span class="s2">"/dev/null"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fd_dup</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[],</span> <span class="sa">f</span><span class="s2">"redirect into </span><span class="si">{</span><span class="n">target</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'nothing'</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">unreadable</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">[],</span> <span class="s2">"an arithmetic expansion that cannot be read"</span>
+        <span class="k">return</span> <span class="p">[],</span> <span class="n">_ARITH_UNREADABLE</span>
     <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">result</span><span class="p">(),</span> <span class="s2">""</span>
 
 

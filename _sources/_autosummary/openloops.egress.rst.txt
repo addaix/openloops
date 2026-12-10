@@ -15,6 +15,7 @@ openloops.egress
 
    .. autosummary::
    
+      redact_credentials
       apply_aliases
       default_aliases
       find_credentials

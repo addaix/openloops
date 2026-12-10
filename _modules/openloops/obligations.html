@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f8dad6ae"></script>
+    <script src="../../_static/documentation_options.js?v=33534663"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.203" />
+  <meta name="docsearch:version" content="0.1.204" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1615,9 +1615,17 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_evidence</span><span class="p">(</span><span class="o">*</span><span class="n">chunks</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""What a predicate printed, flattened to one bounded line-ish blob."""</span>
+<span class="w">    </span><span class="sd">"""What a predicate printed, flattened to one bounded line-ish blob, with anything</span>
+<span class="sd">    shaped like a credential withheld: no list of the commands that print one can be</span>
+<span class="sd">    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).</span>
+
+<span class="sd">    &gt;&gt;&gt; _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")</span>
+<span class="sd">    'GITHUB_TOKEN=[withheld: github_token] done'</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">redact_credentials</span>
+
     <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">chunk</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span> <span class="k">if</span> <span class="p">(</span><span class="n">chunk</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">redact_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">DFLT_EVIDENCE_CHARS</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">DFLT_EVIDENCE_CHARS</span> <span class="o">-</span> <span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"..."</span>
     <span class="k">return</span> <span class="n">text</span>
@@ -1772,7 +1780,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an evaluator that blew up is not an answer</span>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the predicate could not be evaluated: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span> <span class="ow">or</span> <span class="s2">"the predicate could not be run"</span>
+        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"the predicate could not be run"</span>
     <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">DISCHARGED</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="s2">"exit 0"</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
     <span class="n">unusable</span> <span class="o">=</span> <span class="n">not_an_answer</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
