@@ -176,6 +176,7 @@ board shows them.
 - A decision already handed to the owner (an open `manual-task` with a recommendation or a default) is taken as recommended. Condition 3 and step 3's open-`manual-task` exclusion do not stop you.
 - The delegation's exceptions still go to the owner as **one grouped list**, each with a recommendation and a confidence, never one issue at a time. Condition 1's never-eligible list still holds unless the delegation names the item.
 - Record it the way the delegation says. When it names a decision log, append one row per decision (the date, the source issue, what was decided, the option followed, how to reverse it, the session). Then comment on the source issue, and close it when nothing else is open. In that case you file no `agent-decided` issue per decision.
+- Applied to a whole owed list at once, this is a grooming pass: when a `backlog-groom` skill is installed, follow it (one fresh worker per batch of related repos, one result line per issue, one grouped list and one `ol runbook-issue` command back to the owner).
 
 ## The procedure
 

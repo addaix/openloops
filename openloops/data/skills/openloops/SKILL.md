@@ -223,6 +223,12 @@ status is a record nobody can audit back. Report it, quote the predicate and its
 status, and let the human close it. If they ask you to close it, that is their
 instruction and a different thing entirely.
 
+When they do, close it through the closer rather than `gh`: `ol done OWNER/REPO#N`
+re-runs the check and closes only if it passes (`--dry-run` first says what it would
+do). When the owner has asked for a whole pass over the list (check each item, close
+what is stale, take the recommended defaults, hand back the rest at once) and a
+`backlog-groom` skill is installed, follow it: that is a different job from reading.
+
 ## Setting up the fleet — a partial owner list is a partial count
 
 `ol owed` and `ol blocked` search *someone's* repositories, and they resolve whose from
