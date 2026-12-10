@@ -7,6 +7,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+#: The lock is POSIX `flock`; on Windows one pass at a time is the caller's (no fcntl).
+needs_flock = pytest.mark.skipif(
+    __import__("importlib").util.find_spec("fcntl") is None, reason="no fcntl"
+)
+
 from openloops import sweep_close as sw
 from openloops.obligations import DISCHARGED, OPEN, UNKNOWN
 
@@ -238,6 +243,7 @@ def test_a_record_the_store_refuses_is_an_error_row(tmp_path):
     assert result["rows"][0]["action"] == "error"
 
 
+@needs_flock
 def test_two_passes_never_interleave(tmp_path):
     store = sw.observations_store(tmp_path / "obs")
     with sw._one_pass_at_a_time(store), pytest.raises(BlockingIOError):
@@ -343,6 +349,7 @@ def test_a_listing_that_failed_or_was_cut_says_so():
     assert "some were not seen" in result["incomplete"]
 
 
+@needs_flock
 def test_the_lock_is_taken_before_any_check_runs(tmp_path):
     store, ran = sw.observations_store(tmp_path / "obs"), []
 
