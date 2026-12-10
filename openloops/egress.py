@@ -142,7 +142,7 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
-    # BLOCK" from tools other than GnuPG, #379) and ssh.com's "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----" (#379)
+    # BLOCK" from tools other than GnuPG, #379) and ssh.com's SSH2 header (four dashes and a space around "BEGIN SSH2 ENCRYPTED PRIVATE KEY") (#379)
     (
         "private_key_block",
         re.compile(

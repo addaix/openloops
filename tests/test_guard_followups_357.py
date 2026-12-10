@@ -185,8 +185,8 @@ def test_a_standard_base64_signature_is_withheld_whole():
             f"{DASHES}END PGP SECRET KEY BLOCK{DASHES}",
         ),
         (
-            "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----",
-            "---- END SSH2 ENCRYPTED PRIVATE KEY ----",
+            f"{DASHES[:4]} BEGIN SSH2 ENCRYPTED PRIVATE KEY {DASHES[:4]}",
+            f"{DASHES[:4]} END SSH2 ENCRYPTED PRIVATE KEY {DASHES[:4]}",
         ),
     ],
 )
