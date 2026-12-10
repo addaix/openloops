@@ -1373,7 +1373,7 @@ def sweep_close(
         result["reopen_candidates"] = sweeper.recheck_closed()
     if json_out:
         return json.dumps(result, indent=1)
-    lines = []
+    lines = [f"? {result['incomplete']}"] if result.get("incomplete") else []
     for row in result["rows"]:
         if row["decision"] == sweeper.CLOSE:
             done = row["action"] if close else "would close (pass --close)"

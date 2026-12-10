@@ -52,6 +52,9 @@ class Closer:
         self.calls, self.action = [], action
 
     def __call__(self, ref, **kwargs):
+        self.checks = [*getattr(self, "checks", []), kwargs["check"]]
+        if self.action == "raise":
+            raise ValueError("the config cannot be read")
         self.calls.append((ref, kwargs["outcome"], kwargs["attempt"]("closed")))
         self.dry_runs = [*getattr(self, "dry_runs", []), kwargs["dry_run"]]
         return {
@@ -305,3 +308,68 @@ def test_an_owner_the_recheck_could_not_read_is_a_row_of_its_own(monkeypatch):
     rows = sw.recheck_closed(owners=["me"], owed=fake_owed({}), now=T0)
     assert [(r["ref"], r["state"]) for r in rows] == [("me", "?")]
     assert "HTTP 502" in rows[0]["evidence"]
+
+
+def _to_close(store, closer, *, until=2, predicate="test -f x"):
+    """Fail, then passes an hour apart: the last result."""
+    for hours, state in [(0, OPEN)] + [(h, DISCHARGED) for h in range(1, until + 1)]:
+        result = run({1: state}, store=store, at=T0 + timedelta(hours=hours),
+                     closer=closer, predicate=predicate)  # fmt: skip
+    return result
+
+
+def test_the_writers_own_failing_run_counts_as_a_fail():
+    store = {}
+    result = _to_close(store, Closer(action="open"))
+    assert result["looks_done"] == ["me/r#1"]
+    assert json.loads(store["me/r/1.json"])["passes"] == []
+    nxt = run({1: DISCHARGED}, store=store, at=T0 + timedelta(hours=3), closer=Closer())
+    assert nxt["closed"] == []
+
+
+def test_a_closer_that_raises_is_that_rows_error():
+    result = _to_close({}, Closer(action="raise"))
+    assert result["rows"][0]["action"] == "error"
+    assert "config" in result["rows"][0]["reason"]
+
+
+def test_a_check_not_known_to_only_read_never_closes():
+    result = _to_close({}, Closer(), predicate="ffmpeg -i a b.mp3")
+    assert "its check is not known to only read" in result["rows"][0]["missing"]
+    assert result["closed"] == []
+
+
+def test_a_refusal_is_remembered_until_the_check_changes():
+    store, closer = {}, Closer(action="refused")
+    _to_close(store, closer, until=4)
+    assert len(closer.calls) == 1
+    result = run(
+        {1: DISCHARGED}, store=store, at=T0 + timedelta(hours=5), closer=closer
+    )
+    assert any("the writer refused it" in m for m in result["rows"][0]["missing"])
+
+
+def test_the_closer_runs_the_check_whose_passes_were_counted():
+    closer = Closer()
+    _to_close({}, closer)
+    assert closer.checks == ["test -f x"]
+
+
+def test_a_listing_that_failed_or_was_cut_says_so():
+    def owed(*, owners, issues_source):
+        return {"listed": True, "truncated": True, "rows": []}
+
+    result = sw.sweep_and_close(owners=["me"], issues=[], store={}, owed=owed, now=T0)
+    assert "some were not seen" in result["incomplete"]
+
+
+def test_the_lock_is_taken_before_any_check_runs(tmp_path):
+    store, ran = sw.observations_store(tmp_path / "obs"), []
+
+    def owed(*, owners, issues_source):
+        ran.append(1)
+        return {"rows": []}
+
+    with sw._one_pass_at_a_time(store), pytest.raises(BlockingIOError):
+        sw.sweep_and_close(owners=["me"], issues=[], store=store, owed=owed, now=T0)
+    assert ran == []

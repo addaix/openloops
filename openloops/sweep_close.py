@@ -85,7 +85,8 @@ def _clean(record: Any) -> dict[str, Any]:
     """A stored record in its expected shape; anything else reads as no record."""
     if not isinstance(record, Mapping):
         return {}
-    out = {k: record.get(k) for k in ("check", "failed", "last_failed", "passes")}
+    keys = ("check", "failed", "last_failed", "passes", "refused", "refused_why")
+    out = {k: record.get(k) for k in keys}
     out = {k: v for k, v in out.items() if isinstance(v, str)}
     passes = record.get("passes")
     if isinstance(passes, list) and all(isinstance(p, str) for p in passes):
@@ -148,17 +149,24 @@ def decide(
     record: Mapping[str, Any],
     *,
     agent_filed: bool,
+    reads_only: bool = True,
     min_gap: timedelta = DFLT_MIN_GAP,
 ) -> tuple[str, list[str]]:
     """``(CLOSE, [])`` when the sweep may close this task, ``(LOOKS_DONE, missing)`` when
     its check passes but a condition of ADR-015 §6 is not met, ``("", [])`` when its check
-    does not pass. *record* is the task's record after this look (:func:`observe`). Pure.
+    does not pass. *record* is the task's record after this look (:func:`observe`);
+    *reads_only*, whether the write guard's allowlist knows the check to only read (it runs
+    unattended on every pass). Pure.
     """
     if row.get("state") != DISCHARGED:
         return "", []
     missing = []
     if not agent_filed:
         missing.append("not filed by an agent")
+    if not reads_only:
+        missing.append("its check is not known to only read")
+    if record.get("refused") and record.get("refused") == record.get("check"):
+        missing.append(f"the writer refused it: {record.get('refused_why') or '?'}")
     created = _when(str(row.get("created") or ""))
     failed = _when(str(record.get("last_failed") or ""))
     if failed is None or (created is not None and failed < created):
@@ -229,51 +237,101 @@ def sweep_and_close(
     now = now or datetime.now(timezone.utc)
     store = observations_store() if store is None else store
     owners = list(owners or obligations.configured_owners())
-    if issues is None:
-        issues = obligations.gh_issues(owners=owners)
-    marked = {
-        f"{_repo_of(i)}#{i.get('number')}": agent_filed(str(i.get("body") or ""))
-        for i in issues
+    result: dict[str, Any] = {
+        "rows": [],
+        "closed": [],
+        "looks_done": [],
+        "incomplete": "",
     }
-    report = (owed or obligations.owed)(owners=owners, issues_source=list(issues))
-    rows, closed, looks_done = [], [], []
-    with _one_pass_at_a_time(store):
-        for row in report.get("rows", ()):
-            ref = f"{row['repo']}#{row['number']}"
-            out = {"ref": ref, "title": row.get("title", ""), "state": row.get("state"),
-                   "decision": "", "missing": [], "action": "", "reason": ""}  # fmt: skip
-            rows.append(out)
-            try:
-                record = _read(store, ref)
-                record = observe(
-                    record,
-                    str(row.get("state")),
-                    now,
-                    check=check_id(row.get("predicate")),
-                )
-                store[_key(ref)] = json.dumps(record, sort_keys=True)
-            except (KeyError, OSError, TypeError, ValueError) as exc:
-                out.update(action="error", reason=f"its record: {exc}")
-                continue
-            decision, missing = decide(
-                row, record, agent_filed=marked.get(ref, False), min_gap=min_gap
+    with _one_pass_at_a_time(store):  # before any check runs: one pass at a time
+        try:
+            if issues is None:
+                issues = obligations.gh_issues(owners=owners)
+            report = (owed or obligations.owed)(
+                owners=owners, issues_source=list(issues)
             )
-            out.update(decision=decision, missing=missing)
-            if decision == CLOSE:
-                said = _close(ref, now=now, closer=closer, dry_run=not close)
-                out.update(
-                    action=str(said.get("action", "")),
-                    reason=str(said.get("reason", "")),
-                )
-                if out["action"] == "closed" and close:
-                    closed.append(ref)
-                elif out["action"] != "closed":
-                    out.update(
-                        decision=LOOKS_DONE, missing=[out["reason"] or out["action"]]
-                    )
+        except obligations.GhUnavailable as exc:
+            result["incomplete"] = f"the tasks could not be listed: {exc}"
+            return result
+        if not report.get("listed", True):
+            result["incomplete"] = (
+                f"the tasks could not be listed: {report.get('error')}"
+            )
+        elif report.get("truncated"):
+            result["incomplete"] = (
+                "more open tasks than one listing returns: some were not seen"
+            )
+        marked = {
+            f"{_repo_of(i)}#{i.get('number')}": agent_filed(str(i.get("body") or ""))
+            for i in issues
+        }
+        for row in report.get("rows", ()):
+            result["rows"].append(
+                out := _sweep_row(
+                    row,
+                    marked=marked,
+                    store=store,
+                    now=now,
+                    close=close,
+                    closer=closer,
+                    min_gap=min_gap,
+                )  # fmt: skip
+            )
+            if out["action"] == "closed" and close:
+                result["closed"].append(out["ref"])
             if out["decision"] == LOOKS_DONE:
-                looks_done.append(ref)
-    return {"rows": rows, "closed": closed, "looks_done": looks_done}
+                result["looks_done"].append(out["ref"])
+    return result
+
+
+def _sweep_row(
+    row: Mapping[str, Any],
+    *,
+    marked: Mapping[str, bool],
+    store: MutableMapping[str, str],
+    now: datetime,
+    close: bool,
+    closer: Callable[..., Mapping[str, Any]] | None,
+    min_gap: timedelta,
+) -> dict[str, Any]:
+    """One task's look, record and decision; an error is this row's, never the pass's."""
+    from openloops.predicate_safety import write_effect
+
+    ref = f"{row['repo']}#{row['number']}"
+    out = {"ref": ref, "title": row.get("title", ""), "state": row.get("state"),
+           "decision": "", "missing": [], "action": "", "reason": ""}  # fmt: skip
+    predicate = str(row.get("predicate") or "")
+    check = check_id(predicate)
+
+    def save(record: Mapping[str, Any]) -> None:
+        store[_key(ref)] = json.dumps(record, sort_keys=True)
+
+    try:
+        record = observe(_read(store, ref), str(row.get("state")), now, check=check)
+        save(record)
+        reads_only = not predicate or not write_effect(
+            predicate, unknown_program="allowlist"
+        )
+        decision, missing = decide(
+            row, record, agent_filed=marked.get(ref, False), reads_only=reads_only,
+            min_gap=min_gap,
+        )  # fmt: skip
+        out.update(decision=decision, missing=missing)
+        if decision != CLOSE:
+            return out
+        said = _close(ref, now=now, closer=closer, dry_run=not close, check=predicate)
+        out.update(
+            action=str(said.get("action", "")), reason=str(said.get("reason", ""))
+        )
+        if out["action"] == "open":  # the writer's own run of the check failed: a fail
+            save(observe(record, OPEN, now, check=check))
+        elif out["action"] == "refused":  # not asked again until the check changes
+            save({**record, "refused": check, "refused_why": out["reason"]})
+        if out["action"] != "closed":
+            out.update(decision=LOOKS_DONE, missing=[out["reason"] or out["action"]])
+    except Exception as exc:  # noqa: BLE001 - one task's trouble must not stop the pass
+        out.update(decision="", action="error", reason=f"{type(exc).__name__}: {exc}")
+    return out
 
 
 def _read(store: Mapping[str, str], ref: str) -> dict[str, Any]:
@@ -293,10 +351,12 @@ def _close(
     now: datetime,
     closer: Callable[..., Mapping[str, Any]] | None,
     dry_run: bool,
+    check: str,
 ) -> Mapping[str, Any]:
     """Close *ref* through the one writer: nothing ran, its check is run once more, and
-    the writer's own conditions decide (ADR-015 §4). The comment's attempt id
-    (``sweep-<day>-closed``) says the sweep closed it."""
+    the writer's own conditions decide (ADR-015 §4). The check run is the one whose
+    passes were counted (*check*), not whatever the body says by now. The comment's
+    attempt id (``sweep-<day>-closed``) says the sweep closed it."""
     if closer is None:
         from openloops import closer as writer
 
@@ -306,6 +366,8 @@ def _close(
         ref,
         attempt=lambda action: f"sweep-{day:%Y%m%d}-{action}",
         outcome="check-only",
+        check=check or None,
+        check_source="the issue's Verify line, as the sweep saw it pass",
         dry_run=dry_run,
     )
 
