@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=953df23f"></script>
+    <script src="../../_static/documentation_options.js?v=31457626"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.222" />
+  <meta name="docsearch:version" content="0.1.223" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># The one `gh` shell-out and the owner rule live in `obligations` (see the note in</span>
 <span class="c1"># `blockers`); this module reuses them rather than growing a second copy.</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">SKIP_ARCHIVED</span><span class="p">,</span>
     <span class="n">DFLT_LABEL</span><span class="p">,</span>
     <span class="n">DFLT_LIST_TIMEOUT</span><span class="p">,</span>
     <span class="n">GhRateLimited</span><span class="p">,</span>
@@ -1397,7 +1398,15 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">queries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">resolved</span><span class="p">:</span>
-        <span class="n">base</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"--owner"</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="s2">"--state"</span><span class="p">,</span> <span class="s2">"open"</span><span class="p">,</span> <span class="s2">"--limit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">limit</span><span class="p">)]</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s2">"--owner"</span><span class="p">,</span>
+            <span class="n">owner</span><span class="p">,</span>
+            <span class="n">SKIP_ARCHIVED</span><span class="p">,</span>
+            <span class="s2">"--state"</span><span class="p">,</span>
+            <span class="s2">"open"</span><span class="p">,</span>
+            <span class="s2">"--limit"</span><span class="p">,</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">limit</span><span class="p">),</span>
+        <span class="p">]</span>
         <span class="n">queries</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">(</span>
                 <span class="n">owner</span><span class="p">,</span>

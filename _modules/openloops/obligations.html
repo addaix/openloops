@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=953df23f"></script>
+    <script src="../../_static/documentation_options.js?v=31457626"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.222" />
+  <meta name="docsearch:version" content="0.1.223" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1162,6 +1162,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">saturated</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
 
+<span class="c1">#: Issues in an archived repository can be neither done, commented on nor closed, so</span>
+<span class="c1">#: they are never owed (a grooming pass found one listed for months).</span>
+<span class="n">SKIP_ARCHIVED</span> <span class="o">=</span> <span class="s2">"--archived=false"</span>
+
+
 <div class="viewcode-block" id="gh_issues">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.gh_issues">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gh_issues</span><span class="p">(</span>
@@ -1198,6 +1203,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"issues"</span><span class="p">,</span>
             <span class="s2">"--owner"</span><span class="p">,</span>
             <span class="n">owner</span><span class="p">,</span>
+            <span class="n">SKIP_ARCHIVED</span><span class="p">,</span>
             <span class="s2">"--label"</span><span class="p">,</span>
             <span class="n">label</span><span class="p">,</span>
             <span class="s2">"--state"</span><span class="p">,</span>
@@ -1263,6 +1269,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"prs"</span><span class="p">,</span>
             <span class="s2">"--owner"</span><span class="p">,</span>
             <span class="n">owner</span><span class="p">,</span>
+            <span class="n">SKIP_ARCHIVED</span><span class="p">,</span>
             <span class="s2">"--author"</span><span class="p">,</span>
             <span class="n">author</span><span class="p">,</span>
             <span class="s2">"--state"</span><span class="p">,</span>
