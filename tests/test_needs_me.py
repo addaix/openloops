@@ -13,6 +13,7 @@ and serves ``needs-me.json``; the page shows the view first when the file is the
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import stat
 import subprocess
@@ -25,6 +26,7 @@ from openloops import board, board_refresh, needs_me as N, weekly_review as W
 from openloops import loops as L
 
 UTC = timezone.utc
+POSIX = os.name == "posix"
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
 
@@ -230,7 +232,10 @@ def test_the_board_file_is_private_scrubbed_and_holds_a_row_with_a_credential(tm
     data = json.loads(path.read_text())
     assert [r["id"] for r in data["rows"]] == ["ok"] and data["held"] == 1
     assert home not in path.read_text()
-    assert stat.S_IMODE(path.stat().st_mode) == 0o644  # the host's web server reads it
+    if POSIX:  # Windows has no such modes
+        assert (
+            stat.S_IMODE(path.stat().st_mode) == 0o644
+        )  # the host's web server reads it
 
 
 def test_the_refresh_publishes_needs_me_and_the_server_serves_it(tmp_path):
@@ -296,7 +301,8 @@ def test_delivery_keeps_the_page_writes_the_board_publishes_and_notifies_once_a_
         Path(out["page"]).name == "2026-12-10.html"
         and (tmp_path / "reviews" / "2026-12-10.json").exists()
     )
-    assert stat.S_IMODE(Path(out["page"]).stat().st_mode) == 0o600
+    if POSIX:
+        assert stat.S_IMODE(Path(out["page"]).stat().st_mode) == 0o600
     assert (
         json.loads((tmp_path / "board" / "needs-me.json").read_text())["needs_me"][
             "total"
