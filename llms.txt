@@ -57,10 +57,11 @@
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [openloops.unblocks](_autosummary/openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
+- [openloops.vetoes](_autosummary/openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 05:47 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 06:09 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

@@ -23,6 +23,7 @@ openloops.tools
       dashboard
       published
       in_flight
+      vetoes
       board_gather
       board_classify
       board_build

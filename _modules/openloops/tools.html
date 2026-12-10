@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=33534663"></script>
+    <script src="../../_static/documentation_options.js?v=972bc27a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.204" />
+  <meta name="docsearch:version" content="0.1.205" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -783,6 +783,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"dashboard"</span><span class="p">,</span>
     <span class="s2">"published"</span><span class="p">,</span>
     <span class="s2">"in_flight"</span><span class="p">,</span>
+    <span class="s2">"vetoes"</span><span class="p">,</span>
     <span class="s2">"board_gather"</span><span class="p">,</span>
     <span class="s2">"board_classify"</span><span class="p">,</span>
     <span class="s2">"board_build"</span><span class="p">,</span>
@@ -1487,6 +1488,24 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.claims</span><span class="w"> </span><span class="kn">import</span> <span class="n">in_flight</span> <span class="k">as</span> <span class="n">_in_flight</span>
 
     <span class="k">return</span> <span class="n">_in_flight</span><span class="p">(</span><span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="vetoes">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.vetoes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">vetoes</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
+    <span class="n">owners</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""How the owner answered the ``agent-decided`` issues opened in the last ``days``:</span>
+<span class="sd">    kept, vetoed, commented by hand, closed with no answer, or unanswered, and the veto</span>
+<span class="sd">    rate (:func:`openloops.vetoes.veto_counts`, ADR-010). ``login`` is the owner's GitHub</span>
+<span class="sd">    login (default: the one ``gh`` is signed in as). Reads only."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vetoes</span><span class="w"> </span><span class="kn">import</span> <span class="n">veto_counts</span>
+
+    <span class="k">return</span> <span class="n">veto_counts</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">)</span></div>
 
 
 
@@ -3191,6 +3210,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">dashboard</span><span class="p">,</span>
     <span class="n">published</span><span class="p">,</span>
     <span class="n">in_flight</span><span class="p">,</span>
+    <span class="n">vetoes</span><span class="p">,</span>
     <span class="n">lint_body</span><span class="p">,</span>
     <span class="n">task_lint</span><span class="p">,</span>
     <span class="n">board_gather</span><span class="p">,</span>

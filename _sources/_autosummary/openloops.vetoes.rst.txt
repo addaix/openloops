@@ -1,0 +1,20 @@
+openloops.vetoes
+================
+
+.. automodule:: openloops.vetoes
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ANSWERS
+      STATES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      classify
+      veto_counts
+   
