@@ -268,7 +268,7 @@ _LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
 #: world, today's default) or ``"allowlist"`` (a read only if
 #: :mod:`openloops.read_allowlist` knows it, the list the run plans' floor reads too).
 #: Turning it on is this one line, once the owner has seen what it refuses.
-UNKNOWN_PROGRAM = "read"
+UNKNOWN_PROGRAM = "allowlist"
 UNKNOWN_PROGRAM_MODES = ("read", "allowlist")
 _UNKNOWN: ContextVar[str] = ContextVar("_UNKNOWN", default="read")
 _EXPANDED_ABOVE: ContextVar[bool] = ContextVar("_EXPANDED_ABOVE", default=False)
@@ -1710,21 +1710,86 @@ def simple_commands(command: str) -> list[list[str]]:
     return out
 
 
+_ARITH = object()  # marks a `$((` on the parenthesis stack
+
+
+class _Commands:
+    """The simple commands being collected from a token stream, with ``$(...)`` kept in
+    its place: the body is a command of its own, and the words after the closing ``)``
+    still belong to the command around it (``ls $(pwd)/sub``: ``/sub`` is ``ls``'s, not
+    a program). ``$((...))`` is arithmetic: its words are no command, though a ``$(``
+    inside it opens one (#289)."""
+
+    def __init__(self) -> None:
+        self.current: list[str] = []
+        self.all: list[list[str]] = [self.current]
+        #: per open parenthesis: the command to resume after it (a substitution's), the
+        #: same plus :data:`_ARITH` for ``$((``, or ``None`` (a subshell, a group)
+        self._parens: list[tuple[list[str], object] | None] = []
+
+    def start(self) -> None:
+        self.current = []
+        self.all.append(self.current)
+
+    def operator(self, token: str) -> None:
+        """A run of operator characters: separators end the command; parentheses open or
+        close a subshell, a substitution or arithmetic."""
+        i = 0
+        while i < len(token):
+            char = token[i]
+            after_dollar = bool(self.current) and self.current[-1].endswith("$")
+            if token.startswith("((", i) and after_dollar:
+                self._parens.append((self.current, _ARITH))
+                self.current = []  # arithmetic: words that are no command
+                i += 2
+                continue
+            if token.startswith(("<(", ">("), i):  # a process substitution: an argument
+                self._parens.append((self.current, None))
+                self.start()
+                i += 2
+                continue
+            top = self._parens[-1] if self._parens else None
+            if token.startswith("))", i) and top is not None and top[1] is _ARITH:
+                self._parens.pop()
+                self.current = top[0]
+                i += 2
+                continue
+            if char == "(":
+                if after_dollar:
+                    self._parens.append((self.current, None))
+                else:
+                    self._parens.append(None)
+                self.start()
+            elif char == ")":
+                if self._parens and self._parens[-1] is not None:
+                    self.current = self._parens.pop()[0]
+                else:
+                    if self._parens:
+                        self._parens.pop()
+                    self.start()
+            else:
+                self.start()
+            i += 1
+
+    def result(self) -> list[list[str]]:
+        return [words for words in self.all if words]
+
+
 def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
     """:func:`_simple_commands`, but a redirect is skipped rather than refused."""
-    commands: list[list[str]] = [[]]
+    found = _Commands()
     stream = iter(tokens)
     for token in stream:
         if not _is_operator(token):
-            commands[-1].append(token)
+            found.current.append(token)
             continue
         if (">" in token and ">(" not in token) or ("<" in token and "<(" not in token):
             next(stream, "")
-            if commands[-1] and commands[-1][-1].isdigit():
-                commands[-1].pop()
+            if found.current and found.current[-1].isdigit():
+                found.current.pop()
             continue
-        commands.append([])
-    return [words for words in commands if words], ""
+        found.operator(token)
+    return found.result(), ""
 
 
 _HEREDOC = re.compile(
@@ -2035,17 +2100,17 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
 
     An output redirect is refused unless it goes to ``/dev/null`` or another fd.
     """
-    commands: list[list[str]] = [[]]
+    found = _Commands()
     stream = iter(tokens)
     for token in stream:
-        current = commands[-1]
+        current = found.current
         if not _is_operator(token):
             current.append(token)
             continue
         is_output = ">" in token and ">(" not in token
         is_input = "<" in token and "<(" not in token
         if not (is_output or is_input):  # | ; && || & newline ( ) <( >(
-            commands.append([])
+            found.operator(token)
             continue
         target = next(stream, "")
         if current and current[-1].isdigit():
@@ -2053,7 +2118,7 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
         fd_dup = token.endswith("&") and (target.isdigit() or target == "-")
         if is_output and target != "/dev/null" and not fd_dup:
             return [], f"redirect into {target or 'nothing'}"
-    return [words for words in commands if words], ""
+    return found.result(), ""
 
 
 def _substitutions(token: str) -> list[str]:
@@ -2065,6 +2130,9 @@ def _substitutions(token: str) -> list[str]:
     bodies = token.split("`")[1::2]
     start = token.find("$(")
     while start != -1:
+        if token.startswith("$((", start):  # arithmetic, not a command; a `$(` inside counts
+            start = token.find("$(", start + 3)
+            continue
         depth, end = 0, len(token)
         for end in range(start + 1, len(token)):
             depth += {"(": 1, ")": -1}.get(token[end], 0)
