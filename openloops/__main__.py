@@ -1352,6 +1352,47 @@ def unblocks(ref: str, *, json_out: bool = False) -> str:
     return "\n".join([plan["ref"], *lines])
 
 
+def sweep_close(
+    *, close: bool = False, recheck: bool = False, json_out: bool = False
+) -> str:
+    """The sweep for tasks nobody reported (ADR-015 section 6): re-check every open
+    manual task, remember what its check said, and say which look done.
+
+    With --close, a task closes only when an agent filed it, it is the person's own, its
+    check failed once since filing and then passed twice some minutes apart; every other
+    passing task is listed as "looks done" with what is missing. Without --close nothing
+    is written to GitHub. --recheck also lists the tasks closed in the last week whose
+    check fails now. Run it from a periodic job to have the passes counted."""
+    from openloops import sweep_close as sweeper
+
+    try:
+        result = sweeper.sweep_and_close(close=close)
+    except BlockingIOError as exc:
+        return f"({exc}: try again when it ends)"
+    if recheck:
+        result["reopen_candidates"] = sweeper.recheck_closed()
+    if json_out:
+        return json.dumps(result, indent=1)
+    lines = [f"? {result['incomplete']}"] if result.get("incomplete") else []
+    for row in result["rows"]:
+        if row["decision"] == sweeper.CLOSE:
+            done = row["action"] if close else "would close (pass --close)"
+            lines.append(f"{row['ref']}  {done}  {row['title']}")
+        elif row["action"] == "error":
+            lines.append(f"{row['ref']}  error ({row['reason']})  {row['title']}")
+        elif row["decision"] == sweeper.LOOKS_DONE:
+            why = "; ".join(row["missing"])
+            lines.append(f"{row['ref']}  looks done ({why})  {row['title']}")
+    for row in result.get("reopen_candidates", ()):
+        said = (
+            f"? ({row['evidence']})"
+            if row["state"] == "?"
+            else "closed, but its check fails now"
+        )
+        lines.append(f"{row['ref']}  {said}  {row['title']}".rstrip())
+    return "\n".join(lines) or "(no task looks done)"
+
+
 def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     """Check a manual-task issue body before posting it: PATH is a file; with none, the body is read from stdin.
 
@@ -2725,6 +2766,7 @@ _commands = [
     do,
     snooze,
     unblocks,
+    sweep_close,
     lint_body,
     task_lint,
     run_line_fix,
