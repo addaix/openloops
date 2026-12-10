@@ -745,6 +745,7 @@ def refresh_status(
         "work_dir": str(work),
         "installed": bool(job.get("installed")),
         "loaded": job.get("loaded"),
+        "scheduled_by": job.get("scheduled_by"),
         "last_run": state.get("last_run"),
         "last_status": state.get("last_status"),
         "last_rebuild": stamp,

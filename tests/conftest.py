@@ -57,3 +57,4 @@ def no_real_whenthen(monkeypatch):
     from openloops import whenthen_job
 
     monkeypatch.setattr(whenthen_job, "available", lambda: False)
+    monkeypatch.setattr(whenthen_job, "runner", lambda: None)

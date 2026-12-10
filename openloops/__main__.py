@@ -626,7 +626,7 @@ def job_status() -> str:
             *_whenthen_status_lines(info),
             f"label      {info['label']}",
             f"platform   {'supported' if info['platform_supported'] else 'NOT macOS — see `ol install-job` for the cron form'}",
-            f"plist      {info['plist']} ({'present' if info['installed'] else 'ABSENT'})",
+            _plist_line(info),
             f"loaded     {info['loaded']}",
             f"last write {_age(info['last_write'])}",
             f"log        {info['log']}",
@@ -636,14 +636,38 @@ def job_status() -> str:
 
 
 def _whenthen_status_lines(info: dict) -> list[str]:
-    """One line saying the job is scheduled by whenthen, with its state, next and last run."""
+    """Which scheduler was found (#343): whenthen with its job's state, next and last run,
+    launchd, or neither (and how whenthen was asked, so a miss can be told apart from a
+    whenthen this Python cannot run)."""
     job = info.get("whenthen")
-    if not job:
-        return []
-    return [
-        f"scheduler  whenthen: job {job['job']}, {job['state']}, {job['when']}; "
-        f"next {job['next']}; last {job['last']}"
-    ]
+    if job:
+        return [
+            f"scheduler  whenthen: job {job['job']}, {job['state']}, {job['when']}; "
+            f"next {job['next']}; last {job['last']}"
+        ]
+    asked = info.get("whenthen_runner")
+    whenthen = (
+        f"no whenthen job (asked: {asked})"
+        if asked
+        else "whenthen not found (not under this Python, not on PATH)"
+    )
+    where = "launchd" if info.get("scheduled_by") == "launchd" else "NONE found"
+    return [f"scheduler  {where}; {whenthen}"]
+
+
+def _plist_line(info: dict) -> str:
+    """The plist line: present or ABSENT, or not used when whenthen schedules the job."""
+    if info.get("scheduled_by") == "whenthen":
+        still = (
+            " - STILL PRESENT: remove it, or the job may run twice"
+            if info.get("plist_present")
+            else ""
+        )
+        return (
+            f"plist      not used (whenthen schedules the job): {info['plist']}{still}"
+        )
+    present = info.get("plist_present", info["installed"])
+    return f"plist      {info['plist']} ({'present' if present else 'ABSENT'})"
 
 
 def _pinned_warning(info: dict) -> list[str]:
@@ -804,7 +828,7 @@ def receiver_job_status() -> str:
             *_whenthen_status_lines(info),
             f"label      {info['label']}",
             f"platform   {'supported' if info['platform_supported'] else 'NOT macOS'}",
-            f"plist      {info['plist']} ({'present' if info['installed'] else 'ABSENT'})",
+            _plist_line(info),
             f"loaded     {info['loaded']}",
             f"last check {_age(info['last_check'])}",
             f"last work  {_age(info['last_write'])}",
@@ -990,6 +1014,7 @@ def refresh_status(work_dir: str, *, json_out: bool = False) -> str:
     return "\n".join(
         [
             f"rebuild job: {'installed' if row['installed'] else 'NOT installed'}"
+            + (f" ({row['scheduled_by']})" if row.get("scheduled_by") else "")
             + (f", loaded: {row['loaded']}" if row["loaded"] is not None else ""),
             f"last tick: {row['last_run'] or 'never'} ({row['last_status'] or '-'})",
             f"last rebuild: {row['last_rebuild'] or 'never'}, {row['tasks']} tasks",
