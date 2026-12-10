@@ -95,6 +95,8 @@ uv venv .venv && uv pip install -e . pytest ruff
 .venv/bin/pytest --doctest-modules   # tests/ + doctests in openloops/; CI passes --doctest-modules, plain pytest skips the doctests
 .venv/bin/ruff check .
 ```
+**In a worktree** (`~/worktrees/...`), the session's `VIRTUAL_ENV` and the fleet's `UV_CONSTRAINT` both point at the main checkout, so the line above installs the worktree into the main checkout's `.venv` (every `ol` then runs the worktree's code). Use `env -u VIRTUAL_ENV UV_CONSTRAINT= uv pip install --python .venv/bin/python -e . pytest ruff` there.
+
 Or `wads ci-local` for the full matrix (Python 3.10 + 3.12, per `[tool.wads.ci]`).
 
 **Gotcha:** `tests/test_sync.py::test_an_unreadable_transcript_is_reported_not_swallowed`
