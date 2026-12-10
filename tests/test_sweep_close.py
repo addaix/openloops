@@ -48,19 +48,21 @@ def fake_owed(states, predicate="test -f x"):
 
 
 class Closer:
-    def __init__(self, action="closed"):
-        self.calls, self.action = [], action
+    """A fake writer: ``calls`` are its real (not dry) calls, ``dry_runs`` all of them;
+    it reports running *check*, the body's current Verify command."""
+
+    def __init__(self, action="closed", check="test -f x"):
+        self.calls, self.action, self.check, self.dry_runs = [], action, check, []
 
     def __call__(self, ref, **kwargs):
-        self.checks = [*getattr(self, "checks", []), kwargs["check"]]
+        assert "check" not in kwargs  # the writer runs the body's own check
         if self.action == "raise":
             raise ValueError("the config cannot be read")
-        self.calls.append((ref, kwargs["outcome"], kwargs["attempt"]("closed")))
-        self.dry_runs = [*getattr(self, "dry_runs", []), kwargs["dry_run"]]
-        return {
-            "action": self.action,
-            "reason": "" if self.action == "closed" else "not yours",
-        }
+        self.dry_runs.append(kwargs["dry_run"])
+        if not kwargs["dry_run"]:
+            self.calls.append((ref, kwargs["outcome"], kwargs["attempt"]("closed")))
+        reason = "" if self.action == "closed" else "not yours"
+        return {"action": self.action, "reason": reason, "check": self.check}
 
 
 def run(
@@ -102,7 +104,7 @@ def test_without_close_it_asks_the_writer_only_as_a_dry_run():
         )
     assert result["rows"][0]["decision"] == sw.CLOSE
     assert result["closed"] == []
-    assert closer.dry_runs == [True]
+    assert closer.dry_runs == [True] and closer.calls == []
 
 
 @pytest.mark.parametrize(
@@ -333,28 +335,6 @@ def test_a_closer_that_raises_is_that_rows_error():
     assert "config" in result["rows"][0]["reason"]
 
 
-def test_a_check_not_known_to_only_read_never_closes():
-    result = _to_close({}, Closer(), predicate="ffmpeg -i a b.mp3")
-    assert "its check is not known to only read" in result["rows"][0]["missing"]
-    assert result["closed"] == []
-
-
-def test_a_refusal_is_remembered_until_the_check_changes():
-    store, closer = {}, Closer(action="refused")
-    _to_close(store, closer, until=4)
-    assert len(closer.calls) == 1
-    result = run(
-        {1: DISCHARGED}, store=store, at=T0 + timedelta(hours=5), closer=closer
-    )
-    assert any("the writer refused it" in m for m in result["rows"][0]["missing"])
-
-
-def test_the_closer_runs_the_check_whose_passes_were_counted():
-    closer = Closer()
-    _to_close({}, closer)
-    assert closer.checks == ["test -f x"]
-
-
 def test_a_listing_that_failed_or_was_cut_says_so():
     def owed(*, owners, issues_source):
         return {"listed": True, "truncated": True, "rows": []}
@@ -373,3 +353,45 @@ def test_the_lock_is_taken_before_any_check_runs(tmp_path):
     with sw._one_pass_at_a_time(store), pytest.raises(BlockingIOError):
         sw.sweep_and_close(owners=["me"], issues=[], store=store, owed=owed, now=T0)
     assert ran == []
+
+
+def test_a_check_not_known_to_only_read_never_closes():
+    closer = Closer(check="ffmpeg -i a b.mp3")
+    result = _to_close({}, closer, predicate="ffmpeg -i a b.mp3")
+    assert "its check is not known to only read" in result["rows"][0]["missing"]
+    assert result["closed"] == []
+
+
+def test_a_refusal_is_remembered_for_a_day_then_asked_again():
+    store, closer = {}, Closer(action="refused")
+    _to_close(store, closer, until=4)
+    assert len(closer.dry_runs) == 1
+    at = T0 + timedelta(hours=5)
+    result = run({1: DISCHARGED}, store=store, at=at, closer=closer)
+    assert any("the writer refused it" in m for m in result["rows"][0]["missing"])
+    closer.action = "closed"
+    at = T0 + timedelta(days=1, hours=3)
+    result = run({1: DISCHARGED}, store=store, at=at, closer=closer)
+    assert result["closed"] == ["me/r#1"]
+
+
+def test_a_body_whose_check_changed_since_the_passes_does_not_close():
+    """The listing can lag an edit: the writer's dry run reads the body now."""
+    store, closer = {}, Closer(check="gh api new")
+    result = _to_close(store, closer)
+    assert result["closed"] == [] and closer.calls == []
+    assert "changed since its passes were counted" in result["rows"][0]["missing"][0]
+    assert json.loads(store["me/r/1.json"])["check"] == sw.check_id("gh api new")
+
+
+def test_a_saturated_listing_says_so():
+    class Rows(list):
+        saturated = ("me",)
+
+    def owed(*, owners, issues_source):
+        return {"listed": True, "rows": []}
+
+    result = sw.sweep_and_close(
+        owners=["me"], issues=Rows(), store={}, owed=owed, now=T0
+    )
+    assert result["incomplete"]

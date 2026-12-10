@@ -41,6 +41,10 @@ from openloops.obligations import DISCHARGED, OPEN, _repo_of
 #: Two passes at least this far apart before the sweep closes a task (ADR-015 §6: "some
 #: minutes apart").
 DFLT_MIN_GAP = timedelta(minutes=10)
+#: How long a writer's refusal stands before the sweep asks again: several refusals pass
+#: (``gh`` could not say who you are, a collaborators list could not be read, a setting
+#: changed since).
+DFLT_REFUSAL_TTL = timedelta(days=1)
 #: How far back :func:`recheck_closed` looks.
 DFLT_RECHECK_DAYS = 7
 #: What says an agent filed the task (the needs-human skill's marker).
@@ -85,7 +89,8 @@ def _clean(record: Any) -> dict[str, Any]:
     """A stored record in its expected shape; anything else reads as no record."""
     if not isinstance(record, Mapping):
         return {}
-    keys = ("check", "failed", "last_failed", "passes", "refused", "refused_why")
+    keys = ("check", "failed", "last_failed", "passes")
+    keys += ("refused", "refused_why", "refused_at")
     out = {k: record.get(k) for k in keys}
     out = {k: v for k, v in out.items() if isinstance(v, str)}
     passes = record.get("passes")
@@ -151,6 +156,8 @@ def decide(
     agent_filed: bool,
     reads_only: bool = True,
     min_gap: timedelta = DFLT_MIN_GAP,
+    now: datetime | None = None,
+    refusal_ttl: timedelta = DFLT_REFUSAL_TTL,
 ) -> tuple[str, list[str]]:
     """``(CLOSE, [])`` when the sweep may close this task, ``(LOOKS_DONE, missing)`` when
     its check passes but a condition of ADR-015 §6 is not met, ``("", [])`` when its check
@@ -165,7 +172,13 @@ def decide(
         missing.append("not filed by an agent")
     if not reads_only:
         missing.append("its check is not known to only read")
-    if record.get("refused") and record.get("refused") == record.get("check"):
+    refused_at = _when(str(record.get("refused_at") or ""))
+    if (
+        record.get("refused")
+        and record.get("refused") == record.get("check")
+        and refused_at is not None
+        and (now is None or now - refused_at < refusal_ttl)
+    ):  # a refusal stands for a day, then the writer is asked again
         missing.append(f"the writer refused it: {record.get('refused_why') or '?'}")
     created = _when(str(row.get("created") or ""))
     failed = _when(str(record.get("last_failed") or ""))
@@ -247,6 +260,7 @@ def sweep_and_close(
         try:
             if issues is None:
                 issues = obligations.gh_issues(owners=owners)
+            saturated = tuple(getattr(issues, "saturated", ()) or ())
             report = (owed or obligations.owed)(
                 owners=owners, issues_source=list(issues)
             )
@@ -257,7 +271,7 @@ def sweep_and_close(
             result["incomplete"] = (
                 f"the tasks could not be listed: {report.get('error')}"
             )
-        elif report.get("truncated"):
+        elif report.get("truncated") or saturated:
             result["incomplete"] = (
                 "more open tasks than one listing returns: some were not seen"
             )
@@ -314,19 +328,31 @@ def _sweep_row(
         )
         decision, missing = decide(
             row, record, agent_filed=marked.get(ref, False), reads_only=reads_only,
-            min_gap=min_gap,
+            min_gap=min_gap, now=now,
         )  # fmt: skip
         out.update(decision=decision, missing=missing)
         if decision != CLOSE:
             return out
-        said = _close(ref, now=now, closer=closer, dry_run=not close, check=predicate)
+        # A dry run first: the writer reads the body now and runs its own check, which must
+        # be the one whose passes were counted (a search listing can lag an edit)
+        said = _close(ref, now=now, closer=closer, dry_run=True)
+        current = check_id(said.get("check"))
+        if said.get("action") == "closed" and current != check:
+            said = {
+                "action": "changed",
+                "reason": "its Verify line changed since its passes were counted",
+            }
+            save(observe({}, "", now, check=current))  # count again, for the new check
+        elif said.get("action") == "closed" and close:
+            said = _close(ref, now=now, closer=closer, dry_run=False)
         out.update(
             action=str(said.get("action", "")), reason=str(said.get("reason", ""))
         )
         if out["action"] == "open":  # the writer's own run of the check failed: a fail
             save(observe(record, OPEN, now, check=check))
         elif out["action"] == "refused":  # not asked again until the check changes
-            save({**record, "refused": check, "refused_why": out["reason"]})
+            save({**record, "refused": check, "refused_why": out["reason"],
+                  "refused_at": _stamp(now)})  # fmt: skip
         if out["action"] != "closed":
             out.update(decision=LOOKS_DONE, missing=[out["reason"] or out["action"]])
     except Exception as exc:  # noqa: BLE001 - one task's trouble must not stop the pass
@@ -351,11 +377,9 @@ def _close(
     now: datetime,
     closer: Callable[..., Mapping[str, Any]] | None,
     dry_run: bool,
-    check: str,
 ) -> Mapping[str, Any]:
     """Close *ref* through the one writer: nothing ran, its check is run once more, and
-    the writer's own conditions decide (ADR-015 §4). The check run is the one whose
-    passes were counted (*check*), not whatever the body says by now. The comment's
+    the writer's own conditions decide (ADR-015 §4). The comment's
     attempt id (``sweep-<day>-closed``) says the sweep closed it."""
     if closer is None:
         from openloops import closer as writer
@@ -366,8 +390,6 @@ def _close(
         ref,
         attempt=lambda action: f"sweep-{day:%Y%m%d}-{action}",
         outcome="check-only",
-        check=check or None,
-        check_source="the issue's Verify line, as the sweep saw it pass",
         dry_run=dry_run,
     )
 
