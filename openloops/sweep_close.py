@@ -172,12 +172,13 @@ def decide(
         missing.append("not filed by an agent")
     if not reads_only:
         missing.append("its check is not known to only read")
+    now = now or datetime.now(timezone.utc)
     refused_at = _when(str(record.get("refused_at") or ""))
     if (
         record.get("refused")
         and record.get("refused") == record.get("check")
         and refused_at is not None
-        and (now is None or now - refused_at < refusal_ttl)
+        and now - refused_at < refusal_ttl
     ):  # a refusal stands for a day, then the writer is asked again
         missing.append(f"the writer refused it: {record.get('refused_why') or '?'}")
     created = _when(str(row.get("created") or ""))
@@ -350,7 +351,9 @@ def _sweep_row(
         )
         if out["action"] == "open":  # the writer's own run of the check failed: a fail
             save(observe(record, OPEN, now, check=check))
-        elif out["action"] == "refused":  # not asked again until the check changes
+        elif (
+            out["action"] == "refused"
+        ):  # not asked again for DFLT_REFUSAL_TTL, or until the check changes
             save({**record, "refused": check, "refused_why": out["reason"],
                   "refused_at": _stamp(now)})  # fmt: skip
         if out["action"] != "closed":
