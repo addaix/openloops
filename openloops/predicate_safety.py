@@ -1720,7 +1720,9 @@ def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
             try:
                 _tokens(read)
             except ValueError:
-                return "unparseable"  # an unterminated quote, said as the reading says it
+                return (
+                    "unparseable"  # an unterminated quote, said as the reading says it
+                )
             return "a substitution whose end cannot be read (#352)"
         for start, end in bodies:
             if why := _check(read[start:end], depth=depth + 1):
