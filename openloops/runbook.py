@@ -348,12 +348,40 @@ _PLACEHOLDER = re.compile(
     r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’\ue000]\w+)*(?: [\w./:-]+(?:['’\ue000]\w+)*){0,3})>"
     r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
-_SINGLE_QUOTED = re.compile(r"'[^']*'")
 #: A ``<...>`` span on one line: when it reads as a placeholder (``<the account's
 #: address>``), an apostrophe in it is a word's, not a quote's.
 _ANGLED = re.compile(r"<[^<>\n]*>")
 #: Stands in for that apostrophe while quotes are stripped (a private-use character).
 _APOSTROPHE_KEPT = "\ue000"
+
+
+def _outside_single_quotes(text: str) -> str:
+    """*text* without its single-quoted spans, read as the shell reads quotes: a ``'``
+    inside ``"..."`` or after a backslash opens nothing, and an unclosed one is kept. A
+    span that is all one placeholder with a space or an apostrophe in it (``'<the
+    token>'``) is kept: literal text is not shaped like that."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            out.append(text[i : i + 2])
+            i += 2
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i : j + 1])
+            i = j + 1
+        elif c == "'" and (j := text.find("'", i + 1)) != -1:
+            inner = text[i + 1 : j]
+            if _PLACEHOLDER.fullmatch(inner) and re.search(r"[ '’\ue000]", inner):
+                out.append(inner)
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
 
 
 def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
@@ -369,6 +397,15 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     []
     >>> placeholder_hits("x --to <the account's address> --name 'Bob'")
     ["<the account's address>"]
+
+    Quotes are read as the shell reads them (#351): an apostrophe inside ``"..."`` or
+    after a backslash opens no single-quoted text, and a single-quoted span that is all
+    one spaced placeholder is still one:
+
+    >>> placeholder_hits('''git commit -m "don't" && x --to <the host> && echo 'ok' ''')
+    ['<the host>']
+    >>> placeholder_hits("gh secret set X --body '<the token>'")
+    ['<the token>']
     """
     text = text or ""
     if not command:
@@ -380,7 +417,7 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
         return swapped if _PLACEHOLDER.fullmatch(swapped) else m.group(0)
 
     kept = _ANGLED.sub(keep, text)
-    searched = _SINGLE_QUOTED.sub("", kept)
+    searched = _outside_single_quotes(kept)
     return sorted(
         {
             m.group(0).replace(_APOSTROPHE_KEPT, "'")

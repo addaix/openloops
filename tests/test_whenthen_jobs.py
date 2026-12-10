@@ -296,7 +296,7 @@ def test_a_whenthen_found_only_on_path_reads_but_registers_nothing(
     assert not wt.available()
     calls = []
     monkeypatch.setattr(wt, "whenthen", lambda *a: calls.append(a) or (0, {}))
-    with pytest.raises(RuntimeError, match="does not run under this Python"):
+    with pytest.raises(wt.WhenthenError, match="not under this Python"):
         wt.register(label="openloops.sync", intent_file=tmp_path / "i.json",
                     intent_key="k", interval=60, source="t",
                     take_over=lambda: None, restore=lambda: None)  # fmt: skip
@@ -311,3 +311,43 @@ def test_a_plist_left_beside_a_whenthen_job_is_named(fake, monkeypatch, tmp_path
     fake.jobs[wt.job_name(job.RECEIVER_LABEL)] = ()
     (tmp_path / f"{job.RECEIVER_LABEL}.plist").write_text("<plist/>")
     assert "STILL PRESENT" in _status_text(monkeypatch, tmp_path)
+
+
+# #351: what the reviews of #349 left open.
+@pytest.mark.parametrize("platform, launchd", [("linux", False), ("darwin", True)])
+def test_use_whenthen_true_without_it_under_this_python_is_one_line(
+    monkeypatch, capsys, platform, launchd
+):
+    from openloops.__main__ import main
+
+    monkeypatch.setattr(wt, "runner", lambda: ("/tools/bin/whenthen",))
+    monkeypatch.setattr(wt, "available", _AVAILABLE)
+    monkeypatch.setattr(wt.sys, "platform", platform)
+    monkeypatch.setattr(wt, "whenthen", lambda *a: pytest.fail(f"whenthen {a}"))
+    with pytest.raises(SystemExit):
+        main(["install-remind-job", "--use-whenthen", "true"])
+    err = capsys.readouterr().err
+    assert err.startswith("ol: whenthen is only on PATH") and "Traceback" not in err
+    assert "-m whenthen" in err and ("launchd" in err) is launchd
+
+
+def test_a_whenthen_job_whose_whenthen_moved_out_of_this_python_is_warned(
+    fake, monkeypatch, tmp_path
+):
+    fake.jobs[wt.job_name(job.RECEIVER_LABEL)] = ()
+    assert "warning" not in _status_text(monkeypatch, tmp_path)
+    monkeypatch.setattr(wt, "available", lambda: False)
+    assert "no longer runs under this Python" in _status_text(monkeypatch, tmp_path)
+
+
+def test_a_failed_whenthen_rm_is_said(fake, monkeypatch):
+    job.install_remind()
+    real = fake.__call__
+
+    def refusing(*args):
+        return (1, "locked") if args[0] == "rm" else real(*args)
+
+    monkeypatch.setattr(wt, "whenthen", refusing)
+    monkeypatch.setattr(job.sys, "platform", "linux")
+    with pytest.raises(wt.WhenthenError, match="could not remove .*locked"):
+        job.uninstall(label=job.REMIND_LABEL)

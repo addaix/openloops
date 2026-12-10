@@ -874,6 +874,9 @@ def job_status(
         ),
         # how whenthen was asked (#343): a job it schedules reads absent when it cannot be run
         "whenthen_runner": " ".join(_wt.runner() or ()) or None,
+        # a job registered while whenthen ran under this Python reads healthy after it
+        # moved to its own interpreter, whose {python} has no openloops (#351)
+        "whenthen_available": _wt.available() if scheduled is not None else None,
         "whenthen": scheduled,
         "pinned_missing": (
             _wt.argv_exists(scheduled["argv"])

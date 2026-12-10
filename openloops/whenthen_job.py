@@ -105,6 +105,25 @@ def runner() -> tuple[str, ...] | None:
     return None
 
 
+class WhenthenError(RuntimeError, ValueError):
+    """whenthen cannot do what was asked; a ``ValueError`` too, so ``ol`` prints it as one
+    line instead of a traceback (#351)."""
+
+
+def _unavailable_message() -> str:
+    """Why whenthen cannot register a job here, and the advice that can be followed on
+    this platform (launchd exists only on macOS)."""
+    advice = f"make `{sys.executable} -m whenthen` work (whenthen in this Python)"
+    if sys.platform == "darwin":
+        advice += ", or keep launchd (--use-whenthen false)"
+    found = runner()
+    where = f"only on PATH ({found[0]})" if found else "not found"
+    return (
+        f"whenthen is {where}, not under this Python, so the job it ran would not find "
+        f"openloops: {advice}"
+    )
+
+
 def available() -> bool:
     """Whether jobs can be registered with whenthen: ``python -m whenthen`` works under
     this interpreter (never a hard dependency). A whenthen found only on ``PATH`` reads
@@ -140,10 +159,7 @@ def register(
     """
     name = job_name(label)
     if not available():
-        raise RuntimeError(
-            "whenthen does not run under this Python, so the job it ran would not find "
-            "openloops: install whenthen here, or keep launchd (--use-whenthen false)"
-        )
+        raise WhenthenError(_unavailable_message())
     whenthen("intent-add", "--from", str(intent_file), "--replace")
     add = [
         "add", name, "--intent", intent_key,
@@ -215,7 +231,9 @@ def remove(label: str) -> bool:
     """Remove the whenthen job for ``label`` if there is one. True when one was removed."""
     if status(label) is None:
         return False
-    whenthen("rm", job_name(label))
+    code, said = whenthen("rm", job_name(label))
+    if code != 0:
+        raise WhenthenError(f"whenthen could not remove {job_name(label)}: {said}")
     return True
 
 

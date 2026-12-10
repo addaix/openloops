@@ -160,3 +160,60 @@ def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
     )  # fmt: skip
     (row,) = out["rows"]
     assert row["run"] == "" and row["not_runnable"] == ""
+
+
+# #351: what the reviews of #348 and #349 left open.
+@pytest.mark.parametrize(
+    "command, hits",
+    [
+        ("""git commit -m "don't" && x --to <the host> && echo 'ok'""", ["<the host>"]),
+        ("echo it\\'s && x --to <the host> && echo 'ok'", ["<the host>"]),
+        ("gh secret set X --body '<the token>'", ["<the token>"]),
+        ("x --to '<the account's address>'", ["<the account's address>"]),
+        (
+            "echo '<b>' && grep 'see <the docs> here' f",
+            [],
+        ),  # literal text stays literal
+        ("echo \"it's\" '<b>'", []),
+        ("echo 'unclosed <the host>", ["<the host>"]),
+    ],
+)
+def test_quotes_are_read_as_the_shell_reads_them(command, hits):
+    assert placeholder_hits(command) == hits
+
+
+def test_an_unspaced_redirect_is_still_read_as_a_placeholder_as_runbook_issue_does():
+    assert placeholder_hits("sort <in.txt>out.txt") == ["<in.txt>"]
+    assert not_runnable(f"```bash\nsort <in.txt>out.txt\n```\n{VERIFY}")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"```bash\nls\n```\n\n```bash\nsudo tee /etc/x < y\n```\n{VERIFY}",
+        "```bash\nls\n```\n**Verify:** `touch /tmp/x && test -f /tmp/x`",
+    ],
+)
+def test_a_raw_body_that_would_refuse_gets_no_board_line_and_no_nag(body):
+    from openloops.tasks import Task, heuristic_classify
+
+    url = "https://github.com/a/b/issues/3"
+    record = heuristic_classify(
+        {"url": url, "repo": "a/b", "id": "a/b#3", "body": body}
+    )
+    assert record["not_runnable"] == "" and record["run_refused"]
+    assert Task.from_mapping(record).run is None
+
+
+def test_a_brief_naming_a_command_does_not_bring_back_a_refused_line():
+    from openloops.tasks import heuristic_classify, merge_records
+
+    url = "https://github.com/a/b/issues/3"
+    body = with_run_line(f"```bash\nsudo tee /etc/x < y\n```\n{VERIFY}", "a/b#3")
+    gathered = heuristic_classify(
+        {"url": url, "repo": "a/b", "id": "a/b#3", "body": body}
+    )
+    assert gathered["run"] is None
+    brief = {"id": "a/b#3", "url": url, "command": "ls"}
+    (merged,) = merge_records([gathered], [brief], briefs={1})
+    assert merged["not_runnable"] and merged["run"] is None
