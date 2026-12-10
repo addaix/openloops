@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a0d34810"></script>
+    <script src="../../_static/documentation_options.js?v=04abcc09"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.206" />
+  <meta name="docsearch:version" content="0.1.207" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -789,6 +789,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"board_build"</span><span class="p">,</span>
     <span class="s2">"remind"</span><span class="p">,</span>
     <span class="s2">"loops"</span><span class="p">,</span>
+    <span class="s2">"loop_returned"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">,</span>
     <span class="s2">"snooze"</span><span class="p">,</span>
     <span class="s2">"until_done"</span><span class="p">,</span>
@@ -1836,9 +1837,21 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="loops">
 <a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.loops">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">loops</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The loops, soonest first. ``state``: ``open`` (default), ``closed``, ``all``, or an A2A state."""</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"loops"</span><span class="p">:</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">list_loops</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">)}</span></div>
+<span class="k">def</span><span class="w"> </span><span class="nf">loops</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">,</span> <span class="n">sort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"soonest"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The loops, soonest first. ``state``: ``open`` (default), ``closed``, ``all``, or an A2A state.</span>
+
+<span class="sd">    ``sort="returns"``: the loops whose want came back most often first (#361)."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"loops"</span><span class="p">:</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">list_loops</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)}</span></div>
+
+
+
+<div class="viewcode-block" id="loop_returned">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.loop_returned">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">loop_returned</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Record on loop ``ref`` that ``source`` (a later capture's URL) asked for it again:</span>
+<span class="sd">    one ``returned`` event in its log, nothing else changed. The pile's ``repeat`` plan</span>
+<span class="sd">    names this step (``loop_returned``). Recording a source twice changes nothing."""</span>
+    <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">returned</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">)</span></div>
 
 
 
@@ -2302,14 +2315,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_pile</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">pile</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pile"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">pile</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pile"</span><span class="p">,</span> <span class="n">sort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"oldest"</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What is on the pile: the open items carrying ``label`` (default untriaged), oldest first.</span>
 
 <span class="sd">    Read-only. Each item has ``number``, ``title``, ``said`` (the dictation), ``hint``,</span>
-<span class="sd">    ``age_days`` and ``url``; the envelope has ``repo``, ``count`` and ``oldest_days``.</span>
+<span class="sd">    ``age_days``, ``url``, and ``returns``/``last_returned`` (how often the same want came</span>
+<span class="sd">    back as a later capture, #361); the envelope has ``repo``, ``count`` and</span>
+<span class="sd">    ``oldest_days``. ``sort="returns"`` lists the items that came back most often first.</span>
 <span class="sd">    ``label="working"`` lists the items handed to a session: that label, or the native</span>
 <span class="sd">    status ``In progress`` (:func:`openloops.pile.working`).</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">sort</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"oldest"</span><span class="p">,</span> <span class="s2">"returns"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown sort </span><span class="si">{</span><span class="n">sort</span><span class="si">!r}</span><span class="s2">; expected oldest or returns"</span><span class="p">)</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">_pile_module</span><span class="p">()</span>
     <span class="n">repo</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
@@ -2317,6 +2336,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">p</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">)</span> <span class="k">if</span> <span class="n">label</span> <span class="o">==</span> <span class="n">p</span><span class="o">.</span><span class="n">WORKING</span> <span class="k">else</span> <span class="n">p</span><span class="o">.</span><span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span><span class="o">.</span><span class="n">as_dict</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">sort</span> <span class="o">==</span> <span class="s2">"returns"</span><span class="p">:</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="o">-</span><span class="n">i</span><span class="p">[</span><span class="s2">"returns"</span><span class="p">])</span>  <span class="c1"># stable: oldest first within a count</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span>
         <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">),</span>
@@ -2400,6 +2421,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">tags</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">of</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The signed steps that carry out one decision the owner said yes to. Changes nothing.</span>
@@ -2409,7 +2431,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    idea (``tags``), issue (``target_repo``, ``title``, ``issue_body``; anything but a</span>
 <span class="sd">    private repo of the pile's owner gets that text only), work (``reason``: who takes</span>
 <span class="sd">    it; stays open, labelled working), done (``reason``: evidence), drop (``reason``), ask</span>
-<span class="sd">    (``reason``: the question). The caller runs ``steps`` in order with its own tools and</span>
+<span class="sd">    (``reason``: the question), repeat (``of``: the earlier pile item ``N`` or loop id that</span>
+<span class="sd">    records the return; this one closes, #361). The caller runs ``steps`` in order with its own tools and</span>
 <span class="sd">    puts what the first step produced where a step says ``{result}``. ``by``/``session``</span>
 <span class="sd">    sign it (defaults: ``OPENLOOPS_AGENT``, this Claude Code session; ``session="none"``</span>
 <span class="sd">    for the name alone). ``force`` plans a second destination for an item that has one.</span>
@@ -2429,6 +2452,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">tags</span><span class="o">=</span><span class="n">tags</span><span class="p">,</span>
         <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
         <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span>
+        <span class="n">of</span><span class="o">=</span><span class="n">of</span><span class="p">,</span>
         <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -3220,6 +3244,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">refresh_status</span><span class="p">,</span>
     <span class="n">remind</span><span class="p">,</span>
     <span class="n">loops</span><span class="p">,</span>
+    <span class="n">loop_returned</span><span class="p">,</span>
     <span class="n">done</span><span class="p">,</span>
     <span class="n">snooze</span><span class="p">,</span>
     <span class="n">until_done</span><span class="p">,</span>

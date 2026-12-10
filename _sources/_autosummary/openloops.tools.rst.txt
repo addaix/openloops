@@ -29,6 +29,7 @@ openloops.tools
       board_build
       remind
       loops
+      loop_returned
       done
       snooze
       until_done

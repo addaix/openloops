@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a0d34810"></script>
+    <script src="../../_static/documentation_options.js?v=04abcc09"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.206" />
+  <meta name="docsearch:version" content="0.1.207" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -751,7 +751,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -787,7 +787,11 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: written and read while readers move over).</span>
 <span class="n">IN_PROGRESS</span> <span class="o">=</span> <span class="s2">"In progress"</span>
 <span class="c1">#: What :func:`apply` can do with an item.</span>
-<span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"work"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">)</span>
+<span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"work"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"repeat"</span><span class="p">)</span>
+<span class="c1">#: The hidden key ending a comment that records, on an earlier item, that the same want</span>
+<span class="c1">#: came back (#361): ``&lt;!-- openloops-returned {"from": &lt;url&gt;, "at": &lt;iso&gt;} --&gt;``.</span>
+<span class="n">RETURNED_MARKER</span> <span class="o">=</span> <span class="s2">"openloops-returned"</span>
+<span class="n">_RETURNED_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&lt;!--\s*"</span> <span class="o">+</span> <span class="n">RETURNED_MARKER</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"\s+(\{.*\})\s*--&gt;$"</span><span class="p">)</span>
 <span class="c1">#: An item older than this many days makes :func:`nudge` keep a reminder pending.</span>
 <span class="n">DFLT_STALE_DAYS</span> <span class="o">=</span> <span class="mf">3.0</span>
 <span class="c1">#: The ``source`` of the nudge loop: one per pile, found again by this.</span>
@@ -824,6 +828,10 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: The board event that filed it (its hidden key's ``event``), for a phone-board</span>
     <span class="c1">#: capture made since #307; ``None`` otherwise.</span>
     <span class="n">capture_event</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: How often the same want came back as a later capture, and when it last did</span>
+    <span class="c1">#: (:func:`returns_of`, #361): a strong priority signal a duplicate used to lose.</span>
+    <span class="n">returns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">last_returned</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="PileItem.age_days">
 <a class="viewcode-back" href="../../_autosummary/openloops.pile.html#openloops.pile.PileItem.age_days">[docs]</a>
@@ -862,6 +870,61 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">returned_comment</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The comment that records, on an earlier item, that ``source`` asked for it again.</span>
+
+<span class="sd">    &gt;&gt;&gt; print(returned_comment("https://github.com/o/p/issues/9", "2026-12-10T08:00:00Z"))</span>
+<span class="sd">    Came back on 2026-12-10: https://github.com/o/p/issues/9</span>
+<span class="sd">    &lt;!-- openloops-returned {"from": "https://github.com/o/p/issues/9", "at": "2026-12-10T08:00:00Z"} --&gt;</span>
+<span class="sd">    """</span>
+    <span class="n">mark</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"from"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">})</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"Came back on </span><span class="si">{</span><span class="n">at</span><span class="p">[:</span><span class="mi">10</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="se">\n</span><span class="s2">&lt;!-- </span><span class="si">{</span><span class="n">RETURNED_MARKER</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">mark</span><span class="si">}</span><span class="s2"> --&gt;"</span>
+
+
+<span class="c1">#: Who may record a return: GitHub's ``authorAssociation`` of the pile's owner and the</span>
+<span class="c1">#: people it shares the repository with. An org-owned pile works too.</span>
+<span class="n">TRUSTED_ASSOCIATIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"OWNER"</span><span class="p">,</span> <span class="s2">"MEMBER"</span><span class="p">,</span> <span class="s2">"COLLABORATOR"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">returns_of</span><span class="p">(</span>
+    <span class="n">comments</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">associations</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">TRUSTED_ASSOCIATIONS</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""How many comments record a return (their last line is the marker), and when the</span>
+<span class="sd">    latest was written (the comment's own ``at``, GitHub's time; the marker's only when</span>
+<span class="sd">    the comment has none). A repeat recorded twice (a re-run step) counts once. Only a</span>
+<span class="sd">    comment whose ``association`` is in ``associations`` counts (``None``: any), so a</span>
+<span class="sd">    token that may comment on the pile cannot raise an item's count.</span>
+
+<span class="sd">    &gt;&gt;&gt; c = {"body": returned_comment("u1", "x"), "at": "2026-12-01T00:00:00Z",</span>
+<span class="sd">    ...      "association": "OWNER"}</span>
+<span class="sd">    &gt;&gt;&gt; returns_of([c, c, {**c, "body": returned_comment("u2", "2026-12-05T00:00:00Z"),</span>
+<span class="sd">    ...                    "at": None}])</span>
+<span class="sd">    (2, '2026-12-05T00:00:00Z')</span>
+<span class="sd">    &gt;&gt;&gt; returns_of([{**c, "association": "NONE"}])</span>
+<span class="sd">    (0, None)</span>
+<span class="sd">    """</span>
+    <span class="n">allowed</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">associations</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">associations</span><span class="p">)</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">comment</span> <span class="ow">in</span> <span class="n">comments</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">allowed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"association"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_RETURNED_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">mark</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mark</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mark</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">mark</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">at</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="n">seen</span><span class="p">[</span><span class="n">mark</span><span class="p">[</span><span class="s2">"from"</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mark</span><span class="p">[</span><span class="s2">"from"</span><span class="p">],</span> <span class="s2">""</span><span class="p">),</span> <span class="n">at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">seen</span><span class="p">),</span> <span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">seen</span> <span class="k">else</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="parse_item">
 <a class="viewcode-back" href="../../_autosummary/openloops.pile.html#openloops.pile.parse_item">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_item</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">PileItem</span><span class="p">:</span>
@@ -886,6 +949,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">found</span> <span class="o">=</span> <span class="n">_HINT_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="n">said</span> <span class="o">=</span> <span class="n">body</span><span class="p">[:</span> <span class="n">found</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="n">body</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="n">status</span> <span class="o">=</span> <span class="p">{</span><span class="n">PILE_LABEL</span><span class="p">,</span> <span class="n">ROUTED</span><span class="p">,</span> <span class="n">DROPPED</span><span class="p">,</span> <span class="n">WORKING</span><span class="p">,</span> <span class="n">NEEDS_OWNER</span><span class="p">,</span> <span class="s2">"manual-task"</span><span class="p">}</span>
+    <span class="n">comments</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"author"</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">),</span>
+            <span class="s2">"at"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">),</span>
+            <span class="s2">"body"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="s2">"association"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authorAssociation"</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+    <span class="p">)</span>
+    <span class="n">returns</span><span class="p">,</span> <span class="n">last_returned</span> <span class="o">=</span> <span class="n">returns_of</span><span class="p">(</span><span class="n">comments</span><span class="p">)</span>
     <span class="n">hint</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">status</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
         <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"hint"</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
@@ -898,16 +971,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">created</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
         <span class="n">url</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html_url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
         <span class="n">state</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"open"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
-        <span class="n">comments</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"author"</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">),</span>
-                <span class="s2">"at"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">),</span>
-                <span class="s2">"body"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-            <span class="p">}</span>
-            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-        <span class="p">),</span>
+        <span class="n">comments</span><span class="o">=</span><span class="n">comments</span><span class="p">,</span>
         <span class="n">source</span><span class="o">=</span><span class="n">marks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"source"</span><span class="p">]</span> <span class="k">if</span> <span class="n">marks</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">capture_event</span><span class="o">=</span><span class="n">marks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="k">if</span> <span class="n">marks</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">returns</span><span class="o">=</span><span class="n">returns</span><span class="p">,</span>
+        <span class="n">last_returned</span><span class="o">=</span><span class="n">last_returned</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -923,12 +991,22 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">  repository(owner: $owner, name: $name) {</span>
 <span class="s2">    issues(first: 100, after: $endCursor, states: OPEN, labels: [$label],</span>
 <span class="s2">           orderBy: {field: CREATED_AT, direction: ASC}) {</span>
-<span class="s2">      nodes { number title body createdAt url state labels(first: 30) { nodes { name } } }</span>
+<span class="s2">      nodes { number title body createdAt url state labels(first: 30) { nodes { name } }</span>
+<span class="s2">              comments(last: 100) { nodes { body createdAt authorAssociation author { login } } } }</span>
 <span class="s2">      pageInfo { hasNextPage endCursor }</span>
 <span class="s2">    }</span>
 <span class="s2">  }</span>
 <span class="s2">}</span>
 <span class="s2">"""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_flat</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A GraphQL issue node with its ``labels`` and ``comments`` connections as lists</span>
+<span class="sd">    (a test's fake may already give lists)."""</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"labels"</span><span class="p">,</span> <span class="s2">"comments"</span><span class="p">):</span>
+        <span class="n">got</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="n">row</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="n">got</span>
+    <span class="k">return</span> <span class="n">row</span>
 
 
 <div class="viewcode-block" id="items">
@@ -939,7 +1017,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PILE_LABEL</span><span class="p">,</span>
     <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PileItem</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The open items carrying ``label`` (default: untriaged), oldest first. Read-only."""</span>
+<span class="w">    </span><span class="sd">"""The open items carrying ``label`` (default: untriaged), oldest first. Read-only.</span>
+
+<span class="sd">    Each item's comments are read only to count its returns (``returns``,</span>
+<span class="sd">    ``last_returned``); the items are listed without them, as before."""</span>
     <span class="n">repo</span> <span class="o">=</span> <span class="n">pile_repo</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
@@ -949,9 +1030,7 @@ window.runMermaid = runMermaid;</script>
          <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.repository.issues.nodes[]"</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-        <span class="n">row</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">parse_item</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">replace</span><span class="p">(</span><span class="n">parse_item</span><span class="p">(</span><span class="n">r</span><span class="p">),</span> <span class="n">comments</span><span class="o">=</span><span class="p">())</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_flat</span><span class="p">,</span> <span class="n">rows</span><span class="p">)]</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">created</span><span class="p">,</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">))</span></div>
 
 
@@ -964,6 +1043,7 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">  search(query: $q, type: ISSUE, first: 100, after: $endCursor) {</span>
 <span class="s2">    nodes { ... on Issue {</span>
 <span class="s2">      number title body createdAt url state labels(first: 30) { nodes { name } }</span>
+<span class="s2">      comments(last: 100) { nodes { body createdAt authorAssociation author { login } } }</span>
 <span class="s2">    } }</span>
 <span class="s2">    pageInfo { hasNextPage endCursor }</span>
 <span class="s2">  }</span>
@@ -989,11 +1069,11 @@ window.runMermaid = runMermaid;</script>
          <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-        <span class="n">row</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
     <span class="n">by_number</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">(</span><span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">WORKING</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)}</span>
-    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="p">(</span><span class="n">parse_item</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)):</span>
-        <span class="n">by_number</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">):</span>
+            <span class="n">item</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">parse_item</span><span class="p">(</span><span class="n">_flat</span><span class="p">(</span><span class="n">row</span><span class="p">)),</span> <span class="n">comments</span><span class="o">=</span><span class="p">())</span>
+            <span class="n">by_number</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_number</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">created</span><span class="p">,</span> <span class="n">i</span><span class="o">.</span><span class="n">number</span><span class="p">))</span></div>
 
 
@@ -1213,7 +1293,10 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: issue URL, a loop id, an idea id). The caller substitutes it.</span>
 <span class="n">RESULT</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{result}</span><span class="s2">"</span>
 <span class="c1">#: The comment line that records a destination already made; a second plan refuses.</span>
-<span class="n">_ROUTED_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^→ (issue|loop|idea) \S"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
+<span class="n">_ROUTED_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^→ (issue|loop|idea|repeat of) \S"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
+<span class="c1">#: What ``of=`` may name for a repeat: a pile item (``N`` or ``#N``) or a loop id.</span>
+<span class="n">_PILE_REF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^#?(\d+)$"</span><span class="p">)</span>
+<span class="n">_LOOP_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^loop-[0-9]</span><span class="si">{8}</span><span class="s2">-[0-9a-f]+$"</span><span class="p">)</span>
 <span class="c1">#: GitHub's REST spelling of each ``gh issue close --reason`` value.</span>
 <span class="n">_REST_REASON</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"completed"</span><span class="p">:</span> <span class="s2">"completed"</span><span class="p">,</span> <span class="s2">"not planned"</span><span class="p">:</span> <span class="s2">"not_planned"</span><span class="p">}</span>
 
@@ -1264,9 +1347,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">tags</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">of</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">method</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The steps that carry out one decision the owner said yes to, as data. Changes nothing.</span>
 
@@ -1287,13 +1372,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      posts :func:`signed` notes and finishes with ``done``;</span>
 <span class="sd">    - ``done``: close as routed, ``reason`` = the evidence;</span>
 <span class="sd">    - ``drop``: close as not planned, ``reason`` required (never silent);</span>
-<span class="sd">    - ``ask``: stays on the pile, labelled ``needs-owner``, ``reason`` = the question.</span>
+<span class="sd">    - ``ask``: stays on the pile, labelled ``needs-owner``, ``reason`` = the question;</span>
+<span class="sd">    - ``repeat``: the same want as an earlier item or loop, ``of`` = that pile item</span>
+<span class="sd">      (``N`` or ``#N``) or loop id. The earlier one records the return (a marked</span>
+<span class="sd">      ``comment`` on the item, counted by :func:`returns_of`; or a ``loop_returned``</span>
+<span class="sd">      step, ``ol loop-returned``, for a loop), then this one closes as not planned (#361).</span>
 
 <span class="sd">    A destination already recorded on the item (a ``→ issue/loop/idea`` line from an</span>
 <span class="sd">    earlier, half-run plan) refuses a second one unless ``force``: finish that plan's</span>
 <span class="sd">    remaining steps instead. The pile itself must be a private repo of its owner.</span>
 
-<span class="sd">    Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``labels``, ``close``</span>
+<span class="sd">    Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``loop_returned``,</span>
+<span class="sd">    ``labels``, ``close``</span>
 <span class="sd">    (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's). A ``labels``</span>
 <span class="sd">    step may carry ``status``, the native issue status to set as well; a caller that</span>
 <span class="sd">    cannot set one (no tool for it, a repository without statuses) skips it.</span>
@@ -1314,7 +1404,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">item</span> <span class="o">=</span> <span class="n">show</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">: nothing to do"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"idea"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"repeat"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">comments</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">_ROUTED_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"Agent:"</span> <span class="ow">in</span> <span class="p">(</span>
                 <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
@@ -1378,6 +1468,44 @@ window.runMermaid = runMermaid;</script>
         <span class="n">went</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"→ issue </span><span class="si">{</span><span class="n">RESULT</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span>
             <span class="s2">" (public: technical text only)"</span> <span class="k">if</span> <span class="n">public</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"repeat"</span><span class="p">:</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">of</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"kind=repeat needs of=: the earlier pile item (N or #N) or loop id"</span>
+            <span class="p">)</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%SZ"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pile_ref</span> <span class="o">:=</span> <span class="n">_PILE_REF</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+            <span class="n">earlier</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">pile_ref</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">earlier</span> <span class="o">==</span> <span class="n">number</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> cannot be a repeat of itself"</span><span class="p">)</span>
+            <span class="n">original</span> <span class="o">=</span> <span class="n">show</span><span class="p">(</span><span class="n">earlier</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">run_gh</span><span class="o">=</span><span class="n">run_gh</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">original</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
+                <span class="n">went_to</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">original</span><span class="o">.</span><span class="n">comments</span>
+                    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^→ .*$"</span><span class="p">,</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)]</span>
+                    <span class="k">if</span> <span class="n">m</span>
+                <span class="p">]</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">earlier</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">original</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">went_to</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">went_to</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+                    <span class="o">+</span> <span class="s2">": a return recorded there is never listed. Name where it went "</span>
+                    <span class="s2">"(the loop id, with of=) or plan this item on its own"</span>
+                <span class="p">)</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"comment"</span><span class="p">,</span> <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">,</span>
+                     <span class="s2">"body"</span><span class="p">:</span> <span class="n">returned_comment</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">url</span><span class="p">,</span> <span class="n">at</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span>
+            <span class="n">went</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"→ repeat of </span><span class="si">{</span><span class="n">original</span><span class="o">.</span><span class="n">url</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">elif</span> <span class="n">_LOOP_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="s2">"loop_returned"</span><span class="p">,</span> <span class="s2">"loop"</span><span class="p">:</span> <span class="n">target</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+                     <span class="s2">"by"</span><span class="p">:</span> <span class="n">who</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]}</span>  <span class="c1"># fmt: skip</span>
+            <span class="n">went</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"→ repeat of loop </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"of=</span><span class="si">{</span><span class="n">target</span><span class="si">!r}</span><span class="s2"> is neither a pile item (N or #N) nor a loop id "</span>
+                <span class="s2">"(loop-YYYYMMDD-hex)"</span>
+            <span class="p">)</span>
+        <span class="n">close</span> <span class="o">=</span> <span class="s2">"not planned"</span>
     <span class="k">elif</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"work"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">reason</span><span class="p">:</span>
         <span class="n">need</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"work"</span><span class="p">:</span> <span class="s2">"who takes it, and how they report"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">:</span> <span class="s2">"the evidence"</span><span class="p">,</span>
                 <span class="s2">"drop"</span><span class="p">:</span> <span class="s2">"why: a drop is never silent"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">:</span> <span class="s2">"the question"</span><span class="p">}[</span><span class="n">kind</span><span class="p">]</span>  <span class="c1"># fmt: skip</span>

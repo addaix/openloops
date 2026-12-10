@@ -60,7 +60,7 @@ the title then travels too. Reveal short labels only, never names, clients or se
 | [`attach`](#openloops.remind.attach)(naive, zone)                                | `naive` read in `zone`; `None` means this machine's zone, DST rules included.                                                                 |
 | [`local`](#openloops.remind.local)(when, zone)                                  | `when` shown in `zone`, or in this machine's zone (DST-aware) when `None`.                                                                    |
 | [`remind`](#openloops.remind.remind)(title, \*[, at, in_, due, reveal, ...])     | Make a loop that comes back at `at` (or after `in_`), arm it, and say when.                                                                   |
-| [`list_loops`](#openloops.remind.list_loops)(\*[, state, store])                     | Loops as summaries, soonest first.                                                                                                            |
+| [`list_loops`](#openloops.remind.list_loops)(\*[, state, sort, store])               | Loops as summaries, soonest first.                                                                                                            |
 | [`done`](#openloops.remind.done)(ref, \*[, note, by, only_source, store, ...]) | Close a loop as done and cancel its scheduled push, if any.                                                                                   |
 | [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
 | [`snooze_task`](#openloops.remind.snooze_task)(issue, \*[, until, for_, title, ...])  | Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.                                                          |
@@ -274,9 +274,11 @@ Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.remind.list_loops(, state='open', store=None)
+### openloops.remind.list_loops(, state='open', sort='soonest', store=None)
 
 Loops as summaries, soonest first. `state`: `open`, `closed`, `all` or one A2A state.
+
+`sort="returns"` lists first the loops whose want came back most often (#361).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a0d34810"></script>
+    <script src="../../_static/documentation_options.js?v=04abcc09"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.206" />
+  <meta name="docsearch:version" content="0.1.207" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1470,6 +1470,48 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"warning"</span><span class="p">:</span> <span class="n">UNCANCELLABLE_NOTE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">at</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shown</span><span class="si">:</span><span class="s2">%a %d %b %H:%M</span><span class="si">}</span><span class="s2">"</span><span class="p">)}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">returns_of</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""How often the same want came back as a later capture (its log's ``returned``</span>
+<span class="sd">    events, one per source), and when it last did (#361)."""</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"returned"</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span>
+            <span class="n">seen</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">seen</span><span class="p">),</span> <span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">seen</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">returned</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Record on loop REF that ``source`` (a later capture's URL) asked for it again: one</span>
+<span class="sd">    ``returned`` event in its append-only log, nothing else changed (its state, list and</span>
+<span class="sd">    push stay as they are). Recording the same source twice changes nothing (#361)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">source</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name the capture that came back (source=, its URL)"</span><span class="p">)</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">loops_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+    <span class="n">loop</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">: a return recorded there is never listed; "</span>
+            <span class="s2">"make a new loop for the want that came back"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"returned"</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="o">==</span> <span class="n">source</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">_summary</span><span class="p">(</span><span class="n">loop</span><span class="p">),</span> <span class="s2">"recorded"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"returned"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="n">by</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">}</span>
+    <span class="n">loop</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="p">(</span><span class="o">*</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">,</span> <span class="n">event</span><span class="p">))</span>
+    <span class="n">store</span><span class="p">[</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">loop</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">_summary</span><span class="p">(</span><span class="n">loop</span><span class="p">),</span> <span class="s2">"recorded"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_summary</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
     <span class="n">last</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span> <span class="k">else</span> <span class="p">{}</span>
     <span class="k">return</span> <span class="p">{</span>
@@ -1486,6 +1528,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"snoozes"</span><span class="p">:</span> <span class="n">loop</span><span class="o">.</span><span class="n">snoozes</span><span class="p">,</span>
         <span class="s2">"repeat"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">repeat</span><span class="p">)</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">repeat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"done_when"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">done_when</span><span class="p">)</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">done_when</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"returns"</span><span class="p">:</span> <span class="n">returns_of</span><span class="p">(</span><span class="n">loop</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="s2">"last_returned"</span><span class="p">:</span> <span class="n">returns_of</span><span class="p">(</span><span class="n">loop</span><span class="p">)[</span><span class="mi">1</span><span class="p">],</span>
         <span class="s2">"last_event"</span><span class="p">:</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">),</span>
         <span class="s2">"last_note"</span><span class="p">:</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">),</span>
         <span class="s2">"source"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">source</span><span class="p">)</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">source</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -1743,9 +1787,14 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">list_loops</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">,</span>
+    <span class="n">sort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"soonest"</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Loops as summaries, soonest first. ``state``: ``open``, ``closed``, ``all`` or one A2A state."""</span>
+<span class="w">    </span><span class="sd">"""Loops as summaries, soonest first. ``state``: ``open``, ``closed``, ``all`` or one A2A state.</span>
+
+<span class="sd">    ``sort="returns"`` lists first the loops whose want came back most often (#361)."""</span>
+    <span class="k">if</span> <span class="n">sort</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SORTS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown sort </span><span class="si">{</span><span class="n">sort</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">SORTS</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">loops_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
@@ -1757,8 +1806,15 @@ window.runMermaid = runMermaid;</script>
         <span class="p">):</span>
             <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_summary</span><span class="p">(</span><span class="n">loop</span><span class="p">))</span>
     <span class="n">far</span> <span class="o">=</span> <span class="s2">"9999"</span>
-    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">far</span><span class="p">,</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span></div>
+    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">far</span><span class="p">,</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
+    <span class="k">if</span> <span class="n">sort</span> <span class="o">==</span> <span class="s2">"returns"</span><span class="p">:</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"returns"</span><span class="p">])</span>  <span class="c1"># stable: soonest first within a count</span>
+    <span class="k">return</span> <span class="n">rows</span></div>
 
+
+
+<span class="c1">#: How :func:`list_loops` can order what it lists (``ol pile`` has oldest and returns).</span>
+<span class="n">SORTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"soonest"</span><span class="p">,</span> <span class="s2">"returns"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="done">

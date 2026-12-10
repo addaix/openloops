@@ -70,7 +70,7 @@ write is [`nudge()`](#openloops.pile.nudge)’s reminder loop, through openloops
 
 An item older than this many days makes [`nudge()`](#openloops.pile.nudge) keep a reminder pending.
 
-### openloops.pile.KINDS *= ('loop', 'idea', 'issue', 'work', 'done', 'drop', 'ask')*
+### openloops.pile.KINDS *= ('loop', 'idea', 'issue', 'work', 'done', 'drop', 'ask', 'repeat')*
 
 What `apply()` can do with an item.
 
@@ -85,7 +85,7 @@ one per pile, found again by this.
 
 The label every untriaged capture carries.
 
-### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple(), source=None, capture_event=None)
+### *class* openloops.pile.PileItem(number, title, said, hint, labels, created, url, state='open', comments=tuple(), source=None, capture_event=None, returns=0, last_returned=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -109,6 +109,11 @@ The item as a JSON-ready dict, with `age_days` rounded to a tenth.
 
 The board event that filed it (its hidden key’s `event`), for a phone-board
 capture made since #307; `None` otherwise.
+
+#### returns *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+How often the same want came back as a later capture, and when it last did
+(`returns_of()`, #361): a strong priority signal a duplicate used to lose.
 
 #### source *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -170,6 +175,9 @@ visibility or collaborator list that cannot be read all get the public treatment
 
 The open items carrying `label` (default: untriaged), oldest first. Read-only.
 
+Each item’s comments are read only to count its returns (`returns`,
+`last_returned`); the items are listed without them, as before.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`PileItem`](#openloops.pile.PileItem)]
 
@@ -228,7 +236,7 @@ The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, repo=None, run_gh=None, method=None)
+### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, of=None, repo=None, run_gh=None, method=None, now=None)
 
 The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 
@@ -249,13 +257,18 @@ opens the signed comment. Per `kind`:
   posts [`signed()`](#openloops.pile.signed) notes and finishes with `done`;
 - `done`: close as routed, `reason` = the evidence;
 - `drop`: close as not planned, `reason` required (never silent);
-- `ask`: stays on the pile, labelled `needs-owner`, `reason` = the question.
+- `ask`: stays on the pile, labelled `needs-owner`, `reason` = the question;
+- `repeat`: the same want as an earlier item or loop, `of` = that pile item
+  (`N` or `#N`) or loop id. The earlier one records the return (a marked
+  `comment` on the item, counted by `returns_of()`; or a `loop_returned`
+  step, `ol loop-returned`, for a loop), then this one closes as not planned (#361).
 
 A destination already recorded on the item (a `→ issue/loop/idea` line from an
 earlier, half-run plan) refuses a second one unless `force`: finish that plan’s
 remaining steps instead. The pile itself must be a private repo of its owner.
 
-Step ops: `remind`, `idea`, `create_issue`, `comment`, `labels`, `close`
+Step ops: `remind`, `idea`, `create_issue`, `comment`, `loop_returned`,
+`labels`, `close`
 (`reason` in `gh`’s spelling, `rest_reason` in the REST API’s). A `labels`
 step may carry `status`, the native issue status to set as well; a caller that
 cannot set one (no tool for it, a repository without statuses) skips it.

@@ -33,7 +33,8 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`board_classify`](#openloops.tools.board_classify)(\*, candidates[, enriched, out])    | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                                                                                                                                                                                      |
 | [`board_build`](#openloops.tools.board_build)(\*, records, out_dir[, ...])           | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                                                                                                                                                                                   |
 | [`remind`](#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                                                                                                                                                                           |
-| [`loops`](#openloops.tools.loops)(\*[, state])                                 | The loops, soonest first.                                                                                                                                                                                                                                                                      |
+| [`loops`](#openloops.tools.loops)(\*[, state, sort])                           | The loops, soonest first.                                                                                                                                                                                                                                                                      |
+| [`loop_returned`](#openloops.tools.loop_returned)(ref, \*, source[, by])               | Record on loop `ref` that `source` (a later capture's URL) asked for it again: one `returned` event in its log, nothing else changed.                                                                                                                                                          |
 | [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                                                                                                                                                                                |
 | [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push.                                                                                                                                                        |
 | [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                                                                                                                                                                             |
@@ -211,9 +212,20 @@ Reads only. `listed` is false when nothing could be read.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.loops(, state='open')
+### openloops.tools.loop_returned(ref, , source, by='owner')
+
+Record on loop `ref` that `source` (a later capture’s URL) asked for it again:
+one `returned` event in its log, nothing else changed. The pile’s `repeat` plan
+names this step (`loop_returned`). Recording a source twice changes nothing.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.loops(, state='open', sort='soonest')
 
 The loops, soonest first. `state`: `open` (default), `closed`, `all`, or an A2A state.
+
+`sort="returns"`: the loops whose want came back most often first (#361).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
