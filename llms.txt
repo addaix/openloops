@@ -48,6 +48,7 @@
 - [openloops.session_page](_autosummary/openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](_autosummary/openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
+- [openloops.sweep_close](_autosummary/openloops.sweep_close.html.md): The sweep, when nobody reported (ADR-015 §6, #82): close an unreported manual task
 - [openloops.task_body](_autosummary/openloops.task_body.html.md): The body of a &#96;manual-task&#96; issue as a record, and the labels that index it (ADR-015 §7).
 - [openloops.task_do](_autosummary/openloops.task_do.html.md): &#96;ol do &lt;task&gt; -- &lt;command&gt;&#96;: run a manual task’s command and report it (ADR-015 §2-3).
 - [openloops.task_lint](_autosummary/openloops.task_lint.html.md): The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.
@@ -58,7 +59,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 02:23 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-10 02:56 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

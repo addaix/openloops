@@ -195,7 +195,11 @@ A stale row annoys; a phantom row destroys the count, and the count is the whole
 product.
 
 So each obligation carries its own answer, in its body, as a shell command whose **exit
-status is the question**:
+status is the question**. This is the difference from a tracker’s own close guard: Beads
+refuses a close while blockers are open and Linear can ask a person mid-task, but neither
+re-runs a check against the world, while `ol owed` re-runs every predicate, `ol done`
+closes a task only when its predicate passes, and `ol sweep-close` re-checks the tasks
+closed in the last week:
 
 ```markdown
 **Verify:** `gh secret list --repo OWNER/REPO --json name -q '.[].name' | grep -qx PYPI_PASSWORD`

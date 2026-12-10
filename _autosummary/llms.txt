@@ -46,6 +46,7 @@
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
+- [openloops.sweep_close](openloops.sweep_close.html.md): The sweep, when nobody reported (ADR-015 §6, #82): close an unreported manual task
 - [openloops.task_body](openloops.task_body.html.md): The body of a &#96;manual-task&#96; issue as a record, and the labels that index it (ADR-015 §7).
 - [openloops.task_do](openloops.task_do.html.md): &#96;ol do &lt;task&gt; -- &lt;command&gt;&#96;: run a manual task’s command and report it (ADR-015 §2-3).
 - [openloops.task_lint](openloops.task_lint.html.md): The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.

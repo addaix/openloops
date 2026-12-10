@@ -109,6 +109,7 @@
    session_page
    skills
    store
+   sweep_close
    task_body
    task_do
    task_lint

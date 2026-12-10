@@ -1,0 +1,26 @@
+openloops.sweep\_close
+======================
+
+.. automodule:: openloops.sweep_close
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_MIN_GAP
+      DFLT_RECHECK_DAYS
+      AGENT_MARKER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      decide
+      observations_store
+      agent_filed
+      check_id
+      observe
+      recheck_closed
+      sweep_and_close
+   
