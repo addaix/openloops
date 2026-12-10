@@ -32,11 +32,12 @@ def test_replay_case_in_both_modes(case):
     assert _verdict(case["command"], "allowlist") == case["allowlist"], case["kind"]
 
 
-def test_the_default_is_still_read():
-    """Turning the allowlist on is a separate change, after the owner has seen its
-    refusals (#289)."""
-    assert predicate_safety.UNKNOWN_PROGRAM == "read"
-    assert write_effect("ffmpeg -i a.mp4 b.mp3") == ""
+def test_the_default_is_the_allowlist():
+    """The allowlist is on (#289): a program no rule names is refused unless the
+    allowlist knows it; ``unknown_program="read"`` is the open world."""
+    assert predicate_safety.UNKNOWN_PROGRAM == "allowlist"
+    assert write_effect("ffmpeg -i a.mp4 b.mp3") != ""
+    assert write_effect("ffmpeg -i a.mp4 b.mp3", unknown_program="read") == ""
 
 
 def test_the_module_default_is_the_one_switch(monkeypatch):

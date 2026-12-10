@@ -28,6 +28,15 @@ from openloops.runbook_run import (
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def _open_world_guard(monkeypatch):
+    """The checks here are names (``check-1``), not programs: these tests are about the
+    run order, so the guard reads unknown programs as it did before the allowlist (#289)."""
+    import openloops.predicate_safety as predicate_safety
+
+    monkeypatch.setattr(predicate_safety, "UNKNOWN_PROGRAM", "read")
+
+
 class FakeGh:
     """Issues in memory; records every write."""
 

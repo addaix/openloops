@@ -141,7 +141,8 @@ PLACE_REASONS = (
 
 @pytest.mark.parametrize("command", REFUSED)
 def test_a_repository_that_arrived_as_files_is_refused(command):
-    reason = write_effect(command)
+    # the open world, so `mktemp` (refused by the allowlist) does not hide the place rule
+    reason = write_effect(command, unknown_program="read")
     assert any(word in reason for word in PLACE_REASONS), (command, reason)
 
 

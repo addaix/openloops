@@ -59,7 +59,7 @@ SYSTEM_READS = frozenset(
     "seq ps readlink uptime pgrep lsof dig du df host nslookup id groups whoami uname "
     "sw_vers vm_stat iostat netstat column xxd od hexdump strings nm otool mdls mdfind "
     "comm join paste fold nl expand unexpand numfmt factor expr getconf locale "
-    "printenv lpstat pdfinfo system_profiler ioreg top".split()
+    "printenv lpstat pdfinfo system_profiler ioreg top pg_isready".split()
 )
 #: Tools that run the project's own tests and checks, accepted as the project's own code
 #: is (``python x.py``): judged by name even when run from ``.venv/bin/``.
@@ -72,7 +72,8 @@ class ReadForm:
     (*verbs*), at most *operands* operands after them, and only the options listed
     (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``). With
     *any_args*, any operands and options follow the verbs except those in *refused*
-    (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set."""
+    (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set.
+    A ``*`` among the verbs stands for any one word that is no option (``service * status``)."""
 
     verbs: tuple[str, ...]
     operands: int = 0
@@ -93,8 +94,14 @@ class ReadForm:
         >>> f = ReadForm(('check',), any_args=True, refused=frozenset({'--fix', '-o'}))
         >>> f.matches(['check', '-q', 'src']), f.matches(['check', '--fix=true']), f.matches(['check', '-oout'])
         (True, False, False)
+        >>> ReadForm(('*', 'status')).matches(['nginx', 'status'])
+        True
         """
-        if tuple(args[: len(self.verbs)]) != self.verbs:
+        head = tuple(args[: len(self.verbs)])
+        if len(head) != len(self.verbs) or not all(
+            word == verb or (verb == "*" and not word.startswith("-"))
+            for word, verb in zip(head, self.verbs)
+        ):
             return False
         rest = list(args[len(self.verbs) :])
         if self.any_args:
@@ -227,8 +234,28 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     ),
     "xattr": (ReadForm((), any_args=True, refused=frozenset({"-w", "-d", "-c"})),),
     "docker": _verbs("version", "info", "ps", "images", "inspect", "logs")
+    + _verbs(
+        "compose ps", "compose ls", "compose images", "compose logs", "compose top"
+    )
     + (ReadForm(("--version",)),),
+    "docker-compose": _verbs("ps", "ls", "images", "logs", "top", "version"),
+    "service": (ReadForm(("*", "status")), ReadForm(("--status-all",))),
+    # a certificate's text; -out writes it, -req/-signkey/-CA sign a new one
+    "openssl": (
+        ReadForm(
+            ("x509",),
+            any_args=True,
+            refused=frozenset({"-out", "-req", "-signkey", "-CA", "-CAkey", "-key"}),
+            single_dash_long=True,
+        ),
+        ReadForm(("version",), any_args=True),
+    ),
     "agent-trash": _verbs("list", "where"),
+    # read verbs the open manual tasks' Verify lines use (#289's flip)
+    "correspond": _verbs("channels", "requirements", "capabilities"),
+    "keeptabs": _verbs("pending"),
+    "priv": _verbs("secrets check"),
+    "hatchway": _verbs("check"),
     "projreg": (
         ReadForm(("search",), any_args=True, refused=frozenset({"--sem"})),
         *_verbs("show"),

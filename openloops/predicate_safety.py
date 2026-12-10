@@ -1624,9 +1624,9 @@ def write_effect(command: str, *, unknown_program: str | None = None) -> str:
     'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
     >>> write_effect("echo 'unbalanced")
     'unparseable'
-    >>> write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='read'), write_effect('seq 3')
     ('', '')
-    >>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3')
     'ffmpeg is not known to only read (#289)'
     """
     mode = UNKNOWN_PROGRAM if unknown_program is None else unknown_program
@@ -1710,37 +1710,46 @@ def simple_commands(command: str) -> list[list[str]]:
     return out
 
 
-_ARITH = object()  # marks a `$((` on the parenthesis stack
+_ARITH = object()  # marks a `$((` or a `((` command on the parenthesis stack
+_GROUP = object()  # marks a `(` inside arithmetic: grouping, no subshell
 
 
 class _Commands:
     """The simple commands being collected from a token stream, with ``$(...)`` kept in
     its place: the body is a command of its own, and the words after the closing ``)``
     still belong to the command around it (``ls $(pwd)/sub``: ``/sub`` is ``ls``'s, not
-    a program). ``$((...))`` is arithmetic: its words are no command, though a ``$(``
-    inside it opens one (#289)."""
+    a program). ``$((...))`` and a ``((...))`` command are arithmetic: their words and
+    parentheses are no command, though a ``$(`` inside opens one (#289)."""
 
     def __init__(self) -> None:
         self.current: list[str] = []
         self.all: list[list[str]] = [self.current]
-        #: per open parenthesis: the command to resume after it (a substitution's), the
-        #: same plus :data:`_ARITH` for ``$((``, or ``None`` (a subshell, a group)
+        #: per open parenthesis: (the words to resume after it, its kind): a
+        #: substitution's (``None``), :data:`_ARITH`, :data:`_GROUP`; or ``None`` for a
+        #: subshell or a group, after which a new command starts
         self._parens: list[tuple[list[str], object] | None] = []
 
     def start(self) -> None:
         self.current = []
         self.all.append(self.current)
 
+    def in_arithmetic(self) -> bool:
+        top = self._parens[-1] if self._parens else None
+        return top is not None and top[1] in (_ARITH, _GROUP)
+
     def operator(self, token: str) -> None:
         """A run of operator characters: separators end the command; parentheses open or
-        close a subshell, a substitution or arithmetic."""
+        close a subshell, a substitution, arithmetic or a group inside it."""
         i = 0
         while i < len(token):
             char = token[i]
             after_dollar = bool(self.current) and self.current[-1].endswith("$")
-            if token.startswith("((", i) and after_dollar:
+            top = self._parens[-1] if self._parens else None
+            if token.startswith("((", i) and (after_dollar or not self.current):
+                # `$((`, or `((` where a command starts: arithmetic, words that are no
+                # command (bash never reads `((` there as two subshells)
                 self._parens.append((self.current, _ARITH))
-                self.current = []  # arithmetic: words that are no command
+                self.current = []
                 i += 2
                 continue
             if token.startswith(("<(", ">("), i):  # a process substitution: an argument
@@ -1748,13 +1757,16 @@ class _Commands:
                 self.start()
                 i += 2
                 continue
-            top = self._parens[-1] if self._parens else None
             if token.startswith("))", i) and top is not None and top[1] is _ARITH:
                 self._parens.pop()
                 self.current = top[0]
                 i += 2
                 continue
-            if char == "(":
+            if char == "(" and self.in_arithmetic() and not after_dollar:
+                self._parens.append((self.current, _GROUP))
+            elif char == ")" and top is not None and top[1] is _GROUP:
+                self._parens.pop()
+            elif char == "(":
                 if after_dollar:
                     self._parens.append((self.current, None))
                 else:
@@ -1767,6 +1779,8 @@ class _Commands:
                     if self._parens:
                         self._parens.pop()
                     self.start()
+            elif self.in_arithmetic():
+                pass  # `<`, `>`, `&`, `|` inside arithmetic are its operators
             else:
                 self.start()
             i += 1
@@ -1782,6 +1796,9 @@ def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], st
     for token in stream:
         if not _is_operator(token):
             found.current.append(token)
+            continue
+        if found.in_arithmetic():  # `<`, `>` there compare
+            found.operator(token)
             continue
         if (">" in token and ">(" not in token) or ("<" in token and "<(" not in token):
             next(stream, "")
@@ -2107,6 +2124,9 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
         if not _is_operator(token):
             current.append(token)
             continue
+        if found.in_arithmetic():  # `<`, `>` there compare
+            found.operator(token)
+            continue
         is_output = ">" in token and ">(" not in token
         is_input = "<" in token and "<(" not in token
         if not (is_output or is_input):  # | ; && || & newline ( ) <( >(
@@ -2130,7 +2150,9 @@ def _substitutions(token: str) -> list[str]:
     bodies = token.split("`")[1::2]
     start = token.find("$(")
     while start != -1:
-        if token.startswith("$((", start):  # arithmetic, not a command; a `$(` inside counts
+        if token.startswith(
+            "$((", start
+        ):  # arithmetic, not a command; a `$(` inside counts
             start = token.find("$(", start + 3)
             continue
         depth, end = 0, len(token)
@@ -2479,7 +2501,7 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
     a read, unless the allowlist mode is on and neither a rule here nor
     :mod:`openloops.read_allowlist` names it (#289). A relative path (``./x.sh``,
     ``scripts/x``, ``.venv/bin/pytest``) is the project's own code, accepted as
-    ``bash x.sh`` and ``python x.py`` are."""
+    ``bash x.sh`` and ``python x.py`` are; so is a function the command defines."""
     if _UNKNOWN.get() != "allowlist":
         return ""
     if _project_code(word):
@@ -2491,6 +2513,8 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
         return ""
     if _known_program(name, args):
         return ""
+    if name in {a or b for a, b in _FUNCTION_DEF.findall(_JUDGED.get())}:
+        return ""  # a function this command defines: its body is judged where it stands
     return f"{name} is not known to only read (#289)"
 
 
