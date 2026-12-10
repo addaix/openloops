@@ -228,3 +228,80 @@ def test_the_example_allowlist_can_be_turned_off():
     from openloops.egress import find_credentials
 
     assert find_credentials("AK" + "IAIOSFODNN7EXAMPLE", examples=())
+
+
+# ------------------------------------------------------------------- #381: linear time
+
+
+# Each crafted run once made some pattern start afresh at every word and scan to the end.
+_CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
+            "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=")  # fmt: skip
+
+
+def _seconds(fn, text):
+    import time
+
+    start = time.perf_counter()
+    fn(text)
+    return time.perf_counter() - start
+
+
+def _grows_linearly(fn, unit):
+    """Four times the input takes well under sixteen times as long (quadratic would)."""
+    small, large = ((unit * (n // len(unit) + 1))[:n] for n in (50_000, 200_000))
+    t_small, t_large = _seconds(fn, small), _seconds(fn, large)
+    return t_large < 8 * t_small + 0.05 and t_large < 5.0
+
+
+@pytest.mark.parametrize("unit", _CRAFTED)
+def test_every_pattern_stays_linear_on_crafted_runs(unit):
+    from openloops.egress import _KEY_BLOCK, _REDACT_ALSO, CREDENTIAL_PATTERNS
+
+    for name, pattern in (
+        *CREDENTIAL_PATTERNS,
+        *_REDACT_ALSO,
+        ("key block", _KEY_BLOCK),
+    ):
+        assert _grows_linearly(pattern.search, unit), (name, unit)
+
+
+@pytest.mark.parametrize("unit", _CRAFTED)
+def test_redaction_and_scrub_stay_linear_on_crafted_runs(unit):
+    from openloops.egress import redact_credentials, scrub
+
+    def scrub_quietly(text):
+        try:
+            scrub(text)
+        except ValueError:
+            pass
+
+    assert _grows_linearly(redact_credentials, unit)
+    assert _grows_linearly(scrub_quietly, unit)
+
+
+_VALUE = "Ab1" + "x" * 20
+
+
+@pytest.mark.parametrize(
+    "line, found",
+    [
+        (f"GITHUB_TOKEN={_VALUE}", True),
+        (f"MY_SECRET_KEY={_VALUE}", True),
+        (f"SECRETS-MANAGER-TOKEN={_VALUE}", True),
+        (f"__TOKEN={_VALUE}", True),
+        (f"api_key: '{_VALUE}'", True),
+        (f"x-auth-token: {_VALUE}", True),
+        (f"credentials_file={_VALUE}", True),
+        (f"TOKEN_COUNT={_VALUE}", False),  # the keyword must end the name
+        (f"TOKENIZER={_VALUE}", False),
+        (f"mysecret={_VALUE}", False),  # the keyword starts a word of the name
+        (
+            f"password={'x' * 300}1",
+            False,
+        ),  # no digit in the value's first 256 characters
+    ],
+)
+def test_the_assignment_names_found_are_kept(line, found):
+    from openloops.egress import find_credentials
+
+    assert bool(find_credentials(line)) is found
