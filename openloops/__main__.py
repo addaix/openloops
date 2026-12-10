@@ -259,6 +259,9 @@ def _owed_report(report: dict) -> str:
             )
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
+        if row.get("not_runnable"):
+            # ol runbook-issue would refuse it: say so before anyone types the line (#347).
+            lines.append(f"          not runnable yet: {row['not_runnable']}")
         if row.get("run"):
             # The issue gives a command: the run plan wraps it (re-check, review, your
             # yes, run, verify, close), so that line comes before the bare command.

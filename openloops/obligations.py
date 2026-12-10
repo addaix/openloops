@@ -154,6 +154,7 @@ __all__ = [
     "PredicateOutcome",
     "configured_owners",
     "gh_issues",
+    "not_runnable",
     "owed",
     "parse_session",
     "parse_verify",
@@ -236,7 +237,8 @@ class PredicateOutcome:
 class Obligation:
     """One open `manual-task` issue, with the verdict its own predicate returned.
 
-    ``run`` is :func:`runbook_line` when the body carries a shell block, else ``''``.
+    ``run`` is :func:`runbook_line` when the body carries a shell block that
+    ``ol runbook-issue`` would plan, else ``''`` (``not_runnable`` says why not).
     ``session`` is the optional ``**Session:**`` field (the id or link of the session that
     opened the issue), ``''`` when absent. ``verify`` is the ``**Verify:**`` field exactly as the issue wrote it and
     ``predicate`` is the runnable command extracted from it — both are carried so a
@@ -266,6 +268,10 @@ class Obligation:
     #: The body asks for a command and names its check but lost its ``**Run it:**`` line
     #: (#299): ``ol run-line-fix REF`` gives the body back with it.
     run_line_missing: bool = False
+    #: Why ``ol runbook-issue`` would refuse the command the body hands out, ``"; "``
+    #: joined (:func:`not_runnable`, #347); ``""`` when it would plan it or there is none.
+    #: ``run`` is ``""`` then: a line that refuses is not offered.
+    not_runnable: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -1254,6 +1260,7 @@ def owed(
     rows = []
     for issue in raw[:limit]:
         repo = _repo_of(issue)
+        refused = not_runnable(issue.get("body") or "")
         owner = repo.partition("/")[0]
         command, verify_text = parse_verify(issue.get("body") or "")
         state, evidence = _verdict(
@@ -1280,13 +1287,14 @@ def owed(
                 documents=document_links(issue.get("body") or ""),
                 session=parse_session(issue.get("body") or ""),
                 run=runbook_line(f"{repo}#{int(issue.get('number') or 0)}")
-                if command_blocks(issue.get("body") or "")
+                if command_blocks(issue.get("body") or "") and not refused
                 else "",
                 attempted="attempted" in _label_names(issue),
                 blocks=tuple(blocks_line_refs(issue.get("body") or "", repo=repo)),
                 run_line_missing=run_line_missing(
                     issue.get("body") or "", f"{repo}#{int(issue.get('number') or 0)}"
                 ),
+                not_runnable="; ".join(refused),
             )
         )
 
@@ -1413,7 +1421,63 @@ def run_line_missing(body: str, ref: str | None = None) -> bool:
         bool(command_blocks(body))
         and bool(parse_verify(body or "")[1])
         and not (has_run_line(body, ref))
+        and not not_runnable(body)
     )
+
+
+#: What to do about a step the risk floor refuses (#347).
+REFUSED_FIX = (
+    "give it a tool verb the policy allows (`<tool> config set ...`), or drop the "
+    "**Run it:** line and hand over the raw block"
+)
+
+
+def not_runnable(body: str) -> list[str]:
+    """Why ``ol runbook-issue`` would refuse the command *body* hands out, read from the
+    body alone (#347): ``[]`` when it would plan it, or when the body hands out no
+    command (no shell block and no ``**Run it:**`` line: a task for someone's hands).
+
+    The reasons are the ones the run plan gives, so whoever hands the task out fixes
+    the issue first, not the owner after typing the line: no fenced shell block (inline
+    code only), a placeholder left in a block, a step the risk floor refuses. What
+    needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
+    to find.
+
+    >>> not_runnable("**Run it:** `cd ~ && ol runbook-issue a/b#3`\\nRun `x set <the address>`.")
+    ['no fenced shell block (```bash): ol runbook-issue runs only a block, never inline code']
+    >>> not_runnable("```bash\\nx set --to <the address>\\n```")
+    ['s1: a placeholder <the address> in the command: put the real value in the issue']
+    >>> not_runnable("```bash\\nread -rs T && x login --token-stdin <<<\\"$T\\"\\n```")
+    []
+    >>> not_runnable("Click Save.")
+    []
+    """
+    from openloops.command_risk import risk_floor
+    from openloops.runbook import placeholder_hits
+
+    blocks = command_blocks(body)
+    if not blocks:
+        return (
+            [
+                "no fenced shell block (```bash): ol runbook-issue runs only a block, "
+                "never inline code"
+            ]
+            if has_run_line(body)
+            else []
+        )
+    problems = []
+    for n, block in enumerate(blocks, 1):
+        if hits := placeholder_hits(block):
+            problems.append(
+                f"s{n}: a placeholder {', '.join(hits)} in the command: put the real "
+                "value in the issue"
+            )
+        level, reasons = risk_floor(block)
+        if level == "refuse":
+            problems.append(
+                f"s{n}: refused by policy ({', '.join(reasons)}): {REFUSED_FIX}"
+            )
+    return problems
 
 
 def with_run_line(body: str, ref: str) -> str:

@@ -13,6 +13,9 @@ What is checked, by code:
   task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).
 - ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
+- ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a
+  **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
+  refuses; :func:`openloops.obligations.not_runnable`). An error with a Run it line.
 - ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or
   the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
@@ -431,6 +434,23 @@ def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
     return []
 
 
+def _runnable_findings(body: str) -> list[Finding]:
+    from openloops.obligations import has_run_line, not_runnable
+
+    problems = not_runnable(body)
+    if not problems:
+        return []
+    return [
+        Finding(
+            "not-runnable",
+            # a Run it line promises a run that refuses; without one it is a heads-up
+            "error" if has_run_line(body) else "warning",
+            f"not runnable yet: {'; '.join(problems)}",
+            "author",
+        )
+    ]
+
+
 def _inline_findings(body: str) -> list[Finding]:
     from openloops.obligations import command_blocks
 
@@ -554,6 +574,7 @@ def check_task(
     found = [
         *_verify_findings(body),
         *_run_line_findings(body, ref),
+        *_runnable_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
         *_marker_findings(body),

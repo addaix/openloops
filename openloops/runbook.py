@@ -63,6 +63,7 @@ __all__ = [
     "parse_ref",
     "plan_hash",
     "validate",
+    "placeholder_hits",
     "placeholders",
     "counts",
     "split",
@@ -344,9 +345,24 @@ def validate(
 
 
 _PLACEHOLDER = re.compile(
-    r"(?<![<\w])<([A-Za-z][\w./:-]*(?: [\w./:-]+){0,3})>|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
+    r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’]\w+)*(?: [\w./:-]+(?:['’]\w+)*){0,3})>"
+    r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
 _SINGLE_QUOTED = re.compile(r"'[^']*'")
+
+
+def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
+    """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
+    sorted, each once. In a ``command``, single-quoted text is literal and not searched;
+    a heredoc (``<<EOF``) or a redirect is not a placeholder.
+
+    >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
+    ['<the token>']
+    >>> placeholder_hits("echo '<b>'")
+    []
+    """
+    searched = _SINGLE_QUOTED.sub("", text or "") if command else text or ""
+    return sorted({m.group(0) for m in _PLACEHOLDER.finditer(searched)})
 
 
 def placeholders(plan: Plan) -> list[str]:
@@ -367,11 +383,10 @@ def placeholders(plan: Plan) -> list[str]:
     """
     found: list[str] = []
     for step in plan.steps:
-        for where, text in (
-            ("note", step.note or ""),
-            ("command", _SINGLE_QUOTED.sub("", step.command or "")),
+        for where, hits in (
+            ("note", placeholder_hits(step.note or "", command=False)),
+            ("command", placeholder_hits(step.command or "")),
         ):
-            hits = sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
             if hits:
                 found.append(
                     f"{step.id}: the {where} has {', '.join(hits)}: give the real "
