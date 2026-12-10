@@ -1457,7 +1457,7 @@ function viewTasks(m) {
    only for a task not done, skipped or snoozed, Check it only on a manual task), declared once here with its scope. The
    card's other actions are declared `one` or left for later, each with its reason (tw-frontend-ux, selection and bulk
    actions § 2): Add note, Open on GitHub, Ask the session, Copy prompt or run line, a decision's answer (one task each);
-   Have an agent do it and Close anyway (each, both costly: a follow-up). */
+   Have an agent do it and Close anyway (each, both costly: #373). */
 const SEL_OFF = ["done", "skipped", "snoozed"];
 const SEL_ACTIONS = [
   { k: "done", label: "Done", past: "Marked done", gate: (t, st) => st !== "done", why: "already done" },
