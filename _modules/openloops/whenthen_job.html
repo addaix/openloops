@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c6ffc81d"></script>
+    <script src="../../_static/documentation_options.js?v=62874c04"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.196" />
+  <meta name="docsearch:version" content="0.1.197" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -718,8 +718,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">this package used to install as a launchd agent (the digest sync, the reminder tick, the</span>
 <span class="sd">pile nudge, the board receiver, the board refresh) can instead be a whenthen job; this</span>
 <span class="sd">module is the one place that knows how. It is used when ``python -m whenthen --help``</span>
-<span class="sd">works under the interpreter openloops runs in, and never required: without it the</span>
-<span class="sd">installers behave as before.</span>
+<span class="sd">works under the interpreter openloops runs in, or else when a ``whenthen`` command is on</span>
+<span class="sd">``PATH`` (a ``uv tool`` install, whose interpreter is not openloops'; #343), and never</span>
+<span class="sd">required: without it the installers behave as before.</span>
 
 <span class="sd">A job's name is its launchd label with the dots turned into dashes</span>
 <span class="sd">(``openloops.remind-tick`` -&gt; ``openloops-remind-tick``), so the label still names it.</span>
@@ -728,9 +729,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="n">INTENTS_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"intents"</span>
@@ -740,6 +743,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"job_name"</span><span class="p">,</span>
     <span class="s2">"every_flag"</span><span class="p">,</span>
     <span class="s2">"whenthen"</span><span class="p">,</span>
+    <span class="s2">"runner"</span><span class="p">,</span>
     <span class="s2">"available"</span><span class="p">,</span>
     <span class="s2">"register"</span><span class="p">,</span>
     <span class="s2">"status"</span><span class="p">,</span>
@@ -778,10 +782,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="whenthen">
 <a class="viewcode-back" href="../../_autosummary/openloops.whenthen_job.html#openloops.whenthen_job.whenthen">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">whenthen</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""``python -m whenthen &lt;args&gt;`` under this interpreter: ``(exit code, parsed JSON or text)``."""</span>
-    <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span>
+<span class="w">    </span><span class="sd">"""``whenthen &lt;args&gt;`` as :func:`runner` finds it: ``(exit code, parsed JSON or text)``.</span>
+
+<span class="sd">    Exit 127 with a sentence when no whenthen can be run here.</span>
+<span class="sd">    """</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="n">runner</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">127</span><span class="p">,</span> <span class="s2">"whenthen not found: not under this Python, not on PATH"</span>
+    <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">command</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
@@ -790,19 +798,47 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_answers</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``command --help`` exits 0 within a minute."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">command</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span>
+
+
+<div class="viewcode-block" id="runner">
+<a class="viewcode-back" href="../../_autosummary/openloops.whenthen_job.html#openloops.whenthen_job.runner">[docs]</a>
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">runner</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How whenthen is run here: ``python -m whenthen`` under this interpreter, else the</span>
+<span class="sd">    ``whenthen`` command on ``PATH``, else ``None``. Asked once per process, a miss</span>
+<span class="sd">    included (``runner.cache_clear()`` asks again).</span>
+
+<span class="sd">    The second form is for reading and removing only: when the two were installed apart</span>
+<span class="sd">    (``uv tool install`` gives whenthen its own interpreter), a job whenthen schedules</span>
+<span class="sd">    must not read as absent because openloops' Python cannot import it (#343). A job is</span>
+<span class="sd">    registered only by the first form (:func:`available`), because whenthen runs a job's</span>
+<span class="sd">    ``{python}`` with its own interpreter, which cannot import openloops.</span>
+<span class="sd">    """</span>
+    <span class="n">here</span> <span class="o">=</span> <span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_answers</span><span class="p">(</span><span class="n">here</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">here</span>
+    <span class="n">on_path</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"whenthen"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">on_path</span> <span class="ow">and</span> <span class="n">_answers</span><span class="p">([</span><span class="n">on_path</span><span class="p">]):</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">on_path</span><span class="p">,)</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
 <div class="viewcode-block" id="available">
 <a class="viewcode-back" href="../../_autosummary/openloops.whenthen_job.html#openloops.whenthen_job.available">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">available</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether whenthen can be run under this interpreter (never a hard dependency)."""</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-            <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">],</span>
-            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span></div>
+<span class="w">    </span><span class="sd">"""Whether jobs can be registered with whenthen: ``python -m whenthen`` works under</span>
+<span class="sd">    this interpreter (never a hard dependency). A whenthen found only on ``PATH`` reads</span>
+<span class="sd">    and removes jobs (:func:`status`) but registers none."""</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="n">runner</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">command</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span></div>
 
 
 
@@ -834,6 +870,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``interval`` and, with ``run_once``, ``first_run`` (its status).</span>
 <span class="sd">    """</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">available</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="s2">"whenthen does not run under this Python, so the job it ran would not find "</span>
+            <span class="s2">"openloops: install whenthen here, or keep launchd (--use-whenthen false)"</span>
+        <span class="p">)</span>
     <span class="n">whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">intent_file</span><span class="p">),</span> <span class="s2">"--replace"</span><span class="p">)</span>
     <span class="n">add</span> <span class="o">=</span> <span class="p">[</span>
         <span class="s2">"add"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--intent"</span><span class="p">,</span> <span class="n">intent_key</span><span class="p">,</span>
@@ -888,7 +929,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/openloops.whenthen_job.html#openloops.whenthen_job.status">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The whenthen job's state for ``label``; ``None`` when whenthen or the job is absent."""</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">available</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">runner</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">code</span><span class="p">,</span> <span class="n">shown</span> <span class="o">=</span> <span class="n">whenthen</span><span class="p">(</span><span class="s2">"show"</span><span class="p">,</span> <span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">code</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>

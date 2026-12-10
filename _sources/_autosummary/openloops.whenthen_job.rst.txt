@@ -11,6 +11,7 @@ openloops.whenthen\_job
       job_name
       every_flag
       whenthen
+      runner
       available
       register
       status
