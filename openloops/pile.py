@@ -155,26 +155,34 @@ def returned_comment(source: str, at: str) -> str:
     return f"Came back on {at[:10]}: {source}\n<!-- {RETURNED_MARKER} {mark} -->"
 
 
+#: Who may record a return: GitHub's ``authorAssociation`` of the pile's owner and the
+#: people it shares the repository with. An org-owned pile works too.
+TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
 def returns_of(
-    comments: Iterable[Mapping[str, Any]], *, authors: Iterable[str] | None = None
+    comments: Iterable[Mapping[str, Any]],
+    *,
+    associations: Iterable[str] | None = TRUSTED_ASSOCIATIONS,
 ) -> tuple[int, str | None]:
     """How many comments record a return (their last line is the marker), and when the
     latest was written (the comment's own ``at``, GitHub's time; the marker's only when
-    the comment has none). A repeat recorded twice (a re-run step) counts once. With
-    ``authors``, only their comments count (a token that may comment on the pile cannot
-    raise an item's count).
+    the comment has none). A repeat recorded twice (a re-run step) counts once. Only a
+    comment whose ``association`` is in ``associations`` counts (``None``: any), so a
+    token that may comment on the pile cannot raise an item's count.
 
-    >>> c = {"body": returned_comment("u1", "x"), "at": "2026-12-01T00:00:00Z"}
-    >>> returns_of([c, c, {"body": returned_comment("u2", "2026-12-05T00:00:00Z")}])
+    >>> c = {"body": returned_comment("u1", "x"), "at": "2026-12-01T00:00:00Z",
+    ...      "association": "OWNER"}
+    >>> returns_of([c, c, {**c, "body": returned_comment("u2", "2026-12-05T00:00:00Z"),
+    ...                    "at": None}])
     (2, '2026-12-05T00:00:00Z')
-    >>> returns_of([{**c, "author": "stranger"}], authors=["me"])
+    >>> returns_of([{**c, "association": "NONE"}])
     (0, None)
     """
-    allowed = None if authors is None else {a.lower() for a in authors}
+    allowed = None if associations is None else set(associations)
     seen: dict[str, str] = {}
     for comment in comments:
-        author = str(comment.get("author") or "").lower()
-        if allowed is not None and author not in allowed:
+        if allowed is not None and comment.get("association") not in allowed:
             continue
         lines = (comment.get("body") or "").strip().splitlines()
         found = _RETURNED_LINE.match(lines[-1].strip()) if lines else None
@@ -191,9 +199,7 @@ def returns_of(
     return len(seen), (max(seen.values()) or None) if seen else None
 
 
-def parse_item(
-    raw: Mapping[str, Any], *, authors: Iterable[str] | None = None
-) -> PileItem:
+def parse_item(raw: Mapping[str, Any]) -> PileItem:
     """A :class:`PileItem` from ``gh``'s JSON for one issue. Pure.
 
     The hint is the first label that is not a status label, else the body's
@@ -220,10 +226,11 @@ def parse_item(
             "author": (c.get("author") or {}).get("login"),
             "at": c.get("createdAt"),
             "body": c.get("body") or "",
+            "association": c.get("authorAssociation"),
         }
         for c in raw.get("comments") or ()
     )
-    returns, last_returned = returns_of(comments, authors=authors)
+    returns, last_returned = returns_of(comments)
     hint = next((x for x in labels if x not in status), None) or (
         found.group("hint") if found else None
     )
@@ -256,12 +263,21 @@ query($owner: String!, $name: String!, $label: String!, $endCursor: String) {
     issues(first: 100, after: $endCursor, states: OPEN, labels: [$label],
            orderBy: {field: CREATED_AT, direction: ASC}) {
       nodes { number title body createdAt url state labels(first: 30) { nodes { name } }
-              comments(last: 100) { nodes { body createdAt author { login } } } }
+              comments(last: 100) { nodes { body createdAt authorAssociation author { login } } } }
       pageInfo { hasNextPage endCursor }
     }
   }
 }
 """
+
+
+def _flat(row: dict[str, Any]) -> dict[str, Any]:
+    """A GraphQL issue node with its ``labels`` and ``comments`` connections as lists
+    (a test's fake may already give lists)."""
+    for key in ("labels", "comments"):
+        got = row.get(key) or []
+        row[key] = (got.get("nodes") or []) if isinstance(got, Mapping) else got
+    return row
 
 
 def items(
@@ -283,12 +299,7 @@ def items(
          "--jq", ".data.repository.issues.nodes[]"],
     )  # fmt: skip
     rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
-    for row in rows:
-        row["labels"] = (row.get("labels") or {}).get("nodes") or []
-        got = row.get("comments") or []
-        row["comments"] = got.get("nodes") or [] if isinstance(got, Mapping) else got
-    # only the pile's owner's comments count a return (it writes them, through a plan)
-    found = [replace(parse_item(r, authors=[owner]), comments=()) for r in rows]
+    found = [replace(parse_item(r), comments=()) for r in map(_flat, rows)]
     return sorted(found, key=lambda i: (i.created, i.number))
 
 
@@ -300,6 +311,7 @@ query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
     nodes { ... on Issue {
       number title body createdAt url state labels(first: 30) { nodes { name } }
+      comments(last: 100) { nodes { body createdAt authorAssociation author { login } } }
     } }
     pageInfo { hasNextPage endCursor }
   }
@@ -323,11 +335,11 @@ def working(
          "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
     )  # fmt: skip
     rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
-    for row in rows:
-        row["labels"] = (row.get("labels") or {}).get("nodes") or []
     by_number = {i.number: i for i in items(repo=repo, label=WORKING, run_gh=run_gh)}
-    for item in (parse_item(r) for r in rows if r.get("number")):
-        by_number.setdefault(item.number, item)
+    for row in rows:
+        if row.get("number"):
+            item = replace(parse_item(_flat(row)), comments=())
+            by_number.setdefault(item.number, item)
     return sorted(by_number.values(), key=lambda i: (i.created, i.number))
 
 

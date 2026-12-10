@@ -55,15 +55,15 @@ def test_a_repeat_needs_another_original(of):
 
 
 def test_the_listing_counts_returns_once_per_capture_and_sorts_by_them(monkeypatch):
-    def back(n, at, who="owner"):
+    def back(n, at, how="OWNER"):
         body = P.returned_comment(f"https://github.com/{REPO}/issues/{n}", "2099-01-01")
-        return {"body": body, "createdAt": at, "author": {"login": who}}
+        return {"body": body, "createdAt": at, "authorAssociation": how}
 
     one = _issue(1, "first")
     two = _issue(2, "second", created="2026-11-22T00:00:00Z")
     two["comments"] = [back(7, "2026-12-01T00:00:00Z"), back(7, "2026-12-01T00:00:00Z"),
                        back(8, "2026-12-03T00:00:00Z"), {"body": "Came back, said by hand"},
-                       back(9, "2026-12-09T00:00:00Z", who="stranger")]  # fmt: skip
+                       back(9, "2026-12-09T00:00:00Z", how="NONE")]  # fmt: skip
     gh = FakeGh([one, two])
     found = P.items(repo=REPO, run_gh=gh)
     assert [(i.number, i.returns, i.last_returned) for i in found] == [
@@ -124,3 +124,17 @@ def test_a_finished_loop_takes_no_return():
     store["loop-b"] = new_loop("Renew", now=NOW, id="loop-b")
     R.returned("loop-b", source="u/1", by="agent@box", store=store, now=NOW)
     assert store["loop-b"].log[-1]["by"] == "agent@box"
+
+
+def test_a_member_of_an_org_owned_pile_counts_and_show_agrees_with_the_listing():
+    item = _issue(2, "second")
+    item["comments"] = [
+        {"body": P.returned_comment("u/7", "x"), "createdAt": "2026-12-01T00:00:00Z",
+         "authorAssociation": "MEMBER", "author": {"login": "someone"}},
+        {"body": P.returned_comment("u/8", "x"), "createdAt": "2026-12-02T00:00:00Z",
+         "authorAssociation": "CONTRIBUTOR", "author": {"login": "bot"}},
+    ]  # fmt: skip
+    gh = FakeGh([item])
+    (listed,) = P.items(repo=REPO, run_gh=gh)
+    shown = P.show(2, repo=REPO, run_gh=gh)
+    assert listed.returns == shown.returns == 1
