@@ -1195,12 +1195,31 @@ def until_done(ref: str, *, issue: str = None) -> str:
     return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
 
 
-def loops(*, state: str = "open", json_out: bool = False) -> str:
-    """List loops, soonest first: open (default), closed, all, or one state."""
-    rows = tools.loops(state=state)["loops"]
+def loops(*, state: str = "open", sort: str = "soonest", json_out: bool = False) -> str:
+    """List loops, soonest first: open (default), closed, all, or one state.
+
+    `--sort returns` lists first the loops whose want came back most often (#361)."""
+    rows = tools.loops(state=state, sort=sort)["loops"]
     if json_out:
         return json.dumps(rows, indent=1)
-    return "\n".join(_loop_line(r) for r in rows) or f"(no {state} loops)"
+    return (
+        "\n".join(
+            _loop_line(r)
+            + (f"  (came back {r['returns']}x)" if r.get("returns") else "")
+            for r in rows
+        )
+        or f"(no {state} loops)"
+    )
+
+
+def loop_returned(ref: str, *, source: str) -> str:
+    """Record on loop REF that --source (a later capture's URL) asked for it again.
+
+    One `returned` event in the loop's log; nothing else changes. The pile's `repeat`
+    plan names this step. `ol loops --sort returns` lists the loops that came back most."""
+    row = tools.loop_returned(ref, source=source)
+    said = "recorded" if row["recorded"] else "already recorded"
+    return f"{row['id']}: {row['title']}\n  {said}: came back {row['returns']}x"
 
 
 #: `ol done <task>` exit statuses: 0 closed, 1 refused, 2 reported but left open
@@ -1902,12 +1921,19 @@ def uninstall_remind_job() -> str:
     return f"removed {result.get('plist', _job.REMIND_LABEL)}"
 
 
-def pile(*, repo: str = None, label: str = "pile", json_out: bool = False) -> str:
+def pile(
+    *,
+    repo: str = None,
+    label: str = "pile",
+    sort: str = "oldest",
+    json_out: bool = False,
+) -> str:
     """What is on your pile (the GTD In list): open captures, oldest first. Read-only.
 
     The pile repo is `--repo`, else OPENLOOPS_PILE_REPO, else `<your login>/_pile`.
+    `--sort returns` lists first the items whose want came back most often (#361).
     """
-    result = tools.pile(repo=repo, label=label)
+    result = tools.pile(repo=repo, label=label, sort=sort)
     if json_out:
         return json.dumps(result, indent=2)
     if not result["items"]:
@@ -1920,6 +1946,7 @@ def pile(*, repo: str = None, label: str = "pile", json_out: bool = False) -> st
         said = said if len(said) <= 90 else said[:89] + "…"
         lines.append(
             f"  #{item['number']:<4} {item['age_days']:>4.0f}d  {item['hint'] or '-':<11} {said}"
+            + (f"  (came back {item['returns']}x)" if item.get("returns") else "")
         )
     return "\n".join(lines)
 
@@ -2031,12 +2058,14 @@ def pile_plan(
     tags: str = None,
     reason: str = None,
     force: bool = False,
+    of: str = None,
     repo: str = None,
 ) -> str:
     """The signed steps (JSON) that carry out one decision on a pile item. Changes nothing.
 
-    KIND: loop | idea | issue | work | done | drop | ask (a loop takes `--when` and
-    `--place`, one of `ol method`'s lists). `--reading-file` (or `--reading`)
+    KIND: loop | idea | issue | work | done | drop | ask | repeat (a loop takes `--when`
+    and `--place`, one of `ol method`'s lists; a repeat takes `--of`, the earlier pile
+    item N or loop id that records the return). `--reading-file` (or `--reading`)
     is how you read the dictation; prefer the file forms for anything derived from it.
     `--by` names you (default OPENLOOPS_AGENT); `--session` links your session (default:
     this Claude Code session; `none` for the name alone). Run the steps in order with your
@@ -2050,7 +2079,7 @@ def pile_plan(
             by=by, session=session, title=title, when=when, reveal=reveal,
             place=place, target_repo=target_repo,
             issue_body=_text_arg(issue_body, issue_body_file, "issue body"),
-            tags=tags, reason=reason, force=force, repo=repo,
+            tags=tags, reason=reason, force=force, of=of, repo=repo,
         ),
         indent=2,
     )  # fmt: skip
@@ -2820,6 +2849,7 @@ _commands = [
     run_line_fix,
     in_flight,
     vetoes,
+    loop_returned,
     unsnooze,
     until_done,
     remind_tick,

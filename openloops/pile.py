@@ -37,7 +37,7 @@ import json
 import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -73,7 +73,11 @@ ROUTED, DROPPED, WORKING, NEEDS_OWNER = "routed", "dropped", "working", "needs-o
 #: written and read while readers move over).
 IN_PROGRESS = "In progress"
 #: What :func:`apply` can do with an item.
-KINDS = ("loop", "idea", "issue", "work", "done", "drop", "ask")
+KINDS = ("loop", "idea", "issue", "work", "done", "drop", "ask", "repeat")
+#: The hidden key ending a comment that records, on an earlier item, that the same want
+#: came back (#361): ``<!-- openloops-returned {"from": <url>, "at": <iso>} -->``.
+RETURNED_MARKER = "openloops-returned"
+_RETURNED_LINE = re.compile(r"^<!--\s*" + RETURNED_MARKER + r"\s+(\{.*\})\s*-->$")
 #: An item older than this many days makes :func:`nudge` keep a reminder pending.
 DFLT_STALE_DAYS = 3.0
 #: The ``source`` of the nudge loop: one per pile, found again by this.
@@ -108,6 +112,10 @@ class PileItem:
     #: The board event that filed it (its hidden key's ``event``), for a phone-board
     #: capture made since #307; ``None`` otherwise.
     capture_event: str | None = None
+    #: How often the same want came back as a later capture, and when it last did
+    #: (:func:`returns_of`, #361): a strong priority signal a duplicate used to lose.
+    returns: int = 0
+    last_returned: str | None = None
 
     def age_days(self, now: datetime | None = None) -> float:
         """Days since the item was created, as of ``now`` (default: the present moment)."""
@@ -136,6 +144,42 @@ def pile_repo(
     return f"{login}/_pile"
 
 
+def returned_comment(source: str, at: str) -> str:
+    """The comment that records, on an earlier item, that ``source`` asked for it again.
+
+    >>> print(returned_comment("https://github.com/o/p/issues/9", "2026-12-10T08:00:00Z"))
+    Came back on 2026-12-10: https://github.com/o/p/issues/9
+    <!-- openloops-returned {"from": "https://github.com/o/p/issues/9", "at": "2026-12-10T08:00:00Z"} -->
+    """
+    mark = json.dumps({"from": source, "at": at})
+    return f"Came back on {at[:10]}: {source}\n<!-- {RETURNED_MARKER} {mark} -->"
+
+
+def returns_of(comments: Iterable[Mapping[str, Any]]) -> tuple[int, str | None]:
+    """How many comments record a return (their last line is the marker), and the latest
+    ``at`` among them. A repeat recorded twice (a re-run step) counts once.
+
+    >>> c = {"body": returned_comment("u1", "2026-12-01T00:00:00Z")}
+    >>> returns_of([c, c, {"body": returned_comment("u2", "2026-12-05T00:00:00Z")}])
+    (2, '2026-12-05T00:00:00Z')
+    """
+    seen: dict[str, str] = {}
+    for comment in comments:
+        lines = (comment.get("body") or "").strip().splitlines()
+        found = _RETURNED_LINE.match(lines[-1].strip()) if lines else None
+        if not found:
+            continue
+        try:
+            mark = json.loads(found.group(1))
+        except ValueError:
+            continue
+        if isinstance(mark, Mapping) and isinstance(mark.get("from"), str):
+            seen[mark["from"]] = max(
+                seen.get(mark["from"], ""), str(mark.get("at") or "")
+            )
+    return len(seen), (max(seen.values()) or None) if seen else None
+
+
 def parse_item(raw: Mapping[str, Any]) -> PileItem:
     """A :class:`PileItem` from ``gh``'s JSON for one issue. Pure.
 
@@ -158,6 +202,15 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
     found = _HINT_LINE.search(body)
     said = body[: found.start()].rstrip() if found else body.strip()
     status = {PILE_LABEL, ROUTED, DROPPED, WORKING, NEEDS_OWNER, "manual-task"}
+    comments = tuple(
+        {
+            "author": (c.get("author") or {}).get("login"),
+            "at": c.get("createdAt"),
+            "body": c.get("body") or "",
+        }
+        for c in raw.get("comments") or ()
+    )
+    returns, last_returned = returns_of(comments)
     hint = next((x for x in labels if x not in status), None) or (
         found.group("hint") if found else None
     )
@@ -170,16 +223,11 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
         created=raw.get("createdAt") or raw.get("created_at") or "",
         url=raw.get("url") or raw.get("html_url") or "",
         state=str(raw.get("state") or "open").lower(),
-        comments=tuple(
-            {
-                "author": (c.get("author") or {}).get("login"),
-                "at": c.get("createdAt"),
-                "body": c.get("body") or "",
-            }
-            for c in raw.get("comments") or ()
-        ),
+        comments=comments,
         source=marks[-1]["source"] if marks else None,
         capture_event=marks[-1].get("event") if marks else None,
+        returns=returns,
+        last_returned=last_returned,
     )
 
 
@@ -194,7 +242,8 @@ query($owner: String!, $name: String!, $label: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     issues(first: 100, after: $endCursor, states: OPEN, labels: [$label],
            orderBy: {field: CREATED_AT, direction: ASC}) {
-      nodes { number title body createdAt url state labels(first: 30) { nodes { name } } }
+      nodes { number title body createdAt url state labels(first: 30) { nodes { name } }
+              comments(last: 100) { nodes { body createdAt author { login } } } }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -208,7 +257,10 @@ def items(
     label: str = PILE_LABEL,
     run_gh: Callable[..., str] | None = None,
 ) -> list[PileItem]:
-    """The open items carrying ``label`` (default: untriaged), oldest first. Read-only."""
+    """The open items carrying ``label`` (default: untriaged), oldest first. Read-only.
+
+    Each item's comments are read only to count its returns (``returns``,
+    ``last_returned``); the items are listed without them, as before."""
     repo = pile_repo(repo, run_gh=run_gh)
     owner, name = repo.split("/", 1)
     out = _run(
@@ -220,7 +272,9 @@ def items(
     rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
     for row in rows:
         row["labels"] = (row.get("labels") or {}).get("nodes") or []
-    found = [parse_item(r) for r in rows]
+        got = row.get("comments") or []
+        row["comments"] = got.get("nodes") or [] if isinstance(got, Mapping) else got
+    found = [replace(parse_item(r), comments=()) for r in rows]
     return sorted(found, key=lambda i: (i.created, i.number))
 
 
@@ -506,9 +560,11 @@ def plan(
     tags: str | None = None,
     reason: str | None = None,
     force: bool = False,
+    of: str | None = None,
     repo: str | None = None,
     run_gh: Callable[..., str] | None = None,
     method: Any = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 
@@ -529,13 +585,18 @@ def plan(
       posts :func:`signed` notes and finishes with ``done``;
     - ``done``: close as routed, ``reason`` = the evidence;
     - ``drop``: close as not planned, ``reason`` required (never silent);
-    - ``ask``: stays on the pile, labelled ``needs-owner``, ``reason`` = the question.
+    - ``ask``: stays on the pile, labelled ``needs-owner``, ``reason`` = the question;
+    - ``repeat``: the same want as an earlier item or loop, ``of`` = that pile item
+      (``N`` or ``#N``) or loop id. The earlier one records the return (a marked
+      ``comment`` on the item, counted by :func:`returns_of`; or a ``loop_returned``
+      step, ``ol loop-returned``, for a loop), then this one closes as not planned (#361).
 
     A destination already recorded on the item (a ``→ issue/loop/idea`` line from an
     earlier, half-run plan) refuses a second one unless ``force``: finish that plan's
     remaining steps instead. The pile itself must be a private repo of its owner.
 
-    Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``labels``, ``close``
+    Step ops: ``remind``, ``idea``, ``create_issue``, ``comment``, ``loop_returned``,
+    ``labels``, ``close``
     (``reason`` in ``gh``'s spelling, ``rest_reason`` in the REST API's). A ``labels``
     step may carry ``status``, the native issue status to set as well; a caller that
     cannot set one (no tool for it, a repository without statuses) skips it.
@@ -620,6 +681,25 @@ def plan(
         went = f"→ issue {RESULT}" + (
             " (public: technical text only)" if public else ""
         )
+    elif kind == "repeat":
+        target = (of or "").strip()
+        if not target:
+            raise ValueError(
+                "kind=repeat needs of=: the earlier pile item (N or #N) or loop id"
+            )
+        at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if target.lstrip("#").isdigit():
+            earlier = int(target.lstrip("#"))
+            if earlier == number:
+                raise ValueError(f"{repo}#{number} cannot be a repeat of itself")
+            original = show(earlier, repo=repo, run_gh=run_gh)
+            first = {"op": "comment", "repo": repo, "number": earlier,
+                     "body": returned_comment(item.url, at)}  # fmt: skip
+            went = f"→ repeat of {original.url}"
+        else:
+            first = {"op": "loop_returned", "loop": target, "source": item.url}
+            went = f"→ repeat of loop {target}"
+        close = "not planned"
     elif kind in ("work", "done", "drop", "ask") and not reason:
         need = {"work": "who takes it, and how they report", "done": "the evidence",
                 "drop": "why: a drop is never silent", "ask": "the question"}[kind]  # fmt: skip

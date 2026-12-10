@@ -75,6 +75,7 @@ __all__ = [
     "board_build",
     "remind",
     "loops",
+    "loop_returned",
     "done",
     "snooze",
     "until_done",
@@ -1069,9 +1070,18 @@ def until_done(ref: str, *, issue: str | None = None) -> dict[str, Any]:
     return _remind_module().until_done(ref, issue=issue)
 
 
-def loops(*, state: str = "open") -> dict[str, Any]:
-    """The loops, soonest first. ``state``: ``open`` (default), ``closed``, ``all``, or an A2A state."""
-    return {"loops": _remind_module().list_loops(state=state)}
+def loops(*, state: str = "open", sort: str = "soonest") -> dict[str, Any]:
+    """The loops, soonest first. ``state``: ``open`` (default), ``closed``, ``all``, or an A2A state.
+
+    ``sort="returns"``: the loops whose want came back most often first (#361)."""
+    return {"loops": _remind_module().list_loops(state=state, sort=sort)}
+
+
+def loop_returned(ref: str, *, source: str) -> dict[str, Any]:
+    """Record on loop ``ref`` that ``source`` (a later capture's URL) asked for it again:
+    one ``returned`` event in its log, nothing else changed. The pile's ``repeat`` plan
+    names this step (``loop_returned``). Recording a source twice changes nothing."""
+    return _remind_module().returned(ref, source=source)
 
 
 def done(
@@ -1504,11 +1514,15 @@ def _pile_module():
     return _pile
 
 
-def pile(*, repo: str | None = None, label: str = "pile") -> dict[str, Any]:
+def pile(
+    *, repo: str | None = None, label: str = "pile", sort: str = "oldest"
+) -> dict[str, Any]:
     """What is on the pile: the open items carrying ``label`` (default untriaged), oldest first.
 
     Read-only. Each item has ``number``, ``title``, ``said`` (the dictation), ``hint``,
-    ``age_days`` and ``url``; the envelope has ``repo``, ``count`` and ``oldest_days``.
+    ``age_days``, ``url``, and ``returns``/``last_returned`` (how often the same want came
+    back as a later capture, #361); the envelope has ``repo``, ``count`` and
+    ``oldest_days``. ``sort="returns"`` lists the items that came back most often first.
     ``label="working"`` lists the items handed to a session: that label, or the native
     status ``In progress`` (:func:`openloops.pile.working`).
     """
@@ -1518,7 +1532,11 @@ def pile(*, repo: str | None = None, label: str = "pile") -> dict[str, Any]:
     listed = (
         p.working(repo=repo) if label == p.WORKING else p.items(repo=repo, label=label)
     )
+    if sort not in ("oldest", "returns"):
+        raise ValueError(f"unknown sort {sort!r}; expected oldest or returns")
     found = [i.as_dict(now=now) for i in listed]
+    if sort == "returns":
+        found.sort(key=lambda i: -i["returns"])  # stable: oldest first within a count
     return {
         "repo": repo,
         "count": len(found),
@@ -1602,6 +1620,7 @@ def pile_plan(
     tags: str | None = None,
     reason: str | None = None,
     force: bool = False,
+    of: str | None = None,
     repo: str | None = None,
 ) -> dict[str, Any]:
     """The signed steps that carry out one decision the owner said yes to. Changes nothing.
@@ -1611,7 +1630,8 @@ def pile_plan(
     idea (``tags``), issue (``target_repo``, ``title``, ``issue_body``; anything but a
     private repo of the pile's owner gets that text only), work (``reason``: who takes
     it; stays open, labelled working), done (``reason``: evidence), drop (``reason``), ask
-    (``reason``: the question). The caller runs ``steps`` in order with its own tools and
+    (``reason``: the question), repeat (``of``: the earlier pile item ``N`` or loop id that
+    records the return; this one closes, #361). The caller runs ``steps`` in order with its own tools and
     puts what the first step produced where a step says ``{result}``. ``by``/``session``
     sign it (defaults: ``OPENLOOPS_AGENT``, this Claude Code session; ``session="none"``
     for the name alone). ``force`` plans a second destination for an item that has one.
@@ -1631,6 +1651,7 @@ def pile_plan(
         tags=tags,
         reason=reason,
         force=force,
+        of=of,
         repo=repo,
     )
 
@@ -2422,6 +2443,7 @@ _dispatch_funcs = [
     refresh_status,
     remind,
     loops,
+    loop_returned,
     done,
     snooze,
     until_done,
