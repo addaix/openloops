@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f950899"></script>
+    <script src="../../_static/documentation_options.js?v=386d82f3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.211" />
+  <meta name="docsearch:version" content="0.1.212" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -757,6 +757,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+<span class="c1">#: One base64url character, the alphabet of a JWT's parts.</span>
+<span class="n">_B64</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9_\-]"</span>
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"CredentialFound"</span><span class="p">,</span>
     <span class="s2">"CREDENTIAL_PATTERNS"</span><span class="p">,</span>
@@ -846,15 +849,33 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="p">(</span><span class="s2">"google_api_key"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bAIza[0-9A-Za-z_\-]</span><span class="si">{35}</span><span class="s2">\b"</span><span class="p">)),</span>
     <span class="p">(</span><span class="s2">"google_oauth_refresh_token"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b1//0[A-Za-z0-9_\-]{20,}\b"</span><span class="p">)),</span>
-    <span class="c1"># header, payload and the signature after them, so a redaction never leaves the signature shown (#366)</span>
+    <span class="c1"># A JWS (header.payload.signature) or a JWE (five parts), whole, so a redaction never leaves the signature</span>
+    <span class="c1"># shown (#366). The header is base64url JSON: "eyJ" for '{"', "eyAi" for '{ "', "ewog"/"ewoJ" when</span>
+    <span class="c1"># pretty-printed; the payload need not be JSON (#379). It starts only where no word character precedes it,</span>
+    <span class="c1"># and after one to three dashes only when no word character precedes them (a removed line of a diff,</span>
+    <span class="c1"># "-eyJ...", a "--" separator): a</span>
+    <span class="c1"># token glued to a longer string cannot be told from it, and the restriction keeps the match linear on a</span>
+    <span class="c1"># crafted run of "-eyJ-eyJ..." (with \b each "eyJ" was a fresh start scanning to the end: quadratic, #379).</span>
     <span class="p">(</span>
         <span class="s2">"json_web_token"</span><span class="p">,</span>
         <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-            <span class="sa">r</span><span class="s2">"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*"</span>
+            <span class="c1"># a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;</span>
+            <span class="c1"># a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,</span>
+            <span class="c1"># cut with "..." or followed by ".json", is not a token.</span>
+            <span class="sa">rf</span><span class="s2">"(?&lt;![A-Za-z0-9_])(?&lt;![A-Za-z0-9_]-)(?&lt;![A-Za-z0-9_]--)(?&lt;![A-Za-z0-9_]---)(?&lt;!----)"</span>
+            <span class="sa">rf</span><span class="s2">"(?:eyJ|ewog|ewoJ|eyAi)</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\."</span>
+            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.[A-Za-z0-9_\-+/=]*(?:\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)?"</span>
+            <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)"</span>
         <span class="p">),</span>
     <span class="p">),</span>
-    <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...) and PGP ("PGP PRIVATE KEY BLOCK", #366)</span>
-    <span class="p">(</span><span class="s2">"private_key_block"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"</span><span class="p">)),</span>
+    <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY</span>
+    <span class="c1"># BLOCK" from tools other than GnuPG, #379) and ssh.com's SSH2 header (four dashes and a space around "BEGIN SSH2 ENCRYPTED PRIVATE KEY") (#379)</span>
+    <span class="p">(</span>
+        <span class="s2">"private_key_block"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="c1"># A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.</span>
     <span class="p">(</span>
         <span class="s2">"url_inline_password"</span><span class="p">,</span>
@@ -1053,10 +1074,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: A whole private key, header to footer (or to the end of the text).</span>
-<span class="n">_DASHES</span> <span class="o">=</span> <span class="s2">"-"</span> <span class="o">*</span> <span class="mi">5</span>
 <span class="n">_KEY_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">.*?"</span>
-    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">END [A-Z ]*PRIVATE KEY(?: BLOCK)?</span><span class="si">{</span><span class="n">_DASHES</span><span class="si">}</span><span class="s2">|\Z)"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}.*?"</span>
+    <span class="sa">r</span><span class="s2">"(?:-{4,5} ?END [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}|\Z)"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="c1">#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an</span>
