@@ -2519,7 +2519,7 @@ def asks(
         )
     if asked_by not in (None, a.PERSON, a.SESSION):
         raise ValueError(f"unknown asked_by {asked_by!r}; expected person or session")
-    store = a.asks_store() if store is None else store
+    store = a.asks_store(create=refresh) if store is None else store
     if refresh:
         records = a.refresh(store=store)["records"]
     else:
@@ -2552,8 +2552,10 @@ def asks(
     rows = []
     for x in chosen:
         row = x.as_dict()
-        for name in ("text", "answer", "cwd"):
+        for name in ("text", "answer", "cwd", "session_name"):
             row[name] = clean(row[name]) if row[name] else row[name]
+        row["links"] = {k: clean(v) for k, v in row["links"].items()}
+        row["refs"] = [clean(r) for r in row["refs"]]
         rows.append(row)
     counts: dict[str, int] = {"listed": sum(1 for x in every if x.listed)}
     for x in every:
@@ -2570,7 +2572,9 @@ def asks(
     }
 
 
-def asks_drop(ask_id: str, *, store: MutableMapping[str, str] | None = None) -> dict[str, Any]:
+def asks_drop(
+    ask_id: str, *, store: MutableMapping[str, str] | None = None
+) -> dict[str, Any]:
     """Stop listing one ask (or question): it is marked ``dropped`` and stays so, even if a
     source still shows it. ``ask_id`` may be a unique prefix. Raises ``KeyError`` when it
     names no ask or several."""

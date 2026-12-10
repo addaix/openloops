@@ -96,7 +96,6 @@ ANSWERED, FILED, DROPPED, WITHDRAWN = "answered", "filed", "dropped", "withdrawn
 LISTED = (OPEN, UNREAD)
 RESOLVED = (ANSWERED, FILED, DROPPED, WITHDRAWN)
 #: Resolutions a later reading never undoes: the person's own drop, and a filed issue.
-_STICKY = (DROPPED, FILED)
 
 #: The band an ask ranks in, in the desk's vocabulary (``interrupt``, ``today``,
 #: ``review``, ``fyi``): below ``today``, where escalations are, so a list of asks never
@@ -111,6 +110,8 @@ DFLT_DISCOVER_DAYS = 14
 #: still listing it does not bring it back. Open records are never forgotten.
 DFLT_FORGET_DAYS = 45
 
+#: The desk's bands, most urgent first (equerry's ``SEVERITY_ORDER``).
+_SEVERITY_ORDER = ("interrupt", "today", "review", "fyi")
 _ORDER_KIND = {DECISION: 0, MANUAL: 1, QUESTION: 2}
 _ORDER_STATE = {OPEN: 0, UNREAD: 1}
 _ORDER_WHO = {SESSION: 0, PERSON: 1}
@@ -184,6 +185,9 @@ class Reading:
     asks: tuple[Ask, ...] = ()
     scopes: frozenset[str] = frozenset()
     problem: str = ""
+    #: The session ids whose ledger lists asks (every id the ledger names, across
+    #: ``/clear`` and restarts): their last turns are not read for asks.
+    ledgered: frozenset[str] = frozenset()
 
 
 # --------------------------------------------------------------------------------------
@@ -211,8 +215,10 @@ def said_epoch(stamp: Any) -> float | None:
         return None
     if _ISO_DATE.match(text):
         text += "T00:00:00"
+    # Python 3.10 reads only ``+01:00``: give a ``+0100`` offset its colon.
+    text = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", text.replace("Z", "+00:00"))
     try:
-        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(text)
     except ValueError:
         return None
     if moment.tzinfo is None:
@@ -221,7 +227,7 @@ def said_epoch(stamp: Any) -> float | None:
 
 
 _REF_RE = re.compile(
-    r"(?:https?://github\.com/)?(?P<repo>[A-Za-z0-9][\w.-]*/[\w.-]+?)"
+    r"(?:https?://github\.com/|(?<![\w./-]))(?P<repo>[A-Za-z0-9][\w.-]*/[\w.-]+?)"
     r"(?:#|/(?:issues|pull)/)(?P<n>\d+)\b"
 )
 
@@ -231,6 +237,8 @@ def issue_refs(text: str) -> tuple[str, ...]:
 
     >>> issue_refs("see a/b#3 and https://github.com/c/d/issues/12#issuecomment-9")
     ('a/b#3', 'c/d#12')
+    >>> issue_refs("docs/adr/025#3")
+    ()
     """
     seen: list[str] = []
     for match in _REF_RE.finditer(str(text or "")):
@@ -281,12 +289,14 @@ def _digest(text: str) -> str:
 
 
 def from_register_row(row: Mapping[str, Any]) -> Ask | None:
-    """One row of ``crowsnest questions --json`` as an ask, or ``None`` for a row that is
-    not one: a turn still running (``pending``), or a sentence the register's model did
-    not take for a question (``unsure``).
+    """One row of ``crowsnest questions --json`` as an ask, or ``None`` for a turn still
+    running (``pending``).
 
-    ``unanswered`` is ``open``; an answer (whole, partial or given elsewhere) probably
-    unread is ``unread``; one read is ``answered``: the person saw what came back.
+    ``unanswered`` is ``open``. An answer (whole, given elsewhere, or ``partly``: in part
+    or deferred) probably unread is ``unread``; a whole answer read is ``answered``; a
+    partial one read stays ``open``, since part of the question still waits. A sentence
+    the register's model did not take for a question (``unsure``) is ``withdrawn``: a new
+    one is never kept, and one kept before the model read it is resolved.
 
     >>> from_register_row({"session_id": "s", "prompt_uuid": "p", "k": 0,
     ...     "question": "Why is CI slow?", "state": "answered",
@@ -294,12 +304,16 @@ def from_register_row(row: Mapping[str, Any]) -> Ask | None:
     'unread'
     """
     state = str(row.get("state") or "")
-    if state == "pending" or row.get("unsure"):
+    if state == "pending":
         return None
-    if state == "unanswered":
+    if row.get("unsure"):
+        listed = WITHDRAWN
+    elif state == "unanswered":
         listed = OPEN
     elif row.get("probably_unread"):
         listed = UNREAD
+    elif state == "partly":
+        listed = OPEN
     else:
         listed = ANSWERED
     sid, uuid = str(row.get("session_id") or ""), str(row.get("prompt_uuid") or "")
@@ -347,10 +361,19 @@ def _clip(text: str, n: int) -> str:
 _FIELD_RE = re.compile(r"^([a-z][a-z ]*[a-z]):[ \t]?(.*)$")
 _HEADING_RE = re.compile(r"^#{1,6}\s")
 _LABEL_RE = re.compile(r"^\*{0,2}[A-Z][\w ]{0,30}\*{0,2}:\s")
+#: A value that says there is nothing: "none", "nothing", "n/a", "no questions", with or
+#: without a note after it, and no question in it ("None of the drafts is approved;
+#: should I merge?" still asks).
 _NOTHING_RE = re.compile(
-    r"^(?:none|nothing|n/?a|no(?:ne)? (?:open )?questions?|-+|—+)(?:\b|$)",
+    r"^(?:none|nothing|n/?a|no(?:ne)? (?:open )?questions?|-+|—+)(?:\W|$)",
     re.IGNORECASE,
 )
+
+
+def _says_nothing(item: str) -> bool:
+    return bool(_NOTHING_RE.match(item)) and "?" not in item
+
+
 _STAMPED_RE = re.compile(
     r"^(?P<at>\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?)\s*(?:·|-|—|:)\s+"
 )
@@ -376,8 +399,8 @@ def _ledger_fields(text: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
     current: list[str] | None = None
     for line in str(text or "").splitlines():
-        if _HEADING_RE.match(line) and fields:
-            break  # the free part: the session's prose and the person's notes
+        if re.match(r"^#{2,}\s", line):
+            break  # the free part (crowsnest's first ``##``): prose and the person's notes
         match = _FIELD_RE.match(line)
         if match and match[1] in _LEDGER_FIELDS:
             current = fields.setdefault(match[1], [])
@@ -390,24 +413,32 @@ def _ledger_fields(text: str) -> dict[str, list[str]]:
 
 
 def _items(lines: Sequence[str]) -> list[str]:
-    """A field's asks: one per bullet; a one-line value is one ask. The first paragraph
-    only: a later paragraph that opens with a ``Label:`` is prose that landed there."""
+    """A field's asks: one per bullet; a one-line value is one ask, whatever it opens
+    with, if it asks (``PR 12: squash or rebase?``). A line that opens with a ``Label:``
+    and asks nothing (``Brief: ...``) is prose that landed under the field, and ends it.
+    After a blank line, bullets still count. A line
+    ending with a colon introduces the bullets after it and is not an ask."""
     items: list[str] = []
+    gap = False
     for line in lines:
         stripped = line.strip()
         if not stripped:
-            if items:
+            gap = True
+            continue
+        bullet = re.match(r"^[-*+]\s+", stripped)
+        prose = not bullet and _LABEL_RE.match(stripped) and "?" not in stripped
+        if _HEADING_RE.match(stripped) or (not bullet and prose and (gap or not items)):
+            if items or gap:
                 break
             continue
-        if _HEADING_RE.match(stripped) or _LABEL_RE.match(stripped):
-            if items:
-                break
-            continue
-        if re.match(r"^[-*+]\s+", stripped) or not items:
+        if bullet or not items or gap:
             items.append(re.sub(r"^[-*+]\s+", "", stripped))
         else:
             items[-1] += " " + stripped  # a bullet's wrapped continuation
-    return [i for i in items if i and not _NOTHING_RE.match(i)]
+        gap = False
+    return [
+        i for i in items if i and not _says_nothing(i) and not i.rstrip().endswith(":")
+    ]
 
 
 def _sessions_field(lines: Sequence[str]) -> list[str]:
@@ -418,6 +449,16 @@ def _sessions_field(lines: Sequence[str]) -> list[str]:
         if match:
             found.append(match[1])
     return found
+
+
+def ledger_sessions(text: str) -> list[str]:
+    """Every session id a ledger's ``sessions`` field names (a ledger outlives ``/clear``
+    and restarts, so it speaks for all of them).
+
+    >>> ledger_sessions("sessions:\\n- 5ef2882a@main as x · first seen 2026-12-01\\n")
+    ['5ef2882a']
+    """
+    return _sessions_field(_ledger_fields(text).get("sessions", ()))
 
 
 def ledger_asks(
@@ -537,9 +578,10 @@ def transcript_ask(
     exchanges`): what its last turn asked of the person, if it asked anything, and when
     the person last typed in it.
 
-    The last turn counts only if the person typed in the session at some point and has
-    not typed since (a later typed prompt answers it in conversation), and only if it was
-    not answering another session (its reply went to that session, not to the person).
+    The last turn that said something counts only if the person typed in the session at
+    some point and has not typed since (a later typed prompt answers it in conversation),
+    and only if it was not answering another session: its reply went to that session, and
+    it replaced whatever the turn before it asked (a relayed answer arrives that way).
 
     >>> from openloops.exchanges import Exchange
     >>> ex = [Exchange("s", "u1", "human", "2026-12-01T09:00:00Z", "fix it",
@@ -553,8 +595,8 @@ def transcript_ask(
     if not human:
         return None, typed
     tail = [e for e in found if not typed or e.asked_at >= typed]
-    turns = [e for e in tail if e.origin != "peer" and e.reply]
-    if not turns:
+    turns = [e for e in tail if e.reply]
+    if not turns or turns[-1].origin == "peer":
         return None, typed
     last = turns[-1]
     asked = reply_asks(last.reply)
@@ -607,13 +649,18 @@ def merge(
 
     - A new ask is kept only if it is listed (a question already answered and read is
       not an open loop), and gets ``first_seen``.
-    - A known ask takes the state a source read now, unless it was dropped or filed.
+    - A known ask takes the state a source read now, unless the person dropped it, or it
+      is a turn's ask already resolved (a replaced turn stays replaced), or it is filed
+      and the owed issues could not be read this pass.
     - A known listed ask that a source read the scope of, and did not find, is
       ``withdrawn``. One whose scope was not read (a ledger that could not be opened, a
       question past the register's window, a transcript the CLI deleted) stays as it was:
       nothing is forgotten for not being seen (no age-out).
-    - A listed ask that ``covered`` says names an owed issue is ``filed``.
-    - A resolved record not seen for ``forget_days`` is let go.
+    - A session's listed ask that ``covered`` says names an owed issue is ``filed``; a
+      person's question is never filed for mentioning an issue. A filed ask a source
+      still lists reopens when the issue is no longer owed.
+    - A resolved record not seen for ``forget_days`` is let go, except a dropped one,
+      which is kept so that a source still listing it cannot bring it back.
 
     >>> a = Ask("l:x:1", SESSION, DECISION, "squash?", said_at="2026-12-01",
     ...         source="ledger", links={"ledger": "x"})
@@ -635,7 +682,7 @@ def merge(
                 if ask.listed:
                     out[ask.id] = replace(ask, first_seen=now, last_seen=now)
                 continue
-            if old.state in _STICKY:
+            if _sticky(old) or (old.state == FILED and covered is None):
                 out[ask.id] = replace(old, last_seen=now)
                 continue
             resolved_at = (
@@ -654,14 +701,29 @@ def merge(
         if ask.listed and key not in seen and _scope(ask) in scopes:
             out[key] = replace(ask, state=WITHDRAWN, resolved_at=now)
         ask = out[key]
-        if ask.listed and covered is not None and covered(ask):
+        if (
+            ask.listed
+            and ask.asked_by == SESSION
+            and covered is not None
+            and covered(ask)
+        ):
             out[key] = replace(ask, state=FILED, resolved_at=now)
     horizon = (said_epoch(now) or 0) - forget_days * 86400
     return {
         k: a
         for k, a in out.items()
-        if a.listed or (said_epoch(a.last_seen or a.resolved_at) or 0) >= horizon
+        if a.listed
+        or a.state == DROPPED
+        or (said_epoch(a.last_seen or a.resolved_at) or 0) >= horizon
     }
+
+
+def _sticky(old: Ask) -> bool:
+    """A resolution no later reading undoes: the person's drop, and a turn's ask once
+    answered or replaced (that turn is over)."""
+    return old.state == DROPPED or (
+        old.source == "transcript" and old.state in RESOLVED
+    )
 
 
 def _scope(ask: Ask) -> str:
@@ -673,7 +735,8 @@ def _scope(ask: Ask) -> str:
 
 
 def rank(asks: Iterable[Ask]) -> list[Ask]:
-    """The listed asks, most pressing first: sessions' asks before the person's own
+    """The listed asks, most pressing first: by severity in the desk's order (every ask is
+    ``review``, below ``today`` where escalations are), then sessions' asks before the person's own
     questions, decisions before manual steps before questions, unanswered before unread,
     then the newest words first (a bare date counts as its day).
 
@@ -686,6 +749,7 @@ def rank(asks: Iterable[Ask]) -> list[Ask]:
     return sorted(
         (a for a in asks if a.listed),
         key=lambda a: (
+            _SEVERITY_ORDER.index(a.severity) if a.severity in _SEVERITY_ORDER else 9,
             _ORDER_WHO.get(a.asked_by, 9),
             _ORDER_KIND.get(a.kind, 9),
             _ORDER_STATE.get(a.state, 9),
@@ -717,14 +781,20 @@ def drop(store: MutableMapping[str, str], ask_id: str, *, now: str) -> Ask:
 # The store
 
 
-def asks_store(rootdir: str | Path | None = None) -> MutableMapping[str, str]:
+def asks_store(
+    rootdir: str | Path | None = None, *, create: bool = True
+) -> MutableMapping[str, str]:
     """The default store: one JSON file per ask under ``<data dir>/asks/records/``.
 
-    Any ``MutableMapping[str, str]`` works in its place (a ``dict`` in tests).
+    Any ``MutableMapping[str, str]`` works in its place (a ``dict`` in tests). With
+    ``create=False`` a store that does not exist yet is an empty ``dict`` and nothing is
+    made on disk: a read creates no folder.
     """
     from openloops.store import AtomicTextFiles, data_dir
 
     root = Path(rootdir).expanduser() if rootdir else data_dir() / "asks" / "records"
+    if not create and not root.is_dir():
+        return {}
     return AtomicTextFiles(root)
 
 
@@ -820,7 +890,8 @@ def read_ledgers(
     follow: Iterable[str] = (),
 ) -> Reading:
     """The asks of every ledger written since ``since`` (epoch), and of the ledgers named
-    in ``follow`` (those with an ask still listed), however old."""
+    in ``follow`` (those with an ask still listed, dropped or filed), however old. The
+    reading's ``ledgered`` holds every session id a ledger with asks names."""
     root = Path(ledger_dir) if ledger_dir else dflt_ledger_dir()
     follow = set(follow)
     try:
@@ -831,6 +902,7 @@ def read_ledgers(
         return Reading(problem=f"ledgers: no folder {root.name!r}")
     asks: list[Ask] = []
     scopes = set()
+    ledgered: set[str] = set()
     for path in paths:
         name = path.stem
         if name.startswith("_"):
@@ -843,8 +915,11 @@ def read_ledgers(
         except OSError:
             continue  # unreadable now: its asks stay as they were
         scopes.add(f"ledger:{name}")
-        asks.extend(ledger_asks(text, name=name, written_at=_iso(mtime)))
-    return Reading(tuple(asks), frozenset(scopes))
+        found = ledger_asks(text, name=name, written_at=_iso(mtime))
+        asks.extend(found)
+        if found:
+            ledgered.update(ledger_sessions(text))
+    return Reading(tuple(asks), frozenset(scopes), ledgered=frozenset(ledgered))
 
 
 def _cache_store() -> MutableMapping[str, str]:
@@ -876,7 +951,10 @@ def read_transcripts(
 
     dirs = [Path(p) for p in (projects_dirs or dflt_projects_dirs())]
     follow, ledgered = set(follow), tuple(s for s in ledgered if s)
-    known = dict(known or {})
+    by_session: dict[str, list[Ask]] = {}
+    for old in (known or {}).values():
+        if old.source == "transcript":
+            by_session.setdefault(old.session_id, []).append(old)
     cache = _cache_store() if cache is None else cache
     asks: list[Ask] = []
     scopes = set()
@@ -922,9 +1000,7 @@ def read_transcripts(
             scopes.add(f"session:{session}")
             typed = str(doc.get("typed") or "")
             current = Ask.from_mapping(doc["ask"]) if doc.get("ask") else None
-            for old in known.values():
-                if old.source != "transcript" or old.session_id != session:
-                    continue
+            for old in by_session.get(session, ()):
                 said, at = said_epoch(old.said_at), said_epoch(typed)
                 if said is not None and at is not None and at > said:
                     asks.append(replace(old, state=ANSWERED, answered_at=typed))
@@ -976,7 +1052,7 @@ def refresh(
     since = now - discover_days * 86400
     store = asks_store() if store is None else store
     before = _load(store)
-    listed = [a for a in before.values() if a.listed]
+    kept = [a for a in before.values() if a.listed or a.state in (DROPPED, FILED)]
     sources: dict[str, str] = {}
     readings: list[Reading] = []
 
@@ -998,22 +1074,26 @@ def refresh(
         "ledgers",
         lambda: (ledgers or read_ledgers)(
             since=since,
-            follow={a.links.get("ledger", "") for a in listed if a.source == "ledger"},
+            follow={a.links.get("ledger", "") for a in kept if a.source == "ledger"},
         ),
     )
     readings.append(ledger_reading)
-    ledgered = {a.session_id for a in ledger_reading.asks if a.session_id and a.listed}
-    readings.append(
-        attempt(
-            "transcripts",
-            lambda: (transcripts or read_transcripts)(
-                since=since,
-                follow={a.session_id for a in listed if a.source == "transcript"},
-                known=before,
-                ledgered=ledgered,
-            ),
+    if sources["ledgers"].startswith("failed") or ledger_reading.problem:
+        # Without the ledgers, the sessions they speak for are unknown, and their last
+        # turns would be read as asks the ledgers already list.
+        sources["transcripts"] = "skipped: the ledgers could not be read"
+    else:
+        readings.append(
+            attempt(
+                "transcripts",
+                lambda: (transcripts or read_transcripts)(
+                    since=since,
+                    follow={a.session_id for a in kept if a.source == "transcript"},
+                    known=before,
+                    ledgered=ledger_reading.ledgered,
+                ),
+            )
         )
-    )
     covered = None
     try:
         covered = covered_by((filed or owed_refs)())
@@ -1021,6 +1101,11 @@ def refresh(
     except Exception as exc:
         sources["filed"] = f"failed: {exc}"
     after = merge(before, readings, now=stamp, covered=covered)
+    # A drop made while the sources were being read (they can take minutes) wins.
+    for ask_id, ask in _load(store).items():
+        if ask.state == DROPPED and ask_id in after and after[ask_id].state != DROPPED:
+            after[ask_id] = ask
+            before = {**before, ask_id: ask}
     _save(store, before, after)
     meta = {"refreshed_at": stamp, "sources": sources}
     try:

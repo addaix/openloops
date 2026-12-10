@@ -1976,7 +1976,7 @@ def _ask_line(row: dict) -> list[str]:
     said = said if len(said) <= 110 else said[:109] + "…"
     when = str(row["said_at"])[:16].replace("T", " ") or "?"
     head = (
-        f"  {row['id'][:28]:<28} {row['kind']:<8} {row['state']:<6} {when:<16} "
+        f"  {row['kind']:<8} {row['state']:<6} {when:<16} "
         f"{row['session_name'][:20] or '-'}: {said}"
     )
     links = row.get("links") or {}
@@ -1991,6 +1991,7 @@ def _ask_line(row: dict) -> list[str]:
         out.append(f"      answer: {answer[:120] + ('…' if len(answer) > 120 else '')}")
     if where:
         out.append(f"      {where}")
+    out.append(f"      id: {row['id']}")  # whole, so `ol asks-drop` takes it as shown
     return out
 
 
@@ -2026,7 +2027,9 @@ def asks(
             for row in group:
                 lines.extend(_ask_line(row))
     if result["withheld"]:
-        lines.append(f"({result['withheld']} field(s) withheld: credential-shaped text)")
+        lines.append(
+            f"({result['withheld']} field(s) withheld: credential-shaped text)"
+        )
     return "\n".join(lines)
 
 

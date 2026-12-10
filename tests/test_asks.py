@@ -298,9 +298,27 @@ def test_an_answered_and_read_question_is_never_stored():
     assert A.load(store) == {}
 
 
-def test_pending_and_unsure_rows_are_not_asks():
+def test_pending_rows_are_not_asks_and_unsure_ones_are_never_kept():
     assert A.from_register_row(_row(state="pending")) is None
-    assert A.from_register_row(_row(unsure=True)) is None
+    assert A.from_register_row(_row(unsure=True)).state == "withdrawn"
+    store: dict = {}
+    _refresh(store, questions=lambda: [_row(unsure=True)])
+    assert A.load(store) == {}
+
+
+def test_a_question_the_register_later_finds_unsure_is_resolved():
+    store: dict = {}
+    _refresh(store, questions=lambda: [_row()])
+    _refresh(store, questions=lambda: [_row(unsure=True)])
+    assert A.load(store)["q:s9:p1:0"].state == "withdrawn"
+
+
+def test_a_partial_answer_read_stays_open_and_unread_when_not_read():
+    assert A.from_register_row(_row(state="partly")).state == "open"
+    assert (
+        A.from_register_row(_row(state="partly", probably_unread=True)).state
+        == "unread"
+    )
 
 
 def test_an_ask_naming_an_owed_issue_is_filed_not_listed(tmp_path):
@@ -411,7 +429,7 @@ def test_a_session_nobody_typed_in_asks_nothing():
 
 
 def test_ask_kind_and_refs():
-    assert A.ask_kind("move ocracy to addaix, or leave it off?") == "decision"
+    assert A.ask_kind("move the widget to the new org, or leave it off?") == "decision"
     assert A.ask_kind("run `npm publish` from a terminal (needs 2FA)") == "manual"
     assert A.issue_refs("https://github.com/a/b/pull/3 and a/b#3") == ("a/b#3",)
 
@@ -483,3 +501,219 @@ def test_ol_asks_renders_both_directions(monkeypatch, capsys):
     text = cli.asks()
     assert "Sessions ask you (1)" in text and "You asked (1)" in text
     assert "ol page s --focus p" in text
+
+
+# --------------------------------------------------------------------------------------
+# What the adversarial review found
+
+
+def test_an_answer_relayed_by_another_session_replaces_the_turns_ask(tmp_path):
+    projects = tmp_path / "projects"
+    first = _turn(
+        "u1", "2026-12-03T10:00:00Z", "go", "Done.\n\nShould I merge PR 12 now?"
+    )
+    _transcript(projects, "s1", first)
+    store: dict = {}
+    seams = {"transcripts": lambda **kw: A.read_transcripts([projects], cache={}, **kw)}
+    (ask,) = _refresh(store, **seams)["records"].values()
+    relay = _turn("u2", "2026-12-03T11:00:00Z", "the owner says yes", "Merged.")
+    relay[0]["origin"] = {"kind": "peer", "name": "lead"}
+    relay[0]["isMeta"] = True
+    _transcript(projects, "s1", first + relay)
+    assert _refresh(store, **seams)["records"][ask.id].state == "withdrawn"
+
+
+def test_a_replaced_turns_ask_never_comes_back(tmp_path):
+    root, projects = tmp_path / "ledger", tmp_path / "projects"
+    session = "5ef2882a-0000-0000-0000-000000000000"
+    _transcript(
+        projects,
+        session,
+        _turn(
+            "u1",
+            "2026-12-03T10:00:00Z",
+            "go",
+            "Done.\n\nShould I bump it?",
+            session=session,
+        ),
+    )
+    store: dict = {}
+    seams = {
+        "ledgers": lambda **kw: A.read_ledgers(root, **kw),
+        "transcripts": lambda **kw: A.read_transcripts([projects], cache={}, **kw),
+    }
+    root.mkdir()
+    ask_id = f"t:{session}:u1"
+    assert _refresh(store, **seams)["records"][ask_id].state == "open"
+    _write_ledger(root, "demo", LEDGER, mtime=NOW)  # the ledger now speaks for it
+    assert _refresh(store, **seams)["records"][ask_id].state == "withdrawn"
+    _write_ledger(
+        root,
+        "demo",
+        LEDGER.replace("open questions:", "open questions: none\nx:"),
+        mtime=NOW,
+    )
+    assert _refresh(store, **seams)["records"][ask_id].state == "withdrawn"
+
+
+def test_every_session_a_ledger_names_is_spoken_for(tmp_path):
+    root, projects = tmp_path / "ledger", tmp_path / "projects"
+    older = "aaaa1111-0000-0000-0000-000000000000"  # before a /clear
+    _write_ledger(
+        root,
+        "demo",
+        LEDGER.replace(
+            "sessions:\n",
+            "sessions:\n- aaaa1111@main as demo · first seen 2026-11-30T08:00Z\n",
+        ),
+        mtime=NOW,
+    )
+    _transcript(
+        projects,
+        older,
+        _turn(
+            "u1",
+            "2026-12-01T10:00:00Z",
+            "go",
+            "Done.\n\nSquash or rebase?",
+            session=older,
+        ),
+    )
+    records = _refresh(
+        {},
+        ledgers=lambda **kw: A.read_ledgers(root, **kw),
+        transcripts=lambda **kw: A.read_transcripts([projects], cache={}, **kw),
+    )["records"]
+    assert {a.source for a in records.values()} == {"ledger"}
+
+
+def test_transcripts_are_not_read_when_the_ledgers_cannot_be():
+    def broken(**kw):
+        raise OSError("gone")
+
+    report = _refresh({}, ledgers=broken, transcripts=lambda **kw: 1 / 0)
+    assert report["sources"]["transcripts"].startswith("skipped")
+
+
+def test_a_dropped_ask_outlives_the_forget_horizon():
+    old = A.Ask(
+        "l:x:1",
+        "session",
+        "decision",
+        "x?",
+        state="dropped",
+        last_seen="2026-01-01",
+        source="ledger",
+        links={"ledger": "x"},
+    )
+    kept = A.merge({old.id: old}, [], now="2026-12-01")
+    assert kept[old.id].state == "dropped"
+    gone = A.replace(old, state="withdrawn")
+    assert A.merge({gone.id: gone}, [], now="2026-12-01") == {}
+
+
+def test_a_persons_question_is_never_filed_and_a_filed_ask_reopens(tmp_path):
+    store: dict = {}
+    _refresh(
+        store,
+        questions=lambda: [_row(question="why is acme/widgets#7 still open?")],
+        filed=lambda: ["acme/widgets#7"],
+    )
+    assert A.load(store)["q:s9:p1:0"].state == "open"
+    root = tmp_path / "ledger"
+    _write_ledger(root, "demo", LEDGER, mtime=NOW)
+    seams = {"ledgers": lambda **kw: A.read_ledgers(root, **kw)}
+    _refresh(store, filed=lambda: ["acme/widgets#7"], **seams)
+    run = next(a for a in A.load(store).values() if a.text.startswith("run"))
+    assert run.state == "filed"
+
+    def down():
+        raise RuntimeError("gh is down")
+
+    _refresh(store, filed=down, **seams)  # unknown: stays filed
+    assert A.load(store)[run.id].state == "filed"
+    _refresh(
+        store, filed=lambda: [], **seams
+    )  # the issue closed; the ledger still asks
+    assert A.load(store)[run.id].state == "open"
+
+
+def test_a_drop_made_during_a_refresh_is_kept():
+    store: dict = {}
+    _refresh(store, questions=lambda: [_row()])
+
+    def slow_register():
+        A.drop(store, "q:s9:p1:0", now="2026-12-06T00:00:00+00:00")
+        return [_row()]
+
+    _refresh(store, questions=slow_register)
+    assert A.load(store)["q:s9:p1:0"].state == "dropped"
+
+
+@pytest.mark.parametrize(
+    "field, expected",
+    [
+        ("open questions: PR 12: squash or rebase?", ["PR 12: squash or rebase?"]),
+        (
+            "open questions: Release: publish v2 to npm now?",
+            ["Release: publish v2 to npm now?"],
+        ),
+        (
+            "open questions:\n- None of the drafts is approved yet; should I merge PR 3?",
+            ["None of the drafts is approved yet; should I merge PR 3?"],
+        ),
+        ("open questions:\n- a?\n\n- b?", ["a?", "b?"]),
+        ("open questions:\nThese need you:\n- a?", ["a?"]),
+    ],
+)
+def test_real_asks_the_first_parser_missed(field, expected):
+    assert [a.text for a in A.ledger_asks(field + "\n", name="x")] == expected
+
+
+def test_notes_above_the_fields_are_not_read():
+    assert (
+        A.ledger_asks("# x\n\n## Notes\nopen questions: from notes?\n", name="x") == []
+    )
+
+
+def test_refs_and_offsets():
+    assert A.issue_refs("see docs/adr/025#3") == ()
+    assert A.said_epoch("2026-12-04T10:00:00+0100") == A.said_epoch(
+        "2026-12-04T09:00:00Z"
+    )
+
+
+def test_reading_an_absent_store_creates_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENLOOPS_DATA_DIR", str(tmp_path / "data"))
+    assert tools.asks()["asks"] == []
+    assert not (tmp_path / "data").exists()
+
+
+def test_every_field_that_leaves_is_scrubbed():
+    leak = "ghp_" + "B" * 36
+    store = _store_with(
+        [
+            A.Ask(
+                "l:x:1",
+                "session",
+                "decision",
+                "x?",
+                session_name=leak,
+                links={"ledger": leak},
+            )
+        ]
+    )
+    out = json.dumps(tools.asks(store=store))
+    assert leak not in out
+
+
+def test_the_id_ol_asks_prints_is_the_one_asks_drop_takes(monkeypatch):
+    from openloops import __main__ as cli
+
+    long = "q:0123456789abcdef-0123-4567-89ab-cdef01234567:aaaaaaaa-1111-2222-3333-444444444444:0"
+    store = _store_with(
+        [A.Ask(long, "person", "question", "why?", session_id="s", turn="p")]
+    )
+    real = tools.asks
+    monkeypatch.setattr(tools, "asks", lambda **kw: real(store=store, **kw))
+    assert f"id: {long}" in cli.asks()
