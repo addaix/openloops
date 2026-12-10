@@ -904,6 +904,32 @@ def board_gather(
     return head
 
 
+def board_enrich(work_dir: str, *, enriched: str, publish_to: str = None) -> str:
+    """Fold classifier-brief records into the live board: one command after the brief.
+
+    `ol board-enrich WORK --enriched 'WORK/batches/out_*.json'` overlays the records the
+    classifier brief wrote onto the live `WORK/board/tasks.json` (a record wins over the
+    heuristic one), takes the folded ids out of `WORK/new-items.json`, rebuilds with the
+    board's saved settings (an edited `kit.html` is kept) and publishes as `board-refresh`
+    does (`--publish-to DIR|host:DIR`, saved). A record whose item closed while the
+    classifier ran is skipped, never brought back. Never run it while a refresh runs.
+    """
+    result = tools.board_enrich(
+        work_dir=work_dir, enriched=_words(enriched), publish_to=publish_to
+    )
+    head = (
+        f"folded {len(result['folded'])} classifier records into the board "
+        f"({result['tasks']} tasks, {result['remaining']} still waiting in new-items.json)"
+    )
+    if result["skipped"]:
+        head += f"\n  skipped {len(result['skipped'])}: no longer on the board"
+    if result["needs_republish"]:
+        head += (
+            "\n  needs_republish: True (an Artifact board: republish it from a session)"
+        )
+    return head
+
+
 def board_refresh(
     work_dir: str,
     *,
@@ -2856,6 +2882,7 @@ _commands = [
     board_classify,
     board_build,
     board_refresh,
+    board_enrich,
     remind,
     loops,
     done,
