@@ -126,6 +126,8 @@ def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
     runs = (
         "-eyJ" * 50_000,
         "eyJ-" * 50_000,
+        "--eyJ" * 40_000,
+        "x--eyJ" * 33_000,
         "-eyJ" + "x" * 12 + "." * 50_000,
         "." * 200_000,
     )
@@ -227,11 +229,13 @@ def test_what_is_not_a_token_is_left_alone(text):
     assert redact_credentials(text) == text
 
 
-def test_a_token_on_a_removed_line_of_a_diff_is_withheld():
+@pytest.mark.parametrize(
+    "dashes", ["-", "--", "---"]
+)  # a removed diff line, a "--" separator
+def test_a_token_after_dashes_is_withheld(dashes):
     token = "eyJ" + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
-    assert (
-        redact_credentials(f"@@\n-{token}\n+x") == "@@\n-[withheld: json_web_token]\n+x"
-    )
+    shown = redact_credentials(f"@@\n{dashes}{token}\n+x")
+    assert shown == f"@@\n{dashes}[withheld: json_web_token]\n+x"
 
 
 @pytest.mark.parametrize(
