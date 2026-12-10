@@ -397,8 +397,8 @@ on.pointerdown(mouse); render(); on.blur({ target: window }); run();
 out.ends = renders;
 on.pointerdown(mouse); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-tap: still waits
 on.pointerup(); run();
-on.pointerdown(mouse); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;
-on.pointerdown({ pointerType: "touch" }); render(); out.touch = renders;  // a tap's click comes later: never wait  // a press that never ended
+on.pointerdown(mouse); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
+on.pointerdown({ pointerType: "touch" }); render(); out.touch = renders;  // a tap's click comes later: never wait
 console.log(JSON.stringify(out));
 """
     )
