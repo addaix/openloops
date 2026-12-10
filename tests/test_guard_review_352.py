@@ -47,6 +47,12 @@ from openloops.predicate_safety import write_effect
         "pm2() { :; }; sudo pm2 delete all",  # sudo runs a program, never a function
         # a quoted `$(` whose body holds a quote: the rest reads as one "word"
         'echo "$(echo "a)b"; touch p1)"',
+        # fix-review of round 3: a `$(` that bash closes elsewhere than the count
+        'echo "$(echo ${x:-)} ; touch q11)"',
+        'echo "$(echo "a)b" > /dev/null; touch p10)"',
+        'echo "$(echo \\";touch p12;\\")"',
+        'echo "$(echo ${x:-)} ; case x in x) touch q8;; esac)"',
+        'echo "${x:-$(echo ")"; touch p2)}"',
         "gh auth status -t",  # prints a token
         "kubectl get secret/x -o yaml",
         "kubectl get Secret x -o json",
@@ -72,6 +78,11 @@ def test_refused(command):
         "echo $(( $(wc -l < f) - 1 ))",
         "ss -tlnp",
         "openloopsfn42() { ls; }; openloopsfn42",  # defined and called at the top level
+        "openloopsfn42() { ls; }; openloopsfn42 x # list it",
+        "x=$(gh pr view 3 --json state --jq '.state'); case $x in MERGED) echo ok;; esac",
+        "x=$(git log -1 --format='%s'); case \"$x\" in fix*) echo y;; esac",
+        '"/opt/My Tools/ls" -la',
+        "echo \"$(git log -1 --format='(%h) %s')\" ${#PATH}",
         "gh auth status",
         "kubectl get pods -o yaml",
         "aws configure get region",

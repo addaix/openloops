@@ -265,6 +265,9 @@ _JUDGED: ContextVar[str] = ContextVar("_JUDGED", default="")
 #: outer shell before it is parsed again (``bash -c "sed -n '$p' f"``: the outer double
 #: quotes expand ``$p`` first, whatever the inner single quotes say).
 _LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
+#: Is the level being read the line itself, not text a carrier (``ssh``, ``sh -c``,
+#: ``eval``) reads again? A function the line defines is called only there.
+_AT_TOP: ContextVar[bool] = ContextVar("_AT_TOP", default=False)
 #: What a program no rule of this module names counts as (#289): ``"read"`` (the open
 #: world, today's default) or ``"allowlist"`` (a read only if
 #: :mod:`openloops.read_allowlist` knows it, the list the run plans' floor reads too).
@@ -1657,6 +1660,7 @@ def _write_effect(command: str) -> str:
             why = (
                 _case_in_substitution(text)
                 or _check(text, depth=0)
+                or _substitution_unreadable(text)
                 or _runtime_arithmetic(text)
                 or _expansion_assignment(text)
             )
@@ -1669,6 +1673,117 @@ def _write_effect(command: str) -> str:
 
 _CASE_WORD = re.compile(r"(?:^|[\s;&|(`])case\s")
 _OPENS_SUBSTITUTION = re.compile(r"\$\(|[<>]\(|`")
+
+
+class _Unreadable(Exception):
+    """Where a ``$(...)`` closes cannot be told for certain."""
+
+
+def _substitution_unreadable(text: str) -> str:
+    r"""A refusal when a ``$(`` closes somewhere else than this module's reading says.
+
+    The reading counts parentheses without quotes (:func:`_close_of`); bash restarts its
+    quoting inside ``$(``, so a ``)`` in quotes, after a backslash, in a comment or in
+    ``${x:-)}`` closes nothing (``echo "$(echo "a)b"; touch p)"``). Each ``$(`` is
+    closed here as bash closes it; where the two disagree, or a body holds a ``case``
+    or a here-document (whose ``)`` and lines this cannot follow), the line is refused
+    (#352 review).
+
+    >>> bool(_substitution_unreadable('echo "$(echo "a)b"; touch p)"'))
+    True
+    >>> bool(_substitution_unreadable('echo "$(echo ${x:-)} ; touch q)"'))
+    True
+    >>> bool(_substitution_unreadable("echo $(echo x #)\ntouch q)"))
+    True
+    >>> _substitution_unreadable("x=$(gh pr view 3 --jq '.state'); case $x in M) echo ok;; esac")
+    ''
+    >>> _substitution_unreadable("echo \"$(git log -1 --format='(%h) %s')\" $((1 + 2))")
+    ''
+    >>> _substitution_unreadable("grep -c '$(' f; sed -n '$p' g")
+    ''
+    """
+    try:
+        _bash_scan(text, 0, "")
+    except _Unreadable:
+        return "a substitution whose end cannot be read (#352)"
+    return ""
+
+
+def _bash_scan(text: str, i: int, closer: str, *, quoted: bool = False) -> int:
+    """The index of *closer* (``)`` of a ``$(``, ``}`` of a ``${``, ``"`` or a backtick)
+    from *i*, read with bash's quoting; ``len(text)`` at the top level (*closer* "").
+    Raises :class:`_Unreadable` when a ``$(`` closes where :func:`_close_of` says it
+    does not, or a ``$(`` body holds what this cannot follow. *quoted*: the body of a
+    ``$(`` inside double quotes, where a backslash means one thing to bash (the body is
+    read afresh) and another to this module's reading (the quotes' escapes first)."""
+    n, depth, word_start = len(text), 0, True
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            if quoted and closer == ")":
+                raise _Unreadable  # `"$(echo \\";touch x;\\")"`
+            i, word_start = i + 2, False
+            continue
+        if closer in ('"', "`"):
+            if c == closer:
+                return i
+            if closer == '"' and c == "$" and text.startswith(("$(", "${"), i):
+                i = _bash_scan_dollar(text, i, quoted=True) + 1
+            elif closer == '"' and c == "`":
+                i = _bash_scan(text, i + 1, "`") + 1
+            else:
+                i += 1
+            continue
+        if c == "'":
+            end = text.find("'", i + 1)
+            if end < 0:
+                raise _Unreadable
+            i, word_start = end + 1, False
+            continue
+        if c == '"':
+            i, word_start = _bash_scan(text, i + 1, '"') + 1, False
+            continue
+        if c == "`":
+            i, word_start = _bash_scan(text, i + 1, "`") + 1, False
+            continue
+        if c == "$" and text.startswith(("$(", "${"), i):
+            i, word_start = _bash_scan_dollar(text, i, quoted=quoted) + 1, False
+            continue
+        if c == "#" and word_start and closer != "}":  # `${#x}` is a length
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        if text.startswith("<<", i):
+            if closer == ")":
+                raise _Unreadable  # a here-document inside a substitution
+            return n  # the top level's here-documents are read elsewhere (#357)
+        if closer == ")" and word_start and re.match(r"case\b", text[i:]):
+            raise _Unreadable  # a case pattern's `)` would close it
+        if closer == "}":
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            if depth < 0:
+                return i
+        elif c in "()":
+            depth += 1 if c == "(" else -1
+            if depth < 0 and closer == ")":
+                return i
+            depth = max(depth, 0) if not closer else depth
+        word_start = c in " \t\n;&|()"
+        i += 1
+    if closer:
+        raise _Unreadable  # never closed
+    return n
+
+
+def _bash_scan_dollar(text: str, i: int, *, quoted: bool = False) -> int:
+    """The end of the ``$(...)`` or ``${...}`` at *i*; a ``$(`` must close where the
+    parenthesis count says it does."""
+    if text.startswith("${", i):
+        return _bash_scan(text, i + 2, "}", quoted=quoted)
+    end = _bash_scan(text, i + 2, ")", quoted=quoted)
+    if end != _close_of(text, i + 1):
+        raise _Unreadable
+    return end
 
 
 def _case_in_substitution(text: str) -> str:
@@ -1691,9 +1806,6 @@ def _case_in_substitution(text: str) -> str:
             end = len(text) if end == -1 else end
         else:
             end = _close_of(text, start + 1)
-            if _NOT_ARITHMETIC.search(text[start:end]) or "#" in text[start:end]:
-                # a quoted or escaped `)` or a comment: the naive count can close early
-                end = len(text)
         if _CASE_WORD.search(text[start + 1 : end + 1]):
             return "a case statement inside a substitution cannot be read"
     return ""
@@ -1991,11 +2103,12 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
-    token = _LEVEL.set(command)
+    token, top = _LEVEL.set(command), _AT_TOP.set(depth == 0)
     try:
         return _check_level(command, depth=depth)
     finally:
         _LEVEL.reset(token)
+        _AT_TOP.reset(top)
 
 
 def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
@@ -2578,7 +2691,9 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
     if _project_code(word):
         return ""
     name = os.path.basename(word).replace("\\", "")  # `ff\mpeg` runs ffmpeg
-    if _UNREADABLE_WORD.search(word):
+    if _UNREADABLE_WORD.search(word) and (
+        _SHELL_SYNTAX.search(word) or re.search(r"\s", os.path.basename(word))
+    ):
         # a "command" holding spaces or shell syntax: this module's reading of a quoted
         # `$(...)` lost its place (`echo "$(echo "a)b"; touch p)"`, #352 review)
         return _unreadable_reason(word)
@@ -2600,7 +2715,7 @@ def _defined_here(word: str) -> bool:
     ``sh -c``) and an environment-resetting wrapper (``sudo``) run a program, never the
     function (#352 review)."""
     judged = _JUDGED.get()
-    if "/" in word or _LEVEL.get() not in (judged, judged.replace("\\\n", "")):
+    if "/" in word or not _AT_TOP.get():
         return False
     if _ISOLATION_LOST.get():
         return False
@@ -2649,6 +2764,7 @@ _BUILT_WORD = re.compile(r"\{[^}$]*,[^}$]*\}")
 #: `..`, a case pattern) are words this module's reading of a line took for a command.
 #: A word no program is named by: whitespace or shell syntax inside it.
 _UNREADABLE_WORD = re.compile(r"[\s;|&()$`<>]")
+_SHELL_SYNTAX = re.compile(r"[;|&()$`<>]")  # a space in a folder's name is honest
 _PROGRAM_NAME = re.compile(r"^[\w@][\w.+@-]*$")
 _NUMBER = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$", re.I)
 #: A wrapper's value that is not its command: a number, a duration (`5s`, `.5m`), a hex
