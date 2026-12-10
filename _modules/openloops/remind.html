@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -751,6 +751,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
@@ -828,6 +829,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">morning</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"09:00"</span>
     <span class="c1">#: Another ``deliver``, as ``module:factory`` (``OPENLOOPS_REMIND_DELIVER``; see :func:`load_deliver`).</span>
     <span class="n">deliver</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: A reminder that fired and is still open comes back the next morning at most this</span>
+    <span class="c1">#: many times (``OPENLOOPS_REMIND_REARM_CAP``; 0 turns it off; #389).</span>
+    <span class="n">rearm_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">DFLT_REARM</span><span class="o">.</span><span class="n">cap</span>
+    <span class="c1">#: At most this many re-armed pushes on one morning, across all loops</span>
+    <span class="c1">#: (``OPENLOOPS_REMIND_REARM_BUDGET``).</span>
+    <span class="n">rearm_budget</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">DFLT_REARM</span><span class="o">.</span><span class="n">daily_budget</span>
+    <span class="c1">#: A loop whose last push is older than this many days is not pushed again; it waits</span>
+    <span class="c1">#: in the weekly review (``OPENLOOPS_REMIND_REARM_FRESH_DAYS``).</span>
+    <span class="n">rearm_fresh_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">DFLT_REARM</span><span class="o">.</span><span class="n">fresh_for</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">86400</span>
 
 <div class="viewcode-block" id="RemindSettings.from_env">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.RemindSettings.from_env">[docs]</a>
@@ -846,8 +856,47 @@ window.runMermaid = runMermaid;</script>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">"morning"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s2">"OPENLOOPS_REMIND_MORNING"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENLOOPS_REMIND_DELIVER"</span><span class="p">):</span>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">"deliver"</span><span class="p">]</span> <span class="o">=</span> <span class="n">env</span><span class="p">[</span><span class="s2">"OPENLOOPS_REMIND_DELIVER"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"rearm_cap"</span><span class="p">,</span> <span class="s2">"OPENLOOPS_REMIND_REARM_CAP"</span><span class="p">,</span> <span class="nb">int</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"rearm_budget"</span><span class="p">,</span> <span class="s2">"OPENLOOPS_REMIND_REARM_BUDGET"</span><span class="p">,</span> <span class="nb">int</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"rearm_fresh_days"</span><span class="p">,</span> <span class="s2">"OPENLOOPS_REMIND_REARM_FRESH_DAYS"</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">kind</span><span class="p">(</span><span class="n">env</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
+                    <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="nb">float</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]):</span>
+                        <span class="k">raise</span> <span class="ne">ValueError</span>
+                <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">env</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> is not a number of the right kind (</span><span class="si">{</span><span class="n">kind</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Refuse a bad morning or re-arm setting once, where it is read, with its name.</span>
+
+<span class="sd">        The time zone is not resolved here: it is read when it is used (a machine without</span>
+<span class="sd">        tz data then fails at that point, with its own message), as before.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rearm</span><span class="p">(</span><span class="n">zone</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"reminder settings: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">rearm</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Rearm</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The re-arm policy :func:`openloops.loops.evaluate` applies (#389)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rearm</span><span class="p">(</span><span class="n">zone</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">zone</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_rearm</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">zone</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Rearm</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Rearm</span><span class="p">(</span>
+            <span class="n">cap</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rearm_cap</span><span class="p">,</span>
+            <span class="n">daily_budget</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rearm_budget</span><span class="p">,</span>
+            <span class="n">morning</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">morning</span><span class="p">,</span>
+            <span class="n">zone</span><span class="o">=</span><span class="n">zone</span><span class="p">,</span>
+            <span class="n">fresh_for</span><span class="o">=</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rearm_fresh_days</span><span class="p">),</span>
+        <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">horizon</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">timedelta</span><span class="p">:</span>
@@ -1265,6 +1314,12 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="o">+</span> <span class="sa">f</span><span class="s2">" or you drop it (ol done </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">)."</span>
         <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">):</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">" Back a </span><span class="si">{</span><span class="n">_ordinal</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2"> time, as it is still open"</span>
+            <span class="sa">f</span><span class="s2">" (ol done </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">, or snooze it); after the last it waits in your weekly review."</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">title</span><span class="p">[:</span><span class="mi">120</span><span class="p">],</span> <span class="n">text</span>
 
 
@@ -1397,6 +1452,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"disarm"</span><span class="p">:</span>
             <span class="n">deliver</span><span class="o">.</span><span class="n">cancel</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"disarmed"</span><span class="p">,</span> <span class="n">armed</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"rearm"</span><span class="p">:</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">action</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span>
+            <span class="n">shown</span> <span class="o">=</span> <span class="n">local</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">settings</span><span class="o">.</span><span class="n">zone</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span>
+                <span class="n">loop</span><span class="p">,</span>
+                <span class="n">now</span><span class="p">,</span>
+                <span class="s2">"rearmed"</span><span class="p">,</span>
+                <span class="n">state</span><span class="o">=</span><span class="s2">"submitted"</span><span class="p">,</span>
+                <span class="n">remind_at</span><span class="o">=</span><span class="n">action</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span>
+                <span class="n">armed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">detail</span><span class="o">=</span><span class="p">{</span><span class="s2">"for"</span><span class="p">:</span> <span class="n">action</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="s2">"count"</span><span class="p">:</span> <span class="n">action</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]},</span>
+                <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"came back unanswered; back </span><span class="si">{</span><span class="n">shown</span><span class="si">:</span><span class="s2">%a %d %b %H:%M</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">action</span><span class="p">[</span><span class="s1">'count'</span><span class="p">]</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">rearm_cap</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="k">except</span> <span class="n">DeliveryError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_failed</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown action </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
@@ -1413,7 +1482,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_settle</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Loop</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Evaluate one loop now, apply what it needs, save it."""</span>
-    <span class="k">for</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">([</span><span class="n">loop</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">):</span>
+    <span class="c1"># One loop alone cannot see the morning's budget: only the tick, over every loop,</span>
+    <span class="c1"># brings a fired loop back.</span>
+    <span class="k">for</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">([</span><span class="n">loop</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">,</span> <span class="n">rearm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="n">loop</span> <span class="o">=</span> <span class="n">_apply</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
     <span class="n">store</span><span class="p">[</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">loop</span>
     <span class="k">return</span> <span class="n">loop</span>
@@ -2055,7 +2126,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_close_finished</span><span class="p">(</span><span class="n">loops</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">is_closed</span><span class="p">,</span> <span class="n">counts</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Close each open loop whose ``done_when`` issue is closed. GitHub is asked at most</span>
 <span class="sd">    every :data:`DFLT_ISSUE_CHECK` per loop, and always just before a push is due."""</span>
-    <span class="n">due</span> <span class="o">=</span> <span class="p">{</span><span class="n">a</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">)}</span>
+    <span class="n">due</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">a</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+            <span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">,</span> <span class="n">rearm</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">rearm</span>
+        <span class="p">)</span>
+    <span class="p">}</span>
     <span class="n">kept</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">loops</span><span class="p">:</span>
         <span class="n">issue</span> <span class="o">=</span> <span class="n">_issue_of</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span> <span class="k">else</span> <span class="kc">None</span>
@@ -2211,7 +2287,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">counts</span><span class="o">=</span><span class="n">counts</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">loop</span> <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">loops</span><span class="p">}</span>
-    <span class="k">for</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">action</span> <span class="ow">in</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+        <span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">,</span> <span class="n">rearm</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">rearm</span>
+    <span class="p">):</span>
         <span class="n">seen</span> <span class="o">=</span> <span class="n">by_id</span><span class="p">[</span><span class="n">action</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">current</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">seen</span><span class="o">.</span><span class="n">id</span><span class="p">]</span>
@@ -2219,7 +2297,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">current</span> <span class="o">!=</span> <span class="n">seen</span><span class="p">:</span>
             <span class="c1"># Changed since this tick read it (an `ol done` meanwhile): judge it afresh.</span>
-            <span class="n">redo</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">([</span><span class="n">current</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">)</span>
+            <span class="n">redo</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+                <span class="p">[</span><span class="n">current</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">horizon</span><span class="p">,</span> <span class="n">rearm</span><span class="o">=</span><span class="kc">None</span>
+            <span class="p">)</span>  <span class="c1"># changed meanwhile: judged again, and brought back by a later tick</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">redo</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="n">action</span> <span class="o">=</span> <span class="n">redo</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>

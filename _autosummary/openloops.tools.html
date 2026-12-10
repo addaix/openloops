@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -495,55 +495,58 @@ two surfaces is a sign that there are two implementations, and there is one here
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.board_classify" title="openloops.tools.board_classify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">board_classify</span></code></a>(*, candidates[, enriched, out])</p></td>
 <td><p>Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.board_build" title="openloops.tools.board_build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">board_build</span></code></a>(*, records, out_dir[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.board_enrich" title="openloops.tools.board_enrich"><code class="xref py py-obj docutils literal notranslate"><span class="pre">board_enrich</span></code></a>(*, work_dir, enriched[, publish_to])</p></td>
+<td><p>Fold classifier-brief records into the live board in one step (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-enrich</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.board_build" title="openloops.tools.board_build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">board_build</span></code></a>(*, records, out_dir[, ...])</p></td>
 <td><p>Write the phone task board (page, <code class="docutils literal notranslate"><span class="pre">tasks.json</span></code>, <code class="docutils literal notranslate"><span class="pre">runs.json</span></code>) into <code class="docutils literal notranslate"><span class="pre">out_dir</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.remind" title="openloops.tools.remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind</span></code></a>(title, *[, when, due, reveal, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.remind" title="openloops.tools.remind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind</span></code></a>(title, *[, when, due, reveal, ...])</p></td>
 <td><p>Make a loop that comes back at <code class="docutils literal notranslate"><span class="pre">when</span></code> and push it to the phone then.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.loops" title="openloops.tools.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a>(*[, state, sort])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.loops" title="openloops.tools.loops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loops</span></code></a>(*[, state, sort])</p></td>
 <td><p>The loops, soonest first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.loop_returned" title="openloops.tools.loop_returned"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loop_returned</span></code></a>(ref, *, source[, by])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.loop_returned" title="openloops.tools.loop_returned"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loop_returned</span></code></a>(ref, *, source[, by])</p></td>
 <td><p>Record on loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> that <code class="docutils literal notranslate"><span class="pre">source</span></code> (a later capture's URL) asked for it again: one <code class="docutils literal notranslate"><span class="pre">returned</span></code> event in its log, nothing else changed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.done" title="openloops.tools.done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">done</span></code></a>(ref, *[, note, only_source])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.done" title="openloops.tools.done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">done</span></code></a>(ref, *[, note, only_source])</p></td>
 <td><p>Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.snooze" title="openloops.tools.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(ref, *, when[, only_source, max_days])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.snooze" title="openloops.tools.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(ref, *, when[, only_source, max_days])</p></td>
 <td><p>Bring a loop back at <code class="docutils literal notranslate"><span class="pre">when</span></code> (a duration or a time, as for <a class="reference internal" href="#openloops.tools.remind" title="openloops.tools.remind"><code class="xref py py-func docutils literal notranslate"><span class="pre">remind()</span></code></a>); re-arms its push.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.until_done" title="openloops.tools.until_done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">until_done</span></code></a>(ref, *[, issue])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.until_done" title="openloops.tools.until_done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">until_done</span></code></a>(ref, *[, issue])</p></td>
 <td><p>Make open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> come back until it is done or <code class="docutils literal notranslate"><span class="pre">issue</span></code> closes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.remind_tick" title="openloops.tools.remind_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind_tick</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.remind_tick" title="openloops.tools.remind_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remind_tick</span></code></a>()</p></td>
 <td><p>Arm loops that came within three days, record those that fired, deliver late any missed one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.method" title="openloops.tools.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.method" title="openloops.tools.method"><code class="xref py py-obj docutils literal notranslate"><span class="pre">method</span></code></a>()</p></td>
 <td><p>The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.clarify" title="openloops.tools.clarify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clarify</span></code></a>(answers)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.clarify" title="openloops.tools.clarify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clarify</span></code></a>(answers)</p></td>
 <td><p>Where the method sends an item, given <code class="docutils literal notranslate"><span class="pre">answers</span></code> to its questions ({key: answer}).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.organise" title="openloops.tools.organise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">organise</span></code></a>(ref, place, *[, project, contexts, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.organise" title="openloops.tools.organise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">organise</span></code></a>(ref, place, *[, project, contexts, ...])</p></td>
 <td><p>Move loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> to <code class="docutils literal notranslate"><span class="pre">place</span></code> (one of the method's lists), setting what is given.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.review" title="openloops.tools.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.review" title="openloops.tools.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>()</p></td>
 <td><p>The review packet: only the loops that need a decision, in the method's sections.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.engage" title="openloops.tools.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, context, minutes, energy, limit])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.engage" title="openloops.tools.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, context, minutes, energy, limit])</p></td>
 <td><p>What to do now: the method's best candidates (GTD: for this context, time and energy).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.capture" title="openloops.tools.capture"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture</span></code></a>(title, *[, by, source, quote])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.capture" title="openloops.tools.capture"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture</span></code></a>(title, *[, by, source, quote])</p></td>
 <td><p>Capture an item for the owner as a proposal on the method's inbox (GTD: In).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.cancel" title="openloops.tools.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(ref, *[, note, by, only_source])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.cancel" title="openloops.tools.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(ref, *[, note, by, only_source])</p></td>
 <td><p>Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.page" title="openloops.tools.page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page</span></code></a>(session, *[, focus, out, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.page" title="openloops.tools.page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page</span></code></a>(session, *[, focus, out, ...])</p></td>
 <td><p>One session rendered as a single page (ADR-016): read here, written only to <code class="docutils literal notranslate"><span class="pre">out</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
 <td><p>The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</p></td>
 </tr>
 </tbody>
@@ -608,6 +611,22 @@ header (and kept in <code class="docutils literal notranslate"><span class="pre"
 <p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> are JSON files from <a class="reference internal" href="#openloops.tools.board_gather" title="openloops.tools.board_gather"><code class="xref py py-func docutils literal notranslate"><span class="pre">board_gather()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">enriched</span></code> are record
 files written by the classifier brief (globs allowed), which win over the heuristic
 record for the same item. <code class="docutils literal notranslate"><span class="pre">out</span></code> writes the merged records there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.board_enrich">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">board_enrich</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">work_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">enriched</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">publish_to</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#board_enrich"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.board_enrich" title="Link to this definition">#</a></dt>
+<dd><p>Fold classifier-brief records into the live board in one step (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-enrich</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">enriched</span></code> are record files (globs allowed) written by the classifier brief. Only
+records whose id is still on the live board are folded; each replaces the heuristic
+record, the folded ids leave <code class="docutils literal notranslate"><span class="pre">new-items.json</span></code>, and the board is rebuilt with its
+saved settings and published like a refresh. Writes into <code class="docutils literal notranslate"><span class="pre">work_dir</span></code> and
+<code class="docutils literal notranslate"><span class="pre">publish_to</span></code>; no sweep, no model.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -1112,6 +1131,7 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.blocked"><code class="docutils literal notranslate"><span class="pre">blocked()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.board_build"><code class="docutils literal notranslate"><span class="pre">board_build()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.board_classify"><code class="docutils literal notranslate"><span class="pre">board_classify()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.board_enrich"><code class="docutils literal notranslate"><span class="pre">board_enrich()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.board_gather"><code class="docutils literal notranslate"><span class="pre">board_gather()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.cancel"><code class="docutils literal notranslate"><span class="pre">cancel()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.capture"><code class="docutils literal notranslate"><span class="pre">capture()</span></code></a></li>

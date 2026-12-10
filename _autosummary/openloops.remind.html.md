@@ -149,7 +149,7 @@ Schedule `title`/`text` for `loop` to be delivered at `at`.
 
 What a reply may ask, and the loop operation that carries it out.
 
-### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None, morning='09:00', deliver=None)
+### *class* openloops.remind.RemindSettings(channel='ntfy:', horizon_hours=71.0, generic_title='Reminder', generic_text='A reminder you set is due.', tz=None, morning='09:00', deliver=None, rearm_cap=2, rearm_budget=3, rearm_fresh_days=2.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -188,6 +188,25 @@ the configured hours, capped at the loops module’s maximum.
 #### morning *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '09:00'*
 
 When a reminder that repeats until done comes back, local time (`OPENLOOPS_REMIND_MORNING`).
+
+#### *property* rearm *: [Rearm](openloops.loops.html.md#openloops.loops.Rearm)*
+
+The re-arm policy [`openloops.loops.evaluate()`](openloops.loops.html.md#openloops.loops.evaluate) applies (#389).
+
+#### rearm_budget *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 3*
+
+At most this many re-armed pushes on one morning, across all loops
+(`OPENLOOPS_REMIND_REARM_BUDGET`).
+
+#### rearm_cap *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
+
+A reminder that fired and is still open comes back the next morning at most this
+many times (`OPENLOOPS_REMIND_REARM_CAP`; 0 turns it off; #389).
+
+#### rearm_fresh_days *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 2.0*
+
+A loop whose last push is older than this many days is not pushed again; it waits
+in the weekly review (`OPENLOOPS_REMIND_REARM_FRESH_DAYS`).
 
 #### *property* zone *: [tzinfo](https://docs.python.org/3/library/datetime.html#datetime.tzinfo) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 

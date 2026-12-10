@@ -39,29 +39,34 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 
 ### Module Attributes
 
-| [`STATES`](#openloops.loops.STATES)            | The lifecycle, in A2A's names (the same as equerry's desk Item).                   |
-|--------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`TERMINAL`](#openloops.loops.TERMINAL)          | Nothing leaves these.                                                              |
-| [`MAX_HORIZON`](#openloops.loops.MAX_HORIZON)       | How far ahead a reminder is handed to the delivery channel's own scheduler.        |
-| [`MIN_SCHEDULE_LEAD`](#openloops.loops.MIN_SCHEDULE_LEAD) | Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now. |
+| [`STATES`](#openloops.loops.STATES)            | The lifecycle, in A2A's names (the same as equerry's desk Item).                                        |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`TERMINAL`](#openloops.loops.TERMINAL)          | Nothing leaves these.                                                                                   |
+| [`MAX_HORIZON`](#openloops.loops.MAX_HORIZON)       | How far ahead a reminder is handed to the delivery channel's own scheduler.                             |
+| [`MIN_SCHEDULE_LEAD`](#openloops.loops.MIN_SCHEDULE_LEAD) | Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.                      |
+| [`OWNER_EVENTS`](#openloops.loops.OWNER_EVENTS)      | a re-arm count starts again after one of them, and a fired loop they touched is no longer "unanswered". |
 
 ### Functions
 
-| [`new_loop`](#openloops.loops.new_loop)(title, \*[, remind_at, due, reveal, ...])   | A new loop, logged as created.                                                                                                             |
-|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon])                  | What a runner should do now, as data.                                                                                                      |
-| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note])                  | Done.                                                                                                                                      |
-| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by])                   | Bring it back at `until`: scheduled again, one more snooze counted.                                                                        |
-| [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                                                                               |
-| [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by])                     | A copy with `changes` applied and one log entry appended.                                                                                  |
-| [`to_utc`](#openloops.loops.to_utc)(when)                                         | A timezone-aware UTC datetime; a naive one is read as the machine's local time.                                                            |
-| [`iso`](#openloops.loops.iso)(when)                                            | UTC ISO with a `Z`, to the second.                                                                                                         |
-| [`repeat_gap_days`](#openloops.loops.repeat_gap_days)(repeat, \*, since_start)             | Days until a repeating reminder comes back: `every_days` for its first `after_days`, then `then_every_days` (it keeps asking, less often). |
+| [`new_loop`](#openloops.loops.new_loop)(title, \*[, remind_at, due, reveal, ...])   | A new loop, logged as created.                                                                                                                                                      |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon, rearm])           | What a runner should do now, as data.                                                                                                                                               |
+| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note])                  | Done.                                                                                                                                                                               |
+| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by])                   | Bring it back at `until`: scheduled again, one more snooze counted.                                                                                                                 |
+| [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                                                                                                                        |
+| [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by, detail])             | A copy with `changes` applied and one log entry appended (`detail` adds keys to it).                                                                                                |
+| [`to_utc`](#openloops.loops.to_utc)(when)                                         | A timezone-aware UTC datetime; a naive one is read as the machine's local time.                                                                                                     |
+| [`iso`](#openloops.loops.iso)(when)                                            | UTC ISO with a `Z`, to the second.                                                                                                                                                  |
+| [`repeat_gap_days`](#openloops.loops.repeat_gap_days)(repeat, \*, since_start)             | Days until a repeating reminder comes back: `every_days` for its first `after_days`, then `then_every_days` (it keeps asking, less often).                                          |
+| [`fired_at`](#openloops.loops.fired_at)(loop)                                       | When the loop last came back (pushed) since someone last filed it; `None` if not.                                                                                                   |
+| [`rearms`](#openloops.loops.rearms)(loop)                                         | How many times the tick brought it back since someone last filed it.                                                                                                                |
+| [`rearm_left`](#openloops.loops.rearm_left)(loop, now[, policy])                      | The first morning a fired, open loop could come back under `policy` (never before `now`); `None` when it will not (cap spent, too old, a proposal, a repeating loop, or not fired). |
 
 ### Classes
 
-| [`Loop`](#openloops.loops.Loop)(id, title, created[, state, list, ...])   | One commitment.   |
-|-------------------------------------------------------------------------------------------------|-------------------|
+| [`Loop`](#openloops.loops.Loop)(id, title, created[, state, list, ...])   | One commitment.                                                |
+|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
+| [`Rearm`](#openloops.loops.Rearm)([cap, daily_budget, morning, zone, ...]) | How a reminder that fired and is still open comes back (#389). |
 
 ### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, repeat=None, log=tuple(), extra=dict())
 
@@ -117,6 +122,52 @@ that runs ahead of the server’s.
 
 Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.
 
+### openloops.loops.OWNER_EVENTS *= frozenset({'created', 'organised', 'snoozed', 'until-done'})*
+
+a re-arm count starts
+again after one of them, and a fired loop they touched is no longer “unanswered”.
+
+* **Type:**
+  Log events that are someone filing the loop (not the tick)
+
+### *class* openloops.loops.Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600))
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+How a reminder that fired and is still open comes back (#389).
+
+It comes back at the next `morning` (local time in `zone`; `None` is this
+machine’s zone) at least `min_gap` after it fired, at most `cap` times after the
+first push (`0` turns re-arming off). At most `daily_budget` re-armed pushes land
+on one morning across all loops: one that finds its morning full takes the next
+morning with room, as long as that is within `fresh_for` of its last push. A loop
+whose last push is older than `fresh_for`, whose `cap` is spent, or that finds
+no morning with room in time is not pushed again: it waits in the weekly review.
+Loops that `repeat` have their own cadence and proposals never push, so neither is
+re-armed.
+
+#### day_of(when)
+
+The local date of `when`, for counting the budget.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### morning_after(when)
+
+The first `morning` at least `min_gap` after `when`, in UTC.
+
+```pycon
+>>> r = Rearm(zone=timezone.utc)
+>>> r.morning_after(datetime(2026, 12, 1, 15, tzinfo=timezone.utc)).isoformat()
+'2026-12-02T09:00:00+00:00'
+>>> r.morning_after(datetime(2026, 12, 1, 0, 30, tzinfo=timezone.utc)).isoformat()
+'2026-12-01T09:00:00+00:00'
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
 ### openloops.loops.STATES *= ('submitted', 'working', 'input-required', 'completed', 'failed', 'canceled', 'rejected')*
 
 The lifecycle, in A2A’s names (the same as equerry’s desk Item).
@@ -139,7 +190,7 @@ Done. Refused on a loop already closed, so a second `done` is visible, not silen
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.evaluate(loops, now, , horizon=datetime.timedelta(days=2, seconds=82800))
+### openloops.loops.evaluate(loops, now, , horizon=datetime.timedelta(days=2, seconds=82800), rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
 
 What a runner should do now, as data. Pure: same loops and `now`, same actions.
 
@@ -153,6 +204,9 @@ For each open, accepted loop with a `remind_at`:
   owner (`input-required`).
 - `disarm`: closed but still armed, or moved (snoozed) outside the horizon while
   armed at its old time: cancel the channel’s copy.
+- `rearm`: fired and still open, so it comes back at `at` (the next morning),
+  under the `rearm` policy ([`Rearm`](#openloops.loops.Rearm): a cap per loop, a budget per morning;
+  `None` turns it off). A loop the policy will not bring back waits in the review.
 
 Proposals (`proposed_by` set) never produce a delivery.
 
@@ -167,6 +221,20 @@ Proposals (`proposed_by` set) never produce a delivery.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### openloops.loops.fired_at(loop)
+
+When the loop last came back (pushed) since someone last filed it; `None` if not.
+
+```pycon
+>>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+>>> loop = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
+>>> fired_at(loop).isoformat()
+'2026-12-01T09:00:00+00:00'
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### openloops.loops.iso(when)
 
 UTC ISO with a `Z`, to the second.
@@ -179,9 +247,9 @@ UTC ISO with a `Z`, to the second.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.loops.mark(loop, now, event, , by='tick', \*\*changes)
+### openloops.loops.mark(loop, now, event, , by='tick', detail=None, \*\*changes)
 
-A copy with `changes` applied and one log entry appended.
+A copy with `changes` applied and one log entry appended (`detail` adds keys to it).
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
@@ -205,6 +273,23 @@ ValueError: gtd has no list 'nowhere'; its lists are in, next, waiting, someday,
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
+
+### openloops.loops.rearm_left(loop, now, policy=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
+
+The first morning a fired, open loop could come back under `policy` (never
+before `now`); `None` when it will not (cap spent, too old, a proposal, a
+repeating loop, or not fired). The daily budget is not applied here
+([`evaluate()`](#openloops.loops.evaluate) applies it across loops).
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.loops.rearms(loop)
+
+How many times the tick brought it back since someone last filed it.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### openloops.loops.repeat_gap_days(repeat, , since_start)
 

@@ -12,6 +12,7 @@ openloops.loops
       TERMINAL
       MAX_HORIZON
       MIN_SCHEDULE_LEAD
+      OWNER_EVENTS
    
    .. rubric:: Functions
 
@@ -26,10 +27,14 @@ openloops.loops
       to_utc
       iso
       repeat_gap_days
+      fired_at
+      rearms
+      rearm_left
    
    .. rubric:: Classes
 
    .. autosummary::
    
       Loop
+      Rearm
    

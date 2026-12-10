@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -760,6 +760,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -1508,8 +1510,203 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_work_lock</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Hold ``WORK/board.lock`` while the board is rewritten, so a timed refresh and an</span>
+<span class="sd">    ``enrich_board`` never interleave (one would write back the other's stale list).</span>
+<span class="sd">    Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>
+    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover - POSIX only</span>
+        <span class="k">yield</span>
+        <span class="k">return</span>
+    <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="s2">"board.lock"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_locked</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Run *func* (whose first argument is the work folder) under :func:`_work_lock`."""</span>
+
+    <span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">work_dir</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">args</span> <span class="k">else</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"work_dir"</span><span class="p">]</span>
+        <span class="k">with</span> <span class="n">_work_lock</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()):</span>
+            <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rebuild_board</span><span class="p">(</span>
+    <span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Build *records* into a temporary folder and install it over ``WORK/board``, keeping</span>
+<span class="sd">    an edited ``kit.html``. Returns what the build and the install report."""</span>
+    <span class="n">board_dir</span> <span class="o">=</span> <span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"store"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".board-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+        <span class="n">built</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>
+            <span class="n">records</span><span class="p">,</span>
+            <span class="n">tmp</span><span class="p">,</span>
+            <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
+            <span class="n">specs</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_specs</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">])</span> <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">extras</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_extras</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_extras"</span><span class="p">]),</span>
+            <span class="n">title</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_board</span><span class="o">.</span><span class="n">DFLT_TITLE</span><span class="p">,</span>
+            <span class="n">session</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span>
+            <span class="n">read_only_orgs</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"read_only_orgs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
+            <span class="n">machine</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">),</span>
+            <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">),</span>
+            <span class="n">api</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api"</span><span class="p">),</span>
+            <span class="n">moved_to</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"moved_to"</span><span class="p">),</span>
+            <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_board</span><span class="p">(</span>
+            <span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">kit_hash</span><span class="o">=</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kit_hash"</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">built</span><span class="p">,</span> <span class="n">installed</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_publish_board</span><span class="p">(</span>
+    <span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">publish</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">digest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Publish *board_dir* when it differs from what was last published; a failure raises</span>
+<span class="sd">    :class:`PublishError` and the next run retries."""</span>
+    <span class="n">unpublished</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span>
+        <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">destination</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">digest</span> <span class="ow">and</span> <span class="n">unpublished</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any publisher's failure, named as one</span>
+            <span class="k">raise</span> <span class="n">PublishError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"publishing </span><span class="si">{</span><span class="n">board_dir</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">destination</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'the publisher'</span><span class="si">}</span><span class="s2"> failed "</span>
+                <span class="sa">f</span><span class="s2">"(the local board is up to date; the next run retries): </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="n">_save_state</span><span class="p">(</span>
+            <span class="n">work</span><span class="p">,</span>
+            <span class="p">{</span><span class="o">**</span><span class="n">state</span><span class="p">,</span> <span class="s2">"last_published"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span> <span class="s2">"last_published_to"</span><span class="p">:</span> <span class="n">destination</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="nd">@_locked</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">enrich_board</span><span class="p">(</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">enriched</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">publish_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">publish</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Fold classifier-brief records into the live board, in one step (#388).</span>
+
+<span class="sd">    ``enriched`` are record files written by the classifier brief (globs allowed). Only</span>
+<span class="sd">    a record whose id is still in the live ``tasks.json`` is folded (a card that closed</span>
+<span class="sd">    while the classifier ran is not brought back); it replaces the heuristic record</span>
+<span class="sd">    (:func:`openloops.tasks.merge_records`, brief rules), the folded ids leave</span>
+<span class="sd">    ``new-items.json``, the board is rebuilt with the saved settings (an edited</span>
+<span class="sd">    ``kit.html`` is kept) and published like a refresh. No sweep, no model. Returns</span>
+<span class="sd">    ``folded``, ``skipped`` (ids no longer on the board), ``remaining`` (items still</span>
+<span class="sd">    waiting in ``new-items.json``) and ``published``.</span>
+
+<span class="sd">    &gt;&gt;&gt; import json, tempfile, pathlib</span>
+<span class="sd">    &gt;&gt;&gt; from openloops import board_refresh as br</span>
+<span class="sd">    &gt;&gt;&gt; tmp = pathlib.Path(tempfile.mkdtemp())</span>
+<span class="sd">    &gt;&gt;&gt; (tmp / 'board').mkdir()</span>
+<span class="sd">    &gt;&gt;&gt; live = [{'id': 'a/b#1', 'url': 'u1', 'title': 'T', 'tier': 'browser'}]</span>
+<span class="sd">    &gt;&gt;&gt; _ = (tmp / 'board' / 'tasks.json').write_text(json.dumps(live))</span>
+<span class="sd">    &gt;&gt;&gt; _ = (tmp / 'new-items.json').write_text(json.dumps([{'id': 'a/b#1'}]))</span>
+<span class="sd">    &gt;&gt;&gt; _ = (tmp / 'out_1.json').write_text(json.dumps([</span>
+<span class="sd">    ...     {'id': 'a/b#1', 'url': 'u1', 'tier': 'tap', 'ask': 'Say yes'},</span>
+<span class="sd">    ...     {'id': 'a/b#9', 'url': 'u9', 'tier': 'tap'}]))</span>
+<span class="sd">    &gt;&gt;&gt; r = enrich_board(tmp, [str(tmp / 'out_*.json')], settings={'title': 'Mine'})</span>
+<span class="sd">    &gt;&gt;&gt; r['folded'], r['skipped'], r['remaining']</span>
+<span class="sd">    (['a/b#1'], ['a/b#9'], 0)</span>
+<span class="sd">    &gt;&gt;&gt; [(t['tier'], t['ask']) for t in json.loads((tmp / 'board' / 'tasks.json').read_text())]</span>
+<span class="sd">    [('tap', 'Say yes')]</span>
+<span class="sd">    """</span>
+    <span class="n">work</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="n">board_dir</span> <span class="o">=</span> <span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span>
+    <span class="n">tasks_path</span> <span class="o">=</span> <span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"tasks.json"</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="n">_live_tasks</span><span class="p">(</span><span class="n">tasks_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">live</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"no live board to fold into: </span><span class="si">{</span><span class="n">tasks_path</span><span class="si">}</span><span class="s2"> is missing or empty"</span>
+        <span class="p">)</span>
+    <span class="n">scope</span> <span class="o">=</span> <span class="n">remember_scope</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">publish_to</span><span class="o">=</span><span class="n">publish_to</span><span class="p">)</span>
+    <span class="n">config</span> <span class="o">=</span> <span class="n">_board_settings</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"board.json"</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"store"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"publish_to"</span><span class="p">]:</span>
+        <span class="n">publish</span> <span class="o">=</span> <span class="n">dir_publisher</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"publish_to"</span><span class="p">])</span>
+    <span class="n">destination</span> <span class="o">=</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"publish_to"</span><span class="p">]</span> <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="n">on_board</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">live</span><span class="p">}</span>
+    <span class="c1"># The id a record is keyed by is the one merge_records derives (from its url).</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">_tasks</span><span class="o">.</span><span class="n">Task</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_tasks</span><span class="o">.</span><span class="n">load_records</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">enriched</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">given</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)]</span>
+    <span class="n">folded</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">given</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">on_board</span><span class="p">]</span>
+    <span class="n">skipped</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">given</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">on_board</span><span class="p">]</span>
+    <span class="n">new_by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">folded</span><span class="p">}</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">_tasks</span><span class="o">.</span><span class="n">merge_records</span><span class="p">([</span><span class="n">t</span><span class="p">],</span> <span class="p">[</span><span class="n">new_by_id</span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]],</span> <span class="n">briefs</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">new_by_id</span>
+        <span class="k">else</span> <span class="n">t</span>
+        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">live</span>
+    <span class="p">]</span>
+    <span class="n">candidates</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">CANDIDATES_FILE</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">{},</span> <span class="n">kind</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+        <span class="s2">"candidates"</span><span class="p">,</span> <span class="p">[]</span>
+    <span class="p">)</span>
+    <span class="n">built</span><span class="p">,</span> <span class="n">installed</span> <span class="o">=</span> <span class="n">_rebuild_board</span><span class="p">(</span>
+        <span class="n">work</span><span class="p">,</span> <span class="n">records</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
+    <span class="p">)</span>
+    <span class="n">waiting</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">item</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">[],</span> <span class="n">kind</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">new_by_id</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">NEW_ITEMS_FILE</span><span class="p">,</span> <span class="n">waiting</span><span class="p">)</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
+        <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
+    <span class="p">}</span>  <span class="c1"># last_run / last_status stay the timer's: an enrich is not a tick</span>
+    <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
+    <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"folded"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">new_by_id</span><span class="p">),</span>
+        <span class="s2">"skipped"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">skipped</span><span class="p">),</span>
+        <span class="s2">"remaining"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">waiting</span><span class="p">),</span>
+        <span class="s2">"tasks"</span><span class="p">:</span> <span class="n">built</span><span class="p">[</span><span class="s2">"tasks"</span><span class="p">],</span>
+        <span class="s2">"published"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"needs_republish"</span><span class="p">:</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">_publish_board</span><span class="p">(</span>
+        <span class="n">work</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">publish</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">),</span> <span class="n">outcome</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">outcome</span>
+
+
 <div class="viewcode-block" id="refresh_board">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.refresh_board">[docs]</a>
+<span class="nd">@_locked</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">refresh_board</span><span class="p">(</span>
     <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -1717,27 +1914,9 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="n">_with_edges</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">edges</span> <span class="ow">or</span> <span class="n">_blockers</span><span class="o">.</span><span class="n">blocked_edges</span><span class="p">,</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"owners"</span><span class="p">])</span>
             <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".board-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
-                <span class="n">built</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>
-                    <span class="n">records</span><span class="p">,</span>
-                    <span class="n">tmp</span><span class="p">,</span>
-                    <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
-                    <span class="n">specs</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_specs</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">])</span>
-                    <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">]</span>
-                    <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-                    <span class="n">extras</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_extras</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_extras"</span><span class="p">]),</span>
-                    <span class="n">title</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_board</span><span class="o">.</span><span class="n">DFLT_TITLE</span><span class="p">,</span>
-                    <span class="n">session</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span>
-                    <span class="n">read_only_orgs</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"read_only_orgs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
-                    <span class="n">machine</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">),</span>
-                    <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">),</span>
-                    <span class="n">api</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api"</span><span class="p">),</span>
-                    <span class="n">moved_to</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"moved_to"</span><span class="p">),</span>
-                    <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
-                <span class="p">)</span>
-                <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_board</span><span class="p">(</span>
-                    <span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">kit_hash</span><span class="o">=</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kit_hash"</span><span class="p">)</span>
-                <span class="p">)</span>
+            <span class="n">built</span><span class="p">,</span> <span class="n">installed</span> <span class="o">=</span> <span class="n">_rebuild_board</span><span class="p">(</span>
+                <span class="n">work</span><span class="p">,</span> <span class="n">records</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
+            <span class="p">)</span>
             <span class="n">_save_state</span><span class="p">(</span>
                 <span class="n">work</span><span class="p">,</span>
                 <span class="p">{</span>
@@ -1786,23 +1965,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"last_status"</span><span class="p">:</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
     <span class="p">}</span>
     <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
-    <span class="n">unpublished</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span>
-        <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">destination</span>
-    <span class="p">)</span>
-    <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">digest</span> <span class="ow">and</span> <span class="n">unpublished</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any publisher's failure, named as one</span>
-            <span class="k">raise</span> <span class="n">PublishError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"publishing </span><span class="si">{</span><span class="n">board_dir</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">destination</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'the publisher'</span><span class="si">}</span><span class="s2"> failed "</span>
-                <span class="sa">f</span><span class="s2">"(the local board is up to date; the next run retries): </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-        <span class="n">_save_state</span><span class="p">(</span>
-            <span class="n">work</span><span class="p">,</span>
-            <span class="p">{</span><span class="o">**</span><span class="n">state</span><span class="p">,</span> <span class="s2">"last_published"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span> <span class="s2">"last_published_to"</span><span class="p">:</span> <span class="n">destination</span><span class="p">},</span>
-        <span class="p">)</span>
-        <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">_publish_board</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">publish</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">outcome</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">outcome</span></div>
 
 </pre></div>

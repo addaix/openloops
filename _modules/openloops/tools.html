@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -786,6 +786,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"vetoes"</span><span class="p">,</span>
     <span class="s2">"board_gather"</span><span class="p">,</span>
     <span class="s2">"board_classify"</span><span class="p">,</span>
+    <span class="s2">"board_enrich"</span><span class="p">,</span>
     <span class="s2">"board_build"</span><span class="p">,</span>
     <span class="s2">"remind"</span><span class="p">,</span>
     <span class="s2">"loops"</span><span class="p">,</span>
@@ -1659,6 +1660,26 @@ window.runMermaid = runMermaid;</script>
         <span class="n">moved_to</span><span class="o">=</span><span class="n">moved_to</span><span class="p">,</span>
         <span class="n">links</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">load_links</span><span class="p">(</span><span class="n">links</span><span class="p">)</span> <span class="k">if</span> <span class="n">links</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="board_enrich">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.board_enrich">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">board_enrich</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">enriched</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">publish_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Fold classifier-brief records into the live board in one step (``ol board-enrich``).</span>
+
+<span class="sd">    ``enriched`` are record files (globs allowed) written by the classifier brief. Only</span>
+<span class="sd">    records whose id is still on the live board are folded; each replaces the heuristic</span>
+<span class="sd">    record, the folded ids leave ``new-items.json``, and the board is rebuilt with its</span>
+<span class="sd">    saved settings and published like a refresh. Writes into ``work_dir`` and</span>
+<span class="sd">    ``publish_to``; no sweep, no model.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_refresh</span><span class="o">.</span><span class="n">enrich_board</span><span class="p">(</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">enriched</span><span class="p">,</span> <span class="n">publish_to</span><span class="o">=</span><span class="n">publish_to</span><span class="p">)</span></div>
 
 
 

@@ -31,6 +31,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`vetoes`](#openloops.tools.vetoes)(\*[, days, owners, login])                  | How the owner answered the `agent-decided` issues opened in the last `days`: kept, vetoed, commented by hand, closed with no answer, or unanswered, and the veto rate ([`openloops.vetoes.veto_counts()`](openloops.vetoes.html.md#openloops.vetoes.veto_counts), ADR-010). |
 | [`board_gather`](#openloops.tools.board_gather)(\*[, owners, exclude_owners, ...])    | Every open item that asks something of you, across owners: the board's input.                                                                                                                                                                                                                  |
 | [`board_classify`](#openloops.tools.board_classify)(\*, candidates[, enriched, out])    | Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.                                                                                                                                                                                                      |
+| [`board_enrich`](#openloops.tools.board_enrich)(\*, work_dir, enriched[, publish_to]) | Fold classifier-brief records into the live board in one step (`ol board-enrich`).                                                                                                                                                                                                             |
 | [`board_build`](#openloops.tools.board_build)(\*, records, out_dir[, ...])           | Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.                                                                                                                                                                                                                   |
 | [`remind`](#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                                                                                                                                                                           |
 | [`loops`](#openloops.tools.loops)(\*[, state, sort])                           | The loops, soonest first.                                                                                                                                                                                                                                                                      |
@@ -102,6 +103,19 @@ Task records: the heuristic classifier over gathered candidates, overlaid by ric
 `candidates` are JSON files from [`board_gather()`](#openloops.tools.board_gather); `enriched` are record
 files written by the classifier brief (globs allowed), which win over the heuristic
 record for the same item. `out` writes the merged records there.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.board_enrich(, work_dir, enriched, publish_to=None)
+
+Fold classifier-brief records into the live board in one step (`ol board-enrich`).
+
+`enriched` are record files (globs allowed) written by the classifier brief. Only
+records whose id is still on the live board are folded; each replaces the heuristic
+record, the folded ids leave `new-items.json`, and the board is rebuilt with its
+saved settings and published like a refresh. Writes into `work_dir` and
+`publish_to`; no sweep, no model.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

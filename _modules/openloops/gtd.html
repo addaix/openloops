@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -828,6 +828,30 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""It fired and nobody answered: waiting for you now, or re-armed to push again (#389)."""</span>
+    <span class="k">return</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"input-required"</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"submitted"</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fired_why</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a loop that came back and is still open is in the review, or ``None``.</span>
+
+<span class="sd">    A loop the tick brought back again (``rearmed``, #389) is waiting for its next push,</span>
+<span class="sd">    but it fired and nobody answered, so it stays here rather than under coming up.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"input-required"</span><span class="p">:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"came back and is still open"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (pushed </span><span class="si">{</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> times)"</span> <span class="k">if</span> <span class="n">n</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">fired_at</span><span class="p">(</span><span class="n">loop</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"came back </span><span class="si">{</span><span class="n">_loops</span><span class="o">.</span><span class="n">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span><span class="si">}</span><span class="s2"> time(s) unanswered; "</span>
+            <span class="sa">f</span><span class="s2">"pushed again </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="GTD">
 <a class="viewcode-back" href="../../_autosummary/openloops.gtd.html#openloops.gtd.GTD">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1036,8 +1060,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">due</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">due</span><span class="p">)</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">due</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">due</span> <span class="ow">and</span> <span class="n">due</span> <span class="o">&lt;</span> <span class="n">now</span><span class="p">:</span>
                 <span class="n">rows</span><span class="p">[</span><span class="s2">"overdue"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"was due </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">due</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"input-required"</span><span class="p">:</span>
-                <span class="n">rows</span><span class="p">[</span><span class="s2">"fired"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="s2">"came back and is still open"</span><span class="p">))</span>
+            <span class="n">fired</span> <span class="o">=</span> <span class="n">_fired_why</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">fired</span><span class="p">:</span>
+                <span class="n">rows</span><span class="p">[</span><span class="s2">"fired"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">fired</span><span class="p">))</span>
             <span class="n">near</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">when</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">when</span> <span class="ow">in</span> <span class="p">(</span>
@@ -1049,7 +1074,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">when</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">&lt;</span> <span class="n">when</span> <span class="o">&lt;=</span> <span class="n">soon</span>
             <span class="p">]</span>
-            <span class="k">if</span> <span class="n">near</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"input-required"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">near</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fired</span><span class="p">:</span>
                 <span class="n">label</span><span class="p">,</span> <span class="n">when</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">near</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">lw</span><span class="p">:</span> <span class="n">lw</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
                 <span class="n">rows</span><span class="p">[</span><span class="s2">"coming_up"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">when</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">list</span> <span class="o">==</span> <span class="n">WAITING</span><span class="p">:</span>
@@ -1171,8 +1196,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">loops</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span> <span class="ow">or</span> <span class="n">loop</span><span class="o">.</span><span class="n">list</span> <span class="o">!=</span> <span class="n">NEXT</span> <span class="ow">or</span> <span class="n">loop</span><span class="o">.</span><span class="n">proposed_by</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span><span class="p">:</span>
-                <span class="k">continue</span>
+            <span class="n">came_back</span> <span class="o">=</span> <span class="n">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">came_back</span><span class="p">:</span>
+                <span class="k">continue</span>  <span class="c1"># deferred; but one that fired and is waiting to be re-pushed is due now</span>
             <span class="k">if</span> <span class="n">context</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">contexts</span> <span class="ow">and</span> <span class="n">context</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">contexts</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">minutes</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">minutes</span> <span class="o">&gt;</span> <span class="n">minutes</span><span class="p">:</span>
@@ -1188,7 +1214,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">def</span><span class="w"> </span><span class="nf">priority</span><span class="p">(</span><span class="n">loop</span><span class="p">):</span>
             <span class="k">return</span> <span class="p">(</span>
                 <span class="n">loop</span><span class="o">.</span><span class="n">due</span> <span class="ow">or</span> <span class="n">_FAR</span><span class="p">,</span>
-                <span class="mi">0</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"input-required"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
+                <span class="mi">0</span> <span class="k">if</span> <span class="n">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
                 <span class="n">loop</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
                 <span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1198,7 +1224,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">why</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">due</span><span class="p">:</span>
                 <span class="n">why</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"due </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">due</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"input-required"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">):</span>
                 <span class="n">why</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"came back to you"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">minutes</span><span class="p">:</span>
                 <span class="n">why</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">minutes</span><span class="si">}</span><span class="s2"> min"</span><span class="p">)</span>

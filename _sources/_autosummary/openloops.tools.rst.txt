@@ -26,6 +26,7 @@ openloops.tools
       vetoes
       board_gather
       board_classify
+      board_enrich
       board_build
       remind
       loops

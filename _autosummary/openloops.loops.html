@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f3e4123e"></script>
+    <script src="../_static/documentation_options.js?v=c41c9854"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.215" />
+  <meta name="docsearch:version" content="0.1.216" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -486,6 +486,9 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.MIN_SCHEDULE_LEAD" title="openloops.loops.MIN_SCHEDULE_LEAD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_SCHEDULE_LEAD</span></code></a></p></td>
 <td><p>Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.OWNER_EVENTS" title="openloops.loops.OWNER_EVENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWNER_EVENTS</span></code></a></p></td>
+<td><p>a re-arm count starts again after one of them, and a fired loop they touched is no longer &quot;unanswered&quot;.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -495,7 +498,7 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.new_loop" title="openloops.loops.new_loop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_loop</span></code></a>(title, *[, remind_at, due, reveal, ...])</p></td>
 <td><p>A new loop, logged as created.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.evaluate" title="openloops.loops.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a>(loops, now, *[, horizon])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.evaluate" title="openloops.loops.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a>(loops, now, *[, horizon, rearm])</p></td>
 <td><p>What a runner should do now, as data.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.complete" title="openloops.loops.complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">complete</span></code></a>(loop, now, *[, by, note])</p></td>
@@ -507,8 +510,8 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.cancel" title="openloops.loops.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(loop, now, *[, by, note])</p></td>
 <td><p>Withdrawn: it will not fire.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.mark" title="openloops.loops.mark"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mark</span></code></a>(loop, now, event, *[, by])</p></td>
-<td><p>A copy with <code class="docutils literal notranslate"><span class="pre">changes</span></code> applied and one log entry appended.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.mark" title="openloops.loops.mark"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mark</span></code></a>(loop, now, event, *[, by, detail])</p></td>
+<td><p>A copy with <code class="docutils literal notranslate"><span class="pre">changes</span></code> applied and one log entry appended (<code class="docutils literal notranslate"><span class="pre">detail</span></code> adds keys to it).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.to_utc" title="openloops.loops.to_utc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_utc</span></code></a>(when)</p></td>
 <td><p>A timezone-aware UTC datetime; a naive one is read as the machine's local time.</p></td>
@@ -519,6 +522,15 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.repeat_gap_days" title="openloops.loops.repeat_gap_days"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repeat_gap_days</span></code></a>(repeat, *, since_start)</p></td>
 <td><p>Days until a repeating reminder comes back: <code class="docutils literal notranslate"><span class="pre">every_days</span></code> for its first <code class="docutils literal notranslate"><span class="pre">after_days</span></code>, then <code class="docutils literal notranslate"><span class="pre">then_every_days</span></code> (it keeps asking, less often).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.fired_at" title="openloops.loops.fired_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fired_at</span></code></a>(loop)</p></td>
+<td><p>When the loop last came back (pushed) since someone last filed it; <code class="docutils literal notranslate"><span class="pre">None</span></code> if not.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.rearms" title="openloops.loops.rearms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rearms</span></code></a>(loop)</p></td>
+<td><p>How many times the tick brought it back since someone last filed it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.rearm_left" title="openloops.loops.rearm_left"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rearm_left</span></code></a>(loop, now[, policy])</p></td>
+<td><p>The first morning a fired, open loop could come back under <code class="docutils literal notranslate"><span class="pre">policy</span></code> (never before <code class="docutils literal notranslate"><span class="pre">now</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> when it will not (cap spent, too old, a proposal, a repeating loop, or not fired).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -527,6 +539,9 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Loop</span></code></a>(id, title, created[, state, list, ...])</p></td>
 <td><p>One commitment.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.Rearm" title="openloops.loops.Rearm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rearm</span></code></a>([cap, daily_budget, morning, zone, ...])</p></td>
+<td><p>How a reminder that fired and is still open comes back (#389).</p></td>
 </tr>
 </tbody>
 </table>
@@ -605,6 +620,65 @@ that runs ahead of the server’s.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="openloops.loops.OWNER_EVENTS">
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">OWNER_EVENTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'created',</span> <span class="pre">'organised',</span> <span class="pre">'snoozed',</span> <span class="pre">'until-done'})</span></span><a class="headerlink" href="#openloops.loops.OWNER_EVENTS" title="Link to this definition">#</a></dt>
+<dd><p>a re-arm count starts
+again after one of them, and a fired loop they touched is no longer “unanswered”.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Log events that are someone filing the loop (not the tick)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="openloops.loops.Rearm">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">Rearm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily_budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">morning</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'09:00'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh_for</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(days=2)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=21600)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#Rearm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.Rearm" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>How a reminder that fired and is still open comes back (#389).</p>
+<p>It comes back at the next <code class="docutils literal notranslate"><span class="pre">morning</span></code> (local time in <code class="docutils literal notranslate"><span class="pre">zone</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> is this
+machine’s zone) at least <code class="docutils literal notranslate"><span class="pre">min_gap</span></code> after it fired, at most <code class="docutils literal notranslate"><span class="pre">cap</span></code> times after the
+first push (<code class="docutils literal notranslate"><span class="pre">0</span></code> turns re-arming off). At most <code class="docutils literal notranslate"><span class="pre">daily_budget</span></code> re-armed pushes land
+on one morning across all loops: one that finds its morning full takes the next
+morning with room, as long as that is within <code class="docutils literal notranslate"><span class="pre">fresh_for</span></code> of its last push. A loop
+whose last push is older than <code class="docutils literal notranslate"><span class="pre">fresh_for</span></code>, whose <code class="docutils literal notranslate"><span class="pre">cap</span></code> is spent, or that finds
+no morning with room in time is not pushed again: it waits in the weekly review.
+Loops that <code class="docutils literal notranslate"><span class="pre">repeat</span></code> have their own cadence and proposals never push, so neither is
+re-armed.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="openloops.loops.Rearm.day_of">
+<span class="sig-name descname"><span class="pre">day_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">when</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#Rearm.day_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.Rearm.day_of" title="Link to this definition">#</a></dt>
+<dd><p>The local date of <code class="docutils literal notranslate"><span class="pre">when</span></code>, for counting the budget.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="openloops.loops.Rearm.morning_after">
+<span class="sig-name descname"><span class="pre">morning_after</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">when</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#Rearm.morning_after"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.Rearm.morning_after" title="Link to this definition">#</a></dt>
+<dd><p>The first <code class="docutils literal notranslate"><span class="pre">morning</span></code> at least <code class="docutils literal notranslate"><span class="pre">min_gap</span></code> after <code class="docutils literal notranslate"><span class="pre">when</span></code>, in UTC.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">Rearm</span><span class="p">(</span><span class="n">zone</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">r</span><span class="o">.</span><span class="n">morning_after</span><span class="p">(</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+<span class="go">'2026-12-02T09:00:00+00:00'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">r</span><span class="o">.</span><span class="n">morning_after</span><span class="p">(</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+<span class="go">'2026-12-01T09:00:00+00:00'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="openloops.loops.STATES">
 <span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">STATES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('submitted',</span> <span class="pre">'working',</span> <span class="pre">'input-required',</span> <span class="pre">'completed',</span> <span class="pre">'failed',</span> <span class="pre">'canceled',</span> <span class="pre">'rejected')</span></span><a class="headerlink" href="#openloops.loops.STATES" title="Link to this definition">#</a></dt>
 <dd><p>The lifecycle, in A2A’s names (the same as equerry’s desk Item).</p>
@@ -640,7 +714,7 @@ that runs ahead of the server’s.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.loops.evaluate">
-<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loops</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">horizon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(days=2,</span> <span class="pre">seconds=82800)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#evaluate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.evaluate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loops</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">horizon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(days=2,</span> <span class="pre">seconds=82800)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rearm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Rearm(cap=2,</span> <span class="pre">daily_budget=3,</span> <span class="pre">morning='09:00',</span> <span class="pre">zone=None,</span> <span class="pre">fresh_for=datetime.timedelta(days=2),</span> <span class="pre">min_gap=datetime.timedelta(seconds=21600))</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#evaluate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>What a runner should do now, as data. Pure: same loops and <code class="docutils literal notranslate"><span class="pre">now</span></code>, same actions.</p>
 <p>For each open, accepted loop with a <code class="docutils literal notranslate"><span class="pre">remind_at</span></code>:</p>
 <ul class="simple">
@@ -652,6 +726,9 @@ slept past the horizon). Sent now, saying how late.</p></li>
 owner (<code class="docutils literal notranslate"><span class="pre">input-required</span></code>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">disarm</span></code>: closed but still armed, or moved (snoozed) outside the horizon while
 armed at its old time: cancel the channel’s copy.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rearm</span></code>: fired and still open, so it comes back at <code class="docutils literal notranslate"><span class="pre">at</span></code> (the next morning),
+under the <code class="docutils literal notranslate"><span class="pre">rearm</span></code> policy (<a class="reference internal" href="#openloops.loops.Rearm" title="openloops.loops.Rearm"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rearm</span></code></a>: a cap per loop, a budget per morning;
+<code class="docutils literal notranslate"><span class="pre">None</span></code> turns it off). A loop the policy will not bring back waits in the review.</p></li>
 </ul>
 <p>Proposals (<code class="docutils literal notranslate"><span class="pre">proposed_by</span></code> set) never produce a delivery.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">19</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
@@ -664,6 +741,23 @@ armed at its old time: cancel the channel’s copy.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.loops.fired_at">
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">fired_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#fired_at"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.fired_at" title="Link to this definition">#</a></dt>
+<dd><p>When the loop last came back (pushed) since someone last filed it; <code class="docutils literal notranslate"><span class="pre">None</span></code> if not.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="n">mark</span><span class="p">(</span><span class="n">new_loop</span><span class="p">(</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"l"</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"woke"</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="s2">"input-required"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fired_at</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+<span class="go">'2026-12-01T09:00:00+00:00'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -685,8 +779,8 @@ armed at its old time: cancel the channel’s copy.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.loops.mark">
-<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tick'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.mark" title="Link to this definition">#</a></dt>
-<dd><p>A copy with <code class="docutils literal notranslate"><span class="pre">changes</span></code> applied and one log entry appended.</p>
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tick'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.mark" title="Link to this definition">#</a></dt>
+<dd><p>A copy with <code class="docutils literal notranslate"><span class="pre">changes</span></code> applied and one log entry appended (<code class="docutils literal notranslate"><span class="pre">detail</span></code> adds keys to it).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-class docutils literal notranslate"><span class="pre">Loop</span></code></a></span></p>
@@ -712,6 +806,31 @@ method’s places; to move a loop <em>with</em> the method’s rules, use
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-class docutils literal notranslate"><span class="pre">Loop</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.loops.rearm_left">
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">rearm_left</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">policy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Rearm(cap=2,</span> <span class="pre">daily_budget=3,</span> <span class="pre">morning='09:00',</span> <span class="pre">zone=None,</span> <span class="pre">fresh_for=datetime.timedelta(days=2),</span> <span class="pre">min_gap=datetime.timedelta(seconds=21600))</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#rearm_left"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.rearm_left" title="Link to this definition">#</a></dt>
+<dd><p>The first morning a fired, open loop could come back under <code class="docutils literal notranslate"><span class="pre">policy</span></code> (never
+before <code class="docutils literal notranslate"><span class="pre">now</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> when it will not (cap spent, too old, a proposal, a
+repeating loop, or not fired). The daily budget is not applied here
+(<a class="reference internal" href="#openloops.loops.evaluate" title="openloops.loops.evaluate"><code class="xref py py-func docutils literal notranslate"><span class="pre">evaluate()</span></code></a> applies it across loops).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.loops.rearms">
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">rearms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#rearms"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.rearms" title="Link to this definition">#</a></dt>
+<dd><p>How many times the tick brought it back since someone last filed it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -817,14 +936,23 @@ method’s places; to move a loop <em>with</em> the method’s rules, use
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.MAX_HORIZON"><code class="docutils literal notranslate"><span class="pre">MAX_HORIZON</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.MIN_SCHEDULE_LEAD"><code class="docutils literal notranslate"><span class="pre">MIN_SCHEDULE_LEAD</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.OWNER_EVENTS"><code class="docutils literal notranslate"><span class="pre">OWNER_EVENTS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.Rearm"><code class="docutils literal notranslate"><span class="pre">Rearm</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.Rearm.day_of"><code class="docutils literal notranslate"><span class="pre">Rearm.day_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.Rearm.morning_after"><code class="docutils literal notranslate"><span class="pre">Rearm.morning_after()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.STATES"><code class="docutils literal notranslate"><span class="pre">STATES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.TERMINAL"><code class="docutils literal notranslate"><span class="pre">TERMINAL</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.cancel"><code class="docutils literal notranslate"><span class="pre">cancel()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.complete"><code class="docutils literal notranslate"><span class="pre">complete()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.evaluate"><code class="docutils literal notranslate"><span class="pre">evaluate()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.fired_at"><code class="docutils literal notranslate"><span class="pre">fired_at()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.iso"><code class="docutils literal notranslate"><span class="pre">iso()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.mark"><code class="docutils literal notranslate"><span class="pre">mark()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.new_loop"><code class="docutils literal notranslate"><span class="pre">new_loop()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.rearm_left"><code class="docutils literal notranslate"><span class="pre">rearm_left()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.rearms"><code class="docutils literal notranslate"><span class="pre">rearms()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.repeat_gap_days"><code class="docutils literal notranslate"><span class="pre">repeat_gap_days()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.snooze"><code class="docutils literal notranslate"><span class="pre">snooze()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.loops.to_utc"><code class="docutils literal notranslate"><span class="pre">to_utc()</span></code></a></li>
