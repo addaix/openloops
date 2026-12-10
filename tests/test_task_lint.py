@@ -557,6 +557,70 @@ def test_the_cli_exits_1_on_an_error_finding_and_0_on_a_clean_draft(tmp_path, ca
     assert cli.task_lint(body_file=str(good)) == "ok"
 
 
+def test_exit_zero_on_findings_tells_findings_from_a_failed_run(
+    tmp_path, capsys, monkeypatch
+):
+    from openloops import __main__ as cli, tools
+
+    bad = tmp_path / "bad.md"
+    bad.write_text("**Ask:** x\n")
+    with pytest.raises(SystemExit) as exc:  # default: an error finding exits 1
+        cli.task_lint(body_file=str(bad))
+    assert exc.value.code == 1
+    capsys.readouterr()
+    assert cli.task_lint(body_file=str(bad), exit_zero_on_findings=True) is None
+    assert "verify-missing" in capsys.readouterr().out  # still reported, exit 0
+    # a run that could not list is still a failure (2), whatever the flag says
+    monkeypatch.setattr(
+        tools, "task_lint_all", lambda **kw: {"listed": False, "error": "no gh"}
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+
+
+def test_exit_zero_on_findings_still_fails_when_a_repair_or_the_re_list_failed(
+    monkeypatch, capsys
+):
+    from openloops import __main__ as cli, closer, tools
+
+    row = {"ref": "me/r#1", "errors": 1, "findings": [{"repair": "auto", "code": "x"}]}
+    listing = {"listed": True, "rows": [row], "checked": 1, "counts": {}}
+    monkeypatch.setattr(tools, "task_lint_all", lambda **kw: listing)
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "error", "reason": "r"},
+    )
+    # findings remain, the repair wrote nothing: a failed run (2), not a clean sweep
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, fix=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+    # findings remain and nothing failed: exit 0
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "skipped", "reason": "r"},
+    )
+    assert cli.task_lint(all=True, fix=True, exit_zero_on_findings=True) is None
+    # a repair succeeded but the re-list failed: the report is stale, so a failed run
+    calls = []
+
+    def flaky(**kw):
+        calls.append(1)
+        return listing if len(calls) == 1 else {"listed": False, "error": "gh"}
+
+    monkeypatch.setattr(tools, "task_lint_all", flaky)
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "repaired", "reason": "r"},
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, fix=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+
+
 def test_the_cli_writes_the_repaired_body_without_touching_github(tmp_path):
     from openloops import __main__ as cli
 
@@ -843,7 +907,9 @@ def test_an_owner_ask_after_not_or_you_have_is_flagged(line):
     assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
 
 
-@pytest.mark.parametrize("heading", ["## Old asks", "## Original asks", "### Previous asks"])
+@pytest.mark.parametrize(
+    "heading", ["## Old asks", "## Original asks", "### Previous asks"]
+)
 def test_a_plural_history_heading_keeps_a_record(heading):
     body = f"**Ask:** decide.\n\n{heading}\nRun `make deploy` first." + _V
     assert "command-inline" not in codes(body)

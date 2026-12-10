@@ -1493,6 +1493,7 @@ def task_lint(
     dry_run: bool = False,
     all: bool = False,
     owners: str = None,
+    exit_zero_on_findings: bool = False,
 ) -> str:
     """Check a manual-task body against ADR-024, and repair what needs no judgement.
 
@@ -1503,6 +1504,8 @@ def task_lint(
     Browser prompt): additive, idempotent, under the closer's five conditions, no comment.
     `--dry-run` (with `--fix`) says what would be repaired and writes nothing. `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
     it repairs each one it may. Exit 0: no error-level finding; 1: errors; 2: could not read.
+    `--exit-zero-on-findings` makes a scheduled sweep tell the two apart: error-level findings
+    still print but exit 0, so only a failed run (exit 2, or a crash) reads as failed.
     """
     import sys
     from pathlib import Path
@@ -1517,6 +1520,7 @@ def task_lint(
         raise ValueError("--fix repairs an issue on GitHub: give REF, not --body-file")
     owner_list = [o for o in (owners or "").replace(",", " ").split()] or None
     if all:
+        relist_failed = False
         report = tools.task_lint_all(owners=owner_list)
         if not report["listed"]:
             print(f"could not list: {report['error']}", file=sys.stderr)
@@ -1532,10 +1536,15 @@ def task_lint(
                 )  # the exit code is what is left
                 if again["listed"]:
                     report = {**again, "fixed": report["fixed"]}
+                else:
+                    relist_failed = True
         out = json.dumps(report, indent=1) if json_out else _task_lint_all_lines(report)
-        if any(row["errors"] for row in report["rows"]):
+        failed = relist_failed or _repair_failed(report.get("fixed"))
+        if any(row["errors"] for row in report["rows"]) or failed:
             print(out)
-            raise SystemExit(1)
+            if exit_zero_on_findings and not failed:
+                return None
+            raise SystemExit(2 if failed and exit_zero_on_findings else 1)
         return out
     try:
         if body_file:
@@ -1566,10 +1575,19 @@ def task_lint(
         print(f"could not read {target or ref}: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc
     out = json.dumps(result, indent=1) if json_out else _task_lint_lines(result)
-    if not result["ok"]:
+    failed = _repair_failed(result.get("fixed"))
+    if not result["ok"] or (failed and exit_zero_on_findings):
         print(out)
-        raise SystemExit(1)
+        if exit_zero_on_findings and not failed:
+            return None
+        raise SystemExit(2 if failed and exit_zero_on_findings else 1)
     return out
+
+
+def _repair_failed(fixed) -> bool:
+    """True when a repair that was tried did not write (`action == "error"`): a failed run, not a finding."""
+    rows = [fixed] if isinstance(fixed, dict) else (fixed or [])
+    return any(r.get("action") == "error" for r in rows)
 
 
 def _task_lint_lines(result: dict) -> str:
