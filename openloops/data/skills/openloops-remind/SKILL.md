@@ -41,6 +41,8 @@ A caller that may retry (a voice connector whose call timed out, an agent re-run
 
 When the owner says "remind me until I do it", "keep reminding me", "until I get it done or say drop": `ol remind "TITLE" --until-done` (first push at WHEN, or at the morning time, `OPENLOOPS_REMIND_MORNING`, default 09:00), with `--issue owner/repo#N` when there is an issue, so the reminder ends by itself when it closes. Each push re-arms it: daily at the same time of day for a week, then every 3 days; the push says how many times it has asked. To make an existing reminder persistent: `ol until-done <id> [--issue owner/repo#N]` (keeps its next time). `ol done <id>` drops it ("drop it", "stop reminding me"). Never use it for a one-off ask.
 
+A one-off reminder that fired and was not answered comes back by itself the next morning (09:00 local), at most twice, and at most 3 such pushes on one morning; after that, or when it fired more than 2 days ago, it stops pushing and waits in the weekly review (`ol review`, under `fired`). Tell the owner so when they ask why a reminder came back. The settings are `OPENLOOPS_REMIND_REARM_CAP` (0 turns it off), `OPENLOOPS_REMIND_REARM_BUDGET` and `OPENLOOPS_REMIND_REARM_FRESH_DAYS`.
+
 ## 2. See, snooze, close
 
 ```bash

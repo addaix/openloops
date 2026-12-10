@@ -114,6 +114,23 @@ def _since_organised(loop: _loops.Loop) -> datetime:
     return _loops.to_utc(loop.created)
 
 
+def _fired_why(loop: _loops.Loop) -> str | None:
+    """Why a loop that came back and is still open is in the review, or ``None``.
+
+    A loop the tick brought back again (``rearmed``, #389) is waiting for its next push,
+    but it fired and nobody answered, so it stays here rather than under coming up.
+    """
+    if loop.state == "input-required":
+        n = _loops.rearms(loop)
+        return "came back and is still open" + (f" (pushed {n + 1} times)" if n else "")
+    if _loops.rearms(loop) and loop.remind_at and _loops.fired_at(loop):
+        return (
+            f"came back {_loops.rearms(loop)} time(s) unanswered; "
+            f"pushed again {loop.remind_at}"
+        )
+    return None
+
+
 @dataclass(frozen=True)
 class GTD:
     """Getting Things Done. The keyword fields are the method's tunable rules.
@@ -312,8 +329,9 @@ class GTD:
             due = _loops.to_utc(loop.due) if loop.due else None
             if due and due < now:
                 rows["overdue"].append(_row(loop, f"was due {loop.due}"))
-            if loop.state == "input-required":
-                rows["fired"].append(_row(loop, "came back and is still open"))
+            fired = _fired_why(loop)
+            if fired:
+                rows["fired"].append(_row(loop, fired))
             near = [
                 (label, when)
                 for label, when in (
@@ -325,7 +343,7 @@ class GTD:
                 )
                 if when and now < when <= soon
             ]
-            if near and loop.state != "input-required":
+            if near and not fired:
                 label, when = min(near, key=lambda lw: lw[1])
                 rows["coming_up"].append(_row(loop, f"{label} {_loops.iso(when)}"))
             if loop.list == WAITING:

@@ -68,3 +68,9 @@ A delivery facade outside openloops can now carry reminders to several channels 
 The adapter for a given facade lives with that facade, so this public package depends on none of them.
 
 Confirmation: `tests/test_remind_replies.py`.
+
+## Amendment (2026-12-10): a reminder that fired and is still open comes back
+
+A reminder pushed once and left unanswered used to wait as `input-required` with no further push, so a missed notification was a lost loop. `loops.evaluate` now returns a `rearm` action for such a loop under a `Rearm` policy (pure; `rearm=None` turns it off): it comes back the next morning (`morning`, local time) after it fired, at most `cap` times (default 2, so three pushes in all), and at most `daily_budget` re-armed pushes land on one morning across all loops (default 3; a deadline first, then the oldest push), the rest waiting for a morning with room. A loop whose last push is older than `fresh_for` (default 2 days) is not pushed again. The count is read from the log: `rearmed` entries since the last time someone filed the loop (`created`, `snoozed`, `organised`, `until-done`), so a snooze or a move starts it over. Proposals never push and loops that `repeat` keep their own cadence, so neither is re-armed. The runner applies `rearm` as a `rearmed` log entry (its `for` and `count`) that puts the loop back on the clock, and the push says it is back a 2nd or 3rd time. A loop the policy will not bring back (cap spent, too old, no room) waits in the weekly review: GTD's `fired` section lists every open loop that came back since it was last filed, re-armed or not, never under coming up. Settings: `OPENLOOPS_REMIND_REARM_CAP` (0 turns it off), `OPENLOOPS_REMIND_REARM_BUDGET`, `OPENLOOPS_REMIND_REARM_FRESH_DAYS`, and the existing `OPENLOOPS_REMIND_MORNING`.
+
+Confirmation: `tests/test_rearm.py`.
