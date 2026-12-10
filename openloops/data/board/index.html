@@ -48,7 +48,7 @@ nav.views a[aria-current="page"] { background: var(--accent); color: var(--accen
 @media (pointer: coarse) { .chip { min-height: 44px } }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 .chip .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 4px }
-.pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 var(--fs-2) var(--f-body); cursor: pointer }
+.pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 400 var(--fs-2) var(--f-body); cursor: pointer }
 .pick input { width: 22px; height: 22px; accent-color: var(--accent) }
 pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
@@ -125,7 +125,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .receipt.busy { background: transparent; color: var(--muted); border: 1px solid var(--line) }
 .sortby select { font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
 .draft { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
-.pile-found { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: var(--fs-2) }
+.pile-found { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2) }
+.pile-found .linkbtn { font-size: var(--fs-2) }
 .btn.warn { color: var(--warn); border-color: var(--warn) }
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px }
 .picker .btn { min-height: 48px }
@@ -162,6 +163,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
 .fam legend { font: 700 var(--fs-2) var(--f-display); padding: 0 8px 0 0 }
 .pick.zero { color: var(--muted) }
+.pick.zero .n { opacity: 1 }  /* a dimmed muted "0" fell under 4.5:1 (#339 design review) */
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
@@ -254,6 +256,8 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
   .lrow.on { background: var(--accent-soft); border-color: var(--accent) }
   .lrow .lt { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
   .lrow .lm { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
+  .ldetail .cardhead .ask { font-size: var(--fs-4) }  /* the main pane's top level */
+  .lrow .lm .tier { font-size: var(--fs-1); padding: 1px 6px; margin-right: 6px; text-transform: none; letter-spacing: 0 }
   .ldetail { position: sticky; top: calc(var(--bar-h, 120px) + 8px); outline: none }
 }
 @media (min-width: 1200px) {
@@ -1186,9 +1190,9 @@ addEventListener("keydown", e => {
 });
 function listRow(t, on) {
   return el("button", { class: "lrow" + (on ? " on" : ""), "aria-current": on ? "true" : null, "data-id": t.id,
-      onclick: () => { tq.sel = t.id; render(); document.querySelector(".ldetail")?.focus({ preventScroll: true }) } },
+      onclick: () => { tq.sel = t.id; render(); document.querySelector(`.lrow[data-id="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true }) } },
     el("span", { class: "lt" }, t.title || t.ask),
-    el("span", { class: "lm" }, shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
+    el("span", { class: "lm" }, ...tierChips(t), shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
 function viewTasks(m) {
@@ -1218,18 +1222,18 @@ function viewTasks(m) {
       if (TV.s === "repo" && t.id.split("#")[0] !== group) { group = t.id.split("#")[0]; rows.push(el("h3", { class: "grouphead" }, group)) }
       rows.push(listRow(t, t === sel));
     }
-    m.replaceChildren(...head,
+    m.replaceChildren(...[...head,
       el("div", { class: "ld" },
         WIDEST.matches ? tasksSheet({ panel: true }) : null,
         el("nav", { class: "llist", "aria-label": `${list.length} tasks` }, ...rows, more),
         el("div", { class: "ldetail", tabindex: "-1", "aria-label": "Selected task" }, card(sel))),
-      boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null);
+      boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
     if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
     if (moreTask) drawMore();
     return;
   }
-  m.replaceChildren(...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
-    boardFooter(), tq.sheet ? tasksSheet() : null);
+  m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
+    boardFooter(), tq.sheet ? tasksSheet() : null].filter(Boolean));  // a null child would print "null"
   if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
   if (moreTask) drawMore();
 }
@@ -1896,7 +1900,7 @@ function viewPile(m) {
         el("button", { class: "btn", disabled: !w, onclick: () => pileWriteMany(g.items.map(y => ["pile:" + y.number, "undo", { undoes: y.ev.id, undoes_action: y.ev.action }]),
           k === 1 ? "Undone. The Mac puts it back on the pile." : `Undone ${k}. The Mac puts them back on the pile.`) }, "Undo")) })));
   if (PILE_HELD) kids.push(el("p", { class: "small" }, `${PILE_HELD} capture${PILE_HELD > 1 ? "s" : ""} held back: ${PILE_HELD > 1 ? "they look like they hold" : "it looks like it holds"} a credential. See ${PILE_HELD > 1 ? "them" : "it"} with \`ol pile\` on the Mac.`));
-  if (!rows.length && !rows.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
+  if (!every.length && !every.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
   m.replaceChildren(...kids);
 }
 /* ---------- end pile view ---------- */
