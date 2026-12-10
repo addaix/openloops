@@ -47,6 +47,7 @@ __all__ = [
     "CredentialFound",
     "CREDENTIAL_PATTERNS",
     "EXAMPLE_KEYS",
+    "redact_credentials",
     "apply_aliases",
     "default_aliases",
     "find_credentials",
@@ -316,6 +317,45 @@ def find_credentials(
             if not _is_example(m.group(0), examples):
                 hits.append((name, m.start()))
     return sorted(hits, key=lambda t: t[1])
+
+
+#: A whole private key, header to footer (or to the end of the text).
+_DASHES = "-" * 5
+_KEY_BLOCK = re.compile(
+    rf"{_DASHES}BEGIN [A-Z ]*PRIVATE KEY{_DASHES}.*?"
+    rf"(?:{_DASHES}END [A-Z ]*PRIVATE KEY{_DASHES}|\Z)",
+    re.DOTALL,
+)
+#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
+#: HTTP bearer token printed by a check.
+_REDACT_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("bearer_token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}")),
+)
+
+
+def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> str:
+    """*text* with every credential-pattern hit replaced by ``[withheld: <pattern>]``:
+    for text that is shown or kept but never meant to carry one, such as a check's
+    output (#357). A documented example key is left as it is.
+
+    >>> redact_credentials("token ghp_" + "a" * 36 + " ok")
+    'token [withheld: github_token] ok'
+    >>> redact_credentials("nothing here")
+    'nothing here'
+    """
+    examples = frozenset(examples)
+    # a key's body, not only its header line; to the end when no END line follows
+    text = _KEY_BLOCK.sub("[withheld: private_key_block]", text)
+    for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+        text = pattern.sub(
+            lambda m: (
+                m.group(0)
+                if _is_example(m.group(0), examples)
+                else f"[withheld: {name}]"
+            ),
+            text,
+        )
+    return text
 
 
 def find_absolute_paths(

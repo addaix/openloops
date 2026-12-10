@@ -871,9 +871,17 @@ def _kill_group(process: subprocess.Popen) -> None:
 
 
 def _evidence(*chunks: str) -> str:
-    """What a predicate printed, flattened to one bounded line-ish blob."""
+    """What a predicate printed, flattened to one bounded line-ish blob, with anything
+    shaped like a credential withheld: no list of the commands that print one can be
+    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).
+
+    >>> _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")
+    'GITHUB_TOKEN=[withheld: github_token] done'
+    """
+    from openloops.egress import redact_credentials
+
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
-    text = " ".join(text.split())
+    text = " ".join(redact_credentials(text).split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
     return text
@@ -1028,7 +1036,7 @@ def _verdict(
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
         return UNKNOWN, _evidence(f"the predicate could not be evaluated: {exc}")
     if outcome.status is None:
-        return UNKNOWN, outcome.output or "the predicate could not be run"
+        return UNKNOWN, _evidence(outcome.output) or "the predicate could not be run"
     if outcome.status == 0:
         return DISCHARGED, _evidence("exit 0", outcome.output)
     unusable = not_an_answer(outcome.status, outcome.output)

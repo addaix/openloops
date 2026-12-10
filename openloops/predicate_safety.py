@@ -1895,6 +1895,7 @@ def simple_commands(command: str) -> list[list[str]]:
 
 
 _ARITH = object()  # marks a `$((` or a `((` command on the parenthesis stack
+_ARITH_UNREADABLE = "an arithmetic expansion that cannot be read"
 _GROUP = object()  # marks a `(` inside arithmetic: grouping, no subshell
 
 
@@ -1999,7 +2000,8 @@ def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], st
                 found.current.pop()
             continue
         found.operator(token)
-    return found.result(), ""
+    # the same reason the strict reading gives, though its callers only list names (#357)
+    return found.result(), _ARITH_UNREADABLE if found.unreadable else ""
 
 
 _HEREDOC = re.compile(
@@ -2201,10 +2203,21 @@ def _joined_lines(text: str) -> str:
     return "".join(out)
 
 
+#: In a ``$(...)`` span of a here-document body read by a plain parenthesis count, what
+#: that count cannot follow: a comment, a line break, a nested here-document (#357).
+_BODY_SPAN_UNREADABLE = re.compile(r"(?:^|[\s;&|()<>])#|\n|<<")
+
+
 def _check_level(command: str, *, depth: int) -> str:
     command, bodies = _strip_heredocs(command)
     for body in bodies:  # an unquoted here-document expands $(...) and backticks
-        for inner in [*_substitutions(body), *_backtick_bodies(body)]:
+        spans = _substitutions(body)
+        if any(_BODY_SPAN_UNREADABLE.search(span) for span in spans):
+            return (
+                "a $(...) in a here-document body that holds a comment, a line break "
+                "or another here-document: where it ends cannot be read here"
+            )
+        for inner in [*spans, *_backtick_bodies(body)]:
             if reason := _check(inner, depth=depth + 1):
                 return reason
     # line continuations, comments, then `$'...'`, read as the shell reads them, once
@@ -2340,7 +2353,7 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
         if is_output and target != "/dev/null" and not fd_dup:
             return [], f"redirect into {target or 'nothing'}"
     if found.unreadable:
-        return [], "an arithmetic expansion that cannot be read"
+        return [], _ARITH_UNREADABLE
     return found.result(), ""
 
 
