@@ -13,6 +13,10 @@ What is checked, by code:
   task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).
 - ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
+  Not reported on a decision's own fields and Options list, in a quoted, struck or
+  history section (a heading opening with a word of ``HISTORY_WORDS``), on a run that is
+  a noun or a state, one an agent or a machine does, an index entry, a place in an app or
+  a step on a device (#345).
 - ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a
   **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
   refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under
@@ -161,10 +165,102 @@ _STOP_RULE = re.compile(
     r"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b",
     re.IGNORECASE,
 )
+#: The verbs that ask someone to run inline code (``command-inline``); ``re-run`` and
+#: ``rerun`` count too.
+RUN_VERBS = ("run", "paste", "execute", "type")
+#: A word right before the verb that makes it a noun: "a run", "its other run", "a dry
+#: run `x`" (#345). Whatever else comes before it (a line start, "then", "On the Mac")
+#: leaves it a verb: missing an ask costs more than one extra warning.
+#: Words that also open a clause ("first run", "after that run") are not in it.
+NOUN_MARKERS = (
+    "a", "an", "the", "its", "their", "his", "her", "our", "your", "my", "each",
+    "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
+    "previous", "background", "nightly", "second",
+)  # fmt: skip
+#: A word right before the verb that makes it a state, not an ask: "has not run",
+#: "at run time", "was run".
+NOT_AN_ASK_BEFORE = ("has", "have", "had", "not", "be", "been", "was", "were", "at")
+#: A verb followed by these words is no ask to run code ("run out of"); ``of`` only after
+#: ``type`` ("type of"), since "a run of `tests/x.py`" is one.
+NOT_AN_ASK_AFTER = ("'s", "out")
+#: Read with code spans masked, so a word inside the code is not the verb; the gap to the
+#: code may hold a ``.`` that ends no sentence (``~/.config``).
 _INLINE_RUN = re.compile(
-    r"\b(?:run|paste|execute|type)\b[^\n`]{0,60}`[^`\n]+`", re.IGNORECASE
+    rf"(?<![\w'-])(?P<verb>(?:re-?)?(?:{'|'.join(RUN_VERBS)}))\b"
+    rf"(?!{'|'.join(map(re.escape, (NOT_AN_ASK_AFTER[0], *(' ' + w for w in NOT_AN_ASK_AFTER[1:]))))}\b)"
+    r"(?<!type(?= of\b))"
+    r"(?:[^\n`.!?]|\b(?:e\.g|i\.e|etc|vs)\.|[.!?](?!\s|$)){0,60}`[^`\n]+`",
+    re.IGNORECASE,
 )
 _SHELL = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
+
+# What ``command-inline`` does not count (#345): the owner has no command to run there.
+#: The fields of a decision: their own lines (and the list under Options) are answered,
+#: then an agent acts; the rest of the body, a Recommendation's steps included, is read.
+DECISION_FIELDS = (
+    "Options", "Options now", "Recommendation", "Default", "Default if no answer",
+)  # fmt: skip
+_DECISION_FIELD = re.compile(
+    rf"^[ \t]*(?:[-*+][ \t]+)?\*\*(?P<field>{'|'.join(map(re.escape, DECISION_FIELDS))})\s*:?\*\*",
+    re.IGNORECASE,
+)
+_LIST_LINE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
+#: A heading: ``#`` with its level, or a bold-only line (level 7, the lowest).
+_HEADING = re.compile(
+    r"^[ \t]*(?:(?P<hashes>#{1,6})[ \t]+(?P<h>.+)|\*\*(?P<b>[^*\n]+)\*\*[ \t]*:?[ \t]*)$"
+)
+#: A heading that opens with one of these keeps a record (until a heading of its level
+#: or higher): "## History", "**Previous ask:**". A word later in it does not count
+#: ("## Current ask (supersedes the earlier one)").
+HISTORY_WORDS = (
+    "history", "previous", "earlier", "old ask", "original ask", "superseded",
+    "what was tried", "changelog",
+)  # fmt: skip
+_HISTORY = re.compile(rf"(?:{'|'.join(map(re.escape, HISTORY_WORDS))})\b")
+#: Who, as the verb's own subject, runs the command instead of the owner ("the agent
+#: will run `x`"); ``I`` only as a capital.
+AGENT_NAMES = (
+    "agent", "agents", "claude", "the session", "this session", "bot",
+    "worker", "lane", "we", "ci", "cron", "hook", "job", "workflow",
+)  # fmt: skip
+#: The words allowed between the agent and the verb ("we can then run"); ``then`` only
+#: after one of the others ("open a session then run" is the owner's).
+AGENT_MODALS = (
+    "will",
+    "would",
+    "can",
+    "could",
+    "should",
+    "must",
+    "also",
+    "just",
+    "now",
+    "later",
+    "'ll",
+    "'d",
+)
+_AGENT_RUNS = re.compile(
+    rf"(?:\b(?i:{'|'.join(map(re.escape, AGENT_NAMES))})|\bI)"
+    rf"(?:\s*(?i:{'|'.join(map(re.escape, AGENT_MODALS))})(?:\s+then)?)*\s+$"
+)
+#: A line that is an index entry: it opens with another issue (``owner/repo#N``, an
+#: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.
+_ISSUE_ENTRY = re.compile(
+    r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|\[)?"
+    r"(?:[\w-]+/[\w.-]+#\d+\b|https?://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+)"
+)
+#: Inline code that names a place in an app (``Settings > Privacy``): capitalised words
+#: joined by ``>``, ``→`` or ``›``, and no shell character.
+_UI_PATH = re.compile(r"`[A-Z][\w '&-]*(?:\s(?:>|→|›)\s[A-Z][\w '&-]*)+`")
+#: Device words for inline code (``DEVICE_WORDS`` less the ones a command line says too).
+INLINE_DEVICE_WORDS = tuple(
+    w.strip() for w in DEVICE_WORDS if w.strip() not in ("listen", "mic")
+)
+#: A step done on a device, said before the verb in its sentence ("on the iPhone, type").
+_ON_DEVICE = re.compile(
+    rf"\b(?:on|in|from|with)\s+(?:the|your|an?|this)\s+(?:{'|'.join(map(re.escape, INLINE_DEVICE_WORDS))})\b",
+    re.IGNORECASE,
+)
 
 #: Appended to a Browser prompt that lacks them (and part of every drafted one).
 STOP_RULES = (
@@ -452,16 +548,73 @@ def _runnable_findings(body: str) -> list[Finding]:
     ]
 
 
+def _current_lines(body: str) -> list[str]:
+    """The prose lines that may ask something now: not quoted (``>``), not under a
+    heading that keeps a record (:data:`HISTORY_WORDS`, until a heading of its level or
+    higher), not a decision field's own line or the Options list under it; struck text
+    (``~~...~~``) is removed."""
+    out: list[str] = []
+    record_level = 0  # 0: not in a record
+    in_decision = False
+    for _, line in _prose_lines(body):
+        if not record_level and (field := _DECISION_FIELD.match(line)):
+            # an Options list is the choices; a Recommendation's steps are still asks
+            in_decision = field.group("field").lower().startswith("options")
+            continue
+        heading = _HEADING.match(line)
+        if heading:
+            level = len(heading.group("hashes") or "") or 7
+            if record_level and level <= record_level:
+                record_level = 0
+            title = (
+                (heading.group("h") or heading.group("b") or "").strip(" *:#").lower()
+            )
+            if not record_level and _HISTORY.match(title):
+                record_level = level
+            in_decision = False
+            continue
+        if record_level:
+            continue
+        if in_decision and _LIST_LINE.match(line):
+            continue
+        in_decision = False
+        text = re.sub(r"~~.*?~~", "", line)
+        if _LIST_LINE.sub("", text).lstrip().startswith(">"):
+            continue
+        out.append(text)
+    return out
+
+
+def _owner_runs(line: str) -> bool:
+    """Whether some inline command on *line* is the owner's to run (#345): its verb is no
+    noun, its subject is no agent, the line is no index entry, the code is no place in an
+    app, and its sentence does not put the step on a device before the verb."""
+    if "Verify" in line or _ISSUE_ENTRY.match(line):
+        return False
+    masked = _CODE_SPAN.sub(lambda m: "`" + "x" * (len(m.group(0)) - 2) + "`", line)
+    for match in _INLINE_RUN.finditer(masked):
+        before = masked[max(0, match.start("verb") - 200) : match.start("verb")]
+        word = re.search(r"([\w']+)[ \t]+$", before)
+        if word and word.group(1).lower() in (*NOUN_MARKERS, *NOT_AN_ASK_BEFORE):
+            continue
+        sentence = re.split(r"[.!?;]\s+", before)[-1]
+        code = line[masked.rindex("`", 0, match.end() - 1) : match.end()]
+        if (
+            _AGENT_RUNS.search(before)
+            or _ON_DEVICE.search(sentence)
+            or _UI_PATH.fullmatch(code)
+        ):
+            continue
+        return True
+    return False
+
+
 def _inline_findings(body: str) -> list[Finding]:
     from openloops.obligations import command_blocks
 
     if command_blocks(body):
         return []
-    hits = [
-        ln
-        for _, ln in _prose_lines(body)
-        if _INLINE_RUN.search(ln) and "Verify" not in ln
-    ]
+    hits = [ln for ln in _current_lines(body) if _owner_runs(ln)]
     if not hits:
         return []
     return [

@@ -619,3 +619,197 @@ def test_all_fix_relints_for_its_exit_code_and_dry_run_writes_nothing(monkeypatc
     assert calls == [True] and state["body"] == SHELL + VERIFY
     out = cli.task_lint(all=True, fix=True)  # repaired, so the re-lint finds no error
     assert calls == [True, False] and "run-line-missing" not in out
+
+
+# #345: command-inline only where the owner has a command to run.
+_V = "\n**Verify:** `test -f x`\n"
+
+
+@pytest.mark.parametrize(
+    "shape, body",
+    [
+        ("decision: options", "**Ask:** pick one.\n**Options:**\n- A: run `make a`\n- B: run `make b`" + _V),
+        ("decision: recommendation", "**Ask:** which?\n**Recommendation:** A, then I run `make a`." + _V),
+        ("decision: default", "**Ask:** ok?\n**Default if no answer:** run `make a` on Friday." + _V),
+        ("index of tasks", "**Ask:** do these in order.\n- acme/widget#3: run `gh secret set X`\n- acme/widget#4: paste `ol done`" + _V),
+        ("agent runs it", "**Ask:** say yes. After your answer the agent runs `make deploy`." + _V),
+        ("I run it", "**Ask:** approve. Then I will run `make deploy` for you." + _V),
+        ("run by a session", "**Ask:** approve. `make deploy` is then run by the session." + _V),
+        ("device checklist", "**Ask:** on the iPhone, type `hello` in the field." + _V),
+        ("app path", "**Ask:** run `Settings > Privacy > Camera` and allow it." + _V),
+        ("quoted history", "**Ask:** decide.\n\n> Old ask: run `make deploy`." + _V),
+        ("history section", "**Ask:** decide.\n\n## History\nRun `make deploy` first." + _V),
+        ("an older dated section", "**Ask:** decide.\n\n### History (2026-12-01)\nRun `make deploy` first.\n\n### 2026-12-09\nDecide." + _V),
+        ("struck", "**Ask:** decide.\n~~Run `make deploy` first.~~" + _V),
+    ],
+)  # fmt: skip
+def test_command_inline_skips_what_the_owner_does_not_run(shape, body):
+    assert "command-inline" not in codes(body), shape
+
+
+def test_command_inline_still_flags_a_command_the_owner_must_run():
+    body = (
+        "**Ask:** run `gh secret set X` in your terminal.\n\n## History\nnothing" + _V
+    )
+    assert "command-inline" in codes(body)
+    after = (
+        "**Ask:** decide.\n\n## 2026-12-01\nold\n\n## Now\nPaste `make deploy`." + _V
+    )
+    assert "command-inline" in codes(after)  # a later heading ends the record
+
+
+def test_a_heading_that_only_contains_a_history_word_is_not_a_record():
+    body = "**Ask:** x\n\n## Login\nRun `gh auth login` now." + _V
+    assert "command-inline" in codes(body)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Its other run, `B4H6`, says 1 pct.",  # run as a noun
+        "a print run's `printed_on` is the day of the page.",
+        "Node columns: `id`, `type`, `label`.",  # the verb inside code
+        "**Then:** the session reruns `python run.py run --only x`.",
+        "Run against the live site. Production is `main`.",  # another sentence
+    ],
+)
+def test_run_as_a_noun_or_in_code_is_not_an_ask(line):
+    assert "command-inline" not in codes(f"**Ask:** read this.\n{line}" + _V)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Run `make deploy` now.",
+        "- [ ] Paste `BOOTSTRAP.md` into Claude Code.",
+        "1. **The hook.** Run `liaise hook install` once.",
+        "**Alternative:** run `powershell -File x.ps1`.",
+        "Subscribe, then run `keeptabs resolve-action w a`.",
+    ],
+)
+def test_an_ask_to_run_inline_code_still_flags(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "In a terminal, run `gh auth refresh -s project`.",
+        "Next, run `gh auth refresh`.",
+        "Now run `gh auth refresh`.",
+        "Once merged, run `make release`.",
+        "Run the script in ~/.config: `bash setup.sh`.",
+        "Run `gh api user > ~/me.json`.",  # a redirect is no app path
+        "Run `ol done addaix/openloops#12`.",  # an issue named in the code
+        "Step #2: run `brew upgrade gh`.",  # a step number is no issue
+        "Run `lsof -i :8080` to see what listens there.",
+        "Once you approve, we can run `x`; meanwhile run `gh auth login`.",
+    ],
+)
+def test_an_owner_ask_is_not_missed(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+def test_a_dated_heading_is_current_and_was_is_no_history_word():
+    body = "**Ask:** x\n\n### Update 2026-12-09\nRun `gh auth refresh`." + _V
+    assert "command-inline" in codes(body)
+    body = (
+        "**Ask:** x\n\n## What's needed (the old key was revoked)\nRun `gh secret set X`."
+        + _V
+    )
+    assert "command-inline" in codes(body)
+
+
+def test_an_app_path_in_code_is_a_place_not_a_command():
+    assert "command-inline" not in codes(
+        "**Ask:** run `Settings > Privacy > Camera`." + _V
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Then re-run `priv git_ops set-repo-secrets`.",
+        "- [ ] Re-run the scan on the whole history: `git log -p | rg x`",
+        "and rerun `pricewright card`.",
+        "Run as root on tw, per routed repo: `priv ci-runner add o/r`.",
+        "I need you to run `gh auth login`.",
+        "We are blocked on your token: run `gh auth login`.",
+        "Claude Code needs a fresh login: run `claude login`.",
+        "The bot cannot run until you run `gh auth refresh`.",
+        "On the Mac (not your phone), run `sudo pmset -a sleep 0`.",
+        "Run `gh auth login --web` (works from your phone too).",
+        "In a terminal on the Mac run `x`.",
+        "If it fails run `x`.",
+        "This blocks thorwhalen/foo#12: run `gh auth refresh -s delete_repo`.",
+        "- ~~Old: wait~~ run `gh auth login`.",
+    ],
+)
+def test_real_owner_asks_the_second_review_found_missed(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+def test_a_decision_exempts_only_its_own_fields():
+    body = (
+        "**Ask:** pick.\n**Options:**\n- A: run `make a`\n- B\n\n3. Run `listen` on a test channel."
+        + _V
+    )
+    assert "command-inline" in codes(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Ask:** x\n## History\n### Attempt 1\nThen run `x`." + _V,
+        "**Ask:** x\n## History\n**Attempt 1:**\nThen run `x`." + _V,
+        "**Ask:** x\n- ~~Run `gh auth login`~~ done" + _V,
+        "**Ask:** x\nThe default is guaranteed to run out of gas once `data` grows."
+        + _V,
+        "**Ask:** x\nCI will then run `pytest`." + _V,
+        "**Ask:** x\nThe hook will run `ruff` on save." + _V,
+        "**Ask:** x\nIts other run, `B4H6`, agrees." + _V,
+    ],
+)
+def test_records_strikes_nouns_and_machines_are_not_asks(body):
+    assert "command-inline" not in codes(body)
+
+
+def test_a_recommendations_steps_are_still_asks():
+    body = (
+        "**Ask:** ok?\n**Recommendation** (reversible):\n1. Turn it on.\n2. Run `listen` on a test channel."
+        + _V
+    )
+    assert "command-inline" in codes(body)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Fix: a deliberate `X=1` run of `tests/test_live_api.py` on a keyed machine.",
+        "First run `gh auth login` on the Mac.",
+        "After that run `priv align`.",
+        "Open a session then run `/merge-agent`.",
+        "Run the test suite (e.g. `pytest -q`) on the Mac.",
+    ],
+)
+def test_the_third_reviews_missed_asks(line):
+    assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Its migrate step has not run (issue still open), and `il_pleut` waits.",
+        "No credentials reachable at run time: `thorwhalen` is a user.",
+        "What type of `id` is it?",
+    ],
+)
+def test_a_state_is_no_ask(line):
+    assert "command-inline" not in codes(f"**Ask:** decide.\n{line}" + _V)
+
+
+def test_a_heading_that_only_starts_like_history_is_current():
+    body = "**Ask:** x\n## Previously blocked, now ready\n\nRun `priv sync`." + _V
+    assert "command-inline" in codes(body)  # "previously" is no history word
+    body = "**Ask:** x\n## Previous ask\n\nRun `priv sync`." + _V
+    assert "command-inline" not in codes(body)
