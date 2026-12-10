@@ -93,6 +93,7 @@
    job
    loops
    method
+   needs_me
    obligations
    pile
    pile_events
@@ -120,5 +121,6 @@
    transcripts
    unblocks
    vetoes
+   weekly_review
    whenthen_job
    word_close

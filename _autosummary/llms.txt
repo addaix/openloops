@@ -30,6 +30,7 @@
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
+- [openloops.needs_me](openloops.needs_me.html.md): What needs me: one ranked list of the exceptions across every source (#387).
 - [openloops.obligations](openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.pile_events](openloops.pile_events.html.md): Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
@@ -57,6 +58,7 @@
 - [openloops.transcripts](openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
 - [openloops.unblocks](openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
 - [openloops.vetoes](openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).
+- [openloops.weekly_review](openloops.weekly_review.html.md): The weekly review, built on a schedule and delivered (#387): one page, one notice.
 - [openloops.whenthen_job](openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 

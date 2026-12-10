@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=06bdfc4c"></script>
+    <script src="../../_static/documentation_options.js?v=a2c57855"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.220" />
+  <meta name="docsearch:version" content="0.1.221" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2304,6 +2304,60 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The review packet: only the loops that need a decision, in the method's sections."""</span>
     <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">review</span><span class="p">()</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">needs_me</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What needs you, across every source, ranked (#387): escalations, decisions,</span>
+<span class="sd">    reminders that came back, tasks that free others, sessions' asks, other tasks,</span>
+<span class="sd">    captures. ``{at, rows, total, shown, counts, labels, sources, listed}``; each row</span>
+<span class="sd">    ``{id, source, kind, tier, severity, title, why, url, ref, at, act, rank}``.</span>
+<span class="sd">    ``listed`` is false when a source failed (see ``sources``): then the list is short.</span>
+<span class="sd">    ``work_dir`` is the board's work folder (default: ``OPENLOOPS_BOARD_WORK``, else the</span>
+<span class="sd">    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">needs_me</span> <span class="k">as</span> <span class="n">_nm</span>
+
+    <span class="k">return</span> <span class="n">_nm</span><span class="o">.</span><span class="n">needs_me</span><span class="p">(</span><span class="n">sources</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">default_sources</span><span class="p">(</span><span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">needs_me_board</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;</span>
+<span class="sd">    the board's refresh publishes it. Returns ``{path, total, listed, sources}``.</span>
+<span class="sd">    The pile is read only from the board's ``pile.json`` (what is published stays in the</span>
+<span class="sd">    board's scope), and the file carries the date of the last weekly review kept."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">needs_me</span> <span class="k">as</span> <span class="n">_nm</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.weekly_review</span><span class="w"> </span><span class="kn">import</span> <span class="n">last_review</span>
+
+    <span class="n">data</span> <span class="o">=</span> <span class="n">_nm</span><span class="o">.</span><span class="n">needs_me</span><span class="p">(</span><span class="n">sources</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">default_sources</span><span class="p">(</span><span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">board_only</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">data</span><span class="p">[</span><span class="s2">"last_review"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_review</span><span class="p">()</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">_nm</span><span class="o">.</span><span class="n">write_board</span><span class="p">(</span><span class="n">_nm</span><span class="o">.</span><span class="n">board_work</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"board"</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="s2">"total"</span><span class="p">:</span> <span class="n">data</span><span class="p">[</span><span class="s2">"total"</span><span class="p">],</span> <span class="s2">"listed"</span><span class="p">:</span> <span class="n">data</span><span class="p">[</span><span class="s2">"listed"</span><span class="p">],</span>
+            <span class="s2">"sources"</span><span class="p">:</span> <span class="n">data</span><span class="p">[</span><span class="s2">"sources"</span><span class="p">]}</span>  <span class="c1"># fmt: skip</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">weekly_review</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">deliver</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The weekly review packet (#387): :func:`needs_me` plus the method's review of the</span>
+<span class="sd">    reminders. With ``deliver``, keep it, put it on the board, publish it (the settings</span>
+<span class="sd">    file's ``review.publish``) and send one notice for the week</span>
+<span class="sd">    (:func:`openloops.weekly_review.deliver_review`); returns what was done."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">needs_me</span> <span class="k">as</span> <span class="n">_nm</span>
+
+    <span class="n">packet</span> <span class="o">=</span> <span class="n">_nm</span><span class="o">.</span><span class="n">review_packet</span><span class="p">(</span>
+        <span class="n">needs</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">needs_me</span><span class="p">(</span>
+            <span class="n">sources</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">default_sources</span><span class="p">(</span><span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">board_only</span><span class="o">=</span><span class="n">deliver</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">deliver</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">packet</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">weekly_review</span> <span class="k">as</span> <span class="n">_wr</span>
+
+    <span class="k">return</span> <span class="n">_wr</span><span class="o">.</span><span class="n">deliver_review</span><span class="p">(</span>
+        <span class="n">packet</span><span class="o">=</span><span class="n">packet</span><span class="p">,</span>
+        <span class="n">board_dir</span><span class="o">=</span><span class="p">(</span><span class="n">_nm</span><span class="o">.</span><span class="n">board_work</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"board"</span><span class="p">)</span> <span class="k">if</span> <span class="n">work_dir</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="engage">

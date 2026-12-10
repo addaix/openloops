@@ -1,0 +1,39 @@
+openloops.needs\_me
+===================
+
+.. automodule:: openloops.needs_me
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TIERS
+      TIER_LABELS
+      NEEDS_ME_FILE
+      DFLT_STALE_TASK
+      DFLT_STALE_CAPTURE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      rank
+      loop_rows
+      task_rows
+      pile_rows
+      ask_rows
+      default_sources
+      scrubbed
+      board_work
+      needs_me
+      write_board
+      review_packet
+      render_text
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      SourceMissing
+   

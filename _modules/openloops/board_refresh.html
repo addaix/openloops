@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=06bdfc4c"></script>
+    <script src="../../_static/documentation_options.js?v=a2c57855"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.220" />
+  <meta name="docsearch:version" content="0.1.221" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1099,8 +1099,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The files a publish sends: the board's, and ``pile.json`` when there is one."""</span>
-    <span class="n">extra</span> <span class="o">=</span> <span class="p">(</span><span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">,)</span> <span class="k">if</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="p">()</span>
+<span class="w">    </span><span class="sd">"""The files a publish sends: the board's, and each optional one (``pile.json``,</span>
+<span class="sd">    ``needs-me.json``) that exists."""</span>
+    <span class="n">extra</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_board</span><span class="o">.</span><span class="n">OPTIONAL_FILES</span> <span class="k">if</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">())</span>
     <span class="k">return</span> <span class="p">(</span><span class="o">*</span><span class="n">_board</span><span class="o">.</span><span class="n">BOARD_FILES</span><span class="p">,</span> <span class="o">*</span><span class="n">extra</span><span class="p">)</span>
 
 

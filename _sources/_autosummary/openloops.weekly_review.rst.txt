@@ -1,0 +1,23 @@
+openloops.weekly\_review
+========================
+
+.. automodule:: openloops.weekly_review
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_LIMIT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      render_html
+      review_settings
+      reviews_dir
+      command_publisher
+      deliver_review
+      last_review
+   

@@ -9,6 +9,8 @@ openloops.board
    .. autosummary::
    
       PILE_FILE
+      NEEDS_ME_FILE
+      OPTIONAL_FILES
    
    .. rubric:: Functions
 

@@ -27,8 +27,10 @@ data anywhere near the repository: where the board lives is the caller’s choic
 
 ### Module Attributes
 
-| [`PILE_FILE`](#openloops.board.PILE_FILE)   | The open captures (#268), written beside the board only when the refresh scope asks for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.   |
-|--------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`PILE_FILE`](#openloops.board.PILE_FILE)      | The open captures (#268), written beside the board only when the refresh scope asks for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.   |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NEEDS_ME_FILE`](#openloops.board.NEEDS_ME_FILE)  | written beside the board by `ol needs-me --write-board` and the weekly review; the page's Needs me view reads it.                                                                                                   |
+| [`OPTIONAL_FILES`](#openloops.board.OPTIONAL_FILES) | Files published with the board when they exist (the refresh and the server read this).                                                                                                                              |
 
 ### Functions
 
@@ -43,6 +45,18 @@ data anywhere near the repository: where the board lives is the caller’s choic
 | [`run_extras`](#openloops.board.run_extras)([path])                       | The deployment's run extras (a JSON object keyed by run), or `None` without a path.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [`run_specs`](#openloops.board.run_specs)([path])                        | The run specs: one per pattern, in display order.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [`sort_tasks`](#openloops.board.sort_tasks)(tasks)                        | Cheapest first: by tier, then by minutes per thing the item unblocks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+### openloops.board.NEEDS_ME_FILE *= 'needs-me.json'*
+
+written beside the board by `ol needs-me
+--write-board` and the weekly review; the page’s Needs me view reads it.
+
+* **Type:**
+  What needs you, ranked (#387)
+
+### openloops.board.OPTIONAL_FILES *= ('pile.json', 'needs-me.json')*
+
+Files published with the board when they exist (the refresh and the server read this).
 
 ### openloops.board.PILE_FILE *= 'pile.json'*
 
