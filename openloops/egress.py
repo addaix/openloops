@@ -129,15 +129,26 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("google_oauth_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_\-]{20,}\b")),
-    # header, payload and the signature after them, so a redaction never leaves the signature shown (#366)
+    # A JWS (header.payload.signature) or a JWE (five parts), whole, so a redaction never leaves the signature
+    # shown (#366). The header is base64url JSON: "eyJ" for '{"', "ewog" when pretty-printed; the payload need not
+    # be JSON (#379). It starts only where no base64url character precedes it: a token glued to one is
+    # indistinguishable from a longer string, and the restriction keeps the match linear on a crafted run of
+    # "-eyJ-eyJ..." (with \b each "eyJ" was a fresh start scanning to the end: quadratic, #379).
     (
         "json_web_token",
         re.compile(
-            r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*"
+            r"(?<![A-Za-z0-9_\-])(?:eyJ|ewog)[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-+/=]*"
+            r"(?:\.[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]*)?"
         ),
     ),
-    # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...) and PGP ("PGP PRIVATE KEY BLOCK", #366)
-    ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")),
+    # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
+    # BLOCK" from tools other than GnuPG, #379) and ssh.com's "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----" (#379)
+    (
+        "private_key_block",
+        re.compile(
+            r"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}"
+        ),
+    ),
     # A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.
     (
         "url_inline_password",
@@ -324,10 +335,9 @@ def find_credentials(
 
 
 #: A whole private key, header to footer (or to the end of the text).
-_DASHES = "-" * 5
 _KEY_BLOCK = re.compile(
-    rf"{_DASHES}BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}.*?"
-    rf"(?:{_DASHES}END [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}|\Z)",
+    r"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}.*?"
+    r"(?:-{4,5} ?END [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}|\Z)",
     re.DOTALL,
 )
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an

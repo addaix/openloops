@@ -105,3 +105,101 @@ def test_a_pgp_private_key_block_is_found_and_withheld_whole():
     )  # no END
     with pytest.raises(ValueError):
         scrub(block)
+
+
+# ------------------------------------------------------------------- #379
+
+
+def _b64(n, c="x"):
+    return (
+        c * n
+    )  # base64url-shaped filler, built here: no key-shaped literal in the repo
+
+
+def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
+    import time
+
+    from openloops.egress import CREDENTIAL_PATTERNS
+
+    jwt = dict(CREDENTIAL_PATTERNS)["json_web_token"]
+    crafted = (
+        "-eyJ" * 50_000
+    )  # 200 KB: with \b each "eyJ" was a fresh start scanning to the end
+    start = time.perf_counter()
+    assert jwt.search(crafted) is None
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "eyJ"
+        + _b64(20)
+        + "."
+        + _b64(30)
+        + "."
+        + _b64(40),  # a payload that is not JSON
+        "eyJ"
+        + _b64(20)
+        + ".."
+        + _b64(16)
+        + "."
+        + _b64(40)
+        + "."
+        + _b64(22),  # a JWE, alg dir
+        "eyJ"
+        + _b64(20)
+        + "."
+        + _b64(30)
+        + "."
+        + _b64(16)
+        + "."
+        + _b64(40)
+        + "."
+        + _b64(22),
+        "ewog"
+        + _b64(20)
+        + "."
+        + "eyJ"
+        + _b64(30)
+        + "."
+        + _b64(40),  # a pretty-printed header
+    ],
+)
+def test_more_token_shapes_are_withheld_whole(token):
+    shown = redact_credentials(f"x {token} y")
+    assert shown == "x [withheld: json_web_token] y"
+
+
+def test_a_standard_base64_signature_is_withheld_whole():
+    sig = _b64(20, "A") + "+" + _b64(10, "B") + "/" + _b64(12, "C") + "=="
+    token = "eyJ" + _b64(20) + ".eyJ" + _b64(30) + "." + sig
+    assert redact_credentials(f"{token} end") == "[withheld: json_web_token] end"
+
+
+@pytest.mark.parametrize(
+    "head, foot",
+    [
+        (
+            f"{DASHES}BEGIN PGP SECRET KEY BLOCK{DASHES}",
+            f"{DASHES}END PGP SECRET KEY BLOCK{DASHES}",
+        ),
+        (
+            "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----",
+            "---- END SSH2 ENCRYPTED PRIVATE KEY ----",
+        ),
+    ],
+)
+def test_more_key_blocks_are_found_and_withheld_whole(head, foot):
+    from openloops.egress import scrub
+
+    body = "AAAAB3" + "Q" * 300
+    block = f"{head}\nComment: x\n{body}\n{foot}\nafter"
+    assert redact_credentials(block) == "[withheld: private_key_block]\nafter"
+    with pytest.raises(ValueError):
+        scrub(block)
+
+
+def test_a_public_key_block_is_not_withheld():
+    block = f"{DASHES}BEGIN PGP PUBLIC KEY BLOCK{DASHES}\nmQEN{'Q' * 50}\n{DASHES}END PGP PUBLIC KEY BLOCK{DASHES}"
+    assert redact_credentials(block) == block
