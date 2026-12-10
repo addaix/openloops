@@ -792,10 +792,19 @@ def install_remind(
 
 
 def uninstall(*, label: str = DFLT_LABEL) -> dict[str, str]:
-    """Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent."""
-    removed_job = _wt.remove(label)
-    if removed_job and sys.platform != "darwin":
-        return {"plist": f"whenthen job {_wt.job_name(label)}", "removed": "true"}
+    """Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.
+
+    A whenthen job that could not be removed is said (:class:`WhenthenError`) after the
+    launchd agent is removed on macOS, so one failure does not leave both behind."""
+    try:
+        removed_job, failed = _wt.remove(label), None
+    except _wt.WhenthenError as error:
+        removed_job, failed = False, error
+    if sys.platform != "darwin":
+        if failed:
+            raise failed
+        if removed_job:
+            return {"plist": f"whenthen job {_wt.job_name(label)}", "removed": "true"}
     _require_macos()
     plist_path = _plist_path(label)
     subprocess.run(
@@ -804,6 +813,8 @@ def uninstall(*, label: str = DFLT_LABEL) -> dict[str, str]:
     existed = plist_path.exists()
     if existed:
         plist_path.unlink()
+    if failed:
+        raise failed
     return {"plist": str(plist_path), "removed": str(existed or removed_job).lower()}
 
 
@@ -874,6 +885,9 @@ def job_status(
         ),
         # how whenthen was asked (#343): a job it schedules reads absent when it cannot be run
         "whenthen_runner": " ".join(_wt.runner() or ()) or None,
+        # a job registered while whenthen ran under this Python reads healthy after it
+        # moved to its own interpreter, whose {python} has no openloops (#351)
+        "whenthen_available": _wt.available() if scheduled is not None else None,
         "whenthen": scheduled,
         "pinned_missing": (
             _wt.argv_exists(scheduled["argv"])

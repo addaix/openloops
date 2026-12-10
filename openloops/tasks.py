@@ -224,6 +224,9 @@ class Task:
     #: Why ``ol runbook-issue`` would refuse the body's command (#347), ``""`` when it
     #: would plan it: the card then offers no run line.
     not_runnable: str = ""
+    #: The body's commands would refuse, with or without a Run it line (#351): a raw
+    #: body has nothing to fix (no ``not_runnable`` nag) and is offered no run line.
+    run_refused: bool = False
     #: What the owner is asked besides doing: ``"question"`` or ``"decision"`` (a label or
     #: the ``needs-human`` marker, :data:`ASK_LABELS_BY_NEED`), ``""`` for none.
     need: str = ""
@@ -408,7 +411,11 @@ def _run_line(task: Task) -> str | None:
     if task.kind != "issue" or not task.command or not _ISSUE_REF.fullmatch(task.id):
         return None
     # a line that refuses is not offered (#347): the body's reason, else the command's
-    if task.not_runnable or not_runnable(f"```bash\n{task.command}\n```"):
+    if (
+        task.not_runnable
+        or task.run_refused
+        or not_runnable(f"```bash\n{task.command}\n```")
+    ):
         return None
     return runbook_line(task.id)
 
@@ -1189,6 +1196,7 @@ def heuristic_classify(
             "run_line_missing": kind == "issue"
             and _run_line_missing(body, candidate.get("id") or _id_of(url)),
             "not_runnable": _not_runnable(body) if kind == "issue" else "",
+            "run_refused": kind == "issue" and _run_refused(body),
             "need": _need_of(candidate.get("labels") or (), body)
             if kind == "issue"
             else "",
@@ -1225,6 +1233,14 @@ def _not_runnable(body: str) -> str:
     from openloops.obligations import has_run_line, not_runnable
 
     return "; ".join(not_runnable(body)) if has_run_line(body) else ""
+
+
+def _run_refused(body: str) -> bool:
+    """Whether ``ol runbook-issue`` would refuse any of the body's commands (every block
+    and the Verify, not only the first), Run it line or not (#351)."""
+    from openloops.obligations import not_runnable
+
+    return bool(not_runnable(body))
 
 
 def _run_line_missing(body: str, ref: str | None) -> bool:
@@ -1264,6 +1280,7 @@ def classify(
 _BODY_FIELDS = (
     "run_line_missing",
     "not_runnable",
+    "run_refused",
     "manual_task",
     "confidence",
     "impact",
@@ -1276,6 +1293,7 @@ _BODY_FIELDS = (
 _BODY_DEFAULTS: dict[str, Any] = {
     "run_line_missing": False,
     "not_runnable": "",
+    "run_refused": False,
     "manual_task": False,
     "confidence": "",
     "impact": "",
@@ -1346,6 +1364,8 @@ def merge_records(
                     task[name] = earlier[name] if earlier else _BODY_DEFAULTS[name]
                 elif earlier and name not in record:
                     task[name] = earlier[name]
+            # the run line follows from the fields just settled (#351)
+            task["run"] = Task.from_mapping(task).run
             # A review survives a reclassification only if the later record is silent
             # about it (no key at all; an explicit null clears) and the decision it
             # annotated is unchanged.
