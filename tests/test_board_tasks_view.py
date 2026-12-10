@@ -340,3 +340,93 @@ def test_a_pile_batch_names_and_confirms_picks_hidden_by_the_search():
     # the arm answers one toast: same action, same picks, same search
     assert "armKey" in sel and "pileArmed.key === armKey" in sel
     assert 'if (drop(reason)) setDraft("pile-drop-batch"' in sel
+
+
+# ---------------------------------------------------- #359: the wide-window review's follow-ups
+
+
+def _pile_selection():
+    return PAGE[
+        PAGE.index("if (pileSelecting) {") : PAGE.index("} else if (rows.length > 1)")
+    ]
+
+
+def test_back_from_a_batch_drop_disarms_it():
+    """#359 item 1: an arm made on the reasons does not survive Back."""
+    assert (
+        'onclick: () => { pileSelDrop = false; pileArmed = null; render() } }, "Back"'
+        in _pile_selection()
+    )
+
+
+def test_an_expired_arm_redraws_so_its_label_goes():
+    """#359 item 2: the arm and the redraw that clears its label use the one window."""
+    sel = _pile_selection()
+    assert "Date.now() - pileArmed.at < PILE_ARM_MS" in sel
+    assert "setTimeout(render, PILE_ARM_MS + 100)" in sel
+    assert "60000" not in sel and "const PILE_ARM_MS = 60000;" in PAGE
+
+
+def test_a_render_asked_for_by_a_blur_waits_for_the_tap_to_end():
+    """#359 item 3: the button under the pointer does not move between mousedown and mouseup."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    block = PAGE[
+        PAGE.index("let pointerDown = false") : PAGE.index("function noteBox(")
+    ]
+    assert PAGE.count("if (needsRender) renderAfterTap()") == 2
+    assert "if (needsRender) setTimeout(render, 0)" not in PAGE
+    script = (
+        "const on = {}, timers = []; let renders = 0;\n"
+        "const addEventListener = (type, fn) => { on[type] = fn };\n"
+        "const setTimeout = fn => { timers.push(fn) };\n"
+        "const render = () => { renders++ };\n"
+        + block
+        + """
+const out = {};
+on.pointerdown(); renderAfterTap(); out.whileDown = timers.length;
+on.pointerup(); out.afterUp = timers.length; timers.splice(0).forEach(f => f()); out.renders = renders;
+on.pointerup(); out.noSecond = timers.length;
+renderAfterTap(); out.noPointer = timers.length;
+on.pointerdown(); renderAfterTap(); on.pointercancel(); out.cancel = timers.length;
+console.log(JSON.stringify(out));
+"""
+    )
+    out = json.loads(
+        subprocess.run(
+            [node, "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+    )
+    assert out == {
+        "whileDown": 0,
+        "afterUp": 1,
+        "renders": 1,
+        "noSecond": 0,
+        "noPointer": 1,
+        "cancel": 2,
+    }
+
+
+def test_one_hidden_pick_is_worded_as_one():
+    """#359 item 4: never "all 1"."""
+    sel = _pile_selection()
+    assert (
+        "k === 1 ? `It is hidden by the search: tap ${verb} again to ${verb.toLowerCase()} it`"
+        in sel
+    )
+
+
+def test_a_redraw_of_the_more_dialog_keeps_the_focus_in_it():
+    """#359 item 5: drawMore puts the focus back on the row it replaced, never on the body."""
+    draw = PAGE[
+        PAGE.index("function drawMore() {") : PAGE.index("/* --- Filter and sort")
+    ]
+    assert (
+        "dl.contains(document.activeElement) ? document.activeElement.textContent : null"
+        in draw
+    )
+    assert (
+        "controls.find(c => c.textContent === had)" in draw
+        and "if (had !== null && dl.open)" in draw
+    )
