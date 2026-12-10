@@ -81,7 +81,7 @@ pre.prompt { margin: 0; padding: 10px; background: var(--bg); border: 1px solid 
 .sub { display: flex; flex-wrap: wrap; gap: 6px }
 .sub .btn { min-height: 40px; flex: 1; font-weight: 600; font-size: var(--fs-1) }
 textarea { width: 100%; min-height: 64px; font: 400 var(--fs-3) var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px }
-.toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100vw - 32px) }
+.toast { position: fixed; left: 50%; bottom: calc(16px + max(var(--undo-toast-dock, 0px), env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100vw - 32px) }
 .empty { color: var(--muted); padding: 24px 4px; text-align: center }
 .banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: var(--fs-1); margin-top: 8px }
 .run h2 { margin-bottom: 2px }
@@ -280,7 +280,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .selacts.step { grid-template-columns: repeat(3, 1fr) }
 .selacts.step .btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: var(--fs-2) }
 .seldock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) }
-main.selmode { padding-bottom: 96px }
+main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
 .selpanel .btn[aria-disabled="true"] { opacity: .55 }
 .sellist { display: grid; gap: 4px; margin-top: 8px }
 .selrow { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); padding: 8px 10px; min-height: 44px; cursor: pointer }
@@ -1515,9 +1515,9 @@ function selPlan(k, picked, shownIds) {
   const a = SEL_ACTIONS.find(x => x.k === k), targets = [], left = [];
   for (const t of picked) (a.gate(t, stOf(t), derived(t.id)) ? targets : left).push(t);
   const hidden = targets.filter(t => !shownIds.has(t.id)).length;
-  const manual = k === "done" ? targets.filter(t => t.manual_task).length : 0;
-  const posts = k === "done" ? targets.filter(t => !readOnly(t.org)).length : 0;
-  return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || manual > 0 || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
+  const speaks = k === "done" ? targets.filter(t => !readOnly(t.org)) : [];  // the receiver writes nothing in a read-only org
+  const manual = speaks.filter(t => t.manual_task).length, posts = speaks.length;
+  return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
 }
 function selAskText(plan, extra) {
   const n = plan.targets.length, what = plural(n, "task", "tasks");
@@ -1566,21 +1566,21 @@ function selRun(k, extra = {}, confirmed = null) {
   // never both a confirmation and an undo toast for one action: an asked one is acknowledged with a plain toast
   if (plan.ask || typeof UndoToast === "undefined") toast(msg + ". Claude acts on it within a few minutes.");
   // the Done, Skipped and Snoozed views keep every one of them with its own Undo, so the toast is a shortcut (hasTrash)
-  else UndoToast.offerUndo({ message: msg, undo: () => selUndo(evs), context: { reversal: "compensating", cost: "low", count: evs.length, hasTrash: true } });
+  else { const taken = new Set(); UndoToast.offerUndo({ message: msg, undo: () => selUndo(evs, taken), context: { reversal: "compensating", cost: "low", count: evs.length, hasTrash: true } }) }
   render();
 }
 /* Undo takes back what the batch did, where it still stands: a task acted on since keeps its newer action (event ids
    start with their time). An event the store does not list yet (a write confirmed before the next poll) still stands,
-   and one already taken back is never taken back twice. */
-function selUndo(evs) {
+   and one already taken back is never taken back twice (`taken`, the batch's own: an outbox event is never written to). */
+function selUndo(evs, taken = new Set()) {
   if (!canWrite()) return { ok: false };
   evCache = null;
   let n = 0;
   for (const e of evs) {
     const t = TASKS.find(x => x.id === e.task_id), cur = t && derived(t.id).ev;
-    if (!t || e.undone || (cur && cur.id !== e.id && cur.id > e.id)) continue;
+    if (!t || taken.has(e.id) || (cur && cur.id !== e.id && cur.id > e.id)) continue;
     if ((eventsByTask()[t.id] || []).some(x => x.action === "undo" && x.undoes === e.id)) continue;
-    newEvent(t, "undo", { undoes: e.id, undoes_action: e.action, batch: e.batch }); e.undone = true; n++;
+    newEvent(t, "undo", { undoes: e.id, undoes_action: e.action, batch: e.batch }); taken.add(e.id); n++;
   }
   evCache = null; render();
   return { ok: n > 0 };
@@ -1603,8 +1603,13 @@ function selRow(t) {
 }
 /* After a redraw, the focus goes back to the control that was used (or to what replaced it). */
 function selRefocus(m) {
-  const k = tsel.focus; tsel.focus = null;
-  if (k) m.querySelector(`[data-selfocus="${k}"]`)?.focus({ preventScroll: true });
+  const k = tsel.focus, root = document.documentElement.style, dock = m.querySelector(".seldock"); tsel.focus = null;
+  // the docked actions lift the undo toast (and the page's toast) above them, so neither covers a button
+  dock ? root.setProperty("--undo-toast-dock", dock.offsetHeight + "px") : root.removeProperty("--undo-toast-dock");
+  if (!k) return;
+  const to = m.querySelector(`[data-selfocus="${k}"]`);
+  if (to) to.focus({ preventScroll: true });
+  else { m.tabIndex = -1; m.focus({ preventScroll: true }) }  // Select is gone (one task left or none): the view, not the body
 }
 const selGo = (focus, fn) => () => { fn(); tsel.focus = focus; render() };
 /* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked
@@ -2340,7 +2345,7 @@ function render() {
   for (const k of ["tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   if (v === "tasks") TV = tasksFromHash(location.hash);
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
-  if (v !== "tasks") $("#main").classList.remove("selmode");
+  if (v !== "tasks") { $("#main").classList.remove("selmode"); document.documentElement.style.removeProperty("--undo-toast-dock") }
   if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
   document.body.classList.toggle("v-tasks", v === "tasks"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
   const VIEW = { tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";

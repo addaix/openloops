@@ -102,7 +102,7 @@ const ask = (k, picks, shown) => selPlan(k, picks, shown).ask;
 out.skipShown = ask("skip", TASKS, all);
 out.skipHidden = ask("skip", TASKS, some);
 out.doneSpeaks = ask("done", [TASKS[0], TASKS[2]], all);       // a comment on each issue
-out.doneReadOnly = ask("done", [{ id: "x/y#1", org: "ro" }], new Set(["x/y#1"]));
+out.doneReadOnly = ask("done", [{ id: "x/y#1", org: "ro", manual_task: true }], new Set(["x/y#1"]));
 out.doneManual = ask("done", TASKS, all);
 out.check = ask("check", [TASKS[1]], all);
 out.snooze = ask("snooze", TASKS, all);
@@ -198,6 +198,20 @@ out.snooze = selAskText(selPlan("snooze", [TASKS[0]], new Set()), { label: "Tomo
     assert out["snooze"] == "Snooze 1 task until tomorrow morning?"
 
 
+def test_a_done_in_a_read_only_org_is_not_said_to_speak():
+    out = _run(
+        TASKS
+        + """
+const picks = [{ id: "x/y#1", org: "ro", manual_task: true }, TASKS[0]];
+out.said = selAskText(selPlan("done", picks, new Set(picks.map(t => t.id))), {}).lines;
+"""
+    )
+    assert out["said"] == [
+        '1 gets a comment on GitHub: "Done by the owner."',
+        "Undo retracts what was said, with a second comment; it cannot unsend it.",
+    ]
+
+
 def test_undo_takes_back_only_what_still_stands():
     out = _run(
         TASKS
@@ -212,6 +226,7 @@ out.result = offers[0].undo();
 out.undos = events.slice(2).map(e => [e.task_id, e.action, e.undoes, e.batch === a.batch]);
 out.again = offers[0].undo();            // a second press takes nothing back twice
 out.count = events.length;
+out.untouched = events.slice(0, 2).every(e => Object.keys(e).sort().join() === "action,batch,id,task_id");  // outbox events are immutable
 writable = false;
 out.offline = offers[0].undo();
 """
@@ -219,6 +234,7 @@ out.offline = offers[0].undo();
     assert out["result"] == {"ok": True}
     assert out["undos"] == [["o/r#1", "undo", "e1", True]]
     assert out["again"] == {"ok": False} and out["count"] == 3
+    assert out["untouched"]
     assert out["offline"] == {"ok": False}
 
 
@@ -289,7 +305,9 @@ def test_the_undo_bar_is_the_vendored_undo_toast_with_its_licence():
     assert 'UndoToast.mountUndoToast({ regionLabel: "Undo" })' in PAGE
     # one undo bar: the selection's toast is the package's, not a second hand-made one
     sel = PAGE[PAGE.index(START) : PAGE.index(END)]
-    assert "UndoToast.offerUndo(" in sel and "undo-toast-" not in sel
+    # (its one documented seam, --undo-toast-dock, lifts it above the docked actions)
+    assert "UndoToast.offerUndo(" in sel
+    assert "undo-toast-" not in sel.replace("--undo-toast-dock", "")
 
 
 def test_the_page_asks_in_a_dialog_of_its_own_with_cancel_focused():
