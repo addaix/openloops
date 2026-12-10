@@ -870,7 +870,7 @@ function tasksGo(next, push) {
   viewToUrl(url, push);
   render();
 }
-function setTasksQuery(q, push = false) { tq.limit = 0; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
+function setTasksQuery(q, push = false) { tq.limit = 0; tq.sel = null; tasksGo({ ...TV, q: String(q || "") }, push); lastRender = 0 }
 function setTasksStatus(st) { if (SHOWS.some(x => x.k === st)) tasksGo({ ...TV, st }, true) }
 function setTasksFilter(k, values, push = true) { if (taskFam(k)) tasksGo({ ...TV, f: { ...TV.f, [k]: [...new Set(values)] } }, push) }
 function setTasksSort(k) { if (TASK_SORTS.some(x => x.k === k)) tasksGo({ ...TV, s: k }, true) }
@@ -911,7 +911,7 @@ let PQ = "";
 function setPileQuery(q) {
   PQ = String(q || "");
   history.replaceState(null, "", PQ ? "#pile?q=" + encodeURIComponent(PQ) : "#pile"); committedUrl = location.hash;
-  render();
+  render(); lastRender = 0;
 }
 $("#q").addEventListener("input", e => onPile() ? setPileQuery(e.target.value) : setTasksQuery(e.target.value));
 $("#q").addEventListener("keydown", e => {
@@ -943,7 +943,7 @@ addEventListener("keydown", e => {
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
-  if (location.hash && !location.hash.startsWith("#tasks")) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
+  if (location.hash && !location.hash.startsWith("#tasks") && !onPile()) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
 });
 
 /* --- the status segment: one choice, each with its count under the current search and filters --- */
@@ -1210,11 +1210,11 @@ function viewTasks(m) {
   const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
   m.classList.toggle("tasks", true);
   const more = rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null;
-  m.classList.toggle("ldmode", WIDE.matches && list.length > 0);
-  m.classList.toggle("withpanel", WIDEST.matches);
   if (WIDE.matches && list.length) {
     // the selected task stays selected while it is in view; otherwise the first one is
     const sel = list.find(t => t.id === tq.sel) || view.pinned || list[0];
+    const found = sel === view.pinned && (stOf(sel) !== TV.st || !taskPasses(sel, TV.f))
+      ? el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(sel)] || stOf(sel)}${stOf(sel) === TV.st ? ", outside your filters" : ""}.`) : null;
     tq.sel = sel.id;
     const rows = [];
     let group = null;
@@ -1222,13 +1222,15 @@ function viewTasks(m) {
       if (TV.s === "repo" && t.id.split("#")[0] !== group) { group = t.id.split("#")[0]; rows.push(el("h3", { class: "grouphead" }, group)) }
       rows.push(listRow(t, t === sel));
     }
+    const rowHadFocus = !!document.activeElement?.closest?.(".lrow");
     m.replaceChildren(...[...head,
       el("div", { class: "ld" },
         WIDEST.matches ? tasksSheet({ panel: true }) : null,
         el("nav", { class: "llist", "aria-label": `${list.length} tasks` }, ...rows, more),
-        el("div", { class: "ldetail", tabindex: "-1", "aria-label": "Selected task" }, card(sel))),
+        el("div", { class: "ldetail", tabindex: "-1", role: "region", "aria-label": "Selected task" }, found, card(sel))),
       boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
     if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+    if (rowHadFocus) m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`)?.focus({ preventScroll: true });
     if (moreTask) drawMore();
     return;
   }
@@ -1832,12 +1834,15 @@ function viewPile(m) {
     document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
     const picked = every.filter(r => pileSel.has(r.number)), k = picked.length, hidden = picked.filter(r => !rows.includes(r)).length, batch = "b" + Date.now().toString(36) + rid().slice(0, 4);
     const each = (action, extra = {}) => picked.map(r => ["pile:" + r.number, action, { ...extra, words: r.words, batch }]);
-    const drop = reason => { if (pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`)) endSel() };
+    // a pick hidden by the search is still acted on: it is named, and asked about once (#339 review)
+    const hiddenNote = hidden ? ` (${hidden} hidden by search)` : "";
+    const sure = verb => !hidden || confirm(`${verb} ${k} captures? ${hidden} of them are hidden by the search.`);
+    const drop = reason => { if (sure("Drop") && pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`)) endSel() };
     const all = rows.length > 0 && rows.every(r => pileSel.has(r.number));  // All and None act on what is shown
     // Done leads (it leaves the mode); the actions are the batch forms of the row's Copy, Drop… and Delete. Edit stays on
     // the row: it changes one item's words, so it has no batch form.
     const head = pileSelDrop
-      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; render() } }, "Back"), el("strong", {}, `Why drop ${k}?`))
+      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; render() } }, "Back"), el("strong", {}, `Why drop ${k}${hiddenNote}?`))
       : el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { endSel(); render() } }, "Done"),
           el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` \u00b7 ${hidden} hidden by search` : "") : "Tap captures to pick them"),
           el("button", { class: "btn end", onclick: () => { rows.forEach(r => all ? pileSel.delete(r.number) : pileSel.add(r.number)); render() } }, all ? "None" : "All"));
@@ -1849,8 +1854,8 @@ function viewPile(m) {
               setDraft("pile-drop-batch", "", true); drop(reason) } }, "Drop")))
         : el("div", { class: "sub" },
           el("button", { class: "btn", disabled: !k, onclick: () => copy(picked.map(r => r.copy).join("\n—\n\n"), `Copied ${k}: paste them into a session`) }, "Copy"),
-          PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, "Drop…") : null,
-          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) endSel() } }, "Delete") : null)));
+          PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, hidden ? `Drop ${k}…` : "Drop…") : null,
+          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (sure("Delete") && pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) endSel() } }, hidden ? `Delete ${k}` : "Delete") : null)));
   } else if (rows.length > 1) kids.push(el("div", { class: "actions pile-copyall" },
     el("button", { class: "btn", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`),
     el("button", { class: "btn", title: "Pick several captures to copy, drop or delete at once", onclick: () => { if (guard()) return; pileSelecting = true; pileOpen.clear(); render() } }, "Select")));

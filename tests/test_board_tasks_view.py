@@ -322,3 +322,17 @@ def test_the_page_uses_one_type_scale_of_four_sizes():
         r"font-size:\s*[\d.]+(?:rem|px|em)", PAGE[PAGE.index("</style>") :]
     )
     assert inline == []
+
+
+def test_a_pile_batch_names_and_confirms_picks_hidden_by_the_search():
+    """Drop and Delete act on every pick, the hidden ones too: the step says how many
+    are hidden and asks once before writing (#339 review)."""
+    sel = PAGE[
+        PAGE.index("if (pileSelecting) {") : PAGE.index("} else if (rows.length > 1)")
+    ]
+    assert "Why drop ${k}${hiddenNote}?" in sel
+    assert (
+        'sure("Drop") && pileWriteMany' in sel
+        and 'sure("Delete") && pileWriteMany' in sel
+    )
+    assert "confirm(" in sel
