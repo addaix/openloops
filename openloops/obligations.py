@@ -1036,7 +1036,7 @@ def _verdict(
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
         return UNKNOWN, _evidence(f"the predicate could not be evaluated: {exc}")
     if outcome.status is None:
-        return UNKNOWN, outcome.output or "the predicate could not be run"
+        return UNKNOWN, _evidence(outcome.output) or "the predicate could not be run"
     if outcome.status == 0:
         return DISCHARGED, _evidence("exit 0", outcome.output)
     unusable = not_an_answer(outcome.status, outcome.output)

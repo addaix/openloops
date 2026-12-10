@@ -2205,7 +2205,7 @@ def _joined_lines(text: str) -> str:
 
 #: In a ``$(...)`` span of a here-document body read by a plain parenthesis count, what
 #: that count cannot follow: a comment, a line break, a nested here-document (#357).
-_BODY_SPAN_UNREADABLE = re.compile(r"(?:^|[\s;&|(])#|\n|<<")
+_BODY_SPAN_UNREADABLE = re.compile(r"(?:^|[\s;&|()<>])#|\n|<<")
 
 
 def _check_level(command: str, *, depth: int) -> str:
