@@ -52,6 +52,7 @@ import re
 import urllib.parse
 import sys
 import shlex
+import shutil
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
@@ -1654,7 +1655,8 @@ def _write_effect(command: str) -> str:
         token = _JUDGED.set(text)
         try:
             why = (
-                _check(text, depth=0)
+                _case_in_substitution(text)
+                or _check(text, depth=0)
                 or _runtime_arithmetic(text)
                 or _expansion_assignment(text)
             )
@@ -1662,6 +1664,25 @@ def _write_effect(command: str) -> str:
             _JUDGED.reset(token)
         if why:
             return why
+    return ""
+
+
+_CASE_WORD = re.compile(r"(?:^|[\s;&|(`])case\s")
+_OPENS_SUBSTITUTION = re.compile(r"\$\(|[<>]\(|`")
+
+
+def _case_in_substitution(text: str) -> str:
+    """A refusal when a ``case`` and a substitution meet in one command: a case
+    pattern's ``)`` would close the substitution in this module's reading, and the body
+    would read as arguments (``echo $( case x in x) rm -rf y;; esac )``, #289).
+
+    >>> bool(_case_in_substitution('echo $( case x in x) rm y;; esac )'))
+    True
+    >>> _case_in_substitution('case $1 in a) ls ;; esac'), _case_in_substitution('echo $(date)')
+    ('', '')
+    """
+    if _CASE_WORD.search(text) and _OPENS_SUBSTITUTION.search(text):
+        return "a case statement beside a substitution cannot be read"
     return ""
 
 
@@ -1720,8 +1741,10 @@ class _Commands:
     """The simple commands being collected from a token stream, with ``$(...)`` kept in
     its place: the body is a command of its own, and the words after the closing ``)``
     still belong to the command around it (``ls $(pwd)/sub``: ``/sub`` is ``ls``'s, not
-    a program). ``$((...))`` and a ``((...))`` command are arithmetic: their words and
-    parentheses are no command, though a ``$(`` inside opens one (#289)."""
+    a program). ``$((...))`` is arithmetic: its words and parentheses are no command,
+    though a ``$(`` inside opens one, and a ``$((`` whose inner parenthesis closes alone
+    (``$((cmd) )``) was a substitution holding a subshell all along. A ``((...))`` command
+    is read as two subshells, as ``sh`` (dash) reads it: its words are judged (#289)."""
 
     def __init__(self) -> None:
         self.current: list[str] = []
@@ -1747,9 +1770,8 @@ class _Commands:
             char = token[i]
             after_dollar = bool(self.current) and self.current[-1].endswith("$")
             top = self._parens[-1] if self._parens else None
-            if token.startswith("((", i) and (after_dollar or not self.current):
-                # `$((`, or `((` where a command starts: arithmetic, words that are no
-                # command (bash never reads `((` there as two subshells)
+            if token.startswith("((", i) and after_dollar:
+                # `$((`: arithmetic, words that are no command
                 self._parens.append((self.current, _ARITH))
                 self.current = []
                 i += 2
@@ -1764,7 +1786,13 @@ class _Commands:
                 self.current = top[0]
                 i += 2
                 continue
-            if char == "(" and self.in_arithmetic() and not after_dollar:
+            if char == ")" and top is not None and top[1] is _ARITH:
+                # `$((touch m) )`: the inner `(` closed alone, so this was `$( (...) )`,
+                # a substitution whose subshell ran the words read so far
+                self.all.append(self.current)
+                self._parens[-1] = (top[0], None)
+                self.start()
+            elif char == "(" and self.in_arithmetic() and not after_dollar:
                 self._parens.append((self.current, _GROUP))
             elif char == ")" and top is not None and top[1] is _GROUP:
                 self._parens.pop()
@@ -2143,6 +2171,29 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
     return found.result(), ""
 
 
+def _close_of(text: str, start: int) -> int:
+    """The index of the ``)`` matching the ``(`` at *start*, or ``len(text)``."""
+    depth = 0
+    for end in range(start, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[end], 0)
+        if depth == 0:
+            return end
+    return len(text)
+
+
+def _arithmetic_at(text: str, start: int) -> bool:
+    """Is the ``$(`` at *start* arithmetic, ``$((...))``? Only when its inner ``(``
+    closes right before its outer one; ``$((cmd) )`` is a substitution of a subshell.
+
+    >>> _arithmetic_at("$(( (1+2)*3 ))", 0), _arithmetic_at("$((touch m) )", 0)
+    (True, False)
+    """
+    if not text.startswith("$((", start):
+        return False
+    inner = _close_of(text, start + 2)
+    return inner + 1 == _close_of(text, start + 1)
+
+
 def _substitutions(token: str) -> list[str]:
     """The commands inside ``$(...)`` and backticks in one (double-quoted) word.
 
@@ -2152,9 +2203,7 @@ def _substitutions(token: str) -> list[str]:
     bodies = token.split("`")[1::2]
     start = token.find("$(")
     while start != -1:
-        if token.startswith(
-            "$((", start
-        ):  # arithmetic, not a command; a `$(` inside counts
+        if _arithmetic_at(token, start):  # not a command; a `$(` inside counts
             start = token.find("$(", start + 3)
             continue
         depth, end = 0, len(token)
@@ -2368,7 +2417,15 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
         judged = runners.judge(name, args)
         if isinstance(judged, list):
-            return _command_effect(judged, depth=depth) if judged else ""
+            if not judged:
+                return ""
+            # `pyenv exec`, `conda run`... put their own folders first on PATH, so a
+            # python they run does not reach the isolation scripts (#320)
+            token = _ISOLATION_LOST.set(_ISOLATION_LOST.get() or name)
+            try:
+                return _command_effect(judged, depth=depth)
+            finally:
+                _ISOLATION_LOST.reset(token)
         return judged
     if unversioned in PACKAGE_RUNNERS:
         return f"{name} (fetches and runs a package)"
@@ -2469,8 +2526,13 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
         return ""
     if _known_program(name, args):
         return ""
-    if name in {a or b for a, b in _FUNCTION_DEF.findall(_JUDGED.get())}:
-        return ""  # a function this command defines: its body is judged where it stands
+    if name in {a or b for a, b in _FUNCTION_DEF.findall(_JUDGED.get())} and not (
+        shutil.which(name)
+    ):
+        # a function this command defines, its body judged where it stands; a name a
+        # program also has may still run the program (a definition in quotes, a
+        # comment or a subshell defines nothing here), so it is judged as one
+        return ""
     return f"{name} is not known to only read (#289)"
 
 
@@ -3416,8 +3478,8 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
 def _computed(word: str) -> str:
     """The refusal for a command (or script) that is a bare ``$var`` / backtick, or ``""``:
     what it runs is decided at run time, so it cannot be read."""
-    if word.lstrip().startswith(("$", "`")):
-        return "a command computed at run time"
+    if word.lstrip().startswith(("$", "`")) or "$" in word or "`" in word:
+        return "a command computed at run time"  # `rm$X`, `r${X}m`, `rm$(true)`
     return ""
 
 
@@ -3515,11 +3577,14 @@ SECRET_PRINTERS: dict[str, tuple[tuple[tuple[str, ...], frozenset[str]], ...]] =
         (("sts", "get-session-token"), frozenset()),
         (("ecr", "get-login-password"), frozenset()),
     ),
-    "kubectl": tuple(
-        (("get", noun), frozenset({"-o", "--output"})) for noun in ("secret", "secrets")
-    ),
+    # `secret/x`, `Secret`, `secrets,configmaps` all read as `secret` (see below)
+    "kubectl": ((("get", "secret"), frozenset({"-o", "--output", "--template"})),),
     "vault": ((("kv", "get"), frozenset()),),
+    "gh": ((("auth", "status"), frozenset({"-t", "--show-token"})),),
+    "heroku": ((("config",), frozenset()), (("config:get",), frozenset())),
 }
+#: The ``aws configure get`` keys that are credentials.
+_AWS_SECRET_KEYS = frozenset({"aws_secret_access_key", "aws_session_token"})
 
 
 def _prints_a_secret(name: str, args: Sequence[str]) -> str:
@@ -3532,8 +3597,26 @@ def _prints_a_secret(name: str, args: Sequence[str]) -> str:
     'get secret'
     >>> _prints_a_secret('kubectl', ['get', 'secret', 'x']), _prints_a_secret('aws', ['s3', 'ls'])
     ('', '')
+    >>> _prints_a_secret('kubectl', ['get', 'Secret/x', '-o', 'yaml'])
+    'get secret'
+    >>> _prints_a_secret('gh', ['auth', 'status', '-t']), _prints_a_secret('gh', ['auth', 'status'])
+    ('auth status', '')
     """
     operands = [word for word in args if not word.startswith("-")]
+    if name == "kubectl":  # a resource named in any of its spellings
+        operands = [
+            "secret"
+            if {"secret", "secrets"} & set(re.split(r"[,/]", word.lower()))
+            else word
+            for word in operands
+        ]
+    if name == "aws" and any(
+        operands[i : i + 2] == ["configure", "get"]
+        and operands[i + 2 : i + 3]
+        and operands[i + 2].rpartition(".")[2].lower() in _AWS_SECRET_KEYS
+        for i in range(len(operands))
+    ):
+        return "configure get"
 
     def given(option: str) -> bool:
         return any(
@@ -3558,12 +3641,13 @@ def _resets_environment(name: str, args: Sequence[str]) -> str:
     if name in ENV_RESETTERS:
         return name
     if name in ("env", "genv"):
-        for option, value in _env_options(args)[0]:
+        options, after = _env_options(args)
+        for option, value in options:
             if option in ("-i", "--ignore-environment") or (
                 option in ("-u", "--unset") and value == "PATH"
             ):
                 return f"{name} {option}"
-        if args[:1] == ["-"]:
+        if args[after : after + 1] == ["-"]:  # `env -v - python3`: `-` after options
             return f"{name} -"
     if name in ("exec", "command"):
         for word in args:

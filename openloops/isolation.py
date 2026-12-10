@@ -21,8 +21,10 @@ import re
 import stat
 from collections.abc import Mapping
 
-#: The interpreters given a script: CPython and PyPy by name, versioned or not.
-PYTHON_NAME = re.compile(r"(?:python|pypy)(?:\d+(?:\.\d+)?)?")
+#: The interpreters given a script: CPython and PyPy by name, versioned or not, with the
+#: build suffixes the write guard reads as python too (free-threaded ``python3.13t``,
+#: debug ``python3.13d`` and ``python3-dbg``: ``predicate_safety._BUILD_SUFFIX``).
+PYTHON_NAME = re.compile(r"(?:python|pypy)(?:\d+(?:\.\d+)*(?:t|d)?)?(?:-dbg)?")
 
 #: The script: ``-I`` unless the first operand is a script file. Options are read as
 #: CPython does: a cluster (``-uc``) up to ``W`` or ``X``, whose value is the rest of the
@@ -45,7 +47,7 @@ for a in "$@"; do
     *) iso= ; break ;;
   esac
 done
-exec %s $iso "$@"
+exec @REAL@ $iso "$@"
 """
 
 
@@ -76,7 +78,7 @@ def python_shims(folder: str, *, path: str | None = None) -> list[str]:
     for name, real in written.items():
         shim = os.path.join(folder, name)
         with open(shim, "w", encoding="utf-8") as stream:
-            stream.write(_SHIM % _quoted(real))
+            stream.write(_SHIM.replace("@REAL@", _quoted(real)))
         os.chmod(shim, stat.S_IRWXU)
     return sorted(written)
 
@@ -86,7 +88,11 @@ def isolated_env(folder: str, env: Mapping[str, str] | None = None) -> dict[str,
     into *folder* and that folder first on ``PATH``."""
     out = dict(os.environ if env is None else env)
     path = out.get("PATH", os.defpath)
-    python_shims(folder, path=path)
+    for name in python_shims(folder, path=path):
+        if not os.access(os.path.join(folder, name), os.X_OK):
+            # a folder on a `noexec` mount: the shell would skip the script and run the
+            # real python without -I, so no check runs at all
+            raise OSError(f"the isolation scripts in {folder} cannot run (noexec?)")
     out["PATH"] = folder + os.pathsep + path
     return out
 

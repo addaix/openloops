@@ -40,6 +40,10 @@ def _python_on_path(tmp_path):
         "python3 -uc 'import json; print(json.__file__)'",
         "python3 -W ignore -c 'import json; print(json.__file__)'",
         "python3 -X utf8 -c 'import json; print(json.__file__)'",
+        # `-WX`: W's value is the rest of the word, so `-c` is the next option (the
+        # shim's `%%` once came out as `%`, and this ran without -I)
+        "python3 -WX -c 'import json; print(json.__file__)'",
+        "python3 -uWX -c 'import json; print(json.__file__)'",
         "echo '{}' | python3 -m json.tool",
         "echo 'import json; print(json.__file__)' | python3 -",
     ],
@@ -146,3 +150,42 @@ def test_a_module_missing_under_isolation_is_not_an_answer():
     assert not_an_answer(1, output) == (
         "exit 1: the check itself failed, so nothing was observed"
     )
+
+
+@pytest.mark.parametrize(
+    "name", ["python3.13t", "python3.12d", "python3-dbg", "pypy3.10"]
+)
+def test_every_python_the_guard_reads_as_python_gets_a_script(name):
+    assert PYTHON_NAME.fullmatch(name)
+
+
+@pytest.mark.parametrize("name", ["python3-config", "pythonw"])
+def test_other_tools_named_like_python_get_none(name):
+    assert not PYTHON_NAME.fullmatch(name)
+
+
+def test_a_missing_module_answers_unless_it_is_the_last_line():
+    """A test run that reports a missing module still answers; an isolated python whose
+    import failed (the traceback's last line) did not observe anything."""
+    assert not_an_answer(1, "ModuleNotFoundError: No module named 'x'\n")
+    assert not not_an_answer(
+        1, "E   ModuleNotFoundError: No module named 'x'\n1 failed"
+    )
+
+
+@needs_posix
+def test_a_folder_where_the_scripts_cannot_run_runs_no_check(tmp_path, monkeypatch):
+    import openloops.isolation as isolation
+
+    real_access = os.access
+    monkeypatch.setattr(  # as on a noexec mount: only the scripts' folder
+        isolation.os,
+        "access",
+        lambda path, mode: (
+            "openloops-predicate-" not in str(path) and real_access(path, mode)
+        ),
+    )
+    env = {**os.environ, "PATH": _python_on_path(tmp_path) + os.pathsep + os.defpath}
+    outcome = shell_predicate("python3 -c 'print(1)'", env=env)
+    assert outcome.status is None
+    assert "cannot run" in outcome.output

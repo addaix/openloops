@@ -220,7 +220,22 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     ),
     "defaults": _verbs("read", "read-type", "domains", "find"),
     "systemctl": _verbs("status", "show", "cat", "list-units", "list-timers")
-    + _verbs("list-unit-files", "is-active", "is-enabled", "is-failed"),
+    + _verbs("list-unit-files", "is-active", "is-enabled", "is-failed")
+    + tuple(  # the user's own units: `systemctl --user is-active x`
+        ReadForm(("--user", verb), any_args=True)
+        for verb in ("status", "show", "cat", "list-units", "list-timers")
+        + ("list-unit-files", "is-active", "is-enabled", "is-failed")
+    ),
+    "ffmpeg": (ReadForm(("-version",)), ReadForm(("-hide_banner", "-version"))),
+    "ffprobe": (ReadForm(("-version",)),),
+    "yt-dlp": (ReadForm(("--version",)),),
+    "tailscale": (
+        ReadForm(("status",), any_args=True),
+        ReadForm(("version",)),
+        ReadForm(("ip",), any_args=True),
+    ),
+    # socket statistics; `-K` / `--kill` closes the sockets it lists
+    "ss": (ReadForm((), any_args=True, refused=frozenset({"-K", "--kill"})),),
     "journalctl": (
         ReadForm(
             (),

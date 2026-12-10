@@ -813,7 +813,10 @@ def shell_predicate(
         if isolate_python:
             from openloops.isolation import isolated_env
 
-            env = isolated_env(os.path.join(scratch, "bin"), env)
+            try:
+                env = isolated_env(os.path.join(scratch, "bin"), env)
+            except OSError as exc:
+                return PredicateOutcome(None, f"the predicate could not be run: {exc}")
         try:
             with open(out_path, "wb") as out_file, open(err_path, "wb") as err_file:
                 process = subprocess.Popen(  # noqa: S602 - running it IS the job
@@ -937,11 +940,13 @@ NOT_AN_ANSWER_STDERR = (
     "permission denied",
     "http 401",
     "http 403",
-    # a python run isolated (-I, #320) that cannot find a module the folder or the user
-    # site provided, or a python too old to know -I: nothing was observed
-    "no module named",
+    # a python too old to know -I (#320): nothing was observed
     "unknown option: -i",
 )
+#: The last line of a python run isolated (-I, #320) that could not import a module the
+#: folder or the user site provided: nothing was observed. Only as the last line, so a
+#: check script or a test run that reports a missing module still answers.
+NOT_AN_ANSWER_LAST_LINE = ("modulenotfounderror: no module named",)
 
 
 def not_an_answer(status: int, output: str) -> str:
@@ -966,7 +971,10 @@ def not_an_answer(status: int, output: str) -> str:
     if status in NOT_AN_ANSWER_STATUSES or status > 128:
         return f"exit {status}: the predicate could not be run"
     lowered = (output or "").lower()
-    if any(shape in lowered for shape in NOT_AN_ANSWER_STDERR):
+    last = next((ln.strip() for ln in reversed(lowered.splitlines()) if ln.strip()), "")
+    if any(shape in lowered for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
+        NOT_AN_ANSWER_LAST_LINE
+    ):
         return f"exit {status}: the check itself failed, so nothing was observed"
     return ""
 
