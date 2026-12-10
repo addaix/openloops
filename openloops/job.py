@@ -873,7 +873,7 @@ def job_status(
             else None
         ),
         # how whenthen was asked (#343): a job it schedules reads absent when it cannot be run
-        "whenthen_runner": " ".join(_wt.runner() or ()) if _wt.available() else None,
+        "whenthen_runner": " ".join(_wt.runner() or ()) or None,
         "whenthen": scheduled,
         "pinned_missing": (
             _wt.argv_exists(scheduled["argv"])

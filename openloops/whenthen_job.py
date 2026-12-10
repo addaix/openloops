@@ -87,11 +87,14 @@ def _answers(command: Sequence[str]) -> bool:
 @lru_cache(maxsize=1)
 def runner() -> tuple[str, ...] | None:
     """How whenthen is run here: ``python -m whenthen`` under this interpreter, else the
-    ``whenthen`` command on ``PATH``, else ``None``. Asked once per process.
+    ``whenthen`` command on ``PATH``, else ``None``. Asked once per process, a miss
+    included (``runner.cache_clear()`` asks again).
 
-    The second form matters when the two were installed apart (``uv tool install``
-    gives whenthen its own interpreter): a job whenthen schedules must not read as
-    absent because openloops' Python cannot import it (#343).
+    The second form is for reading and removing only: when the two were installed apart
+    (``uv tool install`` gives whenthen its own interpreter), a job whenthen schedules
+    must not read as absent because openloops' Python cannot import it (#343). A job is
+    registered only by the first form (:func:`available`), because whenthen runs a job's
+    ``{python}`` with its own interpreter, which cannot import openloops.
     """
     here = (sys.executable, "-m", "whenthen")
     if _answers(here):
@@ -103,8 +106,11 @@ def runner() -> tuple[str, ...] | None:
 
 
 def available() -> bool:
-    """Whether whenthen can be run here (:func:`runner`; never a hard dependency)."""
-    return runner() is not None
+    """Whether jobs can be registered with whenthen: ``python -m whenthen`` works under
+    this interpreter (never a hard dependency). A whenthen found only on ``PATH`` reads
+    and removes jobs (:func:`status`) but registers none."""
+    command = runner()
+    return command is not None and command[0] == sys.executable
 
 
 def register(
@@ -133,6 +139,11 @@ def register(
     ``interval`` and, with ``run_once``, ``first_run`` (its status).
     """
     name = job_name(label)
+    if not available():
+        raise RuntimeError(
+            "whenthen does not run under this Python, so the job it ran would not find "
+            "openloops: install whenthen here, or keep launchd (--use-whenthen false)"
+        )
     whenthen("intent-add", "--from", str(intent_file), "--replace")
     add = [
         "add", name, "--intent", intent_key,
@@ -184,7 +195,7 @@ def register(
 
 def status(label: str) -> dict[str, object] | None:
     """The whenthen job's state for ``label``; ``None`` when whenthen or the job is absent."""
-    if not available():
+    if runner() is None:
         return None
     code, shown = whenthen("show", job_name(label))
     if code != 0 or not isinstance(shown, dict):

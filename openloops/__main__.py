@@ -658,7 +658,14 @@ def _whenthen_status_lines(info: dict) -> list[str]:
 def _plist_line(info: dict) -> str:
     """The plist line: present or ABSENT, or not used when whenthen schedules the job."""
     if info.get("scheduled_by") == "whenthen":
-        return f"plist      not used (whenthen schedules the job): {info['plist']}"
+        still = (
+            " - STILL PRESENT: remove it, or the job may run twice"
+            if info.get("plist_present")
+            else ""
+        )
+        return (
+            f"plist      not used (whenthen schedules the job): {info['plist']}{still}"
+        )
     present = info.get("plist_present", info["installed"])
     return f"plist      {info['plist']} ({'present' if present else 'ABSENT'})"
 

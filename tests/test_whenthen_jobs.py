@@ -14,6 +14,7 @@ from openloops import job, whenthen_job as wt
 
 #: The uncached runner, taken before the conftest stubs it for every test.
 _FIND_RUNNER = wt.runner.__wrapped__
+_AVAILABLE = wt.available
 
 
 class FakeWhenthen:
@@ -274,7 +275,7 @@ def test_receiver_status_says_how_whenthen_was_asked_when_nothing_schedules_it(
     text = _status_text(monkeypatch, tmp_path)
     assert "scheduler  NONE found; no whenthen job (asked: python -m whenthen)" in text
     assert "ABSENT" in text
-    monkeypatch.setattr(wt, "available", lambda: False)
+    monkeypatch.setattr(wt, "runner", lambda: None)
     text = _status_text(monkeypatch, tmp_path)
     assert "whenthen not found (not under this Python, not on PATH)" in text
 
@@ -284,3 +285,29 @@ def test_refresh_status_names_its_scheduler(fake, tmp_path):
 
     fake.jobs[wt.job_name(job.REFRESH_LABEL)] = ()
     assert refresh_status(tmp_path)["scheduled_by"] == "whenthen"
+
+
+def test_a_whenthen_found_only_on_path_reads_but_registers_nothing(
+    monkeypatch, tmp_path
+):
+    # whenthen runs a job's {python} with its own interpreter, which has no openloops
+    monkeypatch.setattr(wt, "runner", lambda: ("/tools/bin/whenthen",))
+    monkeypatch.setattr(wt, "available", _AVAILABLE)  # the real one, not the conftest's
+    assert not wt.available()
+    calls = []
+    monkeypatch.setattr(wt, "whenthen", lambda *a: calls.append(a) or (0, {}))
+    with pytest.raises(RuntimeError, match="does not run under this Python"):
+        wt.register(label="openloops.sync", intent_file=tmp_path / "i.json",
+                    intent_key="k", interval=60, source="t",
+                    take_over=lambda: None, restore=lambda: None)  # fmt: skip
+    assert calls == []  # nothing was added, and launchd was not taken over
+    wt.status("openloops.sync")
+    assert calls == [("show", "openloops-sync")]  # but it is asked what it schedules
+    monkeypatch.setattr(wt, "runner", lambda: (sys.executable, "-m", "whenthen"))
+    assert wt.available()
+
+
+def test_a_plist_left_beside_a_whenthen_job_is_named(fake, monkeypatch, tmp_path):
+    fake.jobs[wt.job_name(job.RECEIVER_LABEL)] = ()
+    (tmp_path / f"{job.RECEIVER_LABEL}.plist").write_text("<plist/>")
+    assert "STILL PRESENT" in _status_text(monkeypatch, tmp_path)
