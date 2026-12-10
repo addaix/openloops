@@ -641,10 +641,16 @@ def _whenthen_status_lines(info: dict) -> list[str]:
     whenthen this Python cannot run)."""
     job = info.get("whenthen")
     if job:
-        return [
+        lines = [
             f"scheduler  whenthen: job {job['job']}, {job['state']}, {job['when']}; "
             f"next {job['next']}; last {job['last']}"
         ]
+        if info.get("whenthen_available") is False:
+            lines.append(
+                "warning    whenthen no longer runs under this Python: the job may not "
+                "find openloops; put whenthen in this Python and re-install the job"
+            )
+        return lines
     asked = info.get("whenthen_runner")
     whenthen = (
         f"no whenthen job (asked: {asked})"

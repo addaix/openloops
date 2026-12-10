@@ -194,6 +194,7 @@ def _derived_fields(candidate: Mapping[str, Any], earlier: Mapping[str, Any]) ->
                 candidate["body"] or "", candidate["id"]
             )
             out["not_runnable"] = _tasks._not_runnable(candidate["body"] or "")
+            out["run_refused"] = _tasks._run_refused(candidate["body"] or "")
             out.update({k: fresh[k] for k in ("confidence", "impact", "task_labels")})
         for key in _KEEP_IF_EMPTY:
             if key in out and not out[key] and earlier.get(key):

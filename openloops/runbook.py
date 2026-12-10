@@ -348,12 +348,78 @@ _PLACEHOLDER = re.compile(
     r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’\ue000]\w+)*(?: [\w./:-]+(?:['’\ue000]\w+)*){0,3})>"
     r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
-_SINGLE_QUOTED = re.compile(r"'[^']*'")
 #: A ``<...>`` span on one line: when it reads as a placeholder (``<the account's
 #: address>``), an apostrophe in it is a word's, not a quote's.
 _ANGLED = re.compile(r"<[^<>\n]*>")
 #: Stands in for that apostrophe while quotes are stripped (a private-use character).
 _APOSTROPHE_KEPT = "\ue000"
+
+
+#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<"EOF"`` (not ``<<<``).
+_HEREDOC = re.compile(r"<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1")
+
+
+def _outside_single_quotes(text: str) -> str:
+    """*text* without its literal single-quoted text, read as the shell reads quotes: a
+    ``'`` inside ``"..."``, after a backslash, in a ``#`` comment or in a heredoc's body
+    opens nothing (the comment and the body are kept as they are), and an unclosed one is
+    kept. In a single-quoted span, a placeholder with a space or an apostrophe in it
+    (``'Bearer <the token>'``) is kept: literal text is not shaped like that."""
+    out: list[str] = []
+    pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
+    arithmetic = 0  # open ``((`` on this line, outside quotes: there ``<<`` is a shift
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            arithmetic = 0
+        if c == "\n" and pending:
+            out.append(c)
+            i += 1
+            while pending and i < n:  # each body, verbatim, up to its delimiter line
+                end = text.find("\n", i)
+                line = text[i:] if end == -1 else text[i : end + 1]
+                out.append(line)
+                i += len(line)
+                if line.strip() == pending[0]:
+                    pending.pop(0)
+            continue
+        if c == "\\":
+            out.append(text[i : i + 2])
+            i += 2
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            end = n if end == -1 else end
+            out.append(text[i:end])
+            i = end
+        elif text.startswith("<<<", i):  # a here-string: no body follows
+            out.append("<<<")
+            i += 3
+        elif text.startswith("((", i) or text.startswith("))", i):
+            arithmetic = max(0, arithmetic + (1 if c == "(" else -1))
+            out.append(text[i : i + 2])
+            i += 2
+        elif c == "<" and not arithmetic and (m := _HEREDOC.match(text, i)):
+            pending.append(m.group(2))
+            out.append(m.group(0))
+            i = m.end()
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i : j + 1])
+            i = j + 1
+        elif c == "'" and (j := text.find("'", i + 1)) != -1:
+            out.extend(
+                f" {m.group(0)} "
+                for m in _PLACEHOLDER.finditer(text[i + 1 : j])
+                if re.search(r"[ '\u2019\ue000]", m.group(0))
+            )
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
 
 
 def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
@@ -369,6 +435,15 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     []
     >>> placeholder_hits("x --to <the account's address> --name 'Bob'")
     ["<the account's address>"]
+
+    Quotes are read as the shell reads them (#351): an apostrophe inside ``"..."`` or
+    after a backslash opens no single-quoted text, and a single-quoted span that is all
+    one spaced placeholder is still one:
+
+    >>> placeholder_hits('''git commit -m "don't" && x --to <the host> && echo 'ok' ''')
+    ['<the host>']
+    >>> placeholder_hits("gh secret set X --body '<the token>'")
+    ['<the token>']
     """
     text = text or ""
     if not command:
@@ -380,7 +455,7 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
         return swapped if _PLACEHOLDER.fullmatch(swapped) else m.group(0)
 
     kept = _ANGLED.sub(keep, text)
-    searched = _SINGLE_QUOTED.sub("", kept)
+    searched = _outside_single_quotes(kept)
     return sorted(
         {
             m.group(0).replace(_APOSTROPHE_KEPT, "'")
