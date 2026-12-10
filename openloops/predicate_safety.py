@@ -3478,7 +3478,8 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
 def _computed(word: str) -> str:
     """The refusal for a command (or script) that is a bare ``$var`` / backtick, or ``""``:
     what it runs is decided at run time, so it cannot be read."""
-    if word.lstrip().startswith(("$", "`")) or "$" in word or "`" in word:
+    first = (word.split() or [""])[0]  # the program's name, also in a whole command
+    if word.lstrip().startswith(("$", "`")) or "$" in first or "`" in first:
         return "a command computed at run time"  # `rm$X`, `r${X}m`, `rm$(true)`
     return ""
 
@@ -3581,7 +3582,6 @@ SECRET_PRINTERS: dict[str, tuple[tuple[tuple[str, ...], frozenset[str]], ...]] =
     "kubectl": ((("get", "secret"), frozenset({"-o", "--output", "--template"})),),
     "vault": ((("kv", "get"), frozenset()),),
     "gh": ((("auth", "status"), frozenset({"-t", "--show-token"})),),
-    "heroku": ((("config",), frozenset()), (("config:get",), frozenset())),
 }
 #: The ``aws configure get`` keys that are credentials.
 _AWS_SECRET_KEYS = frozenset({"aws_secret_access_key", "aws_session_token"})

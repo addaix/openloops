@@ -117,7 +117,7 @@ READS = [
     "x=3; echo $((x*2))",
     "n=$(wc -l < f); echo $((n-1))",
     "[ $((a+1)) -gt 2 ]",
-    "(( 1+1 ))",
+    # `(( 1+1 ))` is two subshells to sh (dash): its words are judged as a command (#352 review)
     "watch -n 5 'ls'",
     "su -c 'ls' root",
     'sed -n "$((l-2)),$((l+1))p" f',

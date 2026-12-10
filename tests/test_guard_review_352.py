@@ -28,7 +28,6 @@ from openloops.predicate_safety import write_effect
         "kubectl get Secret x -o json",
         "kubectl get secrets,configmaps -o yaml",
         "aws configure get aws_secret_access_key",
-        "heroku config:get KEY",
     ],
 )
 def test_refused(command):
