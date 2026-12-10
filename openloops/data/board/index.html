@@ -1003,6 +1003,21 @@ function tierChips(t) {
   const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
   return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
 }
+/* No render lands inside a mouse press: one between mousedown and mouseup replaces the button under the pointer,
+   and the click is lost (#359). render() waits for the press to end (a blur's render, a store snapshot, a timer
+   alike). Mouse only: a tap's blur and click come after pointerup, in a later task, so waiting for pointerup on
+   touch would put a render between the two, and the tap guard would swallow the tap. A press that never ends
+   (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
+let pointerDown = false, renderOnUp = false;
+addEventListener("pointerdown", e => { if (e.pointerType === "mouse") pointerDown = true }, true);
+const pressEnded = () => {
+  pointerDown = false;
+  if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which a mouse sends in this same task
+};
+for (const type of ["pointerup", "pointercancel", "contextmenu"]) addEventListener(type, pressEnded, true);
+// the window's own blur only: this listener also hears every element's blur, and a textarea blurs mid-tap
+addEventListener("blur", e => { if (e.target === window) pressEnded() }, true);
+function renderAfterTap() { setTimeout(render, 0) }
 function noteBox(key, taskId, label) {
   const ta = el("textarea", { id: "note-" + key, placeholder: "Your answer or note. Saved as you type; posted to GitHub only when you press a button.", "aria-label": label });
   ta.value = draftOf(key);
@@ -1010,7 +1025,7 @@ function noteBox(key, taskId, label) {
   const sent = lastSentNote(taskId);
   status.textContent = ta.value.trim() ? "Draft, saved, not posted yet. Your next tap on this card posts it with that tap." : sent ? "Last note sent: " + sent.slice(0, 80) : "";
   ta.addEventListener("input", () => { if (!ta.isConnected) return; setDraft(key, ta.value, false); status.textContent = "Draft, saved, not posted yet. Your next tap on this card posts it with that tap."; syncLine() });
-  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) setTimeout(render, 0) });
+  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
   return [ta, status];
 }
 const askLine = t => `${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`;
@@ -1099,7 +1114,7 @@ function cardDetails(t, d, readOnlyOrg) {
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
-let moreTask = null, moreStep = "menu", moreOpener = null;
+let moreTask = null, moreStep = "menu", moreOpener = null, moreRefocus = null;
 function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) dl.showModal() }
 function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
 $("#more").addEventListener("close", () => {
@@ -1112,7 +1127,7 @@ function drawMore() {
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
   const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
   const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
-  const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; drawMore() } }, ico("chevron-left"), "Back");
+  const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; moreRefocus = "Snooze…"; drawMore() } }, ico("chevron-left"), "Back");
   let rows;
   if (moreStep === "snooze") {
     const snoozed = snoozeCount(eventsByTask()[t.id] || []);
@@ -1136,10 +1151,18 @@ function drawMore() {
     row("link", "Copy reference", () => copy(refText(t), "Reference copied: paste it into a session")),
     t.kind === "issue" && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn)
       ? [el("hr"), row("circle-x", t.manual_task ? "Close anyway" : "Done & close issue", () => act(t, "done_close"), { write: true, warn: true })] : null];
-  $("#more").replaceChildren(el("div", { class: "morebody" },
+  // a redraw (a render while it is open) replaces the focused row: focus goes back to the row with the same
+  // words, else to the dialog's first control, never to the page's body (#359)
+  const dl = $("#more"), had = moreRefocus ?? (dl.contains(document.activeElement) ? document.activeElement.textContent : null);
+  moreRefocus = null;
+  dl.replaceChildren(el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", {}, shortRef(t.id)), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
     el("p", { class: "small morewhat" }, t.title || t.ask),
     ...rows.flat()));
+  if (had !== null && dl.open) {
+    const controls = [...dl.querySelectorAll("button:not([disabled]), a[href]")];
+    (controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
+  }
 }
 
 /* --- Filter and sort: a sheet with the order, then one section per family, with conjunctive counts --- */
@@ -1784,6 +1807,7 @@ function pileGroups(removed) {
   return groups;
 }
 const pileSel = new Set();      // rows picked in selection mode (#300)
+const PILE_ARM_MS = 60000;  // how long a batch action waits for its second tap
 let pileSelecting = false, pileSelDrop = false, pileArmed = null;  // {verb, key}: the batch action waiting for its second tap
 const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
 let pileMode = {};            // number -> "edit" | "drop"
@@ -1802,7 +1826,7 @@ function pileBox(key, placeholder, label, initial = "") {
   const ta = el("textarea", { id: "note-" + key, placeholder, "aria-label": label });
   ta.value = draftOf(key) || initial;
   ta.addEventListener("input", () => { if (ta.isConnected) setDraft(key, ta.value, false) });
-  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) setTimeout(render, 0) });
+  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
   return ta;
 }
 function viewPile(m) {
@@ -1843,13 +1867,14 @@ function viewPile(m) {
     const hiddenNote = hidden ? ` (${hidden} hidden by search)` : "";
     // the arm answers one toast: the same action on the same picks under the same search, within a minute
     const armKey = picked.map(r => r.number).sort((a, b) => a - b).join(",") + "|" + PQ;
-    const isArmed = verb => pileArmed && pileArmed.verb === verb && pileArmed.key === armKey && Date.now() - pileArmed.at < 60000;
+    const isArmed = verb => pileArmed && pileArmed.verb === verb && pileArmed.key === armKey && Date.now() - pileArmed.at < PILE_ARM_MS;
     const sure = verb => {
       if (!hidden) return true;
       if (guard()) { toast("Tap again: the list just changed under your finger"); return false }  // the arm stays
       if (isArmed(verb)) { pileArmed = null; return true }
-      pileArmed = { verb, key: armKey, at: Date.now() }; render();
-      toast(`${plural(hidden, "of them is", "of them are")} hidden by the search: tap ${verb} again to ${verb.toLowerCase()} all ${k}`);
+      pileArmed = { verb, key: armKey, at: Date.now() }; render(); setTimeout(render, PILE_ARM_MS + 100);  // the label goes when the arm does
+      toast(k === 1 ? `It is hidden by the search: tap ${verb} again to ${verb.toLowerCase()} it`
+        : `${plural(hidden, "of them is", "of them are")} hidden by the search: tap ${verb} again to ${verb.toLowerCase()} all ${k}`);
       return false;
     };
     const armed = verb => isArmed(verb) ? `Tap again: ${verb} ${plural(k, "capture", "captures")}` : null;
@@ -1858,7 +1883,7 @@ function viewPile(m) {
     // Done leads (it leaves the mode); the actions are the batch forms of the row's Copy, Drop… and Delete. Edit stays on
     // the row: it changes one item's words, so it has no batch form.
     const head = pileSelDrop
-      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; render() } }, "Back"), el("strong", {}, `Why drop ${k}${hiddenNote}?`))
+      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; pileArmed = null; render() } }, "Back"), el("strong", {}, `Why drop ${k}${hiddenNote}?`))
       : el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { endSel(); render() } }, "Done"),
           el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` \u00b7 ${hidden} hidden by search` : "") : "Tap captures to pick them"),
           el("button", { class: "btn end", onclick: () => { rows.forEach(r => all ? pileSel.delete(r.number) : pileSel.add(r.number)); render() } }, all ? "None" : "All"));
@@ -1929,6 +1954,7 @@ function viewPile(m) {
 function viewKit(m) { const d = el("section", { class: "card kit" }); d.innerHTML = KIT; m.replaceChildren(d) }
 
 function render() {
+  if (pointerDown) { renderOnUp = true; return }  // after the tap: see pressEnded
   evCache = null;
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
