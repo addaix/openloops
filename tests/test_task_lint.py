@@ -568,7 +568,7 @@ def test_exit_zero_on_findings_tells_findings_from_a_failed_run(
         cli.task_lint(body_file=str(bad))
     assert exc.value.code == 1
     capsys.readouterr()
-    assert cli.task_lint(body_file=str(bad), exit_zero_on_findings=True) == ""
+    assert cli.task_lint(body_file=str(bad), exit_zero_on_findings=True) is None
     assert "verify-missing" in capsys.readouterr().out  # still reported, exit 0
     # a run that could not list is still a failure (2), whatever the flag says
     monkeypatch.setattr(
@@ -576,6 +576,48 @@ def test_exit_zero_on_findings_tells_findings_from_a_failed_run(
     )
     with pytest.raises(SystemExit) as exc:
         cli.task_lint(all=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+
+
+def test_exit_zero_on_findings_still_fails_when_a_repair_or_the_re_list_failed(
+    monkeypatch, capsys
+):
+    from openloops import __main__ as cli, closer, tools
+
+    row = {"ref": "me/r#1", "errors": 1, "findings": [{"repair": "auto", "code": "x"}]}
+    listing = {"listed": True, "rows": [row], "checked": 1, "counts": {}}
+    monkeypatch.setattr(tools, "task_lint_all", lambda **kw: listing)
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "error", "reason": "r"},
+    )
+    # findings remain, the repair wrote nothing: a failed run (2), not a clean sweep
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, fix=True, exit_zero_on_findings=True)
+    assert exc.value.code == 2
+    # findings remain and nothing failed: exit 0
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "skipped", "reason": "r"},
+    )
+    assert cli.task_lint(all=True, fix=True, exit_zero_on_findings=True) is None
+    # a repair succeeded but the re-list failed: the report is stale, so a failed run
+    calls = []
+
+    def flaky(**kw):
+        calls.append(1)
+        return listing if len(calls) == 1 else {"listed": False, "error": "gh"}
+
+    monkeypatch.setattr(tools, "task_lint_all", flaky)
+    monkeypatch.setattr(
+        closer,
+        "repair_body",
+        lambda ref, **kw: {"ref": ref, "action": "repaired", "reason": "r"},
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli.task_lint(all=True, fix=True, exit_zero_on_findings=True)
     assert exc.value.code == 2
 
 
