@@ -1039,6 +1039,8 @@ function cardDetails(t, d, readOnlyOrg) {
       opts.length ? el("ul", {}, opts.map(o => el("li", {}, o))) : null,
       el("div", { class: "rec" }, rec ? "Recommended: " + rec : "No recommendation in the issue"), reviewLines(t.review)) : t.review ? reviewLines(t.review) : null,
     t.run ? runLineOrFolded(t) : t.command ? el("pre", { class: "prompt cmd" }, t.command) : null,
+    // #347: ol runbook-issue would refuse this command, so no run line is offered
+    t.not_runnable ? el("p", { class: "small" }, "Not runnable yet: " + t.not_runnable) : null,
     t.prompt ? el("pre", { class: "prompt" }, t.prompt) : null,
     t.unblocks?.length ? el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")) : null,
     t.newer_verify ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)) : null,

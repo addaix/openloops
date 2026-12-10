@@ -63,6 +63,7 @@ __all__ = [
     "parse_ref",
     "plan_hash",
     "validate",
+    "placeholder_hits",
     "placeholders",
     "counts",
     "split",
@@ -344,9 +345,48 @@ def validate(
 
 
 _PLACEHOLDER = re.compile(
-    r"(?<![<\w])<([A-Za-z][\w./:-]*(?: [\w./:-]+){0,3})>|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
+    r"(?<![<\w])<([A-Za-z][\w./:-]*(?:['’\ue000]\w+)*(?: [\w./:-]+(?:['’\ue000]\w+)*){0,3})>"
+    r"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"
 )
 _SINGLE_QUOTED = re.compile(r"'[^']*'")
+#: A ``<...>`` span on one line: when it reads as a placeholder (``<the account's
+#: address>``), an apostrophe in it is a word's, not a quote's.
+_ANGLED = re.compile(r"<[^<>\n]*>")
+#: Stands in for that apostrophe while quotes are stripped (a private-use character).
+_APOSTROPHE_KEPT = "\ue000"
+
+
+def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
+    """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
+    sorted, each once. In a ``command``, single-quoted text is literal and not searched.
+    A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
+    placeholders; a heredoc's body is searched (a config it writes can hold one), and
+    so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
+
+    >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
+    ['<the token>']
+    >>> placeholder_hits("echo '<b>'")
+    []
+    >>> placeholder_hits("x --to <the account's address> --name 'Bob'")
+    ["<the account's address>"]
+    """
+    text = text or ""
+    if not command:
+        return sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
+
+    # an apostrophe inside <...> must not pair with a later quote and hide the span
+    def keep(m: re.Match) -> str:
+        swapped = m.group(0).replace("'", _APOSTROPHE_KEPT)
+        return swapped if _PLACEHOLDER.fullmatch(swapped) else m.group(0)
+
+    kept = _ANGLED.sub(keep, text)
+    searched = _SINGLE_QUOTED.sub("", kept)
+    return sorted(
+        {
+            m.group(0).replace(_APOSTROPHE_KEPT, "'")
+            for m in _PLACEHOLDER.finditer(searched)
+        }
+    )
 
 
 def placeholders(plan: Plan) -> list[str]:
@@ -367,11 +407,10 @@ def placeholders(plan: Plan) -> list[str]:
     """
     found: list[str] = []
     for step in plan.steps:
-        for where, text in (
-            ("note", step.note or ""),
-            ("command", _SINGLE_QUOTED.sub("", step.command or "")),
+        for where, hits in (
+            ("note", placeholder_hits(step.note or "", command=False)),
+            ("command", placeholder_hits(step.command or "")),
         ):
-            hits = sorted({m.group(0) for m in _PLACEHOLDER.finditer(text)})
             if hits:
                 found.append(
                     f"{step.id}: the {where} has {', '.join(hits)}: give the real "

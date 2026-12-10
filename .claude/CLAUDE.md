@@ -26,7 +26,8 @@ the records.
   `tools.py`: consumers import it. Its `Exchange` fields are a contract (crowsnest reads them).
 - `session_page.py` — `session_page()` (pure: records → one script-free HTML page, anchors `t-<prompt id>`, credentials withheld and counted, size bound around `focus`) and `turn_anchor()` (ADR-016); `ol page`/`tools.page` do the file reading and writing. A rendered page is private data: never a fixture or example.
 - `obligations.py` — `owed()`: manual-task issues filed across the fleet, re-checked
-  against current GitHub state before being shown.
+  against current GitHub state before being shown; `not_runnable()` (#347): why `ol runbook-issue`
+  would refuse the command a body hands out (no block, a placeholder, a refused step), shown in `ol owed` and as task-lint's `not-runnable`.
 - `blockers.py` — the other open-loop kind: a fix filed in repo Y for a problem
   found in repo X, where X is never told when Y ships.
 - `dashboard.py` — `render_dashboard()`: one self-contained static HTML page from

@@ -257,6 +257,9 @@ def _owed_report(report: dict) -> str:
                 "          body stale: the Verify changed in a comment (yours): "
                 + row["newer_verify"].splitlines()[0][:100]
             )
+        if row.get("not_runnable"):
+            # ol runbook-issue would refuse it: say so before anyone types the line (#347).
+            lines.append(f"          not runnable yet: {row['not_runnable']}")
         # The predicate is never abbreviated. It is the reason to believe the verdict,
         # and a truncated one is something you cannot check for yourself.
         if row.get("run"):
@@ -1478,6 +1481,19 @@ def run_line_fix(ref: str, *, body_out: str | None = None) -> str:
         raise SystemExit(3) from exc
     if result["state"] not in ("", "open"):
         print(f"{result['ref']} is {result['state']}: nothing to fix", file=sys.stderr)
+        raise SystemExit(1)
+    if result.get("not_runnable"):
+        from openloops.obligations import has_run_line
+
+        said = (
+            "its Run it line refuses: fix the command or drop the line"
+            if has_run_line(result["body"])
+            else "no Run it line for a command that would refuse"
+        )
+        print(
+            f"{result['ref']}: {said} - " + "; ".join(result["not_runnable"]),
+            file=sys.stderr,
+        )
         raise SystemExit(1)
     if not result["missing"]:
         print(

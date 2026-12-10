@@ -221,6 +221,9 @@ class Task:
     #: The issue asks for a command and names its check but its body lost the ``**Run
     #: it:**`` line (#299); the card says so (``ol run-line-fix``).
     run_line_missing: bool = False
+    #: Why ``ol runbook-issue`` would refuse the body's command (#347), ``""`` when it
+    #: would plan it: the card then offers no run line.
+    not_runnable: str = ""
     #: What the owner is asked besides doing: ``"question"`` or ``"decision"`` (a label or
     #: the ``needs-human`` marker, :data:`ASK_LABELS_BY_NEED`), ``""`` for none.
     need: str = ""
@@ -400,9 +403,12 @@ def _run_line(task: Task) -> str | None:
     >>> Task.from_mapping({'url': 'https://github.com/a/b/issues/3'}).run is None
     True
     """
-    from openloops.obligations import runbook_line
+    from openloops.obligations import not_runnable, runbook_line
 
     if task.kind != "issue" or not task.command or not _ISSUE_REF.fullmatch(task.id):
+        return None
+    # a line that refuses is not offered (#347): the body's reason, else the command's
+    if task.not_runnable or not_runnable(f"```bash\n{task.command}\n```"):
         return None
     return runbook_line(task.id)
 
@@ -1182,6 +1188,7 @@ def heuristic_classify(
             "task_labels": list(labels_of(record)) if record else [],
             "run_line_missing": kind == "issue"
             and _run_line_missing(body, candidate.get("id") or _id_of(url)),
+            "not_runnable": _not_runnable(body) if kind == "issue" else "",
             "need": _need_of(candidate.get("labels") or (), body)
             if kind == "issue"
             else "",
@@ -1210,6 +1217,14 @@ def _need_of(labels: Iterable[Any], body: str) -> str:
     if "question" in found or marker:
         return "question"
     return ""
+
+
+def _not_runnable(body: str) -> str:
+    """Why the body's Run it line would refuse; ``""`` without a line (a raw block
+    handed over by hand has nothing to fix)."""
+    from openloops.obligations import has_run_line, not_runnable
+
+    return "; ".join(not_runnable(body)) if has_run_line(body) else ""
 
 
 def _run_line_missing(body: str, ref: str | None) -> bool:
@@ -1248,6 +1263,7 @@ def classify(
 
 _BODY_FIELDS = (
     "run_line_missing",
+    "not_runnable",
     "manual_task",
     "confidence",
     "impact",
@@ -1259,6 +1275,7 @@ _BODY_FIELDS = (
 )
 _BODY_DEFAULTS: dict[str, Any] = {
     "run_line_missing": False,
+    "not_runnable": "",
     "manual_task": False,
     "confidence": "",
     "impact": "",

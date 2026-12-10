@@ -13,6 +13,10 @@ What is checked, by code:
   task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).
 - ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
+- ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a
+  **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
+  refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under
+  a Run it line, which promises the run.
 - ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or
   the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
@@ -431,6 +435,23 @@ def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
     return []
 
 
+def _runnable_findings(body: str) -> list[Finding]:
+    from openloops.obligations import has_run_line, not_runnable
+
+    # only a Run it line promises a run; a raw block handed over is not checked here
+    problems = not_runnable(body) if has_run_line(body) else []
+    if not problems:
+        return []
+    return [
+        Finding(
+            "not-runnable",
+            "error",
+            f"not runnable yet: {'; '.join(problems)}",
+            "author",
+        )
+    ]
+
+
 def _inline_findings(body: str) -> list[Finding]:
     from openloops.obligations import command_blocks
 
@@ -554,11 +575,14 @@ def check_task(
     found = [
         *_verify_findings(body),
         *_run_line_findings(body, ref),
+        *_runnable_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]
+    if any(f.code == "not-runnable" for f in found):  # the same fault, said once
+        found = [f for f in found if f.code != "command-inline"]
     return tuple(found)
 
 

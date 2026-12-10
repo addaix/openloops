@@ -1,0 +1,162 @@
+"""#347: a manual task whose command ``ol runbook-issue`` would refuse is flagged, in ``ol
+owed`` and by the body validator, before anyone types the line."""
+
+import pytest
+
+from openloops import obligations
+from openloops.__main__ import _owed_report
+from openloops.obligations import not_runnable, run_line_missing, with_run_line
+from openloops.runbook import placeholder_hits
+from openloops.task_lint import check_task
+
+REF = "acme/widget#7"
+VERIFY = "**Verify:** `gh secret list | grep -q X`"
+#: The issue's example: a Run it line, and only inline code with a placeholder.
+INLINE = with_run_line(
+    f"**Ask:** run `acct set --email <the account's address>`.\n\n{VERIFY}\n", REF
+)
+#: A fenced block that reads its secret from stdin: what runbook-issue plans.
+STDIN = with_run_line(
+    f'**Ask:** set it\n\n```bash\nread -rs T && gh secret set X <<<"$T"\n```\n\n{VERIFY}\n',
+    REF,
+)
+PLACEHOLDER = with_run_line(
+    f"```bash\nacct set --email <the account's address>\n```\n\n{VERIFY}\n", REF
+)
+REFUSED = with_run_line(f"```bash\nsudo tee /etc/x.conf < x\n```\n\n{VERIFY}\n", REF)
+
+
+def _issue(body, n):
+    return {"number": n, "title": "t", "url": f"https://github.com/acme/widget/issues/{n}",
+            "createdAt": "2026-12-01T00:00:00Z", "body": body, "labels": [{"name": "manual-task"}],
+            "repository": {"nameWithOwner": "acme/widget"}}  # fmt: skip
+
+
+def test_inline_code_with_a_placeholder_is_flagged_and_a_stdin_block_is_not():
+    assert not_runnable(INLINE) == [
+        "no fenced shell block (```bash): ol runbook-issue runs only a block, never inline code"
+    ]
+    assert not_runnable(STDIN) == []
+
+
+def test_a_placeholder_in_a_block_and_a_refused_step_are_named_by_step():
+    (why,) = not_runnable(PLACEHOLDER)
+    assert why.startswith("s1: a placeholder <the account's address>")
+    (why,) = not_runnable(REFUSED)
+    assert why.startswith("s1: refused by policy (privilege escalation")
+    assert "drop the **Run it:** line" in why
+
+
+def test_a_task_for_hands_with_no_command_is_not_flagged():
+    assert not_runnable(f"**Ask:** click Save in the console.\n\n{VERIFY}") == []
+
+
+def test_heredocs_redirects_and_quoted_text_are_not_placeholders():
+    assert placeholder_hits("cat <<EOF > f\nx\nEOF") == []
+    assert placeholder_hits("sort <in.txt >out.txt") == []
+    assert placeholder_hits("echo '<b>'") == []
+    assert placeholder_hits("x --to <host>") == ["<host>"]
+
+
+def test_owed_says_not_runnable_yet_and_offers_no_run_line_that_refuses():
+    out = obligations.owed(
+        verify=False, owners=["acme"], trusted_owners=["acme"],
+        issues_source=lambda **kw: [_issue(INLINE, 7), _issue(STDIN, 8), _issue(PLACEHOLDER, 9)],
+    )  # fmt: skip
+    rows = {r["number"]: r for r in out["rows"]}
+    assert rows[7]["not_runnable"].startswith("no fenced shell block")
+    assert rows[8]["not_runnable"] == "" and rows[8]["run"].endswith("acme/widget#8")
+    assert rows[9]["not_runnable"].startswith("s1: a placeholder")
+    assert rows[9]["run"] == ""  # a line that refuses is not offered
+    text = _owed_report(out)
+    assert "not runnable yet: no fenced shell block" in text
+    assert "run it: cd ~ && ol runbook-issue acme/widget#9" not in text
+    assert "run it: cd ~ && ol runbook-issue acme/widget#8" in text
+
+
+def test_the_validator_flags_it_an_error_under_a_run_line():
+    codes = {f.code: f.level for f in check_task(INLINE, ref=REF)}
+    assert codes["not-runnable"] == "error"
+    assert "not-runnable" not in {f.code for f in check_task(STDIN, ref=REF)}
+    bare = PLACEHOLDER.split("\n\n", 1)[1]  # the same body without its Run it line
+    found = {f.code: f.level for f in check_task(bare, ref=REF)}
+    assert "not-runnable" not in found  # nothing promises a run: no lint finding
+    # nor is a Run it line asked for, or added by --fix, over a command that refuses
+    assert "run-line-missing" not in found
+    assert not run_line_missing(bare, REF)
+
+
+def test_a_verify_that_writes_is_named_it_is_every_steps_check():
+    body = with_run_line(
+        "```bash\nls\n```\n\n**Verify:** `touch x && test -f x`\n", REF
+    )
+    (why,) = not_runnable(body)
+    assert why.startswith("the Verify writes (")
+
+
+def test_an_apostrophe_in_a_placeholder_does_not_pair_with_a_later_quote():
+    assert placeholder_hits("x --to <the account's address> --name 'Bob'") == [
+        "<the account's address>"
+    ]
+    # known: an unspaced redirect reads as a placeholder (runbook-issue refuses it too)
+    assert placeholder_hits("sort <in.txt>out.txt") == ["<in.txt>"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "awk '$2<10' data > small.txt && sed -i 's/<br>//g' small.txt",
+        "grep '<title' page.html > t.txt && sed 's/<title>//' t.txt",
+        "python3 -c 'print(1<2)' > out && printf '<p>%s</p>' x",
+    ],
+)
+def test_quoted_angle_text_across_a_redirect_is_not_a_placeholder(command):
+    assert placeholder_hits(command) == []
+
+
+def test_a_raw_refused_block_is_told_to_stay_raw():
+    raw = REFUSED.split("\n\n", 1)[1]  # no Run it line
+    (why,) = not_runnable(raw)
+    assert "hand it over as the raw block" in why and "drop the" not in why
+
+
+def test_run_line_fix_says_why_no_line_is_added(capsys):
+    from openloops import tools
+
+    bare = PLACEHOLDER.split("\n\n", 1)[1]
+    result = tools.run_line_fix(
+        REF, issue_source=lambda ref: {"body": bare, "state": "OPEN"}
+    )
+    assert not result["missing"] and result["not_runnable"][0].startswith(
+        "s1: a placeholder"
+    )
+
+
+def test_the_board_offers_no_runbook_line_for_a_command_that_would_refuse():
+    from openloops.tasks import Task, heuristic_classify
+
+    url = "https://github.com/a/b/issues/3"
+    two = with_run_line(
+        f"```bash\nls\n```\n\n```bash\nsudo tee /etc/x < y\n```\n{VERIFY}", "a/b#3"
+    )
+    record = heuristic_classify({"url": url, "repo": "a/b", "id": "a/b#3", "body": two})
+    assert record["not_runnable"].startswith("s2: refused by policy")
+    assert Task.from_mapping(record).run is None
+    assert Task.from_mapping({"url": url, "command": "ls"}).run.endswith("a/b#3")
+    # a record with no body-derived reason (an older tasks.json) is read from its command
+    assert Task.from_mapping({"url": url, "command": "x --to <host>"}).run is None
+
+
+def test_an_inline_only_body_gets_one_finding_not_two():
+    found = [f.code for f in check_task(INLINE, ref=REF)]
+    assert "not-runnable" in found and "command-inline" not in found
+
+
+def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
+    raw = REFUSED.split("\n\n", 1)[1]
+    out = obligations.owed(
+        verify=False, owners=["acme"], trusted_owners=["acme"],
+        issues_source=lambda **kw: [_issue(raw, 7)],
+    )  # fmt: skip
+    (row,) = out["rows"]
+    assert row["run"] == "" and row["not_runnable"] == ""

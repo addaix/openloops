@@ -354,9 +354,10 @@ def run_line_fix(ref: str, *, issue_source: Any = None) -> dict[str, Any]:
     default ``gh issue view``) and returns ``{ref, missing, body, changed}``: ``body`` is
     the repaired body (the same body when nothing is missing), for the caller to write
     back with ``gh`` (``--body-file``). Writes nothing (ADR-014: openloops plans, the
-    caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`.
+    caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`;
+    ``not_runnable`` says why a command that would refuse gets no line (#347).
     """
-    from openloops.obligations import run_line_missing, with_run_line
+    from openloops.obligations import not_runnable, run_line_missing, with_run_line
     from openloops.runbook import normal_ref
 
     ref = normal_ref(ref)
@@ -366,7 +367,7 @@ def run_line_fix(ref: str, *, issue_source: Any = None) -> dict[str, Any]:
     fixed = with_run_line(body, ref) if missing else body
     state = str(issue.get("state") or "").lower()
     return {"ref": ref, "state": state, "missing": missing, "changed": fixed != body,
-            "body": fixed}  # fmt: skip
+            "body": fixed, "not_runnable": not_runnable(body)}  # fmt: skip
 
 
 def _view_issue(ref: str) -> dict[str, Any]:
@@ -2154,7 +2155,10 @@ def runbook_issues(
         wanted += [
             f"{r['repo']}#{r['number']}"
             for r in rows
-            if r.get("run") and f"{r['repo']}/".lower().startswith(prefix)
+            # a row whose command would refuse is planned too, to be listed under
+            # skipped with runbook-issue's own reason (#347)
+            if (r.get("run") or r.get("not_runnable"))
+            and f"{r['repo']}/".lower().startswith(prefix)
         ]
     wanted = list(dict.fromkeys(normal_ref(r) for r in wanted))
     if not wanted:
