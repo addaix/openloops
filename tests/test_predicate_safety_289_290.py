@@ -135,7 +135,7 @@ READS = [
     "python3 -m pytest -q",
     "python3 -c 'd={}; e=d.copy(); print(e)'",
     "oc get pods",
-    "vault kv get x",
+    "vault kv list x",  # `kv get` prints a secret (#320)
     "terraform validate",
     "deno info",
     "zsh --version",

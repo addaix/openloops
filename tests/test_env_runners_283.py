@@ -142,7 +142,7 @@ REFUSED = [
 
 READS = [
     "pyenv exec python --version",
-    "pyenv exec python3 -c 'import sys; print(sys.version)'",
+    "pyenv exec python3 -I -c 'import sys; print(sys.version)'",
     "conda run -n env python --version",
     "conda run --name=env --no-capture-output pip list",
     "micromamba run -n env python -V",

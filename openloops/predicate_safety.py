@@ -52,6 +52,7 @@ import re
 import urllib.parse
 import sys
 import shlex
+import shutil
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 
@@ -264,13 +265,18 @@ _JUDGED: ContextVar[str] = ContextVar("_JUDGED", default="")
 #: outer shell before it is parsed again (``bash -c "sed -n '$p' f"``: the outer double
 #: quotes expand ``$p`` first, whatever the inner single quotes say).
 _LEVEL: ContextVar[str] = ContextVar("_LEVEL", default="")
+#: Is the level being read the line itself, not text a carrier (``ssh``, ``sh -c``,
+#: ``eval``) reads again? A function the line defines is called only there.
+_AT_TOP: ContextVar[bool] = ContextVar("_AT_TOP", default=False)
 #: What a program no rule of this module names counts as (#289): ``"read"`` (the open
 #: world, today's default) or ``"allowlist"`` (a read only if
 #: :mod:`openloops.read_allowlist` knows it, the list the run plans' floor reads too).
 #: Turning it on is this one line, once the owner has seen what it refuses.
-UNKNOWN_PROGRAM = "read"
+UNKNOWN_PROGRAM = "allowlist"
 UNKNOWN_PROGRAM_MODES = ("read", "allowlist")
 _UNKNOWN: ContextVar[str] = ContextVar("_UNKNOWN", default="read")
+#: The wrapper above the command being judged that reset its environment (#320).
+_ISOLATION_LOST: ContextVar[str] = ContextVar("_ISOLATION_LOST", default="")
 _EXPANDED_ABOVE: ContextVar[bool] = ContextVar("_EXPANDED_ABOVE", default=False)
 #: Options that may sit before the git verb, with the value they take.
 GIT_OPTIONS_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
@@ -868,7 +874,7 @@ AWS_STREAMING_OPERATIONS: dict[str, frozenset[str]] = {
     "mediastore-data": frozenset({"get-object"}),
     "medical-imaging": frozenset({"get-image-frame", "get-image-set-metadata"}),
     "omics": frozenset({"get-read-set", "get-reference"}),
-    "s3api": frozenset({"get-object", "get-object-torrent"}),
+    "s3api": frozenset({"get-object", "get-object-annotation", "get-object-torrent"}),
     "sagemaker-geospatial": frozenset({"get-tile"}),
     "schemas": frozenset({"get-code-binding-source"}),
     "tnb": frozenset(
@@ -1624,9 +1630,9 @@ def write_effect(command: str, *, unknown_program: str | None = None) -> str:
     'git -C /tmp/x, a temporary folder or a mounted volume (its config runs programs)'
     >>> write_effect("echo 'unbalanced")
     'unparseable'
-    >>> write_effect('ffmpeg -i a.mp4 b.mp3'), write_effect('seq 3', unknown_program='allowlist')
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='read'), write_effect('seq 3')
     ('', '')
-    >>> write_effect('ffmpeg -i a.mp4 b.mp3', unknown_program='allowlist')
+    >>> write_effect('ffmpeg -i a.mp4 b.mp3')
     'ffmpeg is not known to only read (#289)'
     """
     mode = UNKNOWN_PROGRAM if unknown_program is None else unknown_program
@@ -1637,6 +1643,8 @@ def write_effect(command: str, *, unknown_program: str | None = None) -> str:
     mode_token = _UNKNOWN.set(mode)
     try:
         return _write_effect(command)
+    except RecursionError:  # nested past what Python can follow: never a pass
+        return "nested too deeply to read"
     finally:
         _UNKNOWN.reset(mode_token)
 
@@ -1652,7 +1660,8 @@ def _write_effect(command: str) -> str:
         token = _JUDGED.set(text)
         try:
             why = (
-                _check(text, depth=0)
+                _case_in_substitution(text)
+                or _check(text, depth=0)
                 or _runtime_arithmetic(text)
                 or _expansion_assignment(text)
             )
@@ -1660,6 +1669,181 @@ def _write_effect(command: str) -> str:
             _JUDGED.reset(token)
         if why:
             return why
+    return ""
+
+
+_CASE_WORD = re.compile(r"(?:^|[\s;&|(`])case\s")
+_OPENS_SUBSTITUTION = re.compile(r"\$\(|[<>]\(|`")
+
+
+class _Unreadable(Exception):
+    """Where a ``$(...)`` closes cannot be told for certain."""
+
+
+def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
+    r"""A refusal for a ``$(...)`` read wrongly by this module's word reading, or whose
+    body, read as bash reads it, writes.
+
+    The word reading takes a ``$(`` body from the shell-unquoted word and closes it by
+    counting parentheses (:func:`_close_of`); bash restarts its quoting inside ``$(``,
+    so a quote, a backslash, a comment or ``${x:-)}`` there means something else to it
+    (``echo "$(echo '"'; touch p; echo '"')"``). Each ``$(`` is closed here as bash
+    closes it and its raw body judged as the command bash runs; a ``$(`` that closes
+    elsewhere than the count says, or holds a ``case`` or a here-document, is refused
+    (#352 review). Run on every level's text once its here-document bodies are out.
+
+    >>> bool(_substitution_unreadable('echo "$(echo "a)b"; touch p)"'))
+    True
+    >>> bool(_substitution_unreadable('echo "$(echo ${x:-)} ; touch q)"'))
+    True
+    >>> bool(_substitution_unreadable("echo \"$(echo '\"'; touch s; echo '\"')\""))
+    True
+    >>> _substitution_unreadable("x=$(gh pr view 3 --jq '.state'); case $x in M) echo ok;; esac")
+    ''
+    >>> _substitution_unreadable("echo \"$(git log -1 --format='(%h) %s')\" $((1 << 2))")
+    ''
+    >>> _substitution_unreadable("grep -c '$(' f; sed -n '$p' g; cat <<<x")
+    ''
+    """
+    # A level read from an outer double-quoted word keeps `\$(` where bash, which drops
+    # that backslash in double quotes, has `$(`: judged both ways.
+    reads = [text]
+    if (
+        depth
+    ):  # text a carrier re-parses: bash dropped `\$`'s backslash in double quotes
+        reads.append(text.replace("\\$(", "$(").replace("\\${", "${"))
+    for read in dict.fromkeys(reads):
+        bodies: list[tuple[int, int]] = []
+        try:
+            _bash_scan(read, 0, "", bodies=bodies)
+        except _Unreadable:
+            try:
+                _tokens(read)
+            except ValueError:
+                return (
+                    "unparseable"  # an unterminated quote, said as the reading says it
+                )
+            return "a substitution whose end cannot be read (#352)"
+        for start, end in bodies:
+            if why := _check(read[start:end], depth=depth + 1):
+                return why
+    return ""
+
+
+def _bash_scan(
+    text: str,
+    i: int,
+    closer: str,
+    *,
+    bodies: list[tuple[int, int]] | None = None,
+    arithmetic: bool = False,
+) -> int:
+    """The index of *closer* (``)`` of a ``$(``, ``}`` of a ``${``, ``"`` or a backtick)
+    from *i*, read with bash's quoting; ``len(text)`` at the top level (*closer* "").
+    Each outermost ``$(`` body's span goes into *bodies*. Raises :class:`_Unreadable`
+    when a ``$(`` closes where :func:`_close_of` says it does not, or a ``$(`` body
+    holds what this cannot follow (a ``case``, a here-document)."""
+    n, depth, word_start = len(text), 0, True
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i, word_start = i + 2, False
+            continue
+        if closer in ('"', "`"):
+            if c == closer:
+                return i
+            if closer == '"' and c == "$" and text.startswith(("$(", "${"), i):
+                i = _bash_scan_dollar(text, i, bodies) + 1
+            elif closer == '"' and c == "`":
+                i = _bash_scan(text, i + 1, "`") + 1
+            else:
+                i += 1
+            continue
+        if c == "'":
+            end = text.find("'", i + 1)
+            if end < 0:
+                raise _Unreadable
+            i, word_start = end + 1, False
+            continue
+        if c == '"':
+            i, word_start = _bash_scan(text, i + 1, '"', bodies=bodies) + 1, False
+            continue
+        if c == "`":
+            i, word_start = _bash_scan(text, i + 1, "`") + 1, False
+            continue
+        if c == "$" and text.startswith(("$(", "${"), i):
+            i, word_start = _bash_scan_dollar(text, i, bodies) + 1, False
+            continue
+        if c == "#" and word_start and closer != "}":  # `${#x}` is a length
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        if text.startswith("<<<", i):  # a here-string: an operator
+            i, word_start = i + 3, True
+            continue
+        if text.startswith("<<", i):
+            if closer == ")" and not arithmetic:
+                raise _Unreadable  # a here-document inside a substitution
+            i, word_start = (
+                i + 2,
+                True,
+            )  # a shift, or a top-level here-document's operator
+            continue
+        if closer == ")" and word_start and re.match(r"case\b", text[i:]):
+            raise _Unreadable  # a case pattern's `)` would close it
+        if closer == "}":
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            if depth < 0:
+                return i
+        elif c in "()":
+            depth += 1 if c == "(" else -1
+            if depth < 0 and closer == ")":
+                return i
+            depth = max(depth, 0) if not closer else depth
+        word_start = c in " \t\n;&|()"
+        i += 1
+    if closer:
+        raise _Unreadable  # never closed
+    return n
+
+
+def _bash_scan_dollar(text: str, i: int, bodies: list[tuple[int, int]] | None) -> int:
+    """The end of the ``$(...)``, ``$((...))`` or ``${...}`` at *i*; a ``$(`` must
+    close where the parenthesis count says it does, and its body is recorded."""
+    if text.startswith("${", i):
+        return _bash_scan(text, i + 2, "}", bodies=bodies)
+    if _arithmetic_at(text, i):  # no quotes inside (`_NOT_ARITHMETIC`); `<<` shifts
+        return _bash_scan(text, i + 3, ")", arithmetic=True) + 1
+    end = _bash_scan(text, i + 2, ")")
+    if end != _close_of(text, i + 1):
+        raise _Unreadable
+    if bodies is not None:
+        bodies.append((i + 2, end))
+    return end
+
+
+def _case_in_substitution(text: str) -> str:
+    """A refusal when a ``case`` and a substitution meet in one command: a case
+    pattern's ``)`` would close the substitution in this module's reading, and the body
+    would read as arguments (``echo $( case x in x) rm -rf y;; esac )``, #289).
+
+    >>> bool(_case_in_substitution('echo $( case x in x) rm y;; esac )'))
+    True
+    >>> _case_in_substitution('case $1 in a) ls ;; esac'), _case_in_substitution('echo $(date)')
+    ('', '')
+    >>> _case_in_substitution('x=$(git rev-parse HEAD); case "$x" in a*) echo y;; esac')
+    ''
+
+    """
+    for opened in _OPENS_SUBSTITUTION.finditer(text):
+        start = opened.start()
+        if text[start] == "`":
+            end = text.find("`", start + 1)
+            end = len(text) if end == -1 else end
+        else:
+            end = _close_of(text, start + 1)
+        if _CASE_WORD.search(text[start + 1 : end + 1]):
+            return "a case statement inside a substitution cannot be read"
     return ""
 
 
@@ -1710,21 +1894,112 @@ def simple_commands(command: str) -> list[list[str]]:
     return out
 
 
+_ARITH = object()  # marks a `$((` or a `((` command on the parenthesis stack
+_GROUP = object()  # marks a `(` inside arithmetic: grouping, no subshell
+
+
+class _Commands:
+    """The simple commands being collected from a token stream, with ``$(...)`` kept in
+    its place: the body is a command of its own, and the words after the closing ``)``
+    still belong to the command around it (``ls $(pwd)/sub``: ``/sub`` is ``ls``'s, not
+    a program). ``$((...))`` is arithmetic: its words and parentheses are no command,
+    though a ``$(`` inside opens one; one that is not (``$((cmd) )``) was already
+    rewritten ``$( (`` by :func:`_tokens`. A ``((...))`` command is read as two
+    subshells, as ``sh`` (dash) reads it: its words are judged (#289)."""
+
+    def __init__(self) -> None:
+        self.current: list[str] = []
+        self.all: list[list[str]] = [self.current]
+        #: per open parenthesis: (the words to resume after it, its kind): a
+        #: substitution's (``None``), :data:`_ARITH`, :data:`_GROUP`; or ``None`` for a
+        #: subshell or a group, after which a new command starts
+        self._parens: list[tuple[list[str], object] | None] = []
+        #: a `$((` this reading could not place (refused by :func:`_simple_commands`)
+        self.unreadable = False
+
+    def start(self) -> None:
+        self.current = []
+        self.all.append(self.current)
+
+    def in_arithmetic(self) -> bool:
+        top = self._parens[-1] if self._parens else None
+        return top is not None and top[1] in (_ARITH, _GROUP)
+
+    def operator(self, token: str) -> None:
+        """A run of operator characters: separators end the command; parentheses open or
+        close a subshell, a substitution, arithmetic or a group inside it."""
+        i = 0
+        while i < len(token):
+            char = token[i]
+            after_dollar = bool(self.current) and self.current[-1].endswith("$")
+            top = self._parens[-1] if self._parens else None
+            if token.startswith("((", i) and after_dollar:
+                # `$((`: arithmetic, words that are no command
+                self._parens.append((self.current, _ARITH))
+                self.current = []
+                i += 2
+                continue
+            if token.startswith(("<(", ">("), i):  # a process substitution: an argument
+                self._parens.append((self.current, None))
+                self.start()
+                i += 2
+                continue
+            if token.startswith("))", i) and top is not None and top[1] is _ARITH:
+                self._parens.pop()
+                self.current = top[0]
+                i += 2
+                continue
+            if char == ")" and top is not None and top[1] is _ARITH:
+                # `$((` closed by a lone `)`: :func:`_tokens` rewrites every such
+                # `$((` to `$( (`, so this one could not be read either way
+                self.unreadable = True
+                self._parens.pop()
+                self.current = top[0]
+            elif char == "(" and self.in_arithmetic() and not after_dollar:
+                self._parens.append((self.current, _GROUP))
+            elif char == ")" and top is not None and top[1] is _GROUP:
+                self._parens.pop()
+            elif char == "(":
+                if after_dollar:
+                    self._parens.append((self.current, None))
+                else:
+                    self._parens.append(None)
+                self.start()
+            elif char == ")":
+                if self._parens and self._parens[-1] is not None:
+                    self.current = self._parens.pop()[0]
+                else:
+                    if self._parens:
+                        self._parens.pop()
+                    self.start()
+            elif self.in_arithmetic():
+                pass  # `<`, `>`, `&`, `|` inside arithmetic are its operators
+            else:
+                self.start()
+            i += 1
+
+    def result(self) -> list[list[str]]:
+        return [words for words in self.all if words]
+
+
 def _simple_commands_lenient(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
     """:func:`_simple_commands`, but a redirect is skipped rather than refused."""
-    commands: list[list[str]] = [[]]
+    found = _Commands()
     stream = iter(tokens)
     for token in stream:
         if not _is_operator(token):
-            commands[-1].append(token)
+            found.current.append(token)
+            continue
+        if found.in_arithmetic():  # `<`, `>` there compare
+            found.operator(token)
             continue
         if (">" in token and ">(" not in token) or ("<" in token and "<(" not in token):
             next(stream, "")
-            if commands[-1] and commands[-1][-1].isdigit():
-                commands[-1].pop()
+            if found.current and found.current[-1].isdigit():
+                found.current.pop()
             continue
-        commands.append([])
-    return [words for words in commands if words], ""
+        found.operator(token)
+    return found.result(), ""
 
 
 _HEREDOC = re.compile(
@@ -1864,11 +2139,12 @@ def _strip_heredocs(command: str) -> tuple[str, list[str]]:
 def _check(command: str, *, depth: int) -> str:
     if depth > MAX_DEPTH:
         return "nested too deeply to read"
-    token = _LEVEL.set(command)
+    token, top = _LEVEL.set(command), _AT_TOP.set(depth == 0)
     try:
         return _check_level(command, depth=depth)
     finally:
         _LEVEL.reset(token)
+        _AT_TOP.reset(top)
 
 
 def _reparsed(text: str, words: Sequence[str], *, depth: int) -> str:
@@ -1905,7 +2181,8 @@ def _joined_lines(text: str) -> str:
         elif c == "\\":
             if text[i + 1 : i + 2] != "\n":
                 out.append(text[i : i + 2])
-            i, prev = i + 2, ""
+                prev = "\\"  # `\ #`: an escaped space starts no word, so no comment
+            i += 2
             continue
         elif quote == '"':
             quote = "" if c == '"' else quote
@@ -1932,12 +2209,18 @@ def _check_level(command: str, *, depth: int) -> str:
                 return reason
     # line continuations, comments, then `$'...'`, read as the shell reads them, once
     # the bodies are out; at every level, so text `bash -c` or `eval` reads is joined too
+    # `$(` bodies read as bash reads them, before the comment stripper, which knows
+    # nothing of the quoting `$(` restarts, can drop their code (#352 review)
+    if why := _substitution_unreadable(_joined_lines(command), depth=depth):
+        return why
     command, unreadable = _decode_ansi_c(_strip_comments(_joined_lines(command)))
     if unreadable:
         return "ANSI-C quoting ($'...') with escapes that cannot be read"
     token = _LEVEL.set(command)
     try:
-        return _check_words(command, depth=depth)
+        return _check_words(command, depth=depth) or _substitution_unreadable(
+            command, depth=depth
+        )
     finally:
         _LEVEL.reset(token)
 
@@ -2016,7 +2299,7 @@ def _tokens(command: str) -> list[str]:
     >>> _tokens("a 'b > c' 2>&1 | d\\ne")
     ['a', 'b > c', '2', '>&', '1', '|', 'd', '\\n', 'e']
     """
-    command = _unescaped_redirects(command)
+    command = _substitution_parens(_unescaped_redirects(command))
     lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARS)
     lexer.whitespace = " \t\r"  # a newline separates commands: it is an operator
     lexer.whitespace_split = True
@@ -2035,17 +2318,20 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
 
     An output redirect is refused unless it goes to ``/dev/null`` or another fd.
     """
-    commands: list[list[str]] = [[]]
+    found = _Commands()
     stream = iter(tokens)
     for token in stream:
-        current = commands[-1]
+        current = found.current
         if not _is_operator(token):
             current.append(token)
+            continue
+        if found.in_arithmetic():  # `<`, `>` there compare
+            found.operator(token)
             continue
         is_output = ">" in token and ">(" not in token
         is_input = "<" in token and "<(" not in token
         if not (is_output or is_input):  # | ; && || & newline ( ) <( >(
-            commands.append([])
+            found.operator(token)
             continue
         target = next(stream, "")
         if current and current[-1].isdigit():
@@ -2053,7 +2339,71 @@ def _simple_commands(tokens: Sequence[str]) -> tuple[list[list[str]], str]:
         fd_dup = token.endswith("&") and (target.isdigit() or target == "-")
         if is_output and target != "/dev/null" and not fd_dup:
             return [], f"redirect into {target or 'nothing'}"
-    return [words for words in commands if words], ""
+    if found.unreadable:
+        return [], "an arithmetic expansion that cannot be read"
+    return found.result(), ""
+
+
+def _close_of(text: str, start: int) -> int:
+    """The index of the ``)`` matching the ``(`` at *start*, or ``len(text)``."""
+    depth = 0
+    for end in range(start, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[end], 0)
+        if depth == 0:
+            return end
+    return len(text)
+
+
+#: What arithmetic never holds and a command may: quotes, escapes, a separator.
+_NOT_ARITHMETIC = re.compile(r"""['"\\`;\n]""")
+
+
+def _arithmetic_at(text: str, start: int) -> bool:
+    """Is the ``$(`` at *start* arithmetic, ``$((...))``? Bash's rule: only when its
+    inner ``(`` closes right before its outer one (``$((cmd) )`` is a substitution of a
+    subshell). Parentheses inside quotes or after a backslash would miscount, and
+    arithmetic holds neither, nor a ``;``: a span with any of them is read as a
+    substitution, where its words are judged (#352 review).
+
+    >>> _arithmetic_at("$(( (1+2)*3 ))", 0), _arithmetic_at("$((touch m) )", 0)
+    (True, False)
+    >>> _arithmetic_at("$((touch m; echo '(' ) )", 0), _arithmetic_at("$((1 > 0))", 0)
+    (False, True)
+    """
+    if not text.startswith("$((", start):
+        return False
+    outer = _close_of(text, start + 1)
+    inner = _close_of(text, start + 2)
+    return inner + 1 == outer and not _NOT_ARITHMETIC.search(text[start:outer])
+
+
+def _substitution_parens(command: str) -> str:
+    """*command* with each ``$((`` that is not arithmetic (:func:`_arithmetic_at`)
+    written ``$( (``, as bash reads it; ``$((`` inside single quotes is text.
+
+    >>> _substitution_parens("echo $((true; touch m) ) $((1+2)) '$((x) )'")
+    "echo $( (true; touch m) ) $((1+2)) '$((x) )'"
+    """
+    out, i, quote = [], 0, ""
+    while i < len(command):
+        char = command[i]
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif char == "\\":
+            out.append(command[i : i + 2])
+            i += 2
+            continue
+        elif char == "'" and not quote:
+            quote = "'"
+        elif char == '"':
+            quote = "" if quote == '"' else '"'
+        elif command.startswith("$((", i) and not _arithmetic_at(command, i):
+            out.append("$( (")
+            i += 3
+            continue
+        out.append(char)
+        i += 1
+    return "".join(out)
 
 
 def _substitutions(token: str) -> list[str]:
@@ -2065,6 +2415,9 @@ def _substitutions(token: str) -> list[str]:
     bodies = token.split("`")[1::2]
     start = token.find("$(")
     while start != -1:
+        if _arithmetic_at(token, start):  # not a command; a `$(` inside counts
+            start = token.find("$(", start + 3)
+            continue
         depth, end = 0, len(token)
         for end in range(start + 1, len(token)):
             depth += {"(": 1, ")": -1}.get(token[end], 0)
@@ -2143,7 +2496,7 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         "=" in word and not word.startswith("-") for word in prefix
     ):
         return f"{os.path.basename(words[0])} with an environment prefix"
-    if computed := _computed(words[0]):
+    if computed := _computed(words[0], program=True):
         return computed
     if _BUILT_WORD.search(words[0]) and not re.search(r"[\s;()'\"]", words[0]):
         return f"{words[0]}: a command word the shell builds (a brace expansion)"
@@ -2151,6 +2504,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         if any(marker in word for word in words):
             return f"deploy ({marker})"
     name, args = os.path.basename(words[0]), list(words[1:])
+    if printed := _prints_a_secret(name, args):
+        return f"{name} {printed} prints a secret into the check's output (#320)"
     if words[0] == XARGS_INPUT:
         return "xargs hands its input over as the command"
     if name == "env" and any(o == "-P" for o, _ in _env_options(args)[0]):
@@ -2204,7 +2559,11 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
         script = _su_script(args)
         if script is None:
             return "su opens a shell as another user"
-        return _reparsed(script, [script], depth=depth)
+        token = _ISOLATION_LOST.set("su")
+        try:
+            return _reparsed(script, [script], depth=depth)
+        finally:
+            _ISOLATION_LOST.reset(token)
     if name == "watch":
         rest = _watch_command(args)
         if rest is None:
@@ -2217,66 +2576,12 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     ):
         return f"{name} -o (writes a file)"
     if name in WRAPPERS:
-        if name == "command" and _lookup_only(args):
-            return ""  # `command -v rm` looks a name up; it runs nothing
-        if name == "env" and (split := _env_split_command(args)):
-            if split == "\x00":
-                return "env -S with escapes or later options that cannot be read"
-            if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
-                try:
-                    words = shlex.split(split)
-                except ValueError:
-                    return "unparseable"
-                return _command_effect(["env", *words], depth=depth + 1)
-            return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
-        if name == "xargs":
-            args = _xargs_operands(args)
-        # In the allowlist mode a word tried as the command that is not the wrapped
-        # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
-        at = (
-            _wrapped_at(
-                args,
-                values=WRAPPER_VALUE_OPTIONS.get(name, frozenset()),
-                leading=WRAPPER_LEADING_OPERANDS.get(name, 0),
-            )
-            if _UNKNOWN.get() == "allowlist"
-            else None
-        )
-        if at is not None and not _known_program(
-            os.path.basename(args[at]), args[at + 1 :]
-        ):
-            # Its command is unknown or the project's own code: every word tried as
-            # the command keeps its refusal (#298 review).
-            at = None
-        for i, word in enumerate(args):
-            if word.startswith("-"):
-                continue
-            if (reason := _command_effect(args[i:], depth=depth)) and not (
-                at is not None and i != at and _names_only_unknown(reason, word)
-            ):
-                return reason
-            if (
-                name == "xargs"
-                and (
-                    # Twice: an option of the tool that takes a value (`git -C`) eats one.
-                    reason := _command_effect(
-                        [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
-                    )
-                )
-                and not (
-                    at is not None and i != at and _names_only_unknown(reason, word)
-                )
-            ):
-                return (
-                    reason  # the verb, or the program itself, may come from its input
-                )
-            # A reader ends the scan only as the first word, never as the value of an
-            # option (`sudo -u test rm x`: `test` is a user name there).
-            if os.path.basename(word) in READERS and not (
-                i and args[i - 1].startswith("-")
-            ):
-                return ""  # what follows are its arguments
-        return ""
+        lost = _ISOLATION_LOST.get() or _resets_environment(name, args)
+        token = _ISOLATION_LOST.set(lost)
+        try:
+            return _wrapper_effect(name, args, depth=depth)
+        finally:
+            _ISOLATION_LOST.reset(token)
     if name in SHELLS:
         script = _shell_script(args)
         if script and name in OTHER_LANGUAGE_SHELLS:
@@ -2293,6 +2598,8 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if reason := _rebinds_a_name(name, args):
         return reason
     unversioned = _unversioned(name)
+    if unversioned in inline_code.PYTHONS and (why := _skips_isolation(words[0], args)):
+        return f"{name} {why}"
     if unversioned in INTERPRETERS and _interpreter_reads_stdin(
         args, python=unversioned in inline_code.PYTHONS
     ):
@@ -2322,7 +2629,15 @@ def _judge_command(words: Sequence[str], *, depth: int) -> str:
     if name in runners.RUNNERS:  # pyenv, conda, pixi, direnv... (#283)
         judged = runners.judge(name, args)
         if isinstance(judged, list):
-            return _command_effect(judged, depth=depth) if judged else ""
+            if not judged:
+                return ""
+            # `pyenv exec`, `conda run`... put their own folders first on PATH, so a
+            # python they run does not reach the isolation scripts (#320)
+            token = _ISOLATION_LOST.set(_ISOLATION_LOST.get() or name)
+            try:
+                return _command_effect(judged, depth=depth)
+            finally:
+                _ISOLATION_LOST.reset(token)
         return judged
     if unversioned in PACKAGE_RUNNERS:
         return f"{name} (fetches and runs a package)"
@@ -2411,19 +2726,57 @@ def _unknown_effect(word: str, args: Sequence[str]) -> str:
     a read, unless the allowlist mode is on and neither a rule here nor
     :mod:`openloops.read_allowlist` names it (#289). A relative path (``./x.sh``,
     ``scripts/x``, ``.venv/bin/pytest``) is the project's own code, accepted as
-    ``bash x.sh`` and ``python x.py`` are."""
+    ``bash x.sh`` and ``python x.py`` are. A function the command defines is not: its
+    name is judged as the program it may also be (a carrier like ``ssh h '...'`` or
+    ``sh -c`` runs the program, not the function; #352 review)."""
     if _UNKNOWN.get() != "allowlist":
         return ""
     if _project_code(word):
         return ""
     name = os.path.basename(word).replace("\\", "")  # `ff\mpeg` runs ffmpeg
+    if _UNREADABLE_WORD.search(word) and (
+        _SHELL_SYNTAX.search(word) or re.search(r"\s", os.path.basename(word))
+    ):
+        # a "command" holding spaces or shell syntax: this module's reading of a quoted
+        # `$(...)` lost its place (`echo "$(echo "a)b"; touch p)"`, #352 review)
+        return _unreadable_reason(word)
     if not _PROGRAM_NAME.match(name) or _NUMBER.match(name):
         # `-R`, `..`, `]*`: not a program's name, a word this module's reading of the
         # line took for a command (after a substitution, in a case pattern)
         return ""
     if _known_program(name, args):
         return ""
+    if _defined_here(word):
+        return ""  # a function this line defines and calls: its body is judged too
     return f"{name} is not known to only read (#289)"
+
+
+def _defined_here(word: str) -> bool:
+    """Is *word* a function the command defines, called where the shell would call the
+    function? Only a bare name no program on PATH has, defined outside quotes and
+    comments, and called at the line's own level: a carrier (``ssh h '...'``,
+    ``sh -c``) and an environment-resetting wrapper (``sudo``) run a program, never the
+    function (#352 review)."""
+    judged = _JUDGED.get()
+    if "/" in word or not _AT_TOP.get():
+        return False
+    if _ISOLATION_LOST.get():
+        return False
+    defined = {
+        a or b for a, b in _FUNCTION_DEF.findall(_without_quotes_or_comments(judged))
+    }
+    return word in defined and not shutil.which(word)
+
+
+def _without_quotes_or_comments(text: str) -> str:
+    """*text* with quoted strings and ``#`` comments blanked: a function defined there
+    defines nothing.
+
+    >>> _without_quotes_or_comments("echo 'f() {'; g() { :; };# h()")
+    'echo ; g() { :; };'
+    """
+    text = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", text)
+    return re.sub(r"(^|[\s;&|()])#[^\n]*", r"\1", text)
 
 
 def _project_code(word: str) -> bool:
@@ -2452,6 +2805,9 @@ def _known_program(name: str, args: Sequence[str]) -> bool:
 _BUILT_WORD = re.compile(r"\{[^}$]*,[^}$]*\}")
 #: A word that can name a program (`7z`, `2to3`, `ffmpeg@7` included); others (`-R`,
 #: `..`, a case pattern) are words this module's reading of a line took for a command.
+#: A word no program is named by: whitespace or shell syntax inside it.
+_UNREADABLE_WORD = re.compile(r"[\s;|&()$`<>]")
+_SHELL_SYNTAX = re.compile(r"[;|&()$`<>]")  # a space in a folder's name is honest
 _PROGRAM_NAME = re.compile(r"^[\w@][\w.+@-]*$")
 _NUMBER = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$", re.I)
 #: A wrapper's value that is not its command: a number, a duration (`5s`, `.5m`), a hex
@@ -2506,12 +2862,16 @@ def _wrapped_at(
     return None
 
 
+def _unreadable_reason(word: str) -> str:
+    return f"a command word that could not be read ({word[:40]!r})"
+
+
 def _names_only_unknown(reason: str, word: str) -> bool:
-    """Is *reason* only that *word* itself is an unknown program (not a refusal found in
-    what follows it)?"""
-    return (
-        reason.lower()
-        == f"{os.path.basename(word)} is not known to only read (#289)".lower()
+    """Is *reason* only that *word* itself is an unknown program, or no program's name
+    at all (not a refusal found in what follows it)?"""
+    return reason.lower() in (
+        f"{os.path.basename(word)} is not known to only read (#289)".lower(),
+        _unreadable_reason(word).lower(),
     )
 
 
@@ -3365,12 +3725,239 @@ def _cloud_path_effect(name: str, args: Sequence[str]) -> str:
     return shown + " (no read verb)"
 
 
-def _computed(word: str) -> str:
+def _computed(word: str, *, program: bool = False) -> str:
     """The refusal for a command (or script) that is a bare ``$var`` / backtick, or ``""``:
     what it runs is decided at run time, so it cannot be read."""
-    if word.lstrip().startswith(("$", "`")):
-        return "a command computed at run time"
+    # the program's name: the whole word where it is one, else a command's first word
+    first = word if program else (word.split() or [""])[0]
+    if word.lstrip().startswith(("$", "`")) or "$" in first or "`" in first:
+        return "a command computed at run time"  # `rm$X`, `r${X}m`, `rm$(true)`
     return ""
+
+
+def _wrapper_effect(name: str, args: list[str], *, depth: int) -> str:
+    """What a command in :data:`WRAPPERS` does: the command it runs, judged."""
+    if name == "command" and _lookup_only(args):
+        return ""  # `command -v rm` looks a name up; it runs nothing
+    if name == "env" and (split := _env_split_command(args)):
+        if split == "\x00":
+            return "env -S with escapes or later options that cannot be read"
+        if split.startswith("-"):  # `env -S '-i rm x'`: env's own options again
+            try:
+                words = shlex.split(split)
+            except ValueError:
+                return "unparseable"
+            return _command_effect(["env", *words], depth=depth + 1)
+        return _reparsed(split, args, depth=depth)  # `env -S "npm install x"`
+    if name == "xargs":
+        args = _xargs_operands(args)
+    # In the allowlist mode a word tried as the command that is not the wrapped
+    # program (`timeout 60 cmd`: the `60`) is not refused for being unknown (#289).
+    at = (
+        _wrapped_at(
+            args,
+            values=WRAPPER_VALUE_OPTIONS.get(name, frozenset()),
+            leading=WRAPPER_LEADING_OPERANDS.get(name, 0),
+        )
+        if _UNKNOWN.get() == "allowlist"
+        else None
+    )
+    if at is not None and not _known_program(
+        os.path.basename(args[at]), args[at + 1 :]
+    ):
+        # Its command is unknown or the project's own code: every word tried as
+        # the command keeps its refusal (#298 review).
+        at = None
+    for i, word in enumerate(args):
+        if word.startswith("-"):
+            continue
+        if (reason := _command_effect(args[i:], depth=depth)) and not (
+            at is not None and i != at and _names_only_unknown(reason, word)
+        ):
+            return reason
+        if (
+            name == "xargs"
+            and (
+                # Twice: an option of the tool that takes a value (`git -C`) eats one.
+                reason := _command_effect(
+                    [*args[i:], XARGS_INPUT, XARGS_INPUT], depth=depth
+                )
+            )
+            and not (at is not None and i != at and _names_only_unknown(reason, word))
+        ):
+            return reason  # the verb, or the program itself, may come from its input
+        # A reader ends the scan only as the first word, never as the value of an
+        # option (`sudo -u test rm x`: `test` is a user name there).
+        if os.path.basename(word) in READERS and not (
+            i and args[i - 1].startswith("-")
+        ):
+            return ""  # what follows are its arguments
+    return ""
+
+
+#: Wrappers that start their command in an environment of their own making (a reset
+#: ``PATH``, a login's): a python they run skips the check runner's isolating scripts
+#: (:mod:`openloops.isolation`, #320).
+ENV_RESETTERS = frozenset(
+    {"sudo", "doas", "pkexec", "runuser", "su", "systemd-run", "chroot", "nsenter"}
+    | {"unshare", "sg", "firejail", "sandbox-exec", "busybox", "toybox"}
+)
+
+
+#: Reads that print a credential (#320): a check's output is shown and kept, so they are
+#: refused. Per program: the words that name the operation (found in order among its
+#: operands), and the options of which one must be given for it to print the secret
+#: (none: always).
+SECRET_PRINTERS: dict[str, tuple[tuple[tuple[str, ...], frozenset[str]], ...]] = {
+    "gcloud": (
+        (("auth", "print-access-token"), frozenset()),
+        (("auth", "print-identity-token"), frozenset()),
+        (("application-default", "print-access-token"), frozenset()),
+        (("secrets", "versions", "access"), frozenset()),
+    ),
+    "az": (
+        (("keyvault", "secret", "show"), frozenset()),
+        (("keyvault", "secret", "download"), frozenset()),
+        (("account", "get-access-token"), frozenset()),
+    ),
+    "aws": (
+        (("secretsmanager", "get-secret-value"), frozenset()),
+        *(
+            (("ssm", verb), frozenset({"--with-decryption"}))
+            for verb in ("get-parameter", "get-parameters", "get-parameters-by-path")
+        ),
+        (("sts", "get-session-token"), frozenset()),
+        (("ecr", "get-login-password"), frozenset()),
+    ),
+    # `secret/x`, `Secret`, `secrets,configmaps` all read as `secret` (see below)
+    "kubectl": ((("get", "secret"), frozenset({"-o", "--output", "--template"})),),
+    "vault": ((("kv", "get"), frozenset()),),
+    "gh": ((("auth", "status"), frozenset({"-t", "--show-token"})),),
+}
+#: The ``aws configure get`` keys that are credentials.
+_AWS_SECRET_KEYS = frozenset({"aws_secret_access_key", "aws_session_token"})
+
+
+def _prints_a_secret(name: str, args: Sequence[str]) -> str:
+    """The operation of *name* that prints a credential (:data:`SECRET_PRINTERS`), or
+    ``""``.
+
+    >>> _prints_a_secret('gcloud', ['--project', 'p', 'auth', 'print-access-token'])
+    'auth print-access-token'
+    >>> _prints_a_secret('kubectl', ['get', 'secret', 'x', '-ojson'])
+    'get secret'
+    >>> _prints_a_secret('kubectl', ['get', 'secret', 'x']), _prints_a_secret('aws', ['s3', 'ls'])
+    ('', '')
+    >>> _prints_a_secret('kubectl', ['get', 'Secret/x', '-o', 'yaml'])
+    'get secret'
+    >>> _prints_a_secret('gh', ['auth', 'status', '-t']), _prints_a_secret('gh', ['auth', 'status'])
+    ('auth status', '')
+    """
+    operands = [word for word in args if not word.startswith("-")]
+    if name == "kubectl":  # a resource named in any of its spellings
+        operands = [
+            "secret"
+            if {"secret", "secrets"} & set(re.split(r"[,/]", word.lower()))
+            else word
+            for word in operands
+        ]
+    if name == "aws" and any(
+        operands[i : i + 2] == ["configure", "get"]
+        and operands[i + 2 : i + 3]
+        and operands[i + 2].rpartition(".")[2].lower() in _AWS_SECRET_KEYS
+        for i in range(len(operands))
+    ):
+        return "configure get"
+
+    def given(option: str) -> bool:
+        return any(
+            word.split("=", 1)[0] == option
+            or (len(option) == 2 and word.startswith(option))  # `-ojson`
+            for word in args
+        )
+
+    for words, needs in SECRET_PRINTERS.get(name, ()):
+        n = len(words)
+        if not any(tuple(operands[i : i + n]) == words for i in range(len(operands))):
+            continue
+        if needs and not any(given(option) for option in needs):
+            continue
+        return " ".join(words)
+    return ""
+
+
+def _resets_environment(name: str, args: Sequence[str]) -> str:
+    """The wrapper, when the command it runs does not get this shell's ``PATH``:
+    ``sudo``, ``env -i``, ``env -u PATH``, ``exec -c``, ``command -p``... (#320)."""
+    if name in ENV_RESETTERS:
+        return name
+    if name in ("env", "genv"):
+        options, after = _env_options(args)
+        for option, value in options:
+            if option in ("-i", "--ignore-environment") or (
+                option in ("-u", "--unset") and value == "PATH"
+            ):
+                return f"{name} {option}"
+        if args[after : after + 1] == ["-"]:  # `env -v - python3`: `-` after options
+            return f"{name} -"
+    if name in ("exec", "command"):
+        for word in args:
+            if word == "--" or not word.startswith("-"):
+                break
+            letters = set(word[1:])
+            if name == "exec" and letters & {"c", "l"}:
+                return f"exec {word}"
+            if name == "command" and "p" in letters:
+                return f"command {word}"
+    return ""
+
+
+def _python_isolated(args: Sequence[str]) -> bool:
+    """Does python get ``-I`` among its options, before its code or script?
+
+    >>> _python_isolated(['-I', '-c', 'x']), _python_isolated(['-uIc', 'x'])
+    (True, True)
+    >>> _python_isolated(['-c', 'x', '-I']), _python_isolated(['-Wi', '-c', 'x'])
+    (False, False)
+    """
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+            continue
+        if arg == "--check-hash-based-pycs":
+            skip = True
+            continue
+        if arg in ("-", "--") or not arg.startswith("-") or arg.startswith("--"):
+            if arg.startswith("--") and arg != "--":
+                continue
+            return False
+        for j, letter in enumerate(arg[1:], start=1):
+            if letter == "I":
+                return True
+            if letter in "cm":
+                return False
+            if letter in "WX":
+                skip = not arg[j + 1 :]
+                break
+    return False
+
+
+def _skips_isolation(word: str, args: Sequence[str]) -> str:
+    """Why a python running code from its command line (``-c``, ``-m``) would run it
+    without ``-I``, or ``""``: the check runner isolates only a python it finds by name
+    on its own ``PATH`` (#320)."""
+    if inline_code.python_code(args) is None and not _python_m(args):
+        return ""
+    if _python_isolated(args):
+        return ""
+    if "/" in word:
+        how = "run by a path"
+    elif lost := _ISOLATION_LOST.get():
+        how = f"run under {lost}"
+    else:
+        return ""
+    return f"{how} skips the isolation checks get: add -I (#320)"
 
 
 def _lookup_only(args: Sequence[str]) -> bool:
@@ -3519,7 +4106,7 @@ def _strip_comments(text: str) -> str:
     >>> _strip_comments("true # don't\ntouch x"), _strip_comments("echo 'a #b' c#d $#")
     ('true \ntouch x', "echo 'a #b' c#d $#")
     """
-    out, i, n, single, double = [], 0, len(text), False, False
+    out, i, n, single, double, escaped = [], 0, len(text), False, False, -1
     while i < n:
         c = text[i]
         if single:
@@ -3527,6 +4114,7 @@ def _strip_comments(text: str) -> str:
         elif c == "\\":
             out.append(text[i : i + 2])
             i += 2
+            escaped = i  # `echo \ #;touch x`: the `#` after an escaped space is a word
             continue
         elif c == '"':
             double = not double
@@ -3539,7 +4127,11 @@ def _strip_comments(text: str) -> str:
                 out.append(text[i : j + 1])
                 i, single = j + 1, False
                 continue
-        elif c == "#" and not double and (i == 0 or text[i - 1] in " \t\n;&|()"):
+        elif (
+            c == "#"
+            and not double
+            and (i == 0 or (text[i - 1] in " \t\n;&|()" and i != escaped))
+        ):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
