@@ -1996,6 +1996,76 @@ def pile(
     return "\n".join(lines)
 
 
+def _ask_line(row: dict) -> list[str]:
+    """One ask as two lines: what and when, then where to read it."""
+    said = " ".join(str(row["text"]).split())
+    said = said if len(said) <= 110 else said[:109] + "…"
+    when = str(row["said_at"])[:16].replace("T", " ") or "?"
+    head = (
+        f"  {row['kind']:<8} {row['state']:<6} {when:<16} "
+        f"{row['session_name'][:20] or '-'}: {said}"
+    )
+    links = row.get("links") or {}
+    where = links.get("turn") or links.get("session") or ""
+    if not where and row.get("turn") and row.get("session_id"):
+        where = f"ol page {row['session_id']} --focus {row['turn']}"
+    if not where and links.get("ledger"):
+        where = f"crowsnest ledger {links['ledger']}"
+    out = [head]
+    if row.get("answer") and row["state"] == "unread":
+        answer = " ".join(str(row["answer"]).split())
+        out.append(f"      answer: {answer[:120] + ('…' if len(answer) > 120 else '')}")
+    if where:
+        out.append(f"      {where}")
+    out.append(f"      id: {row['id']}")  # whole, so `ol asks-drop` takes it as shown
+    return out
+
+
+def asks(
+    *,
+    refresh: bool = False,
+    state: str = "listed",
+    asked_by: str = None,
+    json_out: bool = False,
+) -> str:
+    """Questions you asked your sessions, and what sessions asked of you, kept until
+    answered, filed or dropped (#386).
+
+    Sessions' asks come first (decisions, manual steps, questions read from each
+    session's ledger and from its last turn), then your own questions that no turn
+    answered or whose answer you probably have not read. An ask that names an issue
+    already owed is left out: that issue is on the board. `--refresh` reads the sources
+    first (crowsnest's questions register, the ledgers, the transcripts, one gh search);
+    without it the kept records are shown as they are. `ol asks-drop ID` stops listing one.
+    """
+    result = tools.asks(refresh=refresh, state=state, asked_by=asked_by)
+    if json_out:
+        return json.dumps(result, indent=1)
+    rows = result["asks"]
+    at = str(result["refreshed_at"])[:16].replace("T", " ") or "never"
+    lines = [f"{len(rows)} {state} asks (sources read {at})"]
+    bad = {k: v for k, v in result["sources"].items() if str(v).startswith("failed")}
+    lines += [f"  ! {k}: {v}" for k, v in bad.items()]
+    for who, title in (("session", "Sessions ask you"), ("person", "You asked")):
+        group = [r for r in rows if r["asked_by"] == who]
+        if group:
+            lines.append(f"{title} ({len(group)}):")
+            for row in group:
+                lines.extend(_ask_line(row))
+    if result["withheld"]:
+        lines.append(
+            f"({result['withheld']} field(s) withheld: credential-shaped text)"
+        )
+    return "\n".join(lines)
+
+
+def asks_drop(ask_id: str) -> str:
+    """Stop listing one ask or question (ID, or a unique prefix of one from `ol asks`).
+    It stays dropped even while a session's ledger or the register still shows it."""
+    row = tools.asks_drop(ask_id)
+    return f"dropped {row['id']}: {row['text'][:100]}"
+
+
 def pile_capture(
     text: str = None,
     *,
@@ -2908,6 +2978,8 @@ _commands = [
     cancel,
     page,
     pile,
+    asks,
+    asks_drop,
     pile_capture,
     pile_import,
     pile_copy,

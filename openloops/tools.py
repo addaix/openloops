@@ -2486,6 +2486,122 @@ _dispatch_funcs = [
 ]
 
 
+# --------------------------------------------------------------------------------------
+# Questions and asks (#386, ADR-025)
+
+
+def _asks_module():
+    from openloops import asks as _asks
+
+    return _asks
+
+
+#: What ``asks(state=...)`` accepts beside one state.
+ASK_STATE_GROUPS = ("listed", "resolved", "all")
+
+
+def asks(
+    *,
+    refresh: bool = False,
+    state: str = "listed",
+    asked_by: str | None = None,
+    store: MutableMapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """The questions the person asked their sessions and the asks sessions made of the
+    person, kept until answered, filed or dropped (:mod:`openloops.asks`, ADR-025).
+
+    ``refresh=False`` (the default) reads only the kept records: no subprocess, no
+    network, no model, so a page or a job can call it often. ``refresh=True`` first reads
+    every source once (crowsnest's questions register, the session ledgers, the
+    transcripts, one ``gh`` search for the owed issues an ask may name) and saves.
+
+    ``state`` is ``listed`` (``open`` and ``unread``, most pressing first), ``resolved``,
+    ``all``, or one state. ``asked_by`` keeps one direction (``person`` or ``session``).
+    Each ask is a flat dict (:class:`openloops.asks.Ask`): ``id``, ``asked_by``, ``kind``,
+    ``text``, ``state``, ``said_at``, ``said_at_basis``, ``session_id``,
+    ``session_name``, ``turn`` (``t-<turn>`` is its anchor on a session page), ``links``,
+    ``refs``, ``answer``, ``severity`` (``review``: below escalations), ``first_seen``.
+    Text that looks like a credential is withheld per field, and home paths rewritten,
+    before it leaves (``withheld`` counts them).
+
+    >>> asks(store={})["counts"]["listed"]
+    0
+    """
+    from openloops.egress import CredentialFound, scrub
+
+    a = _asks_module()
+    if state not in (*ASK_STATE_GROUPS, *a.LISTED, *a.RESOLVED):
+        raise ValueError(
+            f"unknown state {state!r}; expected one of "
+            f"{', '.join((*ASK_STATE_GROUPS, *a.LISTED, *a.RESOLVED))}"
+        )
+    if asked_by not in (None, a.PERSON, a.SESSION):
+        raise ValueError(f"unknown asked_by {asked_by!r}; expected person or session")
+    store = a.asks_store(create=refresh) if store is None else store
+    if refresh:
+        records = a.refresh(store=store)["records"]
+    else:
+        records = a.load(store)
+    meta = a.last_refresh(store)
+    every = list(records.values())
+    if state == "listed":
+        chosen = a.rank(every)
+    else:
+        keep = {
+            "resolved": a.RESOLVED,
+            "all": (*a.LISTED, *a.RESOLVED),
+        }.get(state, (state,))
+        chosen = sorted(
+            (x for x in every if x.state in keep),
+            key=lambda x: -(a.said_epoch(x.said_at) or 0.0),
+        )
+    if asked_by:
+        chosen = [x for x in chosen if x.asked_by == asked_by]
+    withheld = 0
+
+    def clean(value: str) -> str:
+        nonlocal withheld
+        try:
+            return scrub(value)
+        except CredentialFound as found:
+            withheld += 1
+            return f"[withheld: credential-shaped text ({found.pattern_name})]"
+
+    rows = []
+    for x in chosen:
+        row = x.as_dict()
+        for name in ("text", "answer", "cwd", "session_name"):
+            row[name] = clean(row[name]) if row[name] else row[name]
+        row["links"] = {k: clean(v) for k, v in row["links"].items()}
+        row["refs"] = [clean(r) for r in row["refs"]]
+        rows.append(row)
+    counts: dict[str, int] = {"listed": sum(1 for x in every if x.listed)}
+    for x in every:
+        counts[x.state] = counts.get(x.state, 0) + 1
+        if x.listed:
+            key = f"{x.asked_by}_{x.state}"
+            counts[key] = counts.get(key, 0) + 1
+    return {
+        "asks": rows,
+        "counts": counts,
+        "refreshed_at": meta.get("refreshed_at", ""),
+        "sources": meta.get("sources", {}),
+        "withheld": withheld,
+    }
+
+
+def asks_drop(
+    ask_id: str, *, store: MutableMapping[str, str] | None = None
+) -> dict[str, Any]:
+    """Stop listing one ask (or question): it is marked ``dropped`` and stays so, even if a
+    source still shows it. ``ask_id`` may be a unique prefix. Raises ``KeyError`` when it
+    names no ask or several."""
+    a = _asks_module()
+    store = a.asks_store() if store is None else store
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return a.drop(store, ask_id, now=now).as_dict()
+
+
 if __name__ == "__main__":
     import cw
 
