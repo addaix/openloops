@@ -871,9 +871,17 @@ def _kill_group(process: subprocess.Popen) -> None:
 
 
 def _evidence(*chunks: str) -> str:
-    """What a predicate printed, flattened to one bounded line-ish blob."""
+    """What a predicate printed, flattened to one bounded line-ish blob, with anything
+    shaped like a credential withheld: no list of the commands that print one can be
+    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).
+
+    >>> _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")
+    'GITHUB_TOKEN=[withheld: github_token] done'
+    """
+    from openloops.egress import redact_credentials
+
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
-    text = " ".join(text.split())
+    text = " ".join(redact_credentials(text).split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
     return text
