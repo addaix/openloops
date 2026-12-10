@@ -1,6 +1,7 @@
 """`ol board-enrich` (#388): fold classifier-brief records into the live board in one step."""
 
 import json
+import sys
 
 import pytest
 
@@ -143,6 +144,7 @@ def test_an_enrich_does_not_overwrite_the_timers_last_tick(work):
     )
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the lock is POSIX fcntl")
 def test_enrich_and_refresh_take_the_same_lock(work):
     import fcntl
 
