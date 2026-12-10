@@ -150,6 +150,17 @@ so is anything the shell would read as one: an unspaced `<in.txt>` is flagged.
 ["<the account's address>"]
 ```
 
+Quotes are read as the shell reads them (#351): an apostrophe inside `"..."` or
+after a backslash opens no single-quoted text, and a single-quoted span that is all
+one spaced placeholder is still one:
+
+```pycon
+>>> placeholder_hits('''git commit -m "don't" && x --to <the host> && echo 'ok' ''')
+['<the host>']
+>>> placeholder_hits("gh secret set X --body '<the token>'")
+['<the token>']
+```
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 

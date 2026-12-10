@@ -111,7 +111,7 @@ Alias for field number 1
 
 Whether the item still asks anything of the human.
 
-### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'checked_at', 'verdict', 'newer_command', 'newer_verify', 'ref', 'blocked_by', 'facets', 'due', 'remind_at', 'state', 'manual_task', 'confidence', 'impact', 'task_labels', 'run_line_missing', 'not_runnable', 'need')*
+### openloops.tasks.TASK_FIELDS *= ('id', 'url', 'kind', 'org', 'repo', 'title', 'ask', 'tier', 'minutes', 'links', 'decision', 'prompt', 'machine', 'unblocks', 'pattern', 'pattern_key', 'status', 'note', 'source', 'created', 'review', 'command', 'run', 'checked_at', 'verdict', 'newer_command', 'newer_verify', 'ref', 'blocked_by', 'facets', 'due', 'remind_at', 'state', 'manual_task', 'confidence', 'impact', 'task_labels', 'run_line_missing', 'not_runnable', 'run_refused', 'need')*
 
 Every key on every record, in schema order.
 
@@ -119,7 +119,7 @@ Every key on every record, in schema order.
 
 Where the human does the thing, cheapest first. The board sorts and filters on it.
 
-### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, checked_at=None, verdict=None, newer_command=None, newer_verify=None, ref=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required', manual_task=False, confidence='', impact='', task_labels=list(), run_line_missing=False, not_runnable='', need='')
+### *class* openloops.tasks.Task(id, url=None, kind='issue', org=None, repo=None, title='', ask='', tier='session', minutes=None, links=list(), decision=None, prompt=None, machine=None, unblocks=list(), pattern='other', pattern_key=None, status='open', note=None, source=None, created=None, review=None, command=None, run=None, checked_at=None, verdict=None, newer_command=None, newer_verify=None, ref=None, blocked_by=None, facets=dict(), due=None, remind_at=None, state='input-required', manual_task=False, confidence='', impact='', task_labels=list(), run_line_missing=False, not_runnable='', run_refused=False, need='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -218,6 +218,14 @@ would plan it: the card then offers no run line.
 
 The issue asks for a command and names its check but its body lost the `\*\*Run
 it:**` line (#299); the card says so (`ol run-line-fix`).
+
+#### run_refused *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+a raw
+body has nothing to fix (no `not_runnable` nag) and is offered no run line.
+
+* **Type:**
+  The body’s commands would refuse, with or without a Run it line (#351)
 
 ### openloops.tasks.apply_reviews(records, reviews)
 

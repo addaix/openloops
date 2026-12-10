@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5ca252b7"></script>
+    <script src="../../_static/documentation_options.js?v=f8dad6ae"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.202" />
+  <meta name="docsearch:version" content="0.1.203" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1092,12 +1092,78 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?&lt;![&lt;\w])&lt;([A-Za-z][\w./:-]*(?:['’\ue000]\w+)*(?: [\w./:-]+(?:['’\ue000]\w+)*){0,3})&gt;"</span>
     <span class="sa">r</span><span class="s2">"|\b(YOUR_[A-Z0-9_]+|REPLACE_ME)\b"</span>
 <span class="p">)</span>
-<span class="n">_SINGLE_QUOTED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"'[^']*'"</span><span class="p">)</span>
 <span class="c1">#: A ``&lt;...&gt;`` span on one line: when it reads as a placeholder (``&lt;the account's</span>
 <span class="c1">#: address&gt;``), an apostrophe in it is a word's, not a quote's.</span>
 <span class="n">_ANGLED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;[^&lt;&gt;\n]*&gt;"</span><span class="p">)</span>
 <span class="c1">#: Stands in for that apostrophe while quotes are stripped (a private-use character).</span>
 <span class="n">_APOSTROPHE_KEPT</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\ue000</span><span class="s2">"</span>
+
+
+<span class="c1">#: A heredoc's marker: ``&lt;&lt;EOF``, ``&lt;&lt;-EOF``, ``&lt;&lt; 'EOF'``, ``&lt;&lt;"EOF"`` (not ``&lt;&lt;&lt;``).</span>
+<span class="n">_HEREDOC</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;&lt;-?[ \t]*</span><span class="se">\\</span><span class="s2">?(['</span><span class="se">\"</span><span class="s2">]?)([\w.-]+)\1"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outside_single_quotes</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* without its literal single-quoted text, read as the shell reads quotes: a</span>
+<span class="sd">    ``'`` inside ``"..."``, after a backslash, in a ``#`` comment or in a heredoc's body</span>
+<span class="sd">    opens nothing (the comment and the body are kept as they are), and an unclosed one is</span>
+<span class="sd">    kept. In a single-quoted span, a placeholder with a space or an apostrophe in it</span>
+<span class="sd">    (``'Bearer &lt;the token&gt;'``) is kept: literal text is not shaped like that."""</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">pending</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># heredoc delimiters whose bodies start at the next newline</span>
+    <span class="n">arithmetic</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># open ``((`` on this line, outside quotes: there ``&lt;&lt;`` is a shift</span>
+    <span class="n">i</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">arithmetic</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">and</span> <span class="n">pending</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">while</span> <span class="n">pending</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>  <span class="c1"># each body, verbatim, up to its delimiter line</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+                <span class="n">line</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span> <span class="k">if</span> <span class="n">end</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span> <span class="k">else</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">pending</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+                    <span class="n">pending</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"#"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">" </span><span class="se">\t\n</span><span class="s2">;&amp;|("</span><span class="p">):</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">n</span> <span class="k">if</span> <span class="n">end</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span> <span class="k">else</span> <span class="n">end</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">end</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">end</span>
+        <span class="k">elif</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;&lt;&lt;"</span><span class="p">,</span> <span class="n">i</span><span class="p">):</span>  <span class="c1"># a here-string: no body follows</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"&lt;&lt;&lt;"</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">3</span>
+        <span class="k">elif</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"(("</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"))"</span><span class="p">,</span> <span class="n">i</span><span class="p">):</span>
+            <span class="n">arithmetic</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">arithmetic</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"("</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"&lt;"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">arithmetic</span> <span class="ow">and</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_HEREDOC</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">i</span><span class="p">)):</span>
+            <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="n">j</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">while</span> <span class="n">j</span> <span class="o">&lt;</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">!=</span> <span class="s1">'"'</span><span class="p">:</span>
+                <span class="n">j</span> <span class="o">+=</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="k">else</span> <span class="mi">1</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">c</span> <span class="o">==</span> <span class="s2">"'"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">j</span> <span class="o">:=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_PLACEHOLDER</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">j</span><span class="p">])</span>
+                <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ '\u2019\ue000]"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+            <span class="p">)</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="placeholder_hits">
@@ -1115,6 +1181,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    []</span>
 <span class="sd">    &gt;&gt;&gt; placeholder_hits("x --to &lt;the account's address&gt; --name 'Bob'")</span>
 <span class="sd">    ["&lt;the account's address&gt;"]</span>
+
+<span class="sd">    Quotes are read as the shell reads them (#351): an apostrophe inside ``"..."`` or</span>
+<span class="sd">    after a backslash opens no single-quoted text, and a single-quoted span that is all</span>
+<span class="sd">    one spaced placeholder is still one:</span>
+
+<span class="sd">    &gt;&gt;&gt; placeholder_hits('''git commit -m "don't" &amp;&amp; x --to &lt;the host&gt; &amp;&amp; echo 'ok' ''')</span>
+<span class="sd">    ['&lt;the host&gt;']</span>
+<span class="sd">    &gt;&gt;&gt; placeholder_hits("gh secret set X --body '&lt;the token&gt;'")</span>
+<span class="sd">    ['&lt;the token&gt;']</span>
 <span class="sd">    """</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
@@ -1126,7 +1201,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">swapped</span> <span class="k">if</span> <span class="n">_PLACEHOLDER</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">swapped</span><span class="p">)</span> <span class="k">else</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
     <span class="n">kept</span> <span class="o">=</span> <span class="n">_ANGLED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-    <span class="n">searched</span> <span class="o">=</span> <span class="n">_SINGLE_QUOTED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">kept</span><span class="p">)</span>
+    <span class="n">searched</span> <span class="o">=</span> <span class="n">_outside_single_quotes</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_APOSTROPHE_KEPT</span><span class="p">,</span> <span class="s2">"'"</span><span class="p">)</span>

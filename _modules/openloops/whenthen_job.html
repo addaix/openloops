@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5ca252b7"></script>
+    <script src="../../_static/documentation_options.js?v=f8dad6ae"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.202" />
+  <meta name="docsearch:version" content="0.1.203" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -831,6 +831,25 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">WhenthenError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""whenthen cannot do what was asked; a ``ValueError`` too, so ``ol`` prints it as one</span>
+<span class="sd">    line instead of a traceback (#351)."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unavailable_message</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why whenthen cannot register a job here, and the advice that can be followed on</span>
+<span class="sd">    this platform (launchd exists only on macOS)."""</span>
+    <span class="n">advice</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"make `</span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2"> -m whenthen` work (whenthen in this Python)"</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
+        <span class="n">advice</span> <span class="o">+=</span> <span class="s2">", or keep launchd (--use-whenthen false)"</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">runner</span><span class="p">()</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"only on PATH (</span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">"not found"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"whenthen is </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, not under this Python, so the job it ran would not find "</span>
+        <span class="sa">f</span><span class="s2">"openloops: </span><span class="si">{</span><span class="n">advice</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="available">
 <a class="viewcode-back" href="../../_autosummary/openloops.whenthen_job.html#openloops.whenthen_job.available">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">available</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -871,10 +890,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">available</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="s2">"whenthen does not run under this Python, so the job it ran would not find "</span>
-            <span class="s2">"openloops: install whenthen here, or keep launchd (--use-whenthen false)"</span>
-        <span class="p">)</span>
+        <span class="k">raise</span> <span class="n">WhenthenError</span><span class="p">(</span><span class="n">_unavailable_message</span><span class="p">())</span>
     <span class="n">whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">intent_file</span><span class="p">),</span> <span class="s2">"--replace"</span><span class="p">)</span>
     <span class="n">add</span> <span class="o">=</span> <span class="p">[</span>
         <span class="s2">"add"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--intent"</span><span class="p">,</span> <span class="n">intent_key</span><span class="p">,</span>
@@ -952,7 +968,9 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Remove the whenthen job for ``label`` if there is one. True when one was removed."""</span>
     <span class="k">if</span> <span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">whenthen</span><span class="p">(</span><span class="s2">"rm"</span><span class="p">,</span> <span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
+    <span class="n">code</span><span class="p">,</span> <span class="n">said</span> <span class="o">=</span> <span class="n">whenthen</span><span class="p">(</span><span class="s2">"rm"</span><span class="p">,</span> <span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">code</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">WhenthenError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"whenthen could not remove </span><span class="si">{</span><span class="n">job_name</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="kc">True</span></div>
 
 

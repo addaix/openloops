@@ -168,5 +168,8 @@ by correspond (`NTFY_TOPIC`, else the Keychain), and the owner’s zone by
 
 Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.
 
+A whenthen job that could not be removed is said (`WhenthenError`) after the
+launchd agent is removed on macOS, so one failure does not leave both behind.
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
