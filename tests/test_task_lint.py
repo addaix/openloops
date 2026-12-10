@@ -832,6 +832,8 @@ def test_a_heading_that_only_starts_like_history_is_current():
         "After we run `a`, then run `b`.",
         "We will run `a` and you then paste `b`.",
         "Claude will run `a`, and you should then type `b`.",
+        "We will run `a`; then run `b`.",
+        "We will run `a`. Then run `b`.",
         "It has not run yet, so run `x`.",
         "Do one run of `make test` and paste the output.",
         "Try any run of `pytest`.",

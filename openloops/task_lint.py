@@ -606,7 +606,7 @@ def _current_lines(body: str) -> list[str]:
 #: doer: no sentence ends, and the verb follows ``and``/a comma (``then`` after them, or
 #: after at most one object word: "run it then paste"); "and you then" is a new doer.
 _SAME_DOER = re.compile(
-    r"^(?:[^.!?;]*(?:,|\band)\s+(?:then\s+)?|[^.!?;,\s]*\s*(?:\S+\s+)?then\s+)$",
+    r"^(?:[^.!?;]*(?:,|\band)\s+(?:then\s+)?|[^.!?;,\s]*\s*(?:[^.!?;,\s]+\s+)?then\s+)$",
     re.IGNORECASE,
 )
 #: An open subordinate clause: the agent's verb in it does not make the main clause the
