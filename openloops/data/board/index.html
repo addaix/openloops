@@ -1515,7 +1515,9 @@ function selPlan(k, picked, shownIds) {
   const a = SEL_ACTIONS.find(x => x.k === k), targets = [], left = [];
   for (const t of picked) (a.gate(t, stOf(t), derived(t.id)) ? targets : left).push(t);
   const hidden = targets.filter(t => !shownIds.has(t.id)).length;
-  const speaks = k === "done" ? targets.filter(t => !readOnly(t.org)) : [];  // the receiver writes nothing in a read-only org
+  // the receiver writes nothing in a read-only org; with no settings loaded the page cannot tell which those are (it
+  // reads every org as read-only), while the receiver reads its own, so every Done is taken to speak and asks
+  const speaks = k === "done" ? targets.filter(t => !CONFIG_OK || !readOnly(t.org)) : [];
   const manual = speaks.filter(t => t.manual_task).length, posts = speaks.length;
   return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
 }
@@ -1609,7 +1611,10 @@ function selRefocus(m) {
   if (!k) return;
   const to = m.querySelector(`[data-selfocus="${k}"]`);
   if (to) to.focus({ preventScroll: true });
-  else { m.tabIndex = -1; m.focus({ preventScroll: true }) }  // Select is gone (one task left or none): the view, not the body
+  else {  // Select is gone (one task left or none): the count line, which says what is left; never the page body
+    const c = m.querySelector(".summary .count");
+    if (c) { c.tabIndex = -1; c.addEventListener("blur", () => c.removeAttribute("tabindex"), { once: true }); c.focus({ preventScroll: true }) }
+  }
 }
 const selGo = (focus, fn) => () => { fn(); tsel.focus = focus; render() };
 /* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked

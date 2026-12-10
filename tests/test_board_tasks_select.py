@@ -28,7 +28,8 @@ const newEvent = (t, action, extra) => { const e = { id: "e" + (events.length + 
 let guarded = false, lastRender = 0, BY = {}, copied = [];
 const guard = () => guarded, canWrite = () => writable, rid = () => "abcdef";
 const SNOOZE_LIMIT = 3, snoozeCount = evs => evs.filter(e => e.action === "snooze").length, eventsByTask = () => BY;
-const readOnly = org => org === "ro";
+let CONFIG_OK = true;
+const readOnly = org => !CONFIG_OK || org === "ro";
 const toast = m => toasts.push(m), render = () => { renders++; lastRender = renders };
 const UndoToast = { offerUndo: o => { offers.push(o); return 1 } };
 const SNOOZES = [], SHOW_SHORT = {}, ico = () => null, tierChips = () => [], shortRef = x => x, WIDE = { matches: true };
@@ -210,6 +211,17 @@ out.said = selAskText(selPlan("done", picks, new Set(picks.map(t => t.id))), {})
         '1 gets a comment on GitHub: "Done by the owner."',
         "Undo retracts what was said, with a second comment; it cannot unsend it.",
     ]
+
+
+def test_with_no_settings_loaded_every_done_asks():
+    out = _run(
+        TASKS
+        + """
+CONFIG_OK = false;   // board.json did not load: every org reads as read-only here, not for the receiver
+out.ask = selPlan("done", [TASKS[1], TASKS[3]], new Set(TASKS.map(t => t.id))).ask;
+"""
+    )
+    assert out["ask"] is True
 
 
 def test_undo_takes_back_only_what_still_stands():
