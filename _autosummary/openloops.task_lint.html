@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=62874c04"></script>
+    <script src="../_static/documentation_options.js?v=8a9defc6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.197" />
+  <meta name="docsearch:version" content="0.1.198" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -448,7 +448,11 @@ given (the issue exists, so its Run line can be named); without one it is a draf
 predicate is run unattended, so it must exist, be read-only, and <em>exit</em> non-zero when the
 task is not done (<code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">`cmd`</span> <span class="pre">prints</span> <span class="pre">`3`</span> <span class="pre">`</span></code> exits 0 whatever it prints).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-missing</span></code>: a shell block, so <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> should be the first line.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">command-inline</span></code>: the step says “run this” but the command is not in a shell block.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">command-inline</span></code>: the step says “run this” but the command is not in a shell block.
+Not reported on a decision’s own fields and Options list, in a quoted, struck or
+history section (a heading opening with a word of <code class="docutils literal notranslate"><span class="pre">HISTORY_WORDS</span></code>), on a run that is
+a noun or a state, one an agent or a machine does, an index entry, a place in an app or
+a step on a device (#345).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">not-runnable</span></code>: <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> would refuse the command the body hands out (a
 <strong>Run it:</strong> line over inline code only, a placeholder in a block, a step the risk floor
 refuses, a Verify that writes; <a class="reference internal" href="openloops.obligations.html#openloops.obligations.not_runnable" title="openloops.obligations.not_runnable"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.not_runnable()</span></code></a>). Only under

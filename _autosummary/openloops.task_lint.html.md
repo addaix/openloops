@@ -15,6 +15,10 @@ What is checked, by code:
   task is not done (`` `cmd` prints `3` `` exits 0 whatever it prints).
 - `run-line-missing`: a shell block, so `ol runbook-issue` should be the first line.
 - `command-inline`: the step says “run this” but the command is not in a shell block.
+  Not reported on a decision’s own fields and Options list, in a quoted, struck or
+  history section (a heading opening with a word of `HISTORY_WORDS`), on a run that is
+  a noun or a state, one an agent or a machine does, an index entry, a place in an app or
+  a step on a device (#345).
 - `not-runnable`: `ol runbook-issue` would refuse the command the body hands out (a
   **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
   refuses, a Verify that writes; [`openloops.obligations.not_runnable()`](openloops.obligations.html.md#openloops.obligations.not_runnable)). Only under

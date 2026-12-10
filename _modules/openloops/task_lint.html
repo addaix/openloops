@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=62874c04"></script>
+    <script src="../../_static/documentation_options.js?v=8a9defc6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.197" />
+  <meta name="docsearch:version" content="0.1.198" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,6 +727,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).</span>
 <span class="sd">- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.</span>
 <span class="sd">- ``command-inline``: the step says "run this" but the command is not in a shell block.</span>
+<span class="sd">  Not reported on a decision's own fields and Options list, in a quoted, struck or</span>
+<span class="sd">  history section (a heading opening with a word of ``HISTORY_WORDS``), on a run that is</span>
+<span class="sd">  a noun or a state, one an agent or a machine does, an index entry, a place in an app or</span>
+<span class="sd">  a step on a device (#345).</span>
 <span class="sd">- ``not-runnable``: ``ol runbook-issue`` would refuse the command the body hands out (a</span>
 <span class="sd">  **Run it:** line over inline code only, a placeholder in a block, a step the risk floor</span>
 <span class="sd">  refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under</span>
@@ -875,10 +879,102 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="c1">#: The verbs that ask someone to run inline code (``command-inline``); ``re-run`` and</span>
+<span class="c1">#: ``rerun`` count too.</span>
+<span class="n">RUN_VERBS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"paste"</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">)</span>
+<span class="c1">#: A word right before the verb that makes it a noun: "a run", "its other run", "a dry</span>
+<span class="c1">#: run `x`" (#345). Whatever else comes before it (a line start, "then", "On the Mac")</span>
+<span class="c1">#: leaves it a verb: missing an ask costs more than one extra warning.</span>
+<span class="c1">#: Words that also open a clause ("first run", "after that run") are not in it.</span>
+<span class="n">NOUN_MARKERS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"an"</span><span class="p">,</span> <span class="s2">"the"</span><span class="p">,</span> <span class="s2">"its"</span><span class="p">,</span> <span class="s2">"their"</span><span class="p">,</span> <span class="s2">"his"</span><span class="p">,</span> <span class="s2">"her"</span><span class="p">,</span> <span class="s2">"our"</span><span class="p">,</span> <span class="s2">"your"</span><span class="p">,</span> <span class="s2">"my"</span><span class="p">,</span> <span class="s2">"each"</span><span class="p">,</span>
+    <span class="s2">"every"</span><span class="p">,</span> <span class="s2">"another"</span><span class="p">,</span> <span class="s2">"other"</span><span class="p">,</span> <span class="s2">"same"</span><span class="p">,</span> <span class="s2">"dry"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"print"</span><span class="p">,</span> <span class="s2">"ci"</span><span class="p">,</span> <span class="s2">"full"</span><span class="p">,</span>
+    <span class="s2">"previous"</span><span class="p">,</span> <span class="s2">"background"</span><span class="p">,</span> <span class="s2">"nightly"</span><span class="p">,</span> <span class="s2">"second"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: A word right before the verb that makes it a state, not an ask: "has not run",</span>
+<span class="c1">#: "at run time", "was run".</span>
+<span class="n">NOT_AN_ASK_BEFORE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"has"</span><span class="p">,</span> <span class="s2">"have"</span><span class="p">,</span> <span class="s2">"had"</span><span class="p">,</span> <span class="s2">"not"</span><span class="p">,</span> <span class="s2">"be"</span><span class="p">,</span> <span class="s2">"been"</span><span class="p">,</span> <span class="s2">"was"</span><span class="p">,</span> <span class="s2">"were"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">)</span>
+<span class="c1">#: A verb followed by these words is no ask to run code ("run out of"); ``of`` only after</span>
+<span class="c1">#: ``type`` ("type of"), since "a run of `tests/x.py`" is one.</span>
+<span class="n">NOT_AN_ASK_AFTER</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"'s"</span><span class="p">,</span> <span class="s2">"out"</span><span class="p">)</span>
+<span class="c1">#: Read with code spans masked, so a word inside the code is not the verb; the gap to the</span>
+<span class="c1">#: code may hold a ``.`` that ends no sentence (``~/.config``).</span>
 <span class="n">_INLINE_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"\b(?:run|paste|execute|type)\b[^\n`]{0,60}`[^`\n]+`"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+    <span class="sa">rf</span><span class="s2">"(?&lt;![\w'-])(?P&lt;verb&gt;(?:re-?)?(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">RUN_VERBS</span><span class="p">)</span><span class="si">}</span><span class="s2">))\b"</span>
+    <span class="sa">rf</span><span class="s2">"(?!</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">NOT_AN_ASK_AFTER</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="o">*</span><span class="p">(</span><span class="s1">' '</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">NOT_AN_ASK_AFTER</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))))</span><span class="si">}</span><span class="s2">\b)"</span>
+    <span class="sa">r</span><span class="s2">"(?&lt;!type(?= of\b))"</span>
+    <span class="sa">r</span><span class="s2">"(?:[^\n`.!?]|\b(?:e\.g|i\.e|etc|vs)\.|[.!?](?!\s|$)){0,60}`[^`\n]+`"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_SHELL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"shell-session"</span><span class="p">})</span>
+
+<span class="c1"># What ``command-inline`` does not count (#345): the owner has no command to run there.</span>
+<span class="c1">#: The fields of a decision: their own lines (and the list under Options) are answered,</span>
+<span class="c1">#: then an agent acts; the rest of the body, a Recommendation's steps included, is read.</span>
+<span class="n">DECISION_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"Options"</span><span class="p">,</span> <span class="s2">"Options now"</span><span class="p">,</span> <span class="s2">"Recommendation"</span><span class="p">,</span> <span class="s2">"Default"</span><span class="p">,</span> <span class="s2">"Default if no answer"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">_DECISION_FIELD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"^[ \t]*(?:[-*+][ \t]+)?\*\*(?P&lt;field&gt;</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">DECISION_FIELDS</span><span class="p">))</span><span class="si">}</span><span class="s2">)\s*:?\*\*"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_LIST_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+"</span><span class="p">)</span>
+<span class="c1">#: A heading: ``#`` with its level, or a bold-only line (level 7, the lowest).</span>
+<span class="n">_HEADING</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t]*(?:(?P&lt;hashes&gt;#{1,6})[ \t]+(?P&lt;h&gt;.+)|\*\*(?P&lt;b&gt;[^*\n]+)\*\*[ \t]*:?[ \t]*)$"</span>
+<span class="p">)</span>
+<span class="c1">#: A heading that opens with one of these keeps a record (until a heading of its level</span>
+<span class="c1">#: or higher): "## History", "**Previous ask:**". A word later in it does not count</span>
+<span class="c1">#: ("## Current ask (supersedes the earlier one)").</span>
+<span class="n">HISTORY_WORDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"history"</span><span class="p">,</span> <span class="s2">"previous"</span><span class="p">,</span> <span class="s2">"earlier"</span><span class="p">,</span> <span class="s2">"old ask"</span><span class="p">,</span> <span class="s2">"original ask"</span><span class="p">,</span> <span class="s2">"superseded"</span><span class="p">,</span>
+    <span class="s2">"what was tried"</span><span class="p">,</span> <span class="s2">"changelog"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">_HISTORY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">HISTORY_WORDS</span><span class="p">))</span><span class="si">}</span><span class="s2">)\b"</span><span class="p">)</span>
+<span class="c1">#: Who, as the verb's own subject, runs the command instead of the owner ("the agent</span>
+<span class="c1">#: will run `x`"); ``I`` only as a capital.</span>
+<span class="n">AGENT_NAMES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"agent"</span><span class="p">,</span> <span class="s2">"agents"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"the session"</span><span class="p">,</span> <span class="s2">"this session"</span><span class="p">,</span> <span class="s2">"bot"</span><span class="p">,</span>
+    <span class="s2">"worker"</span><span class="p">,</span> <span class="s2">"lane"</span><span class="p">,</span> <span class="s2">"we"</span><span class="p">,</span> <span class="s2">"ci"</span><span class="p">,</span> <span class="s2">"cron"</span><span class="p">,</span> <span class="s2">"hook"</span><span class="p">,</span> <span class="s2">"job"</span><span class="p">,</span> <span class="s2">"workflow"</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: The words allowed between the agent and the verb ("we can then run"); ``then`` only</span>
+<span class="c1">#: after one of the others ("open a session then run" is the owner's).</span>
+<span class="n">AGENT_MODALS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"will"</span><span class="p">,</span>
+    <span class="s2">"would"</span><span class="p">,</span>
+    <span class="s2">"can"</span><span class="p">,</span>
+    <span class="s2">"could"</span><span class="p">,</span>
+    <span class="s2">"should"</span><span class="p">,</span>
+    <span class="s2">"must"</span><span class="p">,</span>
+    <span class="s2">"also"</span><span class="p">,</span>
+    <span class="s2">"just"</span><span class="p">,</span>
+    <span class="s2">"now"</span><span class="p">,</span>
+    <span class="s2">"later"</span><span class="p">,</span>
+    <span class="s2">"'ll"</span><span class="p">,</span>
+    <span class="s2">"'d"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_AGENT_RUNS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?:\b(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">AGENT_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">)|\bI)"</span>
+    <span class="sa">rf</span><span class="s2">"(?:\s*(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">AGENT_MODALS</span><span class="p">))</span><span class="si">}</span><span class="s2">)(?:\s+then)?)*\s+$"</span>
+<span class="p">)</span>
+<span class="c1">#: A line that is an index entry: it opens with another issue (``owner/repo#N``, an</span>
+<span class="c1">#: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.</span>
+<span class="n">_ISSUE_ENTRY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|\[)?"</span>
+    <span class="sa">r</span><span class="s2">"(?:[\w-]+/[\w.-]+#\d+\b|https?://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+)"</span>
+<span class="p">)</span>
+<span class="c1">#: Inline code that names a place in an app (``Settings &gt; Privacy``): capitalised words</span>
+<span class="c1">#: joined by ``&gt;``, ``→`` or ``›``, and no shell character.</span>
+<span class="n">_UI_PATH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`[A-Z][\w '&amp;-]*(?:\s(?:&gt;|→|›)\s[A-Z][\w '&amp;-]*)+`"</span><span class="p">)</span>
+<span class="c1">#: Device words for inline code (``DEVICE_WORDS`` less the ones a command line says too).</span>
+<span class="n">INLINE_DEVICE_WORDS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">DEVICE_WORDS</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"listen"</span><span class="p">,</span> <span class="s2">"mic"</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="c1">#: A step done on a device, said before the verb in its sentence ("on the iPhone, type").</span>
+<span class="n">_ON_DEVICE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"\b(?:on|in|from|with)\s+(?:the|your|an?|this)\s+(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">INLINE_DEVICE_WORDS</span><span class="p">))</span><span class="si">}</span><span class="s2">)\b"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="c1">#: Appended to a Browser prompt that lacks them (and part of every drafted one).</span>
 <span class="n">STOP_RULES</span> <span class="o">=</span> <span class="p">(</span>
@@ -1181,16 +1277,73 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_current_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The prose lines that may ask something now: not quoted (``&gt;``), not under a</span>
+<span class="sd">    heading that keeps a record (:data:`HISTORY_WORDS`, until a heading of its level or</span>
+<span class="sd">    higher), not a decision field's own line or the Options list under it; struck text</span>
+<span class="sd">    (``~~...~~``) is removed."""</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">record_level</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># 0: not in a record</span>
+    <span class="n">in_decision</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">record_level</span> <span class="ow">and</span> <span class="p">(</span><span class="n">field</span> <span class="o">:=</span> <span class="n">_DECISION_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)):</span>
+            <span class="c1"># an Options list is the choices; a Recommendation's steps are still asks</span>
+            <span class="n">in_decision</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"field"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"options"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">heading</span> <span class="o">=</span> <span class="n">_HEADING</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">heading</span><span class="p">:</span>
+            <span class="n">level</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">heading</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"hashes"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">7</span>
+            <span class="k">if</span> <span class="n">record_level</span> <span class="ow">and</span> <span class="n">level</span> <span class="o">&lt;=</span> <span class="n">record_level</span><span class="p">:</span>
+                <span class="n">record_level</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">title</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">heading</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"h"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">heading</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"b"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" *:#"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">record_level</span> <span class="ow">and</span> <span class="n">_HISTORY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">title</span><span class="p">):</span>
+                <span class="n">record_level</span> <span class="o">=</span> <span class="n">level</span>
+            <span class="n">in_decision</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">record_level</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">in_decision</span> <span class="ow">and</span> <span class="n">_LIST_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">in_decision</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"~~.*?~~"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_LIST_LINE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_owner_runs</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether some inline command on *line* is the owner's to run (#345): its verb is no</span>
+<span class="sd">    noun, its subject is no agent, the line is no index entry, the code is no place in an</span>
+<span class="sd">    app, and its sentence does not put the step on a device before the verb."""</span>
+    <span class="k">if</span> <span class="s2">"Verify"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">_ISSUE_ENTRY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">masked</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"`"</span> <span class="o">+</span> <span class="s2">"x"</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"`"</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_INLINE_RUN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">masked</span><span class="p">):</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">200</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([\w']+)[ \t]+$"</span><span class="p">,</span> <span class="n">before</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">and</span> <span class="n">word</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">NOUN_MARKERS</span><span class="p">,</span> <span class="o">*</span><span class="n">NOT_AN_ASK_BEFORE</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">sentence</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[.!?;]\s+"</span><span class="p">,</span> <span class="n">before</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">masked</span><span class="o">.</span><span class="n">rindex</span><span class="p">(</span><span class="s2">"`"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()]</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">_AGENT_RUNS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">_ON_DEVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">_UI_PATH</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">code</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span>
 
     <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[]</span>
-    <span class="n">hits</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">ln</span>
-        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">_INLINE_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">ln</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"Verify"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ln</span>
-    <span class="p">]</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="p">[</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">_current_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">_owner_runs</span><span class="p">(</span><span class="n">ln</span><span class="p">)]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">hits</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="p">[</span>
