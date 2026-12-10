@@ -224,6 +224,22 @@ out.ask = selPlan("done", [TASKS[1], TASKS[3]], new Set(TASKS.map(t => t.id))).a
     assert out["ask"] is True
 
 
+def test_with_no_settings_loaded_the_question_says_may():
+    out = _run(
+        TASKS
+        + """
+CONFIG_OK = false;
+out.said = selAskText(selPlan("done", [TASKS[0], TASKS[1]], new Set(TASKS.map(t => t.id))), {}).lines;
+"""
+    )
+    assert out["said"] == [
+        "Board settings did not load, so this page cannot tell where Claude comments: what follows may not happen for some of them.",
+        "1 is a manual task: the Mac may check each one and close its issue on GitHub when the check passes.",
+        '1 may get a comment on GitHub: "Done by the owner."',
+        "Undo retracts what was said, with a second comment; it cannot unsend it.",
+    ]
+
+
 def test_undo_takes_back_only_what_still_stands():
     out = _run(
         TASKS
@@ -338,6 +354,16 @@ def test_select_sits_beside_the_count_outside_its_live_region():
         in summary
     )
     assert re.search(r"\.\.\.elsewhere\), select\)", summary)
+
+
+def test_a_redraw_keeps_the_focus_on_the_control_that_held_it():
+    view = PAGE[PAGE.index("function viewTasks(m) {") :]
+    assert view.index("tsel.focus = tsel.focus || selHeld();") < view.index(
+        "m.replaceChildren("
+    )
+    held = PAGE[PAGE.index("function selHeld() {") :]
+    held = held[: held.index("\n}")]
+    assert "a.dataset?.selfocus" in held and '".summary .count") ? "count"' in held
 
 
 def test_the_mode_ends_with_escape_and_on_leaving_the_tasks_view():

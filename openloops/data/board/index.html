@@ -1413,6 +1413,8 @@ function listRow(t, on) {
 }
 
 function viewTasks(m) {
+  // a redraw (the store's next snapshot) keeps the focus on the selection's control, or the count line, that held it
+  tsel.focus = tsel.focus || selHeld();
   const view = tasksView(TASKS, TV, acted);
   const limit = tq.limit || PAGE, list = view.shown.slice(0, limit);
   if (tsel.on) selPrune();
@@ -1527,9 +1529,11 @@ function selAskText(plan, extra) {
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
   if (plan.posts) {
-    const comments = plan.posts - plan.manual;
-    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: the Mac checks each one and closes its issue on GitHub when the check passes.`);
-    if (comments > 0) lines.push(`${plural(comments, "gets", "get")} a comment on GitHub: "Done by the owner."`);
+    // with no settings loaded, the page cannot tell the read-only organisations, where the Mac says nothing: "may"
+    const comments = plan.posts - plan.manual, may = !CONFIG_OK;
+    if (may) lines.push("Board settings did not load, so this page cannot tell where Claude comments: what follows may not happen for some of them.");
+    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: the Mac ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
+    if (comments > 0) lines.push(`${plural(comments, may ? "may get" : "gets", may ? "may get" : "get")} a comment on GitHub: "Done by the owner."`);
     lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
   }
   if (plan.k === "check") lines.push(`Each check starts an agent on the Mac: ${plural(n, "agent", "agents")}.`);
@@ -1617,6 +1621,12 @@ function selRefocus(m) {
   }
 }
 const selGo = (focus, fn) => () => { fn(); tsel.focus = focus; render() };
+/* Which of the selection's controls holds the focus now, as its key; "count" for the count line. */
+function selHeld() {
+  const a = document.activeElement;
+  if (!a || !$("#main").contains(a)) return null;
+  return a.dataset?.selfocus || (a.matches?.(".summary .count") ? "count" : null);
+}
 /* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked
    at the bottom; on a wide window both sit in the detail pane. */
 function selPanel(list) {
