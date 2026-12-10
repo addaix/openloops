@@ -355,18 +355,48 @@ _ANGLED = re.compile(r"<[^<>\n]*>")
 _APOSTROPHE_KEPT = "\ue000"
 
 
+#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<"EOF"`` (not ``<<<``).
+_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([\w.-]+)\1")
+
+
 def _outside_single_quotes(text: str) -> str:
-    """*text* without its single-quoted spans, read as the shell reads quotes: a ``'``
-    inside ``"..."`` or after a backslash opens nothing, and an unclosed one is kept. A
-    span that is all one placeholder with a space or an apostrophe in it (``'<the
-    token>'``) is kept: literal text is not shaped like that."""
+    """*text* without its literal single-quoted text, read as the shell reads quotes: a
+    ``'`` inside ``"..."``, after a backslash, in a ``#`` comment or in a heredoc's body
+    opens nothing (the comment and the body are kept as they are), and an unclosed one is
+    kept. In a single-quoted span, a placeholder with a space or an apostrophe in it
+    (``'Bearer <the token>'``) is kept: literal text is not shaped like that."""
     out: list[str] = []
+    pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
     i, n = 0, len(text)
     while i < n:
         c = text[i]
+        if c == "\n" and pending:
+            out.append(c)
+            i += 1
+            while pending and i < n:  # each body, verbatim, up to its delimiter line
+                end = text.find("\n", i)
+                line = text[i:] if end == -1 else text[i : end + 1]
+                out.append(line)
+                i += len(line)
+                if line.strip() == pending[0]:
+                    pending.pop(0)
+            continue
         if c == "\\":
             out.append(text[i : i + 2])
             i += 2
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            end = n if end == -1 else end
+            out.append(text[i:end])
+            i = end
+        elif (
+            c == "<"
+            and (m := _HEREDOC.match(text, i))
+            and not text.startswith("<<<", i)
+        ):
+            pending.append(m.group(2))
+            out.append(m.group(0))
+            i = m.end()
         elif c == '"':
             j = i + 1
             while j < n and text[j] != '"':
@@ -374,9 +404,11 @@ def _outside_single_quotes(text: str) -> str:
             out.append(text[i : j + 1])
             i = j + 1
         elif c == "'" and (j := text.find("'", i + 1)) != -1:
-            inner = text[i + 1 : j]
-            if _PLACEHOLDER.fullmatch(inner) and re.search(r"[ '’\ue000]", inner):
-                out.append(inner)
+            out.extend(
+                f" {m.group(0)} "
+                for m in _PLACEHOLDER.finditer(text[i + 1 : j])
+                if re.search(r"[ '\u2019\ue000]", m.group(0))
+            )
             i = j + 1
         else:
             out.append(c)

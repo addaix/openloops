@@ -170,10 +170,14 @@ def test_a_raw_refused_block_is_offered_no_run_line_and_no_nag():
         ("echo it\\'s && x --to <the host> && echo 'ok'", ["<the host>"]),
         ("gh secret set X --body '<the token>'", ["<the token>"]),
         ("x --to '<the account's address>'", ["<the account's address>"]),
-        (
-            "echo '<b>' && grep 'see <the docs> here' f",
-            [],
-        ),  # literal text stays literal
+        ("echo '<b>' && grep 'see <tag>' f", []),  # literal text stays literal
+        # a spaced placeholder inside quoted text is still one (review of #363)
+        ("""git commit -m "don't" && curl -H 'Authorization: Bearer <the token>' u""", ["<the token>"]),
+        ("""echo "it's" 'Bearer <the token>'""", ["<the token>"]),
+        # an apostrophe in a comment or a heredoc body opens no quote
+        ("# don't skip this\ncat > cfg <<EOF\nhost = <the host>\nEOF\nchmod 600 'cfg'", ["<the host>"]),
+        ("cat <<'EOF' > f\nit's <the host>\nEOF\necho 'done'", ["<the host>"]),
+        ("cat <<EOF\nx\nEOF\necho '<the host>' # it's", ["<the host>"]),
         ("echo \"it's\" '<b>'", []),
         ("echo 'unclosed <the host>", ["<the host>"]),
     ],

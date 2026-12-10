@@ -351,3 +351,22 @@ def test_a_failed_whenthen_rm_is_said(fake, monkeypatch):
     monkeypatch.setattr(job.sys, "platform", "linux")
     with pytest.raises(wt.WhenthenError, match="could not remove .*locked"):
         job.uninstall(label=job.REMIND_LABEL)
+
+
+def test_a_failed_whenthen_rm_still_removes_the_launchd_agent(
+    fake, monkeypatch, tmp_path
+):
+    job.install_remind()
+    real = fake.__call__
+    monkeypatch.setattr(
+        wt, "whenthen", lambda *a: (1, "locked") if a[0] == "rm" else real(*a)
+    )
+    monkeypatch.setattr(job.sys, "platform", "darwin")
+    plist = tmp_path / "remind.plist"
+    plist.write_text("<plist/>")
+    monkeypatch.setattr(job, "_plist_path", lambda label: plist)
+    ran = []
+    monkeypatch.setattr(job.subprocess, "run", lambda argv, **kw: ran.append(argv))
+    with pytest.raises(wt.WhenthenError, match="locked"):
+        job.uninstall(label=job.REMIND_LABEL)
+    assert not plist.exists() and ran and ran[0][:2] == ["launchctl", "bootout"]
