@@ -152,3 +152,16 @@ def test_only_the_retraction_of_an_answer_cancels_it_and_the_header_is_the_board
         state(board("Keep"), board("Keep", then="Vetoed by the owner.", event=2))
         == "hand"
     )
+
+
+def test_a_retraction_is_read_on_its_own_line():
+    def state(*comments):
+        return V.classify({"state": "OPEN", "comments": [
+            {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
+
+    undo = board(
+        "undo", then="Retracted by the owner: the note.\nThe decision is still kept."
+    )
+    assert state(board("Keep"), undo) == "kept"
+    above = board("undo", then="Retracted by the owner: the answer above.", event=2)
+    assert state(board("Keep"), above) == "unanswered"
