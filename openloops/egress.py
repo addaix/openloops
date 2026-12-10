@@ -129,11 +129,15 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("google_oauth_refresh_token", re.compile(r"\b1//0[A-Za-z0-9_\-]{20,}\b")),
+    # header, payload and the signature after them, so a redaction never leaves the signature shown (#366)
     (
         "json_web_token",
-        re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\."),
+        re.compile(
+            r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]*"
+        ),
     ),
-    ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...) and PGP ("PGP PRIVATE KEY BLOCK", #366)
+    ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")),
     # A password inside a URL's authority: postgres://user:pw@host, https://x:tok@host.
     (
         "url_inline_password",
@@ -322,8 +326,8 @@ def find_credentials(
 #: A whole private key, header to footer (or to the end of the text).
 _DASHES = "-" * 5
 _KEY_BLOCK = re.compile(
-    rf"{_DASHES}BEGIN [A-Z ]*PRIVATE KEY{_DASHES}.*?"
-    rf"(?:{_DASHES}END [A-Z ]*PRIVATE KEY{_DASHES}|\Z)",
+    rf"{_DASHES}BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}.*?"
+    rf"(?:{_DASHES}END [A-Z ]*PRIVATE KEY(?: BLOCK)?{_DASHES}|\Z)",
     re.DOTALL,
 )
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an

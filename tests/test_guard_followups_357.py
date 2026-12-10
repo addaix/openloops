@@ -75,3 +75,33 @@ def test_an_injected_checks_raw_output_is_redacted_too():
         write_guard=lambda c: "",
     )  # fmt: skip
     assert token not in evidence
+
+
+# ------------------------------------------------------------------- #366
+
+
+def test_a_jwt_after_bearer_never_shows_its_signature():
+    part = "eyJ" + "h" * 20  # built here: no key-shaped literal in the repo
+    sig = "S" * 43
+    token = f"{part}.{'eyJ' + 'p' * 30}.{sig}"
+    for text in (f"Authorization: Bearer {token}", f"token={token} done"):
+        shown = redact_credentials(text)
+        assert sig not in shown and "[withheld: json_web_token]" in shown
+        assert _evidence(text).count(sig) == 0
+
+
+def test_a_pgp_private_key_block_is_found_and_withheld_whole():
+    from openloops.egress import scrub
+
+    body = "lQOYBF" + "Q" * 300
+    head, foot = "PGP PRIVATE KEY BLOCK", "PGP PRIVATE KEY BLOCK"
+    block = f"{DASHES}BEGIN {head}{DASHES}\n\n{body}\n{DASHES}END {foot}{DASHES}\nafter"
+    shown = redact_credentials(block)
+    assert body[:20] not in shown and shown.endswith(
+        "[withheld: private_key_block]\nafter"
+    )
+    assert body[:20] not in redact_credentials(
+        f"{DASHES}BEGIN {head}{DASHES}\n{body}"
+    )  # no END
+    with pytest.raises(ValueError):
+        scrub(block)
