@@ -729,6 +729,11 @@ def returned(
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     loop = find(store, ref)
+    if not loop.open:
+        raise ValueError(
+            f"{loop.id} is {loop.state}: a return recorded there is never listed; "
+            "make a new loop for the want that came back"
+        )
     if any(
         e.get("event") == "returned" and e.get("source") == source for e in loop.log
     ):
@@ -1031,7 +1036,7 @@ def list_loops(
     return rows
 
 
-#: How :func:`list_loops` and ``ol pile`` can order what they list.
+#: How :func:`list_loops` can order what it lists (``ol pile`` has oldest and returns).
 SORTS = ("soonest", "returns")
 
 

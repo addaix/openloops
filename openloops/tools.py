@@ -1077,11 +1077,11 @@ def loops(*, state: str = "open", sort: str = "soonest") -> dict[str, Any]:
     return {"loops": _remind_module().list_loops(state=state, sort=sort)}
 
 
-def loop_returned(ref: str, *, source: str) -> dict[str, Any]:
+def loop_returned(ref: str, *, source: str, by: str = "owner") -> dict[str, Any]:
     """Record on loop ``ref`` that ``source`` (a later capture's URL) asked for it again:
     one ``returned`` event in its log, nothing else changed. The pile's ``repeat`` plan
     names this step (``loop_returned``). Recording a source twice changes nothing."""
-    return _remind_module().returned(ref, source=source)
+    return _remind_module().returned(ref, source=source, by=by)
 
 
 def done(
@@ -1526,14 +1526,14 @@ def pile(
     ``label="working"`` lists the items handed to a session: that label, or the native
     status ``In progress`` (:func:`openloops.pile.working`).
     """
+    if sort not in ("oldest", "returns"):
+        raise ValueError(f"unknown sort {sort!r}; expected oldest or returns")
     p = _pile_module()
     repo = p.pile_repo(repo)
     now = datetime.now(timezone.utc)
     listed = (
         p.working(repo=repo) if label == p.WORKING else p.items(repo=repo, label=label)
     )
-    if sort not in ("oldest", "returns"):
-        raise ValueError(f"unknown sort {sort!r}; expected oldest or returns")
     found = [i.as_dict(now=now) for i in listed]
     if sort == "returns":
         found.sort(key=lambda i: -i["returns"])  # stable: oldest first within a count

@@ -155,16 +155,27 @@ def returned_comment(source: str, at: str) -> str:
     return f"Came back on {at[:10]}: {source}\n<!-- {RETURNED_MARKER} {mark} -->"
 
 
-def returns_of(comments: Iterable[Mapping[str, Any]]) -> tuple[int, str | None]:
-    """How many comments record a return (their last line is the marker), and the latest
-    ``at`` among them. A repeat recorded twice (a re-run step) counts once.
+def returns_of(
+    comments: Iterable[Mapping[str, Any]], *, authors: Iterable[str] | None = None
+) -> tuple[int, str | None]:
+    """How many comments record a return (their last line is the marker), and when the
+    latest was written (the comment's own ``at``, GitHub's time; the marker's only when
+    the comment has none). A repeat recorded twice (a re-run step) counts once. With
+    ``authors``, only their comments count (a token that may comment on the pile cannot
+    raise an item's count).
 
-    >>> c = {"body": returned_comment("u1", "2026-12-01T00:00:00Z")}
+    >>> c = {"body": returned_comment("u1", "x"), "at": "2026-12-01T00:00:00Z"}
     >>> returns_of([c, c, {"body": returned_comment("u2", "2026-12-05T00:00:00Z")}])
     (2, '2026-12-05T00:00:00Z')
+    >>> returns_of([{**c, "author": "stranger"}], authors=["me"])
+    (0, None)
     """
+    allowed = None if authors is None else {a.lower() for a in authors}
     seen: dict[str, str] = {}
     for comment in comments:
+        author = str(comment.get("author") or "").lower()
+        if allowed is not None and author not in allowed:
+            continue
         lines = (comment.get("body") or "").strip().splitlines()
         found = _RETURNED_LINE.match(lines[-1].strip()) if lines else None
         if not found:
@@ -174,13 +185,15 @@ def returns_of(comments: Iterable[Mapping[str, Any]]) -> tuple[int, str | None]:
         except ValueError:
             continue
         if isinstance(mark, Mapping) and isinstance(mark.get("from"), str):
-            seen[mark["from"]] = max(
-                seen.get(mark["from"], ""), str(mark.get("at") or "")
-            )
+            at = comment.get("at") or mark.get("at")
+            at = at if isinstance(at, str) else ""
+            seen[mark["from"]] = max(seen.get(mark["from"], ""), at)
     return len(seen), (max(seen.values()) or None) if seen else None
 
 
-def parse_item(raw: Mapping[str, Any]) -> PileItem:
+def parse_item(
+    raw: Mapping[str, Any], *, authors: Iterable[str] | None = None
+) -> PileItem:
     """A :class:`PileItem` from ``gh``'s JSON for one issue. Pure.
 
     The hint is the first label that is not a status label, else the body's
@@ -210,7 +223,7 @@ def parse_item(raw: Mapping[str, Any]) -> PileItem:
         }
         for c in raw.get("comments") or ()
     )
-    returns, last_returned = returns_of(comments)
+    returns, last_returned = returns_of(comments, authors=authors)
     hint = next((x for x in labels if x not in status), None) or (
         found.group("hint") if found else None
     )
@@ -274,7 +287,8 @@ def items(
         row["labels"] = (row.get("labels") or {}).get("nodes") or []
         got = row.get("comments") or []
         row["comments"] = got.get("nodes") or [] if isinstance(got, Mapping) else got
-    found = [replace(parse_item(r), comments=()) for r in rows]
+    # only the pile's owner's comments count a return (it writes them, through a plan)
+    found = [replace(parse_item(r, authors=[owner]), comments=()) for r in rows]
     return sorted(found, key=lambda i: (i.created, i.number))
 
 
@@ -514,7 +528,10 @@ def _private_pile(repo: str, *, run_gh: Callable[..., str] | None) -> None:
 #: issue URL, a loop id, an idea id). The caller substitutes it.
 RESULT = "{result}"
 #: The comment line that records a destination already made; a second plan refuses.
-_ROUTED_LINE = re.compile(r"^→ (issue|loop|idea) \S", re.M)
+_ROUTED_LINE = re.compile(r"^→ (issue|loop|idea|repeat of) \S", re.M)
+#: What ``of=`` may name for a repeat: a pile item (``N`` or ``#N``) or a loop id.
+_PILE_REF = re.compile(r"^#?(\d+)$")
+_LOOP_ID = re.compile(r"^loop-[0-9]{8}-[0-9a-f]+$")
 #: GitHub's REST spelling of each ``gh issue close --reason`` value.
 _REST_REASON = {"completed": "completed", "not planned": "not_planned"}
 
@@ -617,7 +634,7 @@ def plan(
     item = show(number, repo=repo, run_gh=run_gh)
     if item.state != "open":
         raise ValueError(f"{repo}#{number} is {item.state}: nothing to do")
-    if kind in ("loop", "idea", "issue") and not force:
+    if kind in ("loop", "idea", "issue", "repeat") and not force:
         for c in item.comments:
             if _ROUTED_LINE.search(c.get("body") or "") and "Agent:" in (
                 c.get("body") or ""
@@ -688,17 +705,36 @@ def plan(
                 "kind=repeat needs of=: the earlier pile item (N or #N) or loop id"
             )
         at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        if target.lstrip("#").isdigit():
-            earlier = int(target.lstrip("#"))
+        if pile_ref := _PILE_REF.match(target):
+            earlier = int(pile_ref.group(1))
             if earlier == number:
                 raise ValueError(f"{repo}#{number} cannot be a repeat of itself")
             original = show(earlier, repo=repo, run_gh=run_gh)
+            if original.state != "open":
+                went_to = [
+                    m.group(0)
+                    for c in original.comments
+                    for m in [re.search(r"^→ .*$", c.get("body") or "", re.M)]
+                    if m
+                ]
+                raise ValueError(
+                    f"{repo}#{earlier} is {original.state}"
+                    + (f" ({went_to[-1]})" if went_to else "")
+                    + ": a return recorded there is never listed. Name where it went "
+                    "(the loop id, with of=) or plan this item on its own"
+                )
             first = {"op": "comment", "repo": repo, "number": earlier,
                      "body": returned_comment(item.url, at)}  # fmt: skip
             went = f"→ repeat of {original.url}"
-        else:
-            first = {"op": "loop_returned", "loop": target, "source": item.url}
+        elif _LOOP_ID.match(target):
+            first = {"op": "loop_returned", "loop": target, "source": item.url,
+                     "by": who["by"]}  # fmt: skip
             went = f"→ repeat of loop {target}"
+        else:
+            raise ValueError(
+                f"of={target!r} is neither a pile item (N or #N) nor a loop id "
+                "(loop-YYYYMMDD-hex)"
+            )
         close = "not planned"
     elif kind in ("work", "done", "drop", "ask") and not reason:
         need = {"work": "who takes it, and how they report", "done": "the evidence",

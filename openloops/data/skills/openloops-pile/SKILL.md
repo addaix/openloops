@@ -38,7 +38,7 @@ The body is raw speech-to-text. **Never edit it**: it is the source. Read it as 
 | work an agent should do now | `issue` or `work`, then §4 | `--reason` names who takes it |
 | an idea for later | `idea` | `--tags`; the words go verbatim |
 | unclear | `ask` | `--reason` = the one question; the item stays, labelled `needs-owner` |
-| the same want as an earlier pile item or loop | `repeat` | `--of` = that item's number or the loop id: the earlier one records that it came back, which is a priority signal (`ol pile --sort returns`, `ol loops --sort returns`). If the earlier item was already routed to a loop, name the loop |
+| the same want as an earlier pile item or loop | `repeat` | `--of` = that item's number or the loop id: the earlier one records that it came back, which is a priority signal (`ol pile --sort returns`, `ol loops --sort returns`). An earlier item that is closed (routed or done) is refused: name where it went (the loop id), or plan this one on its own |
 | done already, noise | `done` / `drop` | `--reason` = the evidence, or why |
 
 Show one table, one row per item, with your recommendation in every row, then one question with a default: "Go with these? (yes / change N)". **Nothing happens before that yes.** On voice: the count, then one item per sentence, five at most.
@@ -65,7 +65,7 @@ Run the steps in order (`jq -c '.steps[]' plan.json`). Whatever the first step p
 | `idea` | `ideadump add "$words" --title "$title" --summary "$summary" --tags "$tags" --source "$source"` → the idea id |
 | `create_issue` | `gh issue create -R "$repo" --title "$title" --body-file body.md` (plus `--label L` for each of the step's `labels`, when it has them) → the URL |
 | `comment` | `gh issue comment "$number" -R "$repo" --body-file body.md` |
-| `loop_returned` | `ol loop-returned "$loop" --source "$source"` (a `repeat` of a loop: one `returned` event in its log) |
+| `loop_returned` | `ol loop-returned "$loop" --source "$source" --by "$by"` (a `repeat` of a loop: one `returned` event in its log) |
 | `labels` | `gh issue edit "$number" -R "$repo" --add-label … --remove-label …`; when the step has `status`, also `gh api -X PATCH "repos/$repo/issues/$number" -f status="$status"` (best effort: a repository without native statuses refuses it; carry on) |
 | `close` | `gh issue close "$number" -R "$repo" --reason "$reason"` (`rest_reason` is the REST API's spelling) |
 | `edit` | `gh issue edit "$number" -R "$repo" --title "$title" --body-file body.md` (the phone board's Edit: the old words are kept in the comment step before it) |

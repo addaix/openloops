@@ -1212,12 +1212,13 @@ def loops(*, state: str = "open", sort: str = "soonest", json_out: bool = False)
     )
 
 
-def loop_returned(ref: str, *, source: str) -> str:
+def loop_returned(ref: str, *, source: str, by: str = "owner") -> str:
     """Record on loop REF that --source (a later capture's URL) asked for it again.
 
-    One `returned` event in the loop's log; nothing else changes. The pile's `repeat`
+    One `returned` event in the loop's log, signed `--by` (the plan step's `by`); nothing
+    else changes. A loop that is no longer open is refused. The pile's `repeat`
     plan names this step. `ol loops --sort returns` lists the loops that came back most."""
-    row = tools.loop_returned(ref, source=source)
+    row = tools.loop_returned(ref, source=source, by=by)
     said = "recorded" if row["recorded"] else "already recorded"
     return f"{row['id']}: {row['title']}\n  {said}: came back {row['returns']}x"
 
