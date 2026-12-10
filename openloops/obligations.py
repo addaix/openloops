@@ -430,6 +430,11 @@ class IssueRows(list[dict[str, Any]]):
     saturated: tuple[str, ...] = ()
 
 
+#: Issues in an archived repository can be neither done, commented on nor closed, so
+#: they are never owed (a grooming pass found one listed for months).
+SKIP_ARCHIVED = "--archived=false"
+
+
 def gh_issues(
     *,
     owners: Sequence[str],
@@ -464,6 +469,7 @@ def gh_issues(
             "issues",
             "--owner",
             owner,
+            SKIP_ARCHIVED,
             "--label",
             label,
             "--state",
@@ -528,6 +534,7 @@ def gh_open_prs(
             "prs",
             "--owner",
             owner,
+            SKIP_ARCHIVED,
             "--author",
             author,
             "--state",

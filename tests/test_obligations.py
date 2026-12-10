@@ -20,6 +20,7 @@ from openloops import tools
 from openloops.__main__ import main
 from openloops.base import OPEN
 from openloops.obligations import (
+    gh_open_prs,
     DISCHARGED,
     OBLIGATION_FIELDS,
     UNKNOWN,
@@ -458,6 +459,21 @@ def test_the_default_listing_is_a_filtered_search_never_an_enumeration(monkeypat
     assert "--label" in args and "manual-task" in args
     assert args[args.index("--limit") + 1] == "7"
     assert "body" in args[args.index("--json") + 1], "the predicate lives in the body"
+
+
+def test_archived_repositories_are_left_out_of_what_is_owed(monkeypatch):
+    """An issue in an archived repo can be neither done, commented on, nor closed."""
+    seen = []
+
+    def fake_gh(args, *, timeout):
+        seen.append(list(args))
+        return "[]"
+
+    monkeypatch.setattr("openloops.obligations._gh", fake_gh)
+    gh_issues(owners=("acme",), limit=7)
+    gh_open_prs(owners=("acme",), author="me")
+    assert len(seen) == 2
+    assert all("--archived=false" in args for args in seen)
 
 
 def _fake_gh_with(rows_by_owner, calls=None):
