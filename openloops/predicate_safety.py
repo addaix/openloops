@@ -1660,7 +1660,6 @@ def _write_effect(command: str) -> str:
             why = (
                 _case_in_substitution(text)
                 or _check(text, depth=0)
-                or _substitution_unreadable(text)
                 or _runtime_arithmetic(text)
                 or _expansion_assignment(text)
             )
@@ -1679,56 +1678,69 @@ class _Unreadable(Exception):
     """Where a ``$(...)`` closes cannot be told for certain."""
 
 
-def _substitution_unreadable(text: str) -> str:
-    r"""A refusal when a ``$(`` closes somewhere else than this module's reading says.
+def _substitution_unreadable(text: str, *, depth: int = 0) -> str:
+    r"""A refusal for a ``$(...)`` read wrongly by this module's word reading, or whose
+    body, read as bash reads it, writes.
 
-    The reading counts parentheses without quotes (:func:`_close_of`); bash restarts its
-    quoting inside ``$(``, so a ``)`` in quotes, after a backslash, in a comment or in
-    ``${x:-)}`` closes nothing (``echo "$(echo "a)b"; touch p)"``). Each ``$(`` is
-    closed here as bash closes it; where the two disagree, or a body holds a ``case``
-    or a here-document (whose ``)`` and lines this cannot follow), the line is refused
-    (#352 review).
+    The word reading takes a ``$(`` body from the shell-unquoted word and closes it by
+    counting parentheses (:func:`_close_of`); bash restarts its quoting inside ``$(``,
+    so a quote, a backslash, a comment or ``${x:-)}`` there means something else to it
+    (``echo "$(echo '"'; touch p; echo '"')"``). Each ``$(`` is closed here as bash
+    closes it and its raw body judged as the command bash runs; a ``$(`` that closes
+    elsewhere than the count says, or holds a ``case`` or a here-document, is refused
+    (#352 review). Run on every level's text once its here-document bodies are out.
 
     >>> bool(_substitution_unreadable('echo "$(echo "a)b"; touch p)"'))
     True
     >>> bool(_substitution_unreadable('echo "$(echo ${x:-)} ; touch q)"'))
     True
-    >>> bool(_substitution_unreadable("echo $(echo x #)\ntouch q)"))
+    >>> bool(_substitution_unreadable("echo \"$(echo '\"'; touch s; echo '\"')\""))
     True
     >>> _substitution_unreadable("x=$(gh pr view 3 --jq '.state'); case $x in M) echo ok;; esac")
     ''
-    >>> _substitution_unreadable("echo \"$(git log -1 --format='(%h) %s')\" $((1 + 2))")
+    >>> _substitution_unreadable("echo \"$(git log -1 --format='(%h) %s')\" $((1 << 2))")
     ''
-    >>> _substitution_unreadable("grep -c '$(' f; sed -n '$p' g")
+    >>> _substitution_unreadable("grep -c '$(' f; sed -n '$p' g; cat <<<x")
     ''
     """
-    try:
-        _bash_scan(text, 0, "")
-    except _Unreadable:
-        return "a substitution whose end cannot be read (#352)"
+    # A level read from an outer double-quoted word keeps `\$(` where bash, which drops
+    # that backslash in double quotes, has `$(`: judged both ways.
+    for read in dict.fromkeys((text, text.replace("\\$(", "$(").replace("\\${", "${"))):
+        bodies: list[tuple[int, int]] = []
+        try:
+            _bash_scan(read, 0, "", bodies=bodies)
+        except _Unreadable:
+            return "a substitution whose end cannot be read (#352)"
+        for start, end in bodies:
+            if why := _check(read[start:end], depth=depth + 1):
+                return why
     return ""
 
 
-def _bash_scan(text: str, i: int, closer: str, *, quoted: bool = False) -> int:
+def _bash_scan(
+    text: str,
+    i: int,
+    closer: str,
+    *,
+    bodies: list[tuple[int, int]] | None = None,
+    arithmetic: bool = False,
+) -> int:
     """The index of *closer* (``)`` of a ``$(``, ``}`` of a ``${``, ``"`` or a backtick)
     from *i*, read with bash's quoting; ``len(text)`` at the top level (*closer* "").
-    Raises :class:`_Unreadable` when a ``$(`` closes where :func:`_close_of` says it
-    does not, or a ``$(`` body holds what this cannot follow. *quoted*: the body of a
-    ``$(`` inside double quotes, where a backslash means one thing to bash (the body is
-    read afresh) and another to this module's reading (the quotes' escapes first)."""
+    Each outermost ``$(`` body's span goes into *bodies*. Raises :class:`_Unreadable`
+    when a ``$(`` closes where :func:`_close_of` says it does not, or a ``$(`` body
+    holds what this cannot follow (a ``case``, a here-document)."""
     n, depth, word_start = len(text), 0, True
     while i < n:
         c = text[i]
         if c == "\\":
-            if quoted and closer == ")":
-                raise _Unreadable  # `"$(echo \\";touch x;\\")"`
             i, word_start = i + 2, False
             continue
         if closer in ('"', "`"):
             if c == closer:
                 return i
             if closer == '"' and c == "$" and text.startswith(("$(", "${"), i):
-                i = _bash_scan_dollar(text, i, quoted=True) + 1
+                i = _bash_scan_dollar(text, i, bodies) + 1
             elif closer == '"' and c == "`":
                 i = _bash_scan(text, i + 1, "`") + 1
             else:
@@ -1741,22 +1753,29 @@ def _bash_scan(text: str, i: int, closer: str, *, quoted: bool = False) -> int:
             i, word_start = end + 1, False
             continue
         if c == '"':
-            i, word_start = _bash_scan(text, i + 1, '"') + 1, False
+            i, word_start = _bash_scan(text, i + 1, '"', bodies=bodies) + 1, False
             continue
         if c == "`":
             i, word_start = _bash_scan(text, i + 1, "`") + 1, False
             continue
         if c == "$" and text.startswith(("$(", "${"), i):
-            i, word_start = _bash_scan_dollar(text, i, quoted=quoted) + 1, False
+            i, word_start = _bash_scan_dollar(text, i, bodies) + 1, False
             continue
         if c == "#" and word_start and closer != "}":  # `${#x}` is a length
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
+        if text.startswith("<<<", i):  # a here-string: an operator
+            i, word_start = i + 3, True
+            continue
         if text.startswith("<<", i):
-            if closer == ")":
+            if closer == ")" and not arithmetic:
                 raise _Unreadable  # a here-document inside a substitution
-            return n  # the top level's here-documents are read elsewhere (#357)
+            i, word_start = (
+                i + 2,
+                True,
+            )  # a shift, or a top-level here-document's operator
+            continue
         if closer == ")" and word_start and re.match(r"case\b", text[i:]):
             raise _Unreadable  # a case pattern's `)` would close it
         if closer == "}":
@@ -1775,14 +1794,18 @@ def _bash_scan(text: str, i: int, closer: str, *, quoted: bool = False) -> int:
     return n
 
 
-def _bash_scan_dollar(text: str, i: int, *, quoted: bool = False) -> int:
-    """The end of the ``$(...)`` or ``${...}`` at *i*; a ``$(`` must close where the
-    parenthesis count says it does."""
+def _bash_scan_dollar(text: str, i: int, bodies: list[tuple[int, int]] | None) -> int:
+    """The end of the ``$(...)``, ``$((...))`` or ``${...}`` at *i*; a ``$(`` must
+    close where the parenthesis count says it does, and its body is recorded."""
     if text.startswith("${", i):
-        return _bash_scan(text, i + 2, "}", quoted=quoted)
-    end = _bash_scan(text, i + 2, ")", quoted=quoted)
+        return _bash_scan(text, i + 2, "}", bodies=bodies)
+    if _arithmetic_at(text, i):  # no quotes inside (`_NOT_ARITHMETIC`); `<<` shifts
+        return _bash_scan(text, i + 3, ")", arithmetic=True) + 1
+    end = _bash_scan(text, i + 2, ")")
     if end != _close_of(text, i + 1):
         raise _Unreadable
+    if bodies is not None:
+        bodies.append((i + 2, end))
     return end
 
 
@@ -2177,7 +2200,9 @@ def _check_level(command: str, *, depth: int) -> str:
         return "ANSI-C quoting ($'...') with escapes that cannot be read"
     token = _LEVEL.set(command)
     try:
-        return _check_words(command, depth=depth)
+        return _check_words(command, depth=depth) or _substitution_unreadable(
+            command, depth=depth
+        )
     finally:
         _LEVEL.reset(token)
 
