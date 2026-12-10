@@ -856,6 +856,11 @@ def test_a_plural_history_heading_keeps_a_record(heading):
         "It hasn't run `make` yet.",
         "The hook didn't run `x`.",
         "Don't run `make deploy` yet.",
+        "Don\u2019t run `make deploy` yet.",
+        "You shan't run `x`.",
+        # a verb joined to an agent's is the agent's (review of #362)
+        "The agent will run the build, then type `x`.",
+        "We will run it and paste `x`.",
     ],
 )
 def test_a_past_run_a_sentence_end_or_an_agent_is_no_ask(line):

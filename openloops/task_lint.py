@@ -186,7 +186,7 @@ NOT_AN_ASK_BEFORE = ("has", "have", "had", "be", "been", "was", "were", "at")
 #: not run", "must not run"); their ``n't`` forms count the same ("hasn't run").
 NOT_AFTER = (
     "has", "have", "had", "was", "were", "is", "are", "do", "does", "did",
-    "will", "would", "should", "must", "can", "could", "may", "might",
+    "will", "would", "should", "shall", "must", "can", "could", "may", "might",
 )  # fmt: skip
 #: ``n't`` forms whose stem is not the auxiliary itself.
 _NT_STEMS = {"won't": "will", "can't": "can", "shan't": "shall"}
@@ -602,6 +602,11 @@ def _current_lines(body: str) -> list[str]:
     return out
 
 
+#: The text between an agent's verb and the next one when that next verb has the same
+#: doer: no sentence ends, and the verb follows ``and``/``then``/a comma directly.
+_SAME_DOER = re.compile(r"^[^.!?;]*(?:,|\band|\bthen)\s+(?:then\s+)?$", re.IGNORECASE)
+
+
 def _owner_runs(line: str) -> bool:
     """Whether some inline command on *line* is the owner's to run (#345): its verb is no
     noun, its subject is no agent, the line is no index entry, the code is no place in an
@@ -610,11 +615,22 @@ def _owner_runs(line: str) -> bool:
         return False
     masked = _CODE_SPAN.sub(lambda m: "`" + "x" * (len(m.group(0)) - 2) + "`", line)
     # each verb is tried in turn: a skipped one must not swallow a later ask in its gap
-    pos = 0
+    pos, agent_end = 0, -1
     while match := _INLINE_RUN.search(masked, pos):
         pos = match.start("verb") + 1
         before = masked[max(0, match.start("verb") - 200) : match.start("verb")]
-        words = [w.lower() for w in re.findall(r"[\w']+", before[-80:])]
+        # a verb joined to an agent's ("we will run it and paste `x`") is the agent's too;
+        # a new subject ("and you run `x`") or a new sentence ends that
+        if agent_end >= 0 and _SAME_DOER.search(
+            masked[agent_end : match.start("verb")]
+        ):
+            agent_end = match.end("verb")
+            continue
+        agent_end = -1
+        words = [
+            w.lower()
+            for w in re.findall(r"[\w']+", before[-80:].replace("\u2019", "'"))
+        ]
         prev = words[-1] if words and re.search(r"[\w'][ \t]+$", before) else ""
         prev2 = words[-2] if len(words) > 1 else ""
         after = masked[match.end("verb") : match.end("verb") + 4].lower()
@@ -629,11 +645,10 @@ def _owner_runs(line: str) -> bool:
             continue
         sentence = re.split(r"[.!?;]\s+", before)[-1]
         code = line[masked.rindex("`", 0, match.end() - 1) : match.end()]
-        if (
-            _AGENT_RUNS.search(before)
-            or _ON_DEVICE.search(sentence)
-            or _UI_PATH.fullmatch(code)
-        ):
+        if _AGENT_RUNS.search(before):
+            agent_end = match.end("verb")
+            continue
+        if _ON_DEVICE.search(sentence) or _UI_PATH.fullmatch(code):
             continue
         return True
     return False
