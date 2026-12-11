@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9e0336af"></script>
+    <script src="../../_static/documentation_options.js?v=3a7bb2b6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.234" />
+  <meta name="docsearch:version" content="0.1.235" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -764,8 +764,10 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: no word character or dash before them (#379), tried only at an `e`, as every header</span>
 <span class="c1">#: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:</span>
 <span class="c1">#: the patterns run on :func:`_view`, where each is filler that is not a word character.</span>
-<span class="c1">#: Not the start of a URL with a password, scheme first (url_inline_password's shape, #413).</span>
-<span class="n">_NOT_A_URL_SCHEME</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?![A-Za-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"</span>
+<span class="c1">#: The start of a URL with a password, scheme first (url_inline_password's shape, #413).</span>
+<span class="n">_URL_SCHEME_START</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"</span>
+<span class="c1">#: Not the start of a URL with a password: a token's part stops short of one (#413).</span>
+<span class="n">_NOT_A_URL_SCHEME</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?!</span><span class="si">{</span><span class="n">_URL_SCHEME_START</span><span class="si">}</span><span class="s2">)"</span>
 <span class="n">_TOKEN_START</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?=e)(?&lt;![A-Za-z0-9_])(?&lt;![A-Za-z0-9_]-)(?&lt;![A-Za-z0-9_]--)(?&lt;![A-Za-z0-9_]---)(?&lt;!----)"</span>
 
 <span class="c1">#: Sequences that format or encode text rather than carry it, so a credential glued to</span>
@@ -954,6 +956,9 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.(?:</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}</span><span class="s2">[A-Za-z0-9_\-+/=]+)?"</span>
             <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.(?:</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">+)?)"</span>
             <span class="sa">rf</span><span class="s2">"(?:\.+</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}</span><span class="s2">[A-Za-z0-9_\-+/=]+)*"</span>
+            <span class="c1"># The dots before a part left to url_inline_password go with the token: the</span>
+            <span class="c1"># URL's scheme reads back at most 32 characters, so past that they showed (#426).</span>
+            <span class="sa">rf</span><span class="s2">"(?:\.+(?=</span><span class="si">{</span><span class="n">_URL_SCHEME_START</span><span class="si">}</span><span class="s2">))?"</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY</span>
