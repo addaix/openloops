@@ -106,7 +106,13 @@ def _secret_assignment() -> re.Pattern:
     # a letter and a digit within the value itself, looked for in its first 256 characters:
     # unbounded, each start of `token=token=...` scanned to the end of the text (#381)
     chars = r"[A-Za-z0-9+/=_\-.]"
-    value = rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
+    # ... and not the name of an environment variable (`S3_SECRET_KEY_2`): a config map
+    # from a setting to the variable that holds it names the secret, it does not hold it
+    env_name = rf"(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!{chars})"
+    value = (
+        rf"(?!{env_name})"
+        rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
+    )
     # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384)
     return re.compile(
         rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?\s*[:=]\s*['\"]?({value})['\"]?"

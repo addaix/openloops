@@ -366,3 +366,24 @@ def test_a_quoted_name_that_is_not_a_secret_is_left_alone(text):
     from openloops.egress import find_credentials
 
     assert not find_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"s3_secret_key": "COSMO_S3_SECRET_KEY_2",',  # a config map to an env variable
+        "SECRET_KEY=MY_APP_SECRET_KEY_V2",
+        "'password': 'DB_PASSWORD_FROM_ENV_1'",
+    ],
+)
+def test_the_name_of_an_environment_variable_is_not_a_secret(text):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(text)
+
+
+def test_an_upper_case_value_that_is_not_a_name_is_still_found():
+    from openloops.egress import find_credentials
+
+    assert find_credentials('"api_key": "' + "AB1CD" * 4 + '"')  # no underscore
+    assert find_credentials('"api_key": "' + "AB1_CD" * 3 + 'x"')  # a lower-case letter
