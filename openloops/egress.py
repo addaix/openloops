@@ -611,19 +611,6 @@ def _independent_hits(
                 yield m.start(), m.end(), "json_web_token"
 
 
-def _withhold_union(
-    text: str,
-    spans: list[tuple[int, int, str]],
-    extra: list[tuple[int, int, str]],
-) -> str:
-    """*text* with *spans* withheld, and every character of *extra* they leave visible.
-
-    >>> _withhold_union("ab-cd-ef", [(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])
-    '[withheld: x][withheld: y]d-[withheld: z]'
-    """
-    return _render(text, _union_spans(spans, extra))
-
-
 def _union_spans(
     spans: list[tuple[int, int, str]], extra: list[tuple[int, int, str]]
 ) -> list[tuple[int, int, str]]:
@@ -633,6 +620,11 @@ def _union_spans(
     *extra* other hits. A hit's characters that no span covers become a piece under its
     own name, beside the spans; pieces that overlap merge into one. Spans that only
     touch stay apart.
+
+    >>> _union_spans([(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])
+    [(0, 2, 'x'), (2, 4, 'y'), (6, 8, 'z')]
+    >>> _render("ab-cd-ef", _)
+    '[withheld: x][withheld: y]d-[withheld: z]'
     """
     starts = [s for s, _, _ in spans]
     pieces = []
@@ -670,8 +662,8 @@ def _render(text: str, placed: list[tuple[int, int, str]]) -> str:
 #: How many times the visible text beside new placeholders is matched again (#420): a
 #: chain of keys glued end to end takes one round each, and the bound keeps it linear.
 _BOUNDARY_ROUNDS = 4
-#: The spaces put where a placeholder touches a stretch of visible text: more than the
-#: longest look-behind or look-ahead of any pattern.
+#: The spaces put where a placeholder touches a stretch of visible text: longer than any
+#: pattern's look-behind, and no pattern's match or look-ahead crosses a space.
 _EDGE_PAD = " " * 8
 
 
@@ -686,6 +678,14 @@ def _boundary_hits(
     Each stretch of text between two placeholders, next to one in *edges*, is matched
     as if each placeholder beside it were spaces, so a pattern's boundary passes there;
     a hit that would reach into a placeholder is not one.
+
+    >>> key = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0h2K"
+    >>> text = "a " + key + "x:" + "//u:pw123456@h"  # the URL's placeholder cut the key
+    >>> list(_boundary_hits(text, [(41, 56, "u")], {(41, 56, "u")}, frozenset()))
+    [(2, 41, 'google_api_key')]
+    >>> text = "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx and more words follow"
+    >>> list(_boundary_hits(text, [(7, 39, "t")], {(7, 39, "t")}, frozenset()))
+    []
     """
     neighbours = [None, *placed, None]
     for k in range(len(placed) + 1):
