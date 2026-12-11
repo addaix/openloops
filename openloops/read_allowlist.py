@@ -278,7 +278,8 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     # `hook` write (ledger state, a send): never reads.
     "notices": _verbs("channels", "status", "route"),
     "keeptabs": _verbs("pending"),
-    "priv": _verbs("secrets check"),
+    # `secrets names` lists names and lengths, never a value (#402); `push` writes.
+    "priv": _verbs("secrets check", "secrets names"),
     "hatchway": _verbs("check"),
     "projreg": (
         ReadForm(("search",), any_args=True, refused=frozenset({"--sem"})),

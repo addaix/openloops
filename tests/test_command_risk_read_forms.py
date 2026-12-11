@@ -26,6 +26,12 @@ RUN = [
     "notices channels",
     "notices status n-1",
     "notices route 'x' --kind next",
+    # #402: names and lengths only, never a value
+    "priv secrets names",
+    "priv secrets names --on mac tw iq",
+    "priv secrets names --file local:/x/.env",
+    "priv secrets names | grep -q '^local *ANTHROPIC_API_KEY '",
+    "priv secrets check",
 ]
 
 SHOW = [
@@ -66,6 +72,13 @@ SHOW = [
     "notices poll",
     "notices hook",
     "notices",
+    # #402: the verbs beside `names` that change secrets stay shown
+    "priv secrets push",
+    "priv secrets push --on tw",
+    "priv secrets rotate-ssh-key",
+    "priv secrets",
+    "priv secrets names && priv secrets push",
+    "priv pkg add-package x",
 ]
 
 
