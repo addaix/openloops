@@ -709,3 +709,24 @@ def test_a_key_glued_to_an_uppercase_scheme_is_withheld_whole():
     out = redact_credentials("x " + google + "HTTPS:" + "//u:pw123456@h y")
     assert google[:20] not in out and "pw123456" not in out, out
     assert out.startswith("x ") and out.endswith(" y"), out
+
+
+@pytest.mark.parametrize("dots", [".", "..", "..."])
+@pytest.mark.parametrize("part", ["X", "A" * 31, "b" * 40, "Git+https"])
+def test_the_dots_between_a_token_and_a_glued_url_are_withheld(dots, part):
+    """The dots a token stops before go with it, not shown between two placeholders (#426)."""
+    from openloops.egress import redact_credentials
+
+    out = redact_credentials("a " + _jwt_408() + dots + part + ":" + "//u:pw123456@h b")
+    assert out.startswith("a [withheld: ") and out.endswith("]h b"), out
+    assert "." not in out.replace("[withheld: json_web_token]", ""), out
+    assert "pw123456" not in out and part[:8] not in out, out
+
+
+def test_a_sentence_dot_after_a_token_stays():
+    """Only dots followed by a URL with a password go with the token (#426)."""
+    from openloops.egress import redact_credentials
+
+    for tail in [". Next", "... and", ". https:" + "//example.org/x", ". x:" + "//u@h"]:
+        out = redact_credentials("a " + _jwt_408() + tail)
+        assert out == "a [withheld: json_web_token]" + tail, out
