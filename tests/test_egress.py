@@ -238,6 +238,7 @@ _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_",
             "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
             '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
             "password=" + "A_" * 126 + "KEYS9-", "token=a1+=", "=password=A1", "token=='",
+            "token=A1+=token+=", "+=my_token_", "token=A1_password=",
             "me", "ne", "-e", "\\ne", "\x1b[0me", "%2E", "\x1b[", "\x1b[0", "\\u001b[", "%",
             "\\", "\x1b[38;2;1;2;3m")  # fmt: skip
 
@@ -773,6 +774,9 @@ def test_an_assigned_value_is_withheld_past_a_cut_and_after_a_separator_run(shap
         "token={a}+=password='{s}'",
         "api_key={a},secret_key={s}",  # a comma closes the first value: was matched
         "TOKEN={a}+=x+=y+=password={s}",
+        # keys that start no match do not use up the bound (#429 review)
+        "token={a}+=token+=token+=token+=token+=password = {s}",
+        "token={a}+=my_token_password = {s}",
     ],
 )
 def test_a_key_inside_an_earlier_value_is_matched_too(shape):
@@ -791,7 +795,13 @@ def test_code_comparisons_without_a_quote_stay():
     """The `=`-only run is a separator only before a quote (#428, #429)."""
     from openloops.egress import redact_credentials
 
-    for line in ["if token == other_name2_long_enough:", "token::Name", "a == b"]:
+    for line in [
+        "if token == other_name2_long_enough:",
+        "token::Name",
+        "a == b",
+        "if token == '':",
+        "if token == 'short1':",  # under the 16-character floor
+    ]:
         assert redact_credentials(line) == line
 
 
