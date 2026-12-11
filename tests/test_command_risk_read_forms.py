@@ -29,7 +29,10 @@ RUN = [
     # #402: names and lengths only, never a value
     "priv secrets names",
     "priv secrets names --on mac tw iq",
-    "priv secrets names --file local:/x/.env",
+    "priv secrets names -o tw",
+    "priv secrets names --on=iq",
+    "priv secrets check OPENAI_KEY --on mac tw",
+    "priv secrets check --source tw -n GH_TOKEN",
     "priv secrets names | grep -q '^local *ANTHROPIC_API_KEY '",
     "priv secrets check",
 ]
@@ -78,6 +81,20 @@ SHOW = [
     "priv secrets rotate-ssh-key",
     "priv secrets",
     "priv secrets names && priv secrets push",
+    # #402 review: these source (run) the file they name
+    "priv secrets names --file local:/x/.env",
+    "priv secrets names -f local:/tmp/x.sh",
+    "priv secrets names --file=local:/tmp/x.sh",
+    "priv secrets names -flocal:/tmp/x.sh",
+    "priv secrets names --on local:/tmp/x.sh",
+    "priv secrets names --on=local:/tmp/x.sh",
+    "priv secrets names --on mac local:/tmp/x.sh",
+    "priv secrets names -olocal:/tmp/x.sh",
+    "priv secrets names --fi local:/tmp/x.sh",
+    "priv secrets check X --on local:/tmp/x.sh",
+    "priv secrets check X --source local:/tmp/x.sh",
+    "priv secrets check ../x",
+    "priv secrets names --something-new",
     "priv pkg add-package x",
 ]
 
