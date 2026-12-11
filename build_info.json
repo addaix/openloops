@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-11T05:02:22Z",
+  "built_at": "2026-12-11T06:06:45Z",
   "package": {
     "name": "openloops",
     "version": "0.1.229",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "44862a256c1dd39e24684450d82079577574c18e",
-    "short_commit": "44862a2",
+    "commit": "b81640958d27889de77a78b721e6995bc914fa48",
+    "short_commit": "b816409",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/44862a256c1dd39e24684450d82079577574c18e",
+    "commit_url": "https://github.com/addaix/openloops/commit/b81640958d27889de77a78b721e6995bc914fa48",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "af98de8c77456f7c688fc735d7cc94e7eb260bda",
+    "sha": "b81640958d27889de77a78b721e6995bc914fa48",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48717211185",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/48717211185",
+    "run_id": "48725334826",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/48725334826",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.228",
-    "relation": "ahead",
+    "latest": "0.1.229",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 44862a256c1dd39e24684450d82079577574c18e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout b81640958d27889de77a78b721e6995bc914fa48\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.229) is ahead of the latest release on PyPI (0.1.228): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

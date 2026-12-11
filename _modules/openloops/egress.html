@@ -763,6 +763,8 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: no word character or dash before them (#379), tried only at an `e`, as every header</span>
 <span class="c1">#: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:</span>
 <span class="c1">#: the patterns run on :func:`_view`, where each is filler that is not a word character.</span>
+<span class="c1">#: Not the start of a URL with a password, scheme first (url_inline_password's shape, #413).</span>
+<span class="n">_NOT_A_URL_SCHEME</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?![a-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"</span>
 <span class="n">_TOKEN_START</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?=e)(?&lt;![A-Za-z0-9_])(?&lt;![A-Za-z0-9_]-)(?&lt;![A-Za-z0-9_]--)(?&lt;![A-Za-z0-9_]---)(?&lt;!----)"</span>
 
 <span class="c1">#: Sequences that format or encode text rather than carry it, so a credential glued to</span>
@@ -773,6 +775,22 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_CSI</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:\x1b|</span><span class="se">\\</span><span class="s2">u001[bB]|</span><span class="se">\\</span><span class="s2">x1[bB]|</span><span class="se">\\</span><span class="s2">033|</span><span class="se">\\</span><span class="s2">e)\[[0-?]*[ -/]*[@-\[\]-~]"</span><span class="p">)</span>
 <span class="n">_ESCAPED_SPACE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">[ntr]"</span><span class="p">)</span>
 <span class="n">_URL_ESCAPE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"%[0-9A-Fa-f]</span><span class="si">{2}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1">#: The escapes a token could follow before #412, when the JWT start looked back past</span>
+<span class="c1">#: them itself (#382): a JSON-escaped `\n`, `\t` or `\r`, or a raw colour code of up to</span>
+<span class="c1">#: eight parameters. The first redaction pass matches the JWT on a view of these alone,</span>
+<span class="c1">#: which is that start exactly, so that pass withholds what it withheld then (#413).</span>
+<span class="n">_FIRST_PASS_ESCAPES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\x1b\[[0-9;]{0,8}m|</span><span class="se">\\</span><span class="s2">[ntr]"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_pass_view</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""*text* with the escapes of `_FIRST_PASS_ESCAPES` as spaces of the same length.</span>
+
+<span class="sd">    &gt;&gt;&gt; _first_pass_view("a\\nb \x1b[1;31mc \\u001b[0md")</span>
+<span class="sd">    'a  b        c \\u001b[0md'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">"</span><span class="se">\x1b</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">text</span>
+    <span class="k">return</span> <span class="n">_FIRST_PASS_ESCAPES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">" "</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span> <span class="n">text</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_view</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -930,9 +948,11 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># A header alone, cut with "..." or followed by ".json", is not a token.</span>
             <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TOKEN_START</span><span class="si">}</span><span class="s2">"</span>
             <span class="sa">rf</span><span class="s2">"(?:eyJ|ewog|ewoJ|eyAi)</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\."</span>
-            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.[A-Za-z0-9_\-+/=]*"</span>
-            <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)"</span>
-            <span class="sa">r</span><span class="s2">"(?:\.+[A-Za-z0-9_\-+/=]+)*"</span>
+            <span class="c1"># A part that is the whole scheme of a URL with a password is not taken: it</span>
+            <span class="c1"># is left to url_inline_password, which withholds it with the password (#413).</span>
+            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.(?:</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}</span><span class="s2">[A-Za-z0-9_\-+/=]+)?"</span>
+            <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.(?:</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">+)?)"</span>
+            <span class="sa">rf</span><span class="s2">"(?:\.+</span><span class="si">{</span><span class="n">_NOT_A_URL_SCHEME</span><span class="si">}</span><span class="s2">[A-Za-z0-9_\-+/=]+)*"</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY</span>
@@ -1100,16 +1120,23 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_example</span><span class="p">(</span><span class="n">matched</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">examples</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_example</span><span class="p">(</span><span class="n">matched</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">examples</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether a credential match is a documented example key: the whole token, or the</span>
 <span class="sd">    whole value of an ``name = value`` assignment.</span>
+
+<span class="sd">    A JSON Web Token is an example only as a whole: a `=` in it is padding or a glued</span>
+<span class="sd">    part, never an assignment (#414).</span>
 
 <span class="sd">    &gt;&gt;&gt; ex = {"abc123"}</span>
 <span class="sd">    &gt;&gt;&gt; _is_example("abc123", ex), _is_example("key = 'abc123'", ex)</span>
 <span class="sd">    (True, True)</span>
 <span class="sd">    &gt;&gt;&gt; _is_example("abc1234", ex), _is_example("key = abc123456", ex)</span>
 <span class="sd">    (False, False)</span>
+<span class="sd">    &gt;&gt;&gt; _is_example("eyJx.y.z.k=abc123", ex, "json_web_token")</span>
+<span class="sd">    False</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"json_web_token"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">matched</span> <span class="ow">in</span> <span class="n">examples</span>
     <span class="n">value</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[:=]\s*"</span><span class="p">,</span> <span class="n">matched</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">matched</span> <span class="ow">in</span> <span class="n">examples</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">examples</span>
 
@@ -1141,7 +1168,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">text</span><span class="p">,</span> <span class="n">_view</span><span class="p">(</span><span class="n">text</span><span class="p">))):</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">CREDENTIAL_PATTERNS</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()],</span> <span class="n">examples</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()],</span> <span class="n">examples</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
                     <span class="n">hits</span><span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">())]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span></div>
 
@@ -1182,7 +1209,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">parts</span><span class="p">,</span> <span class="n">view_parts</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">view</span><span class="p">):</span>
             <span class="n">hit</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()]</span>
-            <span class="n">keep</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">whole_block</span> <span class="ow">and</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">hit</span><span class="p">,</span> <span class="n">examples</span><span class="p">)</span>
+            <span class="n">keep</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">whole_block</span> <span class="ow">and</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">hit</span><span class="p">,</span> <span class="n">examples</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
             <span class="n">repl</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="p">(</span><span class="n">hit</span><span class="p">,</span> <span class="n">view</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()])</span>
                 <span class="k">if</span> <span class="n">keep</span>
@@ -1195,18 +1222,25 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="n">view</span>
         <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">+</span> <span class="n">text</span><span class="p">[</span><span class="n">last</span><span class="p">:],</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">view_parts</span><span class="p">)</span> <span class="o">+</span> <span class="n">view</span><span class="p">[</span><span class="n">last</span><span class="p">:]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">every_pattern</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">view</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">every_pattern</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">view</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">first_pass</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="c1"># a key's body, not only its header line; to the end when no END line follows</span>
         <span class="n">text</span><span class="p">,</span> <span class="n">view</span> <span class="o">=</span> <span class="n">withhold</span><span class="p">(</span>
             <span class="n">text</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">_KEY_BLOCK</span><span class="p">,</span> <span class="s2">"private_key_block"</span><span class="p">,</span> <span class="n">whole_block</span><span class="o">=</span><span class="kc">True</span>
         <span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">,</span> <span class="o">*</span><span class="n">_REDACT_ALSO</span><span class="p">):</span>
-            <span class="n">text</span><span class="p">,</span> <span class="n">view</span> <span class="o">=</span> <span class="n">withhold</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">first_pass</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"json_web_token"</span><span class="p">:</span>
+                <span class="c1"># before #412 a token after a `\n` or a colour code was taken here, ahead</span>
+                <span class="c1"># of any later pattern that could take part of it (#413)</span>
+                <span class="n">jwt_view</span> <span class="o">=</span> <span class="n">_first_pass_view</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="n">text</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">withhold</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">jwt_view</span><span class="p">,</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                <span class="n">view</span> <span class="o">=</span> <span class="n">text</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">text</span><span class="p">,</span> <span class="n">view</span> <span class="o">=</span> <span class="n">withhold</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">text</span>
 
-    <span class="c1"># the text as it is first, as before #408, then the view of what is left: the view</span>
+    <span class="c1"># the text as it is first, as before #412, then the view of what is left: the view</span>
     <span class="c1"># only withholds more, what an escape sequence hid</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">every_pattern</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">every_pattern</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">first_pass</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">view</span> <span class="o">=</span> <span class="n">_view</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">view</span> <span class="o">==</span> <span class="n">text</span> <span class="k">else</span> <span class="n">every_pattern</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">view</span><span class="p">)</span></div>
 
