@@ -50,8 +50,10 @@ _B64 = r"[A-Za-z0-9_\-]"
 #: no word character or dash before them (#379), tried only at an `e`, as every header
 #: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:
 #: the patterns run on :func:`_view`, where each is filler that is not a word character.
-#: Not the start of a URL with a password, scheme first (url_inline_password's shape, #413).
-_NOT_A_URL_SCHEME = r"(?![A-Za-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"
+#: The start of a URL with a password, scheme first (url_inline_password's shape, #413).
+_URL_SCHEME_START = r"[A-Za-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"
+#: Not the start of a URL with a password: a token's part stops short of one (#413).
+_NOT_A_URL_SCHEME = rf"(?!{_URL_SCHEME_START})"
 _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
 
 #: Sequences that format or encode text rather than carry it, so a credential glued to
@@ -237,6 +239,9 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             rf"(?:{_B64}{{10,}}\.(?:{_NOT_A_URL_SCHEME}[A-Za-z0-9_\-+/=]+)?"
             rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.(?:{_NOT_A_URL_SCHEME}{_B64}+)?)"
             rf"(?:\.+{_NOT_A_URL_SCHEME}[A-Za-z0-9_\-+/=]+)*"
+            # The dots before a part left to url_inline_password go with the token: the
+            # URL's scheme reads back at most 32 characters, so past that they showed (#426).
+            rf"(?:\.+(?={_URL_SCHEME_START}))?"
         ),
     ),
     # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
