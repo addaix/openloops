@@ -616,3 +616,38 @@ def test_a_text_with_no_overlap_is_redacted_as_before():
         redact_credentials(text)
         == "a [withheld: github_token] b [withheld: json_web_token] c"
     )
+
+
+def _glued_420():
+    # ends in an uppercase letter, which a URL scheme does not take
+    google = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0h2K"
+    assert len(google) == 39
+    return {
+        "google key then scheme": (google + "x:" + "//u:pw123456@h y", google[:20]),
+        "google key then git scheme": (
+            google + "git+https:" + "//u:pw123456@h y",
+            google[:20],
+        ),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_glued_420()))
+def test_a_key_cut_by_a_placeholder_is_withheld_too(case):
+    """A placeholder's edge is a boundary the key's own pattern then passes (#420)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    text, fragment = _glued_420()[case]
+    out = redact_credentials("x " + text)
+    assert fragment not in out and "pw123456" not in out, out
+    assert find_credentials(out) == [], out
+
+
+def test_a_placeholder_edge_does_not_let_a_pattern_reach_across_it():
+    """A hit must lie wholly in visible text: `Bearer` does not jump a placeholder."""
+    from openloops.egress import redact_credentials
+
+    gh = "ghp_" + "A1b2" * 9
+    text = "Bearer " + gh + " and then some ordinary words follow here"
+    assert redact_credentials(text).endswith(
+        " and then some ordinary words follow here"
+    )
