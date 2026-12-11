@@ -235,7 +235,8 @@ def test_the_example_allowlist_can_be_turned_off():
 
 # Each crafted run once made some pattern start afresh at every word and scan to the end.
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
-            "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=")  # fmt: skip
+            "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
+            '"token": "', 'token":', '"', "password=A_", "password=A_KEY_")  # fmt: skip
 
 
 def _seconds(fn, text, *, tries=1):
@@ -387,3 +388,12 @@ def test_an_upper_case_value_that_is_not_a_name_is_still_found():
 
     assert find_credentials('"api_key": "' + "AB1CD" * 4 + '"')  # no underscore
     assert find_credentials('"api_key": "' + "AB1_CD" * 3 + 'x"')  # a lower-case letter
+
+
+def test_an_upper_case_password_that_names_no_secret_is_still_found():
+    """Only a name holding a secret word reads as an environment variable (#384 review)."""
+    from openloops.egress import find_credentials
+
+    value = "_".join(["CORRECT", "HORSE", "BATTERY", "9"])
+    assert find_credentials("password=" + value)
+    assert find_credentials('"password": "' + value + '"')

@@ -107,8 +107,10 @@ def _secret_assignment() -> re.Pattern:
     # unbounded, each start of `token=token=...` scanned to the end of the text (#381)
     chars = r"[A-Za-z0-9+/=_\-.]"
     # ... and not the name of an environment variable (`S3_SECRET_KEY_2`): a config map
-    # from a setting to the variable that holds it names the secret, it does not hold it
-    env_name = rf"(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!{chars})"
+    # from a setting to the variable that holds it names the secret, it does not hold it.
+    # Only a name that says what it holds: `CORRECT_HORSE_BATTERY_9` may be the password.
+    env_word = r"(?=[A-Z0-9_]{0,255}?(?:KEY|TOKEN|SECRET|PASS|PWD|CRED|AUTH))"
+    env_name = rf"(?-i:{env_word}[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!{chars})"
     value = (
         rf"(?!{env_name})"
         rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
