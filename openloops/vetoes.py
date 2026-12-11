@@ -17,8 +17,9 @@ A board answer is a comment by the authenticated login whose last line is the re
 ``**Owner, via the phone task board (...):** Keep`` (or ``Veto``), or a line saying "Kept
 by the owner." (or "Vetoed by the owner."), outside the quoted note (``> `` lines, which
 are store text). The newest answer wins, and a newer "Retracted by the owner" (an undo)
-whose line names an answer (Keep, Veto, or "answer") cancels the answers before it; one that takes back
-anything else leaves them standing. A comment saying both is ``hand``. A hand comment
+whose line names an answer first (Keep, Veto, or "answer", after at most a few words
+such as "the" or "my") cancels the answers before it; one that takes back anything else
+leaves them standing, even when its line mentions an answer later. A comment saying both is ``hand``. A hand comment
 never overrides a board answer. An issue someone else opened carries the label without
 being a record (an issue template can apply it), so it is left out and counted as
 ``not_owner``. Reads only.
@@ -51,10 +52,16 @@ ANSWERS: Mapping[str, re.Pattern[str]] = {
     "kept": re.compile(rf"(?im)(?:{_HEADER}Keep\b|\bKept by the owner\b)"),
     "vetoed": re.compile(rf"(?im)(?:{_HEADER}Veto\b|\bVetoed by the owner\b)"),
 }
-_RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b([^\n]*)")
-#: What a retraction must name to take back an answer: an undo of a note or another
-#: action leaves the answer before it standing.
-_NAMES_AN_ANSWER = re.compile(r"(?i)\b(?:Keep|Kept|Veto|Vetoed|answer)\b")
+#: The rest of the retraction's own line; a lone CR ends a line too (#368).
+_RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b([^\r\n]*)")
+#: What a retraction must name, first, to take back an answer ("Retracted by the owner:
+#: Keep", or "...: the answer"): an undo of a note or another action leaves the answer
+#: before it standing, even when its words mention one ("the note on my answer", "the
+#: skip (keep it for later)", #368).
+_NAMES_AN_ANSWER = re.compile(
+    r"(?i)^[\W_]*(?:(?:the|my|your|this|that|earlier|previous|last)\s+)*"
+    r"(?:Keep|Kept|Veto|Vetoed|answer)(?![A-Za-z0-9]|['\u2019]s\b)"
+)
 _MARKER = re.compile(r"<!--\s*ptb:[^>]*-->\s*\Z")
 #: Every state a row can have, in the order they are reported.
 STATES = ("kept", "vetoed", "hand", "closed", "unanswered")
@@ -99,7 +106,7 @@ def classify(issue: Mapping[str, Any], *, me: str) -> str:
             line for line in body.split("\n") if not line.lstrip().startswith(">")
         )
         if retracted := _RETRACTED.search(own):
-            if _NAMES_AN_ANSWER.search(retracted.group(1)):  # on its own line only
+            if _NAMES_AN_ANSWER.match(retracted.group(1)):  # on its own line only
                 break  # an undo of the answer: the answers before it no longer count
             continue
         said = [state for state, pattern in ANSWERS.items() if pattern.search(own)]
