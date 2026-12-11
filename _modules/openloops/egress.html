@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=694ce898"></script>
+    <script src="../../_static/documentation_options.js?v=cd346c81"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.226" />
+  <meta name="docsearch:version" content="0.1.227" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -907,13 +907,18 @@ window.runMermaid = runMermaid;</script>
     <span class="p">(</span>
         <span class="s2">"json_web_token"</span><span class="p">,</span>
         <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-            <span class="c1"># a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;</span>
-            <span class="c1"># a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,</span>
-            <span class="c1"># cut with "..." or followed by ".json", is not a token.</span>
+            <span class="c1"># a JWS (or a JWE with an encrypted key): payload of 10 or more, then the signature;</span>
+            <span class="c1"># a JWE with alg "dir": an empty second part, then two parts of 10 or more. Then every</span>
+            <span class="c1"># further non-empty part after one or more dots (a JWE's tail, or a second token</span>
+            <span class="c1"># glued on with a ".", a "dir" JWE's empty part included), so no part is left in</span>
+            <span class="c1"># the clear (#409); each starts with a ".", so the match stays linear, and a</span>
+            <span class="c1"># sentence's closing "." (or "...") after a token stays.</span>
+            <span class="c1"># A header alone, cut with "..." or followed by ".json", is not a token.</span>
             <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TOKEN_START</span><span class="si">}</span><span class="s2">"</span>
             <span class="sa">rf</span><span class="s2">"(?:eyJ|ewog|ewoJ|eyAi)</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\."</span>
-            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.[A-Za-z0-9_\-+/=]*(?:\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)?"</span>
+            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.[A-Za-z0-9_\-+/=]*"</span>
             <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)"</span>
+            <span class="sa">r</span><span class="s2">"(?:\.+[A-Za-z0-9_\-+/=]+)*"</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="c1"># PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY</span>
