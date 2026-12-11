@@ -651,3 +651,40 @@ def test_a_placeholder_edge_does_not_let_a_pattern_reach_across_it():
     assert redact_credentials(text).endswith(
         " and then some ordinary words follow here"
     )
+
+
+def _glued_422():
+    # a Google key's last characters are ones a URL scheme takes
+    google = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0hk9"
+    assert len(google) == 39
+    url = "x:" + "//u:pw123456@h"
+    return {
+        "lowercase end": ("x " + google + url + " y", google[:20]),
+        "digit end": ("x " + google[:-1] + "7" + url + " y", google[:20]),
+        "dash end": ("x " + google[:-1] + "-" + url + " y", google[:20]),
+        "git scheme": ("x " + google + "git+https:" + "//u:pw123456@h y", google[:20]),
+        "two in a row": ("x " + google + url + google + url, google[:20]),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_glued_422()))
+def test_a_key_whose_end_a_url_scheme_took_is_withheld(case):
+    """The scheme reads back from `://` into the key; the rest goes with the URL (#422)."""
+    from openloops.egress import redact_credentials
+
+    text, fragment = _glued_422()[case]
+    out = redact_credentials(text)
+    assert fragment not in out and "pw123456" not in out, out
+    assert out.startswith("x ") and (out.endswith(" y") or case == "two in a row"), out
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["DATABASE_URL=", "see ", "path/to/", '"', "(", "key: "],
+)
+def test_a_url_after_a_separator_keeps_what_precedes_it(before):
+    """Only a run of key characters glued to the scheme goes with the URL (#422)."""
+    from openloops.egress import redact_credentials
+
+    out = redact_credentials("a " + before + "postgres:" + "//u:pw123456@h b")
+    assert out.startswith("a " + before + "[withheld: url_inline_password]"), out

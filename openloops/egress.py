@@ -601,14 +601,44 @@ def _independent_hits(
         for m in _KEY_BLOCK.finditer(source):
             yield m.start(), m.end(), "private_key_block"
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+            floor = 0
             for m in pattern.finditer(source):
+                start = m.start()
+                if name == "url_inline_password":
+                    start, floor = _glued_start(source, start, floor), m.end()
                 if not _is_example(text[m.start() : m.end()], examples, name):
-                    yield m.start(), m.end(), name
+                    yield start, m.end(), name
     first = _first_pass_view(text)
     if first not in views:
         for m in dict(CREDENTIAL_PATTERNS)["json_web_token"].finditer(first):
             if not _is_example(text[m.start() : m.end()], examples, "json_web_token"):
                 yield m.start(), m.end(), "json_web_token"
+
+
+#: The characters of a key a URL's scheme can be glued to (#422). Not ``=``, ``/``, ``:``
+#: or quotes: ``DATABASE_URL=postgres://...`` keeps its name, a path its folders.
+_GLUED_KEY_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-+"
+)
+
+
+def _glued_start(source: str, start: int, floor: int) -> int:
+    """Where a URL hit at *start* begins once the run of key characters it cuts is added.
+
+    The scheme is read back from ``://``, so a key glued to it loses its last characters
+    to the scheme, and what is left is too short for its own pattern (#422). When a key
+    character comes right before the hit, the whole run of them is withheld with the
+    URL, back to *floor* (the end of the previous URL hit, so the scan stays linear).
+
+    >>> _glued_start("see AbC1x://u", 7, 0)
+    4
+    >>> _glued_start("see x://u", 4, 0)
+    4
+    """
+    i = start
+    while i > floor and source[i - 1] in _GLUED_KEY_CHARS:
+        i -= 1
+    return i
 
 
 def _union_spans(
