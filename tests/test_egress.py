@@ -331,3 +331,38 @@ def test_a_long_or_capitalised_scheme_is_still_found(scheme):
     from openloops.egress import find_credentials
 
     assert find_credentials(scheme + "://user:" + "Ab1" + "x" * 10 + "@example.org")
+
+
+# --------------------------------------------- #384: a quoted name, as in JSON or a dict
+
+_JSON_VALUE = "Ab1" + "x" * 20
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'"api_key": "{_JSON_VALUE}"',
+        f"'password': '{_JSON_VALUE}'",
+        f'{{"GITHUB_TOKEN":"{_JSON_VALUE}"}}',
+        f'  "client_secret" : "{_JSON_VALUE}",',
+    ],
+)
+def test_a_quoted_name_is_found(text):
+    from openloops.egress import find_credentials, redact_credentials
+
+    assert find_credentials(text)
+    assert _JSON_VALUE not in redact_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'"token_count": "{_JSON_VALUE}"',  # the keyword must still end the name
+        '"password": "hunter2"',  # too short, no digit mix
+        f'"tokenizer": "{_JSON_VALUE}"',
+    ],
+)
+def test_a_quoted_name_that_is_not_a_secret_is_left_alone(text):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(text)

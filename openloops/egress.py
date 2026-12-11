@@ -84,7 +84,8 @@ def _secret_assignment() -> re.Pattern:
     """A ``KEY = <long opaque value>`` matcher, quoted or not.
 
     Quotes are optional because the shapes that actually appear are unquoted: a pasted
-    ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. The value still
+    ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. A quoted name is
+    read too, as in JSON or a Python dict: ``"api_key": "..."``. The value still
     has to look like a secret — sixteen characters or more, no whitespace, and a mix of
     letters and digits — so ``password: hunter2`` and ``token: the one we discussed``
     do not match.
@@ -106,7 +107,10 @@ def _secret_assignment() -> re.Pattern:
     # unbounded, each start of `token=token=...` scanned to the end of the text (#381)
     chars = r"[A-Za-z0-9+/=_\-.]"
     value = rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
-    return re.compile(rf"(?i)(?<![A-Za-z0-9_\-]){key}\b\s*[:=]\s*['\"]?({value})['\"]?")
+    # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384)
+    return re.compile(
+        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?\s*[:=]\s*['\"]?({value})['\"]?"
+    )
 
 
 #: Named credential patterns, checked in order. Most are well-known vendor prefixes,
