@@ -165,3 +165,40 @@ def test_a_retraction_is_read_on_its_own_line():
     assert state(board("Keep"), undo) == "kept"
     above = board("undo", then="Retracted by the owner: the answer above.", event=2)
     assert state(board("Keep"), above) == "unanswered"
+
+
+def test_a_retraction_cancels_only_when_it_names_an_answer_first():
+    """A note undo that mentions an answer, or a skip, cancels nothing (#368)."""
+
+    def state(*comments):
+        return V.classify({"state": "OPEN", "comments": [
+            {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
+
+    for what in ["the note on my answer", "the skip (keep it for later)"]:
+        undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
+        assert state(board("Veto"), undo) == "vetoed", what
+    for what in ["Keep", "**Veto**", "the answer"]:
+        undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
+        assert state(board("Keep"), undo) == "unanswered", what
+
+
+def test_a_retraction_is_read_to_a_lone_carriage_return():
+    """A CR alone ends the retraction's line, so what follows it is not read (#368)."""
+
+    def state(*comments):
+        return V.classify({"state": "OPEN", "comments": [
+            {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
+
+    undo = board("undo", then="Retracted by the owner: the note.\rKeep it.", event=2)
+    assert state(board("Keep"), undo) == "kept"
+
+
+def test_the_receiver_is_told_to_write_the_retracted_answer_inline():
+    """The missed cancel is closed in receiver.md: `<what>` inline, never quoted (#368)."""
+    from pathlib import Path
+
+    import openloops
+
+    ref = Path(openloops.__file__).parent / "data/skills/openloops-phone-board"
+    text = (ref / "references/receiver.md").read_text()
+    assert "names it first, on the same line and never quoted" in text
