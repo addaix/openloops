@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=41e11f07"></script>
+    <script src="../../_static/documentation_options.js?v=e5999b1e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.238" />
+  <meta name="docsearch:version" content="0.1.239" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -854,6 +854,21 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: The words a secret's name ends in (one list: the assignment pattern and the search for</span>
+<span class="c1">#: a key inside an earlier value, #429, both read it). ``secret`` and ``credential`` take</span>
+<span class="c1">#: the rest of the name with them.</span>
+<span class="n">_KEY_WORDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"</span>
+    <span class="sa">r</span><span class="s2">"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token"</span>
+<span class="p">)</span>
+
+
+<span class="c1">#: The characters of a name: a key starts only where none of them precedes it.</span>
+<span class="n">_KEY_CHARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"</span>
+<span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_secret_assignment</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">tail</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A ``KEY = &lt;long opaque value&gt;`` matcher, quoted or not.</span>
 
@@ -872,11 +887,7 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># word never starts with `secret` or `credential`, so the open-ended keyword that takes</span>
     <span class="c1"># the rest of the name is tried once, at its first word, not at every word of</span>
     <span class="c1"># `secret_secret_...`.</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">r</span><span class="s2">"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*"</span>
-        <span class="sa">r</span><span class="s2">"(?:secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"</span>
-        <span class="sa">r</span><span class="s2">"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token)"</span>
-    <span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*(?:</span><span class="si">{</span><span class="n">_KEY_WORDS</span><span class="si">}</span><span class="s2">)"</span>
     <span class="c1"># a letter and a digit within the value itself, looked for in its first 256 characters:</span>
     <span class="c1"># unbounded, each start of `token=token=...` scanned to the end of the text (#381)</span>
     <span class="n">chars</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9+/=_\-.]"</span>
@@ -907,10 +918,13 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># split of `token=====...`, each with the value's 256-character look-ahead. A run</span>
     <span class="c1"># holds both a `:` and a `=` (`token::Name` is a path; `==` is a single `=` then a</span>
     <span class="c1"># value starting with `=`), and spaces after it only before a quote: `token == x`</span>
-    <span class="c1"># and `token := f(x)` are code, `KEY := 'v'` is a setting.</span>
+    <span class="c1"># and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone, or a</span>
+    <span class="c1"># `!=`, is a separator before a quote too: `TOKEN=='v'`, `token != "v"` compare with a</span>
+    <span class="c1"># literal, and the literal may be the secret (#429).</span>
     <span class="n">sep</span> <span class="o">=</span> <span class="p">(</span>
         <span class="sa">r</span><span class="s2">"(?:\s*[:=]\s*"</span>
-        <span class="sa">r</span><span class="s2">"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['</span><span class="se">\"</span><span class="s2">])))"</span>
+        <span class="sa">r</span><span class="s2">"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['</span><span class="se">\"</span><span class="s2">]))"</span>
+        <span class="sa">r</span><span class="s2">"|\s*(?:={2,3}|!={1,2})\s*(?=['</span><span class="se">\"</span><span class="s2">]))"</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
         <span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b['</span><span class="se">\"</span><span class="s2">]?</span><span class="si">{</span><span class="n">sep</span><span class="si">}</span><span class="s2">['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span>
@@ -1233,7 +1247,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">hits</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># ordered as found, as before: by pattern</span>
     <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">text</span><span class="p">,</span> <span class="n">_view</span><span class="p">(</span><span class="n">text</span><span class="p">))):</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">,</span> <span class="o">*</span><span class="n">_FOUND_ALSO</span><span class="p">):</span>
-            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_matches</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()],</span> <span class="n">examples</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
                     <span class="n">hits</span><span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">())]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span></div>
@@ -1251,6 +1265,41 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_FOUND_ALSO</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="p">(</span><span class="s2">"secret_assignment"</span><span class="p">,</span> <span class="n">_secret_assignment</span><span class="p">(</span><span class="n">tail</span><span class="o">=</span><span class="kc">False</span><span class="p">)),</span>
 <span class="p">)</span>
+
+<span class="c1">#: The assignments whose value can hide another (#429).</span>
+<span class="n">_NESTED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"secret_assignment"</span><span class="p">})</span>
+<span class="c1">#: What may close a value just after a hidden key's name: its own separator or quote.</span>
+<span class="n">_KEY_CLOSERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"=:'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_matches</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pattern</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*pattern*'s matches on *source*; for an assignment (:data:`_NESTED`), also that of</span>
+<span class="sd">    a key that ends an earlier match's value (#429): in `token=&lt;A&gt;+=password = &lt;S&gt;` the</span>
+<span class="sd">    first value takes `+=password` with it and stops at the space, so `password = &lt;S&gt;`</span>
+<span class="sd">    is never a match of :meth:`re.finditer`.</span>
+
+<span class="sd">    Only the key at the very end of a value can reach past it: a key in the middle has</span>
+<span class="sd">    the rest of the value after it, so its own value ends where the outer one does. So</span>
+<span class="sd">    one match is tried per value, at the name that ends it, and kept only when it goes</span>
+<span class="sd">    further: linear. The first, sequential pass of :func:`redact_credentials` does not</span>
+<span class="sd">    use this; the union pass, through :func:`_independent_hits`, withholds these.</span>
+
+<span class="sd">    &gt;&gt;&gt; text = "token=" + "Ab1" * 6 + "+=password = " + "Zx9" * 6</span>
+<span class="sd">    &gt;&gt;&gt; [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]</span>
+<span class="sd">    ['Ab1', 'Zx9']</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="n">m</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NESTED</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">floor</span><span class="p">,</span> <span class="n">start</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+        <span class="k">while</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_KEY_CLOSERS</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">while</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_KEY_CHARS</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">inner</span> <span class="o">:=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">))</span> <span class="ow">and</span> <span class="n">inner</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">():</span>
+            <span class="k">yield</span> <span class="n">inner</span>
+
 
 <span class="c1">#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an</span>
 <span class="c1">#: HTTP bearer token printed by a check.</span>
@@ -1394,7 +1443,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">yield</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="s2">"private_key_block"</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">,</span> <span class="o">*</span><span class="n">_REDACT_ALSO</span><span class="p">,</span> <span class="o">*</span><span class="n">_FOUND_ALSO</span><span class="p">):</span>
             <span class="n">floor</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_matches</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
                 <span class="n">start</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"url_inline_password"</span><span class="p">:</span>
                     <span class="n">start</span><span class="p">,</span> <span class="n">floor</span> <span class="o">=</span> <span class="n">_glued_start</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">floor</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
@@ -1409,9 +1458,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The characters of a key a URL's scheme can be glued to (#422). Not ``=``, ``/``, ``:``</span>
 <span class="c1">#: or quotes: ``DATABASE_URL=postgres://...`` keeps its name, a path its folders.</span>
-<span class="n">_GLUED_KEY_CHARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="s2">"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-+"</span>
-<span class="p">)</span>
+<span class="n">_GLUED_KEY_CHARS</span> <span class="o">=</span> <span class="n">_KEY_CHARS</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"+"</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_glued_start</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">floor</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
