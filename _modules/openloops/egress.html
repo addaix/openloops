@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=facce6eb"></script>
+    <script src="../../_static/documentation_options.js?v=5eb462f2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.224" />
+  <meta name="docsearch:version" content="0.1.225" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -801,7 +801,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""A ``KEY = &lt;long opaque value&gt;`` matcher, quoted or not.</span>
 
 <span class="sd">    Quotes are optional because the shapes that actually appear are unquoted: a pasted</span>
-<span class="sd">    ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. The value still</span>
+<span class="sd">    ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. A quoted name is</span>
+<span class="sd">    read too, as in JSON or a Python dict: ``"api_key": "..."``. The value still</span>
 <span class="sd">    has to look like a secret — sixteen characters or more, no whitespace, and a mix of</span>
 <span class="sd">    letters and digits — so ``password: hunter2`` and ``token: the one we discussed``</span>
 <span class="sd">    do not match.</span>
@@ -822,8 +823,24 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># a letter and a digit within the value itself, looked for in its first 256 characters:</span>
     <span class="c1"># unbounded, each start of `token=token=...` scanned to the end of the text (#381)</span>
     <span class="n">chars</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9+/=_\-.]"</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?[A-Za-z])(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?\d)</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">16,</span><span class="se">}}</span><span class="s2">"</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b\s*[:=]\s*['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span><span class="p">)</span>
+    <span class="c1"># ... and not the name of an environment variable (`S3_SECRET_KEY_2`): a config map</span>
+    <span class="c1"># from a setting to the variable that holds it names the secret, it does not hold it.</span>
+    <span class="c1"># Only a name with a word that says what it holds, as a whole word between `_`s:</span>
+    <span class="c1"># `CORRECT_HORSE_BATTERY_9` or `TURKEY_PASSPORT_STAPLE_4` may be the password.</span>
+    <span class="n">env_word</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">r</span><span class="s2">"(?=(?:[A-Z0-9_]{0,255}?_)?"</span>
+        <span class="sa">r</span><span class="s2">"(?:KEYS?|TOKENS?|SECRETS?|PASS(?:WORD|WD)?|PWD|CREDS?|CREDENTIALS?|O?AUTH)"</span>
+        <span class="sa">r</span><span class="s2">"(?![A-Z]))"</span>
+    <span class="p">)</span>
+    <span class="n">env_name</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?-i:</span><span class="si">{</span><span class="n">env_word</span><span class="si">}</span><span class="s2">[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">rf</span><span class="s2">"(?!</span><span class="si">{</span><span class="n">env_name</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="sa">rf</span><span class="s2">"(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?[A-Za-z])(?=</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,255</span><span class="se">}}</span><span class="s2">?\d)</span><span class="si">{</span><span class="n">chars</span><span class="si">}</span><span class="se">{{</span><span class="s2">16,</span><span class="se">}}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="c1"># a quote may close the name before the separator: JSON's `"api_key": "..."` (#384)</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+        <span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b['</span><span class="se">\"</span><span class="s2">]?\s*[:=]\s*['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span>
+    <span class="p">)</span>
 
 
 <span class="c1">#: Named credential patterns, checked in order. Most are well-known vendor prefixes,</span>
