@@ -71,6 +71,10 @@ def _body(command):
         "gh issue view https://github.com/me/r/issues/1 | grep -q shipped",
         "gh api repos/me/r/issues/1/comments --jq '.[].body' | grep -q shipped",
         "gh issue view 1 --json body,state | grep -q shipped",
+        "cd -- ~ || exit 1\nssh host df -h /tmp",  # a run plan's check, cwd first
+        "cd /x\necho done",
+        "echo a # a comment",
+        "ssh host df -h / 2>&1",
     ],
 )
 def test_a_check_that_cannot_fail_is_an_error(command):
@@ -103,6 +107,28 @@ def test_a_check_that_cannot_fail_is_an_error(command):
         "if test -f x; then echo y; fi",
         "unbalanced 'quote",
         "",
+        # found by the #400 review: each of these fails when the task is not done
+        "ssh -o BatchMode=yes -o ConnectTimeout=8 tw true",
+        "sudo -n true",
+        "timeout 5 ssh host :",
+        "ssh host exit 0",
+        "id deploy",
+        "groups deploy",
+        "ps -p 4242",
+        "ssh host 'id deploy'",
+        "gh api x | jq 'if length>0 then . else error(\"none\") end'",
+        "gh api x | yq -e .x",
+        "ls | sort -c",
+        "gh api x | awk -f check.awk",
+        "gh api x | sed -f check.sed",
+        "command -v hostname",
+        "gh api repos/o/r --jq .private | grep -q true",
+        "gh run list -L1 --json conclusion -q '.[0].conclusion' | grep -q success",
+        "kubectl get pods | grep -q Running",
+        "docker ps --format '{{.Status}}' | grep -q Up",
+        "xcrun simctl list devices | grep -q Booted",
+        "gh issue view 1 -R me/r --json title -q .title | grep -q Foo",
+        "cd ~/x && gh issue view 1 | grep -q merged",  # another repository's issue 1
     ],
 )
 def test_a_check_that_can_fail_or_is_not_judged_passes(command):
@@ -123,6 +149,8 @@ def test_the_own_issue_rule_needs_the_ref():
         "curl -s https://x/api | grep -qi ENABLED",
         "adb devices | grep -q device",
         "flutter devices | grep -q -e iPhone",
+        "xcrun xctrace list devices 2>&1 | grep -q iPhone",
+        "gh api x --jq .state | grep -q active",  # one value, and `inactive` matches
     ],
 )
 def test_likely_vacuous_checks_are_warnings(command):
@@ -237,6 +265,28 @@ def test_the_vacuity_seam_restores_the_old_reading():
 
 
 # ----------------------------------------------------------------------- run plans
+
+
+def test_a_run_plan_check_with_its_folder_never_closes():
+    """The closer gets `cd -- ~ || exit 1` and the check on the next line (#400 review)."""
+    from openloops.runbook_run import check_command
+
+    step = Step("s1", REF, "do-it", cwd="~", check="ssh host df -h /tmp")
+    gh = FakeGh({REF: _issue(_body("test -f /x"))})
+    out = closer.report(
+        REF,
+        attempt="a",
+        check=check_command(step),
+        check_source="run plan",
+        ran="do-it",
+        gh=gh,
+        run_check=lambda cmd: PredicateOutcome(0, ""),
+        owners=("me",),
+        login="me",
+        shared_repos=(),
+    )
+    assert out["action"] == "no-check", out
+    assert gh.writes == [("comment", REF)]
 
 
 def test_a_run_plan_step_with_a_vacuous_check_still_runs_its_command():

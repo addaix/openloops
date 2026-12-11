@@ -12,7 +12,8 @@ the shapes of that, from the command's text alone. Pure: no I/O, no model.
   reports (``REPORTERS``: ``df``, ``echo``, ``date`` ...), from a filter at the end of a
   pipeline (``FILTERS``: ``| head``, ``| wc -l``, ``| jq .x`` without ``-e``), or from an
   ``|| true`` fallback. ``ssh host CMD``, ``timeout N CMD``, ``sh -c '...'`` and the like
-  are judged by the command they carry.
+  are judged by the command they carry; behind ``ssh`` or ``sudo``, ``true`` and its kin
+  are a real check of getting in (``REACH_CHECKS``), and are not judged.
 - ``error``: **a grep over the issue's own text.** ``gh issue view N | grep -q WORD`` on
   this very issue: its body holds the Verify line, so WORD is always there.
 - ``warning``: **a grep for a word both answers contain.** ``grep -q allowed`` also
@@ -44,6 +45,9 @@ from typing import Literal
 __all__ = [
     "BOTH_ANSWER_WORDS",
     "FILTERS",
+    "GATES",
+    "NEGATED_WORDS",
+    "REACH_CHECKS",
     "REPORTERS",
     "STAND_INS",
     "Vacuity",
@@ -54,10 +58,19 @@ __all__ = [
 REPORTERS = frozenset(
     {
         ":", "true", "echo", "printf", "date", "uptime", "whoami", "hostname", "uname",
-        "pwd", "df", "free", "ps", "w", "who", "nproc", "sw_vers", "vm_stat", "sleep",
-        "cal", "env", "id", "groups", "locale", "tty",
+        "pwd", "df", "free", "w", "who", "nproc", "sw_vers", "vm_stat", "sleep", "cal",
+        "env", "locale",
     }
 )  # fmt: skip
+
+#: Reporters that are a real check behind ``ssh`` or ``sudo``: ``ssh host true`` exits 255
+#: when the host refuses, ``sudo -n true`` exits 1 without the right. ``df`` and the like
+#: stay reporters there: the task was about what they show, not about getting in.
+REACH_CHECKS = frozenset(
+    {":", "true", "echo", "printf", "hostname", "whoami", "pwd", "uname"}
+)
+#: The wrappers behind which a :data:`REACH_CHECKS` program checks access.
+GATES = frozenset({"ssh", "sudo", "doas"})
 
 #: Programs that read standard input and exit 0 whatever it held. At the end of a
 #: pipeline they decide its status, so the pipeline cannot fail. (Given file arguments
@@ -70,15 +83,22 @@ FILTERS = frozenset(
     }
 )  # fmt: skip
 
-#: Words for which ``grep WORD`` also matches the other answer: ``"allowed": false``,
-#: ``inactive``, ``not ready``, ``disabled``. Matched case-insensitively.
+#: Words for which ``grep WORD`` also matches the other answer in a JSON-ish answer:
+#: ``"allowed": false``. Matched case-insensitively. Not judged when the producer prints
+#: one value (``--jq``, ``-q``, ``jq -r``): there is no key beside a value then.
 BOTH_ANSWER_WORDS = frozenset(
     {
-        "allowed", "enabled", "ok", "success", "successful", "passed", "pass", "valid",
-        "active", "ready", "exists", "present", "available", "installed", "running",
-        "healthy", "granted", "approved", "verified", "authorized", "authenticated",
-        "configured", "connected", "online", "up", "true", "false", "done", "complete",
-        "completed", "found", "open", "set", "on",
+        "allowed", "enabled", "ok", "passed", "exists", "present", "running", "granted",
+        "online", "done", "completed", "open",
+    }
+)  # fmt: skip
+#: Words a negation contains (``inactive``, ``unavailable``, ``not ready``): ``grep -q
+#: active`` matches both answers whatever the producer prints.
+NEGATED_WORDS = frozenset(
+    {
+        "active", "available", "valid", "authorized", "authenticated", "healthy",
+        "connected", "installed", "verified", "configured", "ready", "approved",
+        "successful", "complete", "found", "reachable", "allowed",
     }
 )  # fmt: skip
 
@@ -88,7 +108,6 @@ STAND_INS = (
     (("xcrun", "xctrace", "list", "devices"), "simulators"),
     (("xctrace", "list", "devices"), "simulators"),
     (("instruments", "-s", "devices"), "simulators"),
-    (("xcrun", "simctl", "list"), "simulators"),
     (("adb", "devices"), "emulators and its own 'List of devices attached' header"),
     (("flutter", "devices"), "simulators, emulators and the desktop"),
 )
@@ -118,13 +137,15 @@ _GH_VIEWS = (("issue", "view"), ("pr", "view"))
 #: ``gh issue/pr view`` options that take a value.
 _GH_VALUE_OPTS = frozenset({"-R", "--repo", "-q", "--jq", "--json", "-t", "--template"})
 #: ``--json`` fields that carry the issue's own words.
-_TEXT_FIELDS = frozenset({"body", "comments", "title"})
+_TEXT_FIELDS = frozenset({"body", "comments"})
 
 _OPS = frozenset({"|", "&&", "||", ";", "&", "|&"})
 _UNJUDGED = frozenset({"(", ")", "{", "}", "!", "if", "then", "else", "elif", "fi",
                        "for", "while", "until", "do", "done", "case", "esac", "function",
                        "[[", "]]", "select", "coproc"})  # fmt: skip
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+#: ``2>&1``, ``>&2``, ``&>file``, ``&>>file``: an ``&`` that is a redirection, not a list.
+_DUP_REDIRECT = re.compile(r"\d*[<>]&\d*-?|&>>?")
 _BARE_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _REF = re.compile(r"^(?P<repo>[\w.-]+/[\w.-]+)#(?P<number>\d+)$")
 
@@ -141,16 +162,30 @@ class Vacuity:
 
 
 def _mask_substitutions(command: str) -> str:
-    """``$(...)``, ``<(...)``, ``>(...)`` and backtick bodies as one opaque word each.
+    """``$(...)``, ``<(...)``, ``>(...)`` and backtick bodies as one opaque word each, a
+    newline outside quotes as ``;``, and ``2>&1``-style redirections dropped.
 
-    Their content does not decide the outer exit status; their parentheses would only
-    confuse the split. Quotes are respected around them, roughly: this is for the
-    top-level structure, not for judging what the body does.
+    A substitution's content does not decide the outer exit status, and its parentheses
+    would only confuse the split; a redirection's ``&`` is no background list. Quotes
+    are followed roughly: this is for the top-level structure, not for judging what a
+    body does.
     """
-    out, i, n = [], 0, len(command)
+    command = _DUP_REDIRECT.sub(" ", command)
+    out, i, n, quote = [], 0, len(command), ""
     while i < n:
         c = command[i]
-        if c in "$<>" and command.startswith("(", i + 1):
+        if quote:
+            quote = "" if c == quote else quote
+            out.append(c)
+            i += 1
+        elif c in "'\"":
+            quote = c
+            out.append(c)
+            i += 1
+        elif c == "\n":
+            out.append(" ; ")
+            i += 1
+        elif c in "$<>" and command.startswith("(", i + 1):
             depth, j = 1, i + 2
             while j < n and depth:
                 depth += {"(": 1, ")": -1}.get(command[j], 0)
@@ -172,6 +207,7 @@ def _tokens(command: str) -> list[str] | None:
         _mask_substitutions(command), posix=True, punctuation_chars=";&|"
     )
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
         return list(lexer)
     except ValueError:
@@ -209,16 +245,20 @@ def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
     return lists or None
 
 
-def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None]:
+def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None, bool]:
     """The words of the command that decides the status, past ``VAR=x``, wrappers and
-    ``ssh host``; or ``([], text)`` when the deciding command is a string to reparse."""
-    words = list(words)
+    ``ssh host``; or ``([], text, ...)`` when the deciding command is a string to reparse.
+    The flag says a :data:`GATES` wrapper was passed."""
+    words, gated = list(words), False
     while words:
         while words and _ASSIGNMENT.match(words[0]):
             words = words[1:]
         if not words:
-            return [], None
+            return [], None, gated
         name = words[0].rsplit("/", 1)[-1]
+        if name == "command" and len(words) > 1 and words[1] in ("-v", "-V"):
+            return words, None, gated  # a lookup, which fails on a missing program
+        gated = gated or name in GATES
         if name in WRAPPERS:
             rest, takes = words[1:], WRAPPERS[name]
             value_opts = _WRAPPER_VALUE_OPTS.get(name, set())
@@ -233,8 +273,8 @@ def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None]:
                     and "c" in word.lstrip("-")
                     and k + 1 < len(words)
                 ):
-                    return [], words[k + 1]
-            return words, None
+                    return [], words[k + 1], gated
+            return words, None, gated
         if name == "ssh":
             k = 1
             while k < len(words) and words[k].startswith("-"):
@@ -242,10 +282,10 @@ def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None]:
                 k += 2 if len(flag) == 2 and flag[1] in _SSH_VALUE_OPTS else 1
             remote = words[k + 1 :]
             if not remote:
-                return words, None
-            return [], " ".join(remote)
-        return words, None
-    return [], None
+                return words, None, gated
+            return [], " ".join(remote), gated
+        return words, None, gated
+    return [], None, gated
 
 
 # --------------------------------------------------------------------------- judging
@@ -273,28 +313,37 @@ def _grep_parts(words: Sequence[str]) -> tuple[set[str], list[str]] | None:
     return flags, patterns
 
 
-def _reports_only(words: Sequence[str], *, piped: bool) -> str:
-    """Why this simple command, at the end of a pipeline, cannot fail ('' when it can)."""
+def _filter_can_fail(name: str, args: Sequence[str]) -> bool:
+    """Whether a :data:`FILTERS` program is used in a form whose status is a condition:
+    ``jq -e``, a jq ``error``, ``sort -c``, an ``awk``/``sed`` program that exits with a
+    status, or a program read from a file (not seen, so not judged)."""
+    short = "".join(w[1:] for w in args if w.startswith("-") and not w.startswith("--"))
+    program = " ".join(args)
+    if name in ("jq", "yq"):
+        return "e" in short or "--exit-status" in args or "error" in program
+    if name == "sort":
+        return bool(set(short) & set("cC")) or "--check" in program
+    if name in ("awk", "gawk", "mawk"):
+        return "f" in short or "exit" in program
+    if name == "sed":
+        return "f" in short or bool(re.search(r"[qQ]\s*\d", program))
+    return False
+
+
+def _reports_only(words: Sequence[str], *, piped: bool, gated: bool = False) -> str:
+    """Why this simple command, at the end of a pipeline, cannot fail ('' when it can).
+    ``gated``: it runs behind ``ssh`` or ``sudo``, where getting in is the check."""
     name = words[0].rsplit("/", 1)[-1]
-    if name in REPORTERS:
+    if name == "exit" and gated:
+        return ""
+    if name in REPORTERS and not (gated and name in REACH_CHECKS):
         return f"`{name}` exits 0 whatever the task's state: it shows, it does not test"
-    if piped and name in FILTERS:
-        if name == "jq" and any(
-            w in ("-e", "--exit-status")
-            or (w.startswith("-") and not w.startswith("--") and "e" in w)
-            for w in words[1:]
-        ):
-            return ""
-        program = " ".join(words[1:])
-        if name in ("awk", "gawk", "mawk") and "exit" in program:
-            return ""
-        if name == "sed" and re.search(r"[qQ]\s*\d", program):
-            return ""
+    if piped and name in FILTERS and not _filter_can_fail(name, words[1:]):
         return f"the pipeline ends in `{name}`, which exits 0 whatever it reads"
     return ""
 
 
-def _status_vacuity(command: str, *, depth: int = 0) -> str:
+def _status_vacuity(command: str, *, depth: int = 0, gated: bool = False) -> str:
     """Why *command*'s exit status cannot be non-zero ('' when it can, or is unjudged)."""
     if depth > 3:
         return ""
@@ -303,12 +352,12 @@ def _status_vacuity(command: str, *, depth: int = 0) -> str:
         return ""
 
     def pipeline_reason(pipeline: list[list[str]]) -> str:
-        words, inner = _unwrap(pipeline[-1])
+        words, inner, through = _unwrap(pipeline[-1])
         if inner is not None:
-            return _status_vacuity(inner, depth=depth + 1)
+            return _status_vacuity(inner, depth=depth + 1, gated=gated or through)
         if not words:
             return ""
-        return _reports_only(words, piped=len(pipeline) > 1)
+        return _reports_only(words, piped=len(pipeline) > 1, gated=gated or through)
 
     # `;` and `&` lists: the last one decides. Within an and-or list, `A && B` cannot
     # fail only if neither can; `A || B` cannot fail if either cannot.
@@ -338,7 +387,7 @@ def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
     for _, pipeline in lists:
         unwrapped: list[list[str]] = []
         for words in pipeline:
-            inner_words, inner = _unwrap(words)
+            inner_words, inner, _ = _unwrap(words)
             if inner is not None:
                 out.extend(_pipelines(inner, depth=depth + 1))
             elif inner_words:
@@ -411,16 +460,33 @@ def _gh_view_target(words: Sequence[str]) -> tuple[str, str] | None:
     return (repo, number) if number else None
 
 
-def _greps_own_text(pipeline: list[list[str]], ref: str) -> bool:
+def _greps_own_text(pipeline: list[list[str]], ref: str, *, moved: bool) -> bool:
+    """Whether *pipeline* greps the text of issue *ref* itself. ``moved``: the command
+    changes folder, so a read with no ``-R`` may be another repository's issue."""
     match = _REF.match(ref or "")
     if not match or len(pipeline) < 2 or _grep_parts(pipeline[-1]) is None:
         return False
     for words in pipeline[:-1]:
         target = _gh_view_target(words)
         if target and target[1] == match["number"]:
-            if not target[0] or target[0].lower() == match["repo"].lower():
+            if target[0].lower() == match["repo"].lower() or not (target[0] or moved):
                 return True
     return False
+
+
+_SCALAR_FLAGS = frozenset(
+    {"-q", "--jq", "-r", "--raw-output", "-j", "-t", "--template"}
+)
+
+
+def _prints_one_value(producers: list[list[str]]) -> bool:
+    """Whether the producer projects one value (``gh ... --jq .x``, ``jq -r``): then
+    there is no ``"key": false`` beside it to match."""
+    return any(
+        w in _SCALAR_FLAGS or w.startswith(("--jq=", "--template="))
+        for p in producers
+        for w in p
+    )
 
 
 def _both_answers(pipeline: list[list[str]]) -> str:
@@ -431,7 +497,14 @@ def _both_answers(pipeline: list[list[str]]) -> str:
     if "-v" in flags or "-x" in flags or "--line-regexp" in flags or len(patterns) != 1:
         return ""
     word = patterns[0]
-    if _BARE_WORD.match(word) and word.lower() in BOTH_ANSWER_WORDS:
+    if not _BARE_WORD.match(word):
+        return ""
+    if word[0].isupper() and not ({"-i", "--ignore-case"} & flags):
+        return ""  # a table's `Running`, `Up`: a JSON key is lower case
+    words = NEGATED_WORDS
+    if not _prints_one_value(pipeline[:-1]):
+        words = words | BOTH_ANSWER_WORDS
+    if word.lower() in words:
         return (
             f'`grep {word}` also matches the other answer (such as `"{word}": false` '
             f"or `not {word}`): match the whole value, e.g. "
@@ -478,7 +551,8 @@ def cannot_fail(command: str, *, ref: str | None = None) -> Vacuity | None:
     if reason := _status_vacuity(command):
         return Vacuity("error", reason)
     pipelines = _pipelines(command)
-    if ref and any(_greps_own_text(p, ref) for p in pipelines):
+    moved = any(p[0][0] in ("cd", "pushd") for p in pipelines)
+    if ref and any(_greps_own_text(p, ref, moved=moved) for p in pipelines):
         return Vacuity(
             "error",
             "the grep reads this issue's own text, which holds the Verify line, so it "
