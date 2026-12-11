@@ -236,7 +236,8 @@ def test_the_example_allowlist_can_be_turned_off():
 # Each crafted run once made some pattern start afresh at every word and scan to the end.
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
             "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
-            '"token": "', 'token":', '"', "password=A_", "password=A_KEY_")  # fmt: skip
+            '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
+            "password=" + "A_" * 126 + "KEYS9-")  # fmt: skip
 
 
 def _seconds(fn, text, *, tries=1):
@@ -394,6 +395,23 @@ def test_an_upper_case_password_that_names_no_secret_is_still_found():
     """Only a name holding a secret word reads as an environment variable (#384 review)."""
     from openloops.egress import find_credentials
 
-    value = "_".join(["CORRECT", "HORSE", "BATTERY", "9"])
-    assert find_credentials("password=" + value)
-    assert find_credentials('"password": "' + value + '"')
+    for words in (
+        ["CORRECT", "HORSE", "BATTERY", "9"],
+        ["CORRECT", "HORSE", "MONKEY", "9"],  # KEY inside a word is not the word
+        ["TURKEY", "PASSPORT", "STAPLE", "4"],
+        ["AUTHOR", "COMPASS", "BYPASS", "77"],
+    ):
+        value = "_".join(words)
+        assert find_credentials("password=" + value), value
+        assert find_credentials('"password": "' + value + '"'), value
+
+
+@pytest.mark.parametrize(
+    "words",
+    [["AWS", "SECRET", "ACCESS", "KEY"], ["OAUTH", "CLIENT", "SECRET"],
+     ["GCP", "CREDENTIALS", "JSON"], ["DB", "PASSWORD", "1"], ["API", "KEYS", "V2"]],
+)  # fmt: skip
+def test_a_variable_name_with_a_whole_secret_word_is_left_alone(words):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials('"secret_ref": "' + "_".join(words) + '"')

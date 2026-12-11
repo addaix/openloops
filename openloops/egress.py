@@ -108,8 +108,13 @@ def _secret_assignment() -> re.Pattern:
     chars = r"[A-Za-z0-9+/=_\-.]"
     # ... and not the name of an environment variable (`S3_SECRET_KEY_2`): a config map
     # from a setting to the variable that holds it names the secret, it does not hold it.
-    # Only a name that says what it holds: `CORRECT_HORSE_BATTERY_9` may be the password.
-    env_word = r"(?=[A-Z0-9_]{0,255}?(?:KEY|TOKEN|SECRET|PASS|PWD|CRED|AUTH))"
+    # Only a name with a word that says what it holds, as a whole word between `_`s:
+    # `CORRECT_HORSE_BATTERY_9` or `TURKEY_PASSPORT_STAPLE_4` may be the password.
+    env_word = (
+        r"(?=(?:[A-Z0-9_]{0,255}?_)?"
+        r"(?:KEYS?|TOKENS?|SECRETS?|PASS(?:WORD|WD)?|PWD|CREDS?|CREDENTIALS?|O?AUTH)"
+        r"(?![A-Z]))"
+    )
     env_name = rf"(?-i:{env_word}[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!{chars})"
     value = (
         rf"(?!{env_name})"
