@@ -51,7 +51,7 @@ _B64 = r"[A-Za-z0-9_\-]"
 #: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:
 #: the patterns run on :func:`_view`, where each is filler that is not a word character.
 #: Not the start of a URL with a password, scheme first (url_inline_password's shape, #413).
-_NOT_A_URL_SCHEME = r"(?![a-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"
+_NOT_A_URL_SCHEME = r"(?![A-Za-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"
 _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
 
 #: Sequences that format or encode text rather than carry it, so a credential glued to
@@ -253,8 +253,9 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         # the scheme is read back from `://`, at most 32 of its characters: with \b and an
         # open-ended scheme, each word of `a-a-a...` was a fresh start scanning to the end
         # (#381). Bounded, any start costs at most 32 steps, and every URL main found is
-        # still found: after a diff's `+`, `++` or `--`, after `_`, in `Git+https`.
-        re.compile(r"[a-z0-9+.\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"),
+        # still found: after a diff's `+`, `++` or `--`, after `_`, in `Git+https`. Any
+        # case, as RFC 3986 reads a scheme: `HTTPS://` and `Postgres://` too (#424).
+        re.compile(r"[A-Za-z0-9+.\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@"),
     ),
     ("secret_assignment", _secret_assignment()),
 )

@@ -688,3 +688,24 @@ def test_a_url_after_a_separator_keeps_what_precedes_it(before):
 
     out = redact_credentials("a " + before + "postgres:" + "//u:pw123456@h b")
     assert out.startswith("a " + before + "[withheld: url_inline_password]"), out
+
+
+@pytest.mark.parametrize("scheme", ["HTTPS", "Postgres", "X", "Git+HTTPS", "REDIS"])
+def test_a_url_with_an_uppercase_scheme_keeps_its_password_withheld(scheme):
+    """A scheme is case-insensitive (RFC 3986), and so is the pattern (#424)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    text = "a " + scheme + ":" + "//u:pw123456@h b"
+    out = redact_credentials(text)
+    assert "pw123456" not in out and out.startswith("a ") and out.endswith("h b"), out
+    assert [name for name, _ in find_credentials(text)] == ["url_inline_password"]
+
+
+def test_a_key_glued_to_an_uppercase_scheme_is_withheld_whole():
+    """An uppercase scheme now reads back into a glued key too; the rest goes with it."""
+    from openloops.egress import redact_credentials
+
+    google = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0hk9"
+    out = redact_credentials("x " + google + "HTTPS:" + "//u:pw123456@h y")
+    assert google[:20] not in out and "pw123456" not in out, out
+    assert out.startswith("x ") and out.endswith(" y"), out
