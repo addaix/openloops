@@ -39,8 +39,9 @@ openloops.egress.CredentialFound: credential-shaped text (github_token) at offse
 
 from __future__ import annotations
 
+import bisect
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 #: One base64url character, the alphabet of a JWT's parts.
@@ -480,49 +481,164 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
     'nothing here'
     """
     examples = frozenset(examples)
+    original = text
+    # Each placeholder in the text being redacted, as [start, end, original start,
+    # original end, name]: the sequential passes below are the redaction as it was
+    # (#412, #414), and these marks say which characters of the original each withheld.
+    Mark = list  # noqa: N806 (a local alias, for the annotations)
 
     def withhold(
-        text: str, view: str, pattern: re.Pattern, name: str, *, whole_block=False
-    ) -> tuple[str, str]:
+        text: str,
+        view: str,
+        marks: list[Mark],
+        pattern: re.Pattern,
+        name: str,
+        *,
+        whole_block: bool = False,
+    ) -> tuple[str, str, list[Mark]]:
         # matched on the view, replaced in both: the spans are the same, and the view of
         # "[withheld: ...]" is itself, so the view is built once, not once per pattern
-        parts, view_parts, last = [], [], 0
+        parts, view_parts, new_marks = [], [], []
+        last = i = 0
+        off = 0  # original position minus current one, past the marks seen
+        grow = 0  # new position minus current one, past the matches replaced
         for m in pattern.finditer(view):
-            hit = text[m.start() : m.end()]
-            keep = not whole_block and _is_example(hit, examples, name)
-            repl = (
-                (hit, view[m.start() : m.end()])
-                if keep
-                else (f"[withheld: {name}]",) * 2
-            )
-            parts += [text[last : m.start()], repl[0]]
-            view_parts += [view[last : m.start()], repl[1]]
-            last = m.end()
+            a, b = m.span()
+            hit = text[a:b]
+            if not whole_block and _is_example(hit, examples, name):
+                continue
+            while i < len(marks) and marks[i][1] <= a:
+                cs, ce, os_, oe, nm = marks[i]
+                new_marks.append([cs + grow, ce + grow, os_, oe, nm])
+                off += (oe - os_) - (ce - cs)
+                i += 1
+            placeholder = f"[withheld: {name}]"
+            start = a + grow
+            orig_a, orig_b = a + off, None
+            if i < len(marks) and marks[i][0] < a:  # begins inside a placeholder
+                cs, ce, os_, oe, nm = marks[i]
+                new_marks.append([cs + grow, start, os_, os_, nm])
+                orig_a = os_
+            while i < len(marks) and marks[i][0] < b:
+                cs, ce, os_, oe, nm = marks[i]
+                i += 1
+                if ce > b:  # ends inside a placeholder: its rest stays, as text
+                    off += (oe - os_) - (b - cs)  # the rest counts when passed
+                    orig_b = oe
+                    marks.insert(i, [b, ce, oe, oe, nm])
+                else:
+                    off += (oe - os_) - (ce - cs)
+            if orig_b is None:
+                orig_b = b + off
+            new_marks.append([start, start + len(placeholder), orig_a, orig_b, name])
+            parts += [text[last:a], placeholder]
+            view_parts += [view[last:a], placeholder]
+            grow += len(placeholder) - (b - a)
+            last = b
         if not parts:
-            return text, view
-        return "".join(parts) + text[last:], "".join(view_parts) + view[last:]
+            return text, view, marks
+        for cs, ce, os_, oe, nm in marks[i:]:
+            new_marks.append([cs + grow, ce + grow, os_, oe, nm])
+        return (
+            "".join(parts) + text[last:],
+            "".join(view_parts) + view[last:],
+            new_marks,
+        )
 
-    def every_pattern(text: str, view: str, *, first_pass: bool = False) -> str:
+    def every_pattern(
+        text: str, view: str, marks: list[Mark], *, first_pass: bool = False
+    ) -> tuple[str, list[Mark]]:
         # a key's body, not only its header line; to the end when no END line follows
-        text, view = withhold(
-            text, view, _KEY_BLOCK, "private_key_block", whole_block=True
+        text, view, marks = withhold(
+            text, view, marks, _KEY_BLOCK, "private_key_block", whole_block=True
         )
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
             if first_pass and name == "json_web_token":
                 # before #412 a token after a `\n` or a colour code was taken here, ahead
                 # of any later pattern that could take part of it (#413)
                 jwt_view = _first_pass_view(text)
-                text, _ = withhold(text, jwt_view, pattern, name)
+                text, _, marks = withhold(text, jwt_view, marks, pattern, name)
                 view = text
             else:
-                text, view = withhold(text, view, pattern, name)
-        return text
+                text, view, marks = withhold(text, view, marks, pattern, name)
+        return text, marks
 
     # the text as it is first, as before #412, then the view of what is left: the view
     # only withholds more, what an escape sequence hid
-    text = every_pattern(text, text, first_pass=True)
+    text, marks = every_pattern(text, text, [], first_pass=True)
     view = _view(text)
-    return text if view == text else every_pattern(text, view)
+    if view != text:
+        text, marks = every_pattern(text, view, marks)
+    spans = [(os_, oe, nm) for _, _, os_, oe, nm in marks if oe > os_]
+    # Then every pattern on its own, on the original and its views: where two hits
+    # overlap, the one taken first above left the other's characters in the clear, so
+    # the union of the overlapping spans is withheld, as one placeholder (#415).
+    extra = list(_independent_hits(original, examples))
+    if not extra:
+        return text
+    return _withhold_union(original, spans, extra)
+
+
+def _independent_hits(
+    text: str, examples: frozenset[str]
+) -> Iterator[tuple[int, int, str]]:
+    """Every pattern's own hits on *text* and on its views, as ``(start, end, name)``."""
+    views = dict.fromkeys((text, _view(text)))
+    for source in views:
+        for m in _KEY_BLOCK.finditer(source):
+            yield m.start(), m.end(), "private_key_block"
+        for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+            for m in pattern.finditer(source):
+                if not _is_example(text[m.start() : m.end()], examples, name):
+                    yield m.start(), m.end(), name
+    first = _first_pass_view(text)
+    if first not in views:
+        for m in dict(CREDENTIAL_PATTERNS)["json_web_token"].finditer(first):
+            if not _is_example(text[m.start() : m.end()], examples, "json_web_token"):
+                yield m.start(), m.end(), "json_web_token"
+
+
+def _withhold_union(
+    text: str,
+    spans: list[tuple[int, int, str]],
+    extra: list[tuple[int, int, str]],
+) -> str:
+    """*text* with *spans* withheld, and every character of *extra* they leave visible.
+
+    *spans* are the sequential redaction's placeholders (disjoint, sorted), *extra* every
+    pattern's own hits. A hit's characters that no span covers are withheld beside them
+    under its own name; hits whose pieces overlap share one placeholder. Where the
+    spans already cover every hit, the text is what the sequential redaction made.
+
+    >>> _withhold_union("ab-cd-ef", [(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])
+    '[withheld: x][withheld: y]d-[withheld: z]'
+    """
+    starts = [s for s, _, _ in spans]
+    pieces = []
+    for s, e, n in sorted(extra):
+        # walk the spans from the last one starting at or before s, keeping the gaps
+        k = max(bisect.bisect_right(starts, s) - 1, 0)
+        pos = s
+        while pos < e:
+            while k < len(spans) and spans[k][1] <= pos:
+                k += 1
+            if k < len(spans) and spans[k][0] <= pos:
+                pos = spans[k][1]
+                continue
+            gap_end = min(e, spans[k][0]) if k < len(spans) else e
+            pieces.append((pos, gap_end, n))
+            pos = gap_end
+    merged: list[list] = []
+    for s, e, n in sorted(pieces):
+        if merged and s < merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e, n])
+    out, last = [], 0
+    for s, e, n in sorted([*spans, *map(tuple, merged)]):
+        out += [text[last:s], f"[withheld: {n}]"]
+        last = e
+    return "".join(out) + text[last:]
 
 
 def find_absolute_paths(

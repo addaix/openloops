@@ -565,3 +565,54 @@ def test_an_example_key_alone_or_as_a_whole_value_is_still_kept(shape):
         text = "x " + shape.format(ex=ex) + " y"
         assert find_credentials(text) == [], (shape, find_credentials(text))
         assert redact_credentials(text) == text
+
+
+def _glued_415():
+    """Shapes where two credentials touch with no separator, each part from filler."""
+    jwt = _jwt_408()
+    aws_id = "AKIA" + "Q7W2E9R4T6Y8U3I5"
+    return {
+        "token then scheme": (jwt + "p--x:" + "//u:pw123456@host y", ["pw123456"]),
+        "token then git scheme": (
+            jwt + "git+https:" + "//u:pw123456@h y",
+            ["pw123456"],
+        ),
+        "token then key name": (
+            jwt + "_api_key='" + "Qw7e" * 5 + "' y",
+            ["Qw7eQw7e"],
+        ),
+        "escape, token, scheme": (
+            "\\n" + jwt + "p--x:" + "//u:pw123456@h y",
+            ["pw123456"],
+        ),
+        "vendor key in a URL password": (
+            "https:" + "//u:pre" + aws_id + "post99@h y",
+            ["pre", "post99", aws_id],
+        ),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_glued_415()))
+def test_glued_credentials_are_all_withheld(case):
+    """Where two hits overlap, the characters either leaves are withheld too (#415)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    text, secrets = _glued_415()[case]
+    text = "x " + text
+    assert find_credentials(text), case
+    out = redact_credentials(text)
+    for secret in [*secrets, "aaaa", "bbbb", "cccc"]:
+        assert secret not in out, (case, out)
+    assert out.startswith("x ") and out.rstrip().endswith("y"), out
+
+
+def test_a_text_with_no_overlap_is_redacted_as_before():
+    """Disjoint hits keep one placeholder each, exactly as the passes made them."""
+    from openloops.egress import redact_credentials
+
+    gh = "ghp_" + "A1b2" * 9
+    text = "a " + gh + " b " + _jwt_408() + " c"
+    assert (
+        redact_credentials(text)
+        == "a [withheld: github_token] b [withheld: json_web_token] c"
+    )
