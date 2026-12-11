@@ -53,7 +53,9 @@ _B64 = r"[A-Za-z0-9_\-]"
 #: or an ESC ends a base64 run, so each start scans only its own run and the match stays
 #: linear. Four dashes or more, or a word glued on (`id-eyJ...`), is no start.
 _TOKEN_START = (
-    "(?=e)(?:"
+    # a one-character filter first: before the token, no word character but the
+    # `m`, `n`, `r` or `t` that ends an escape or a colour code; then the look backs
+    r"(?=e)(?<![A-Za-lo-qsu-z0-9_])(?:"
     + "|".join(
         alt
         for dashes in ("", "-", "--", "---")
