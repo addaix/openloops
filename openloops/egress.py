@@ -201,13 +201,13 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # split of `token=====...`, each with the value's 256-character look-ahead. A run
     # holds both a `:` and a `=` (`token::Name` is a path; `==` is a single `=` then a
     # value starting with `=`), and spaces after it only before a quote: `token == x`
-    # and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone is a
-    # separator before a quote too: `TOKEN=='v'` and `token == "v"` compare with a
-    # literal, and the literal is the secret (#429).
+    # and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone, or a
+    # `!=`, is a separator before a quote too: `TOKEN=='v'`, `token != "v"` compare with a
+    # literal, and the literal may be the secret (#429).
     sep = (
         r"(?:\s*[:=]\s*"
         r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"]))"
-        r"|\s*={2,3}\s*(?=['\"]))"
+        r"|\s*(?:={2,3}|!={1,2})\s*(?=['\"]))"
     )
     return re.compile(
         rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
@@ -537,27 +537,23 @@ _FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("secret_assignment", _secret_assignment(tail=False)),
 )
 
-#: How many keys inside one assignment's value may start a match of their own (#429).
-#: A bound on the matches, so that `token=token=token=...` stays linear: each one scans
-#: to its value's end. Keys that start no match do not count.
-_INNER_KEYS = 4
-#: A key word inside a value: where an assignment hidden in an earlier one may start.
-_INNER_KEY = re.compile(rf"(?i){_KEY_WORDS}")
 #: The assignments whose value can hide another (#429).
 _NESTED = frozenset({"secret_assignment"})
+#: What may close a value just after a hidden key's name: its own separator or quote.
+_KEY_CLOSERS = frozenset("=:'\"")
 
 
 def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Match]:
-    """*pattern*'s matches on *source*; for an assignment (:data:`_NESTED`), also those of
-    a key inside an earlier match's value (#429): in `token=<A>+=password = <S>` the first
-    value takes `+=password` with it, so `password = <S>` is never a match of
-    :meth:`re.finditer`. The first, sequential pass of :func:`redact_credentials` does
-    not use this; the union pass, through :func:`_independent_hits`, withholds these.
+    """*pattern*'s matches on *source*; for an assignment (:data:`_NESTED`), also that of
+    a key that ends an earlier match's value (#429): in `token=<A>+=password = <S>` the
+    first value takes `+=password` with it and stops at the space, so `password = <S>`
+    is never a match of :meth:`re.finditer`.
 
-    A key glued to the value by name characters (`token=<A>_password = <S>`) is not
-    found: its name starts inside the value, and a name starts only after a non-name
-    character. :func:`find_credentials` still reports the outer assignment, so
-    :func:`scrub` refuses such a text either way.
+    Only the key at the very end of a value can reach past it: a key in the middle has
+    the rest of the value after it, so its own value ends where the outer one does. So
+    one match is tried per value, at the name that ends it, and kept only when it goes
+    further: linear. The first, sequential pass of :func:`redact_credentials` does not
+    use this; the union pass, through :func:`_independent_hits`, withholds these.
 
     >>> text = "token=" + "Ab1" * 6 + "+=password = " + "Zx9" * 6
     >>> [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]
@@ -567,21 +563,13 @@ def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Ma
         yield m
         if name not in _NESTED:
             continue
-        floor = low = m.start(1)
-        found = 0
-        for word in _INNER_KEY.finditer(source, floor, m.end()):
-            start = word.start()
-            # walk back over the name, never below the last start tried: linear
-            while start > low and source[start - 1] in _KEY_CHARS:
-                start -= 1
-            if start == low:  # the value's own start, or a name already tried
-                continue
-            low = start
-            if inner := pattern.match(source, start):
-                yield inner
-                found += 1
-                if found == _INNER_KEYS:
-                    break
+        floor, start = m.start(1), m.end()
+        while start > floor and source[start - 1] in _KEY_CLOSERS:
+            start -= 1
+        while start > floor and source[start - 1] in _KEY_CHARS:
+            start -= 1
+        if (inner := pattern.match(source, start)) and inner.end() > m.end():
+            yield inner
 
 
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
