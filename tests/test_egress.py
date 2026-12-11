@@ -784,3 +784,42 @@ def test_a_value_stops_at_a_quote_comma_or_backtick_and_short_values_stay(line):
             assert out.endswith(kept), out
     if "{s}" not in line:
         assert out == text, out
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token={v1};password='{v2}'",
+        'token={v1};password="{v2}"',
+        "token={v1};password= {v2}",
+        "token={v1};x;password={v2}",
+        "token={v1}:secret: {v2}",
+    ],
+)
+def test_a_tail_never_takes_the_next_assignment_and_its_value(shape):
+    """The next assignment is still found when a cut value's tail runs over its name."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    v1, v2 = "Zx5" + "cV7bN9mL1kJ3hG5f", _secret_418()
+    text = "a " + shape.format(v1=v1, v2=v2) + " b"
+    out = redact_credentials(text)
+    assert v1[:8] not in out and v2[:8] not in out, out
+    assert len(find_credentials(text)) >= 2, text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "if token == someLongVariable2Name:",
+        "token === prevTokenValue2Name",
+        "x = (token := get_auth_token_v2())",
+        "token=EXAMPLE;",
+    ],
+)
+def test_comparisons_and_an_example_before_a_semicolon_stay(line):
+    """A run before spaces is a comparison; an empty tail adds nothing (#428 review)."""
+    from openloops.egress import redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6"
+    text = line.replace("EXAMPLE", ex)
+    assert redact_credentials(text, examples=frozenset({ex})) == text

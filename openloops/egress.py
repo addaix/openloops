@@ -137,7 +137,7 @@ class CredentialFound(ValueError):
         )
 
 
-def _secret_assignment() -> re.Pattern:
+def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     """A ``KEY = <long opaque value>`` matcher, quoted or not.
 
     Quotes are optional because the shapes that actually appear are unquoted: a pasted
@@ -176,7 +176,10 @@ def _secret_assignment() -> re.Pattern:
     # A value cut by a character outside `chars` (`:`, `;`, a URL's `%3D`) goes on to the
     # end of its word: the tail may be the secret (#418). Not past a quote, a backtick or
     # a comma, which close a value in code and in JSON.
-    tail = r"(?:[:;%][^\s'\"`,]*)?"
+    # The tail is at least one character, so `token=<example>;` stays the example. Without
+    # it (`tail=False`) the pattern is run too: a tail can take the next assignment's
+    # name, as in `token=<v1>;password='<v2>'`, and its value would show (#428 review).
+    tail = r"(?:[:;%][^\s'\"`,]+)?" if tail else ""
     value = (
         rf"(?!{env_name})"
         rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}{tail}"
@@ -184,9 +187,11 @@ def _secret_assignment() -> re.Pattern:
     # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384);
     # the separator may be a run, as in `KEY:=`, `TOKEN==` or `password=:=` (#418), of
     # at most three: `=` is a value character too, so an open run is tried at every
-    # split of `token=====...`, each with the value's 256-character look-ahead
+    # split of `token=====...`, each with the value's 256-character look-ahead. Spaces
+    # after a run only before a quote: `if token == other_name2:` is a comparison.
+    sep = r"(?:\s*[:=]\s*|\s*[:=]{2,3}(?:(?!\s)|\s*(?=['\"])))"
     return re.compile(
-        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?\s*[:=]{{1,3}}\s*['\"]?({value})['\"]?"
+        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
     )
 
 
@@ -463,7 +468,7 @@ def find_credentials(
     # adds what an escape sequence hid, and never loses what the text shows
     hits: dict[tuple[str, int], None] = {}  # ordered as found, as before: by pattern
     for source in dict.fromkeys((text, _view(text))):
-        for name, pattern in CREDENTIAL_PATTERNS:
+        for name, pattern in (*CREDENTIAL_PATTERNS, *_FOUND_ALSO):
             for m in pattern.finditer(source):
                 if not _is_example(text[m.start() : m.end()], examples, name):
                     hits[(name, m.start())] = None
@@ -478,6 +483,12 @@ _KEY_BLOCK = re.compile(
 )
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
 #: HTTP bearer token printed by a check.
+#: Patterns run beside CREDENTIAL_PATTERNS when finding and in the union, never alone:
+#: an assignment's value without its tail, which the tail may have run over (#428).
+_FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("secret_assignment", _secret_assignment(tail=False)),
+)
+
 _REDACT_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("bearer_token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}")),
 )
@@ -613,7 +624,7 @@ def _independent_hits(
     for source in views:
         for m in _KEY_BLOCK.finditer(source):
             yield m.start(), m.end(), "private_key_block"
-        for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+        for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO, *_FOUND_ALSO):
             floor = 0
             for m in pattern.finditer(source):
                 start = m.start()
