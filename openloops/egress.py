@@ -406,12 +406,14 @@ def find_credentials(
     [('aws_access_key_id', 0)]
     """
     examples = frozenset(examples)
-    view = _view(text)
-    hits: list[tuple[str, int]] = []
-    for name, pattern in CREDENTIAL_PATTERNS:
-        for m in pattern.finditer(view):
-            if not _is_example(text[m.start() : m.end()], examples):
-                hits.append((name, m.start()))
+    # the text as it is, then its view (#408): a hit on either counts, so the view only
+    # adds what an escape sequence hid, and never loses what the text shows
+    hits: dict[tuple[str, int], None] = {}  # ordered as found, as before: by pattern
+    for source in dict.fromkeys((text, _view(text))):
+        for name, pattern in CREDENTIAL_PATTERNS:
+            for m in pattern.finditer(source):
+                if not _is_example(text[m.start() : m.end()], examples):
+                    hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
 
 
@@ -461,11 +463,18 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
             return text, view
         return "".join(parts) + text[last:], "".join(view_parts) + view[last:]
 
-    # a key's body, not only its header line; to the end when no END line follows
-    text, view = withhold(text, _view(text), _KEY_BLOCK, "private_key_block")
-    for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
-        text, view = withhold(text, view, pattern, name)
-    return text
+    def every_pattern(text: str, view: str) -> str:
+        # a key's body, not only its header line; to the end when no END line follows
+        text, view = withhold(text, view, _KEY_BLOCK, "private_key_block")
+        for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+            text, view = withhold(text, view, pattern, name)
+        return text
+
+    # the text as it is first, as before #408, then the view of what is left: the view
+    # only withholds more, what an escape sequence hid
+    text = every_pattern(text, text)
+    view = _view(text)
+    return text if view == text else every_pattern(text, view)
 
 
 def find_absolute_paths(

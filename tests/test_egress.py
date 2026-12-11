@@ -469,3 +469,17 @@ def test_escapes_alone_create_no_hit(text):
     from openloops.egress import find_credentials
 
     assert not find_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["postgres:" + "//user:pa\x1b[01;31m\x1b[Kssword\x1b[m\x1b[K123x@host",
+     "https:" + "//u:pa\\tssword1@h", "https:" + "//u:pa\x1b[1mssword1@h",
+     "C:\\new\\token=" + "abcdefgh12345678xyz"],
+)  # fmt: skip
+def test_what_the_text_shows_is_still_found_beside_the_view(text):
+    """The view adds hits; a hit on the text as it is stays (#408 review)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    assert find_credentials(text), repr(text)
+    assert redact_credentials(text) != text
