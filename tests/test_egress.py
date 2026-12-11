@@ -483,3 +483,14 @@ def test_what_the_text_shows_is_still_found_beside_the_view(text):
 
     assert find_credentials(text), repr(text)
     assert redact_credentials(text) != text
+
+
+@pytest.mark.parametrize("before", ["\\n", "\x1b[31m", "\\t-", "\x1b[0m--"])
+def test_a_token_after_an_escape_is_not_split_by_a_later_pattern(before):
+    """The first pass takes the token as it did before #408, ahead of the URL (#413)."""
+    from openloops.egress import redact_credentials
+
+    text = "x " + before + _jwt_408() + ".sig.https:" + "//u:pw123456@host y"
+    out = redact_credentials(text)
+    assert out.startswith("x " + before + "[withheld: json_web_token]"), out
+    assert "eyJ" not in out and "aaaa" not in out and "bbbb" not in out

@@ -59,6 +59,22 @@ _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<!
 _CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-\[\]-~]")
 _ESCAPED_SPACE = re.compile(r"\\[ntr]")
 _URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+#: The escapes a token could follow before #408, when the JWT start looked back past
+#: them itself (#382): a JSON-escaped `\n`, `\t` or `\r`, or a raw colour code of up to
+#: eight parameters. The first redaction pass matches the JWT on a view of these alone,
+#: which is that start exactly, so that pass withholds what it withheld then (#413).
+_FIRST_PASS_ESCAPES = re.compile(r"\x1b\[[0-9;]{0,8}m|\\[ntr]")
+
+
+def _first_pass_view(text: str) -> str:
+    r"""*text* with the escapes of `_FIRST_PASS_ESCAPES` as spaces of the same length.
+
+    >>> _first_pass_view("a\\nb \x1b[1;31mc \\u001b[0md")
+    'a  b        c \\u001b[0md'
+    """
+    if "\x1b" not in text and "\\" not in text:
+        return text
+    return _FIRST_PASS_ESCAPES.sub(lambda m: " " * len(m.group(0)), text)
 
 
 def _view(text: str) -> str:
@@ -464,18 +480,25 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
             return text, view
         return "".join(parts) + text[last:], "".join(view_parts) + view[last:]
 
-    def every_pattern(text: str, view: str) -> str:
+    def every_pattern(text: str, view: str, *, first_pass: bool = False) -> str:
         # a key's body, not only its header line; to the end when no END line follows
         text, view = withhold(
             text, view, _KEY_BLOCK, "private_key_block", whole_block=True
         )
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
-            text, view = withhold(text, view, pattern, name)
+            if first_pass and name == "json_web_token":
+                # before #408 a token after a `\n` or a colour code was taken here, ahead
+                # of any later pattern that could take part of it (#413)
+                jwt_view = _first_pass_view(text)
+                text, _ = withhold(text, jwt_view, pattern, name)
+                view = text
+            else:
+                text, view = withhold(text, view, pattern, name)
         return text
 
     # the text as it is first, as before #408, then the view of what is left: the view
     # only withholds more, what an escape sequence hid
-    text = every_pattern(text, text)
+    text = every_pattern(text, text, first_pass=True)
     view = _view(text)
     return text if view == text else every_pattern(text, view)
 
