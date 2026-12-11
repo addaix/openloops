@@ -190,10 +190,13 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # split of `token=====...`, each with the value's 256-character look-ahead. A run
     # holds both a `:` and a `=` (`token::Name` is a path; `==` is a single `=` then a
     # value starting with `=`), and spaces after it only before a quote: `token == x`
-    # and `token := f(x)` are code, `KEY := 'v'` is a setting.
+    # and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone is a
+    # separator before a quote too: `TOKEN=='v'` and `token == "v"` compare with a
+    # literal, and the literal is the secret (#429).
     sep = (
         r"(?:\s*[:=]\s*"
-        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"])))"
+        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"]))"
+        r"|\s*={2,3}\s*(?=['\"]))"
     )
     return re.compile(
         rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
@@ -505,7 +508,7 @@ def find_credentials(
     hits: dict[tuple[str, int], None] = {}  # ordered as found, as before: by pattern
     for source in dict.fromkeys((text, _view(text))):
         for name, pattern in (*CREDENTIAL_PATTERNS, *_FOUND_ALSO):
-            for m in pattern.finditer(source):
+            for m in _matches(name, pattern, source):
                 if not _is_example(text[m.start() : m.end()], examples, name):
                     hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
@@ -522,6 +525,42 @@ _KEY_BLOCK = re.compile(
 _FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("secret_assignment", _secret_assignment(tail=False)),
 )
+
+#: How many keys inside one assignment's value start a match of their own (#429). A
+#: bound, so that `token=token=token=...` stays linear: each start scans to its value's end.
+_INNER_KEYS = 4
+#: A key word inside a value: where an assignment hidden in an earlier one may start.
+_INNER_KEY = re.compile(
+    r"(?i)secret|credential|api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token"
+)
+_NAME_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+)
+
+
+def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Match]:
+    """*pattern*'s matches on *source*; for an assignment, also those of a key inside an
+    earlier match's value (#429): in `token=<A>+=password = <S>` the first value takes
+    `+=password` with it, so `password = <S>` is never a match of :meth:`re.finditer`.
+
+    >>> text = "token=" + "Ab1" * 6 + "+=password = " + "Zx9" * 6
+    >>> [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]
+    ['Ab1', 'Zx9']
+    """
+    for m in pattern.finditer(source):
+        yield m
+        if name != "secret_assignment" or not m.lastindex:
+            continue
+        floor = m.start(1)
+        for k, word in enumerate(_INNER_KEY.finditer(source, floor, m.end())):
+            if k == _INNER_KEYS:
+                break
+            start = word.start()
+            while start > floor and source[start - 1] in _NAME_CHARS:
+                start -= 1
+            if start > floor and (inner := pattern.match(source, start)):
+                yield inner
+
 
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
 #: HTTP bearer token printed by a check.
@@ -662,7 +701,7 @@ def _independent_hits(
             yield m.start(), m.end(), "private_key_block"
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO, *_FOUND_ALSO):
             floor = 0
-            for m in pattern.finditer(source):
+            for m in _matches(name, pattern, source):
                 start = m.start()
                 if name == "url_inline_password":
                     start, floor = _glued_start(source, start, floor), m.end()

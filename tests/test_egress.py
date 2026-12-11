@@ -237,7 +237,7 @@ def test_the_example_allowlist_can_be_turned_off():
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
             "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
             '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
-            "password=" + "A_" * 126 + "KEYS9-",
+            "password=" + "A_" * 126 + "KEYS9-", "token=a1+=", "=password=A1", "token=='",
             "me", "ne", "-e", "\\ne", "\x1b[0me", "%2E", "\x1b[", "\x1b[0", "\\u001b[", "%",
             "\\", "\x1b[38;2;1;2;3m")  # fmt: skip
 
@@ -748,6 +748,9 @@ def _secret_418():
         "password=:{s}",
         "password=:={s}",
         "export API_KEY:={s}",
+        "TOKEN=='{s}'",  # #429: a run of `=` before a quote
+        'TOKEN=="{s}"',
+        "TOKEN == '{s}'",
     ],
 )
 def test_an_assigned_value_is_withheld_past_a_cut_and_after_a_separator_run(shape):
@@ -760,6 +763,36 @@ def test_an_assigned_value_is_withheld_past_a_cut_and_after_a_separator_run(shap
     assert _secret_418()[:8] not in out and head[:8] not in out, out
     assert out.startswith("a ") and out.endswith(" b"), out
     assert find_credentials(text), text
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token=:{a}+=password = {s}",
+        "token={a}+=password = {s}",
+        "token={a}+=password='{s}'",
+        "api_key={a},secret_key={s}",  # a comma closes the first value: was matched
+        "TOKEN={a}+=x+=y+=password={s}",
+    ],
+)
+def test_a_key_inside_an_earlier_value_is_matched_too(shape):
+    """`password = <S>` inside the first assignment's value is an assignment (#429)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    a = "Ab1" * 6
+    text = "a " + shape.format(a=a, s=_secret_418()) + " b"
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out and a[:8] not in out, out
+    assert out.startswith("a ") and out.endswith(" b"), out
+    assert len(find_credentials(text)) >= 2, text
+
+
+def test_code_comparisons_without_a_quote_stay():
+    """The `=`-only run is a separator only before a quote (#428, #429)."""
+    from openloops.egress import redact_credentials
+
+    for line in ["if token == other_name2_long_enough:", "token::Name", "a == b"]:
+        assert redact_credentials(line) == line
 
 
 @pytest.mark.parametrize(
@@ -844,11 +877,13 @@ def test_an_example_with_a_harmless_tail_stays_an_example(shape):
     [
         "use secret::SecretManager2Client;",
         "token::TokenStream2Builder",
-        'if token == "abcdefgh12345678":',
+        "if token == other_token_name2:",
     ],
 )
 def test_a_path_or_a_comparison_is_not_an_assignment(line):
-    """A run without both `:` and `=`, or with spaces before a value, is code (#428 review)."""
+    """A run without both `:` and `=`, or with spaces before a value, is code (#428
+    review). A comparison with a quoted literal is not: the literal may be the secret,
+    so `token == "<16+ letters and digits>"` is withheld since #429."""
     from openloops.egress import redact_credentials
 
     assert redact_credentials(line) == line
