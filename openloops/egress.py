@@ -663,7 +663,8 @@ def _render(text: str, placed: list[tuple[int, int, str]]) -> str:
 #: chain of keys glued end to end takes one round each, and the bound keeps it linear.
 _BOUNDARY_ROUNDS = 4
 #: The spaces put where a placeholder touches a stretch of visible text: longer than any
-#: pattern's look-behind, and no pattern's match or look-ahead crosses a space.
+#: pattern's look-behind; no look-ahead reads across a space, and a hit that runs into
+#: the pad is dropped.
 _EDGE_PAD = " " * 8
 
 
@@ -683,7 +684,7 @@ def _boundary_hits(
     >>> text = "a " + key + "x:" + "//u:pw123456@h"  # the URL's placeholder cut the key
     >>> list(_boundary_hits(text, [(41, 56, "u")], {(41, 56, "u")}, frozenset()))
     [(2, 41, 'google_api_key')]
-    >>> text = "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx and more words follow"
+    >>> text = "Bearer " + "x" * 32 + " abcdefghijklmnopqrstuvwx"  # a token-like word
     >>> list(_boundary_hits(text, [(7, 39, "t")], {(7, 39, "t")}, frozenset()))
     []
     """
