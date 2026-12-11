@@ -137,6 +137,21 @@ class CredentialFound(ValueError):
         )
 
 
+#: The words a secret's name ends in (one list: the assignment pattern and the search for
+#: a key inside an earlier value, #429, both read it). ``secret`` and ``credential`` take
+#: the rest of the name with them.
+_KEY_WORDS = (
+    r"secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"
+    r"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token"
+)
+
+
+#: The characters of a name: a key starts only where none of them precedes it.
+_KEY_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+)
+
+
 def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     """A ``KEY = <long opaque value>`` matcher, quoted or not.
 
@@ -155,11 +170,7 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # word never starts with `secret` or `credential`, so the open-ended keyword that takes
     # the rest of the name is tried once, at its first word, not at every word of
     # `secret_secret_...`.
-    key = (
-        r"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*"
-        r"(?:secret[A-Za-z0-9_\-]*|credential[A-Za-z0-9_\-]*|"
-        r"api[_-]?key|passwd|password|access[_-]?token|auth[_-]?token|token)"
-    )
+    key = rf"[_-]*(?:(?!secret|credential)[A-Za-z0-9]+[_-]+)*(?:{_KEY_WORDS})"
     # a letter and a digit within the value itself, looked for in its first 256 characters:
     # unbounded, each start of `token=token=...` scanned to the end of the text (#381)
     chars = r"[A-Za-z0-9+/=_\-.]"
@@ -190,10 +201,13 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # split of `token=====...`, each with the value's 256-character look-ahead. A run
     # holds both a `:` and a `=` (`token::Name` is a path; `==` is a single `=` then a
     # value starting with `=`), and spaces after it only before a quote: `token == x`
-    # and `token := f(x)` are code, `KEY := 'v'` is a setting.
+    # and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone, or a
+    # `!=`, is a separator before a quote too: `TOKEN=='v'`, `token != "v"` compare with a
+    # literal, and the literal may be the secret (#429).
     sep = (
         r"(?:\s*[:=]\s*"
-        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"])))"
+        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"]))"
+        r"|\s*(?:={2,3}|!={1,2})\s*(?=['\"]))"
     )
     return re.compile(
         rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
@@ -505,7 +519,7 @@ def find_credentials(
     hits: dict[tuple[str, int], None] = {}  # ordered as found, as before: by pattern
     for source in dict.fromkeys((text, _view(text))):
         for name, pattern in (*CREDENTIAL_PATTERNS, *_FOUND_ALSO):
-            for m in pattern.finditer(source):
+            for m in _matches(name, pattern, source):
                 if not _is_example(text[m.start() : m.end()], examples, name):
                     hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
@@ -522,6 +536,41 @@ _KEY_BLOCK = re.compile(
 _FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("secret_assignment", _secret_assignment(tail=False)),
 )
+
+#: The assignments whose value can hide another (#429).
+_NESTED = frozenset({"secret_assignment"})
+#: What may close a value just after a hidden key's name: its own separator or quote.
+_KEY_CLOSERS = frozenset("=:'\"")
+
+
+def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Match]:
+    """*pattern*'s matches on *source*; for an assignment (:data:`_NESTED`), also that of
+    a key that ends an earlier match's value (#429): in `token=<A>+=password = <S>` the
+    first value takes `+=password` with it and stops at the space, so `password = <S>`
+    is never a match of :meth:`re.finditer`.
+
+    Only the key at the very end of a value can reach past it: a key in the middle has
+    the rest of the value after it, so its own value ends where the outer one does. So
+    one match is tried per value, at the name that ends it, and kept only when it goes
+    further: linear. The first, sequential pass of :func:`redact_credentials` does not
+    use this; the union pass, through :func:`_independent_hits`, withholds these.
+
+    >>> text = "token=" + "Ab1" * 6 + "+=password = " + "Zx9" * 6
+    >>> [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]
+    ['Ab1', 'Zx9']
+    """
+    for m in pattern.finditer(source):
+        yield m
+        if name not in _NESTED:
+            continue
+        floor, start = m.start(1), m.end()
+        while start > floor and source[start - 1] in _KEY_CLOSERS:
+            start -= 1
+        while start > floor and source[start - 1] in _KEY_CHARS:
+            start -= 1
+        if (inner := pattern.match(source, start)) and inner.end() > m.end():
+            yield inner
+
 
 #: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
 #: HTTP bearer token printed by a check.
@@ -662,7 +711,7 @@ def _independent_hits(
             yield m.start(), m.end(), "private_key_block"
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO, *_FOUND_ALSO):
             floor = 0
-            for m in pattern.finditer(source):
+            for m in _matches(name, pattern, source):
                 start = m.start()
                 if name == "url_inline_password":
                     start, floor = _glued_start(source, start, floor), m.end()
@@ -677,9 +726,7 @@ def _independent_hits(
 
 #: The characters of a key a URL's scheme can be glued to (#422). Not ``=``, ``/``, ``:``
 #: or quotes: ``DATABASE_URL=postgres://...`` keeps its name, a path its folders.
-_GLUED_KEY_CHARS = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-+"
-)
+_GLUED_KEY_CHARS = _KEY_CHARS | {"+"}
 
 
 def _glued_start(source: str, start: int, floor: int) -> int:
