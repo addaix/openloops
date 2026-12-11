@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=81564b5a"></script>
+    <script src="../../_static/documentation_options.js?v=62722c08"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.229" />
+  <meta name="docsearch:version" content="0.1.230" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1120,25 +1120,36 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_example</span><span class="p">(</span><span class="n">matched</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">examples</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether a credential match is a documented example key: the whole token, or the</span>
-<span class="sd">    whole value of an ``name = value`` assignment.</span>
+<span class="c1">#: The patterns whose match is ``name = value``: an example key is their whole value.</span>
+<span class="n">_ASSIGNMENTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"secret_assignment"</span><span class="p">,</span> <span class="s2">"aws_secret_access_key"</span><span class="p">})</span>
 
-<span class="sd">    A JSON Web Token is an example only as a whole: a `=` in it is padding or a glued</span>
-<span class="sd">    part, never an assignment (#414).</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_example</span><span class="p">(</span><span class="n">matched</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">examples</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a credential match is a documented example key: the whole match, or, for</span>
+<span class="sd">    an assignment (`secret_assignment`, `aws_secret_access_key`), its whole value.</span>
+
+<span class="sd">    The value is everything after the assignment's first `:` or `=` (a `:=` or `==`</span>
+<span class="sd">    counts as one), so a secret that merely ends in `=&lt;example&gt;` is not an example</span>
+<span class="sd">    (#416). Every other pattern, a JSON Web Token or a bearer token included, is an</span>
+<span class="sd">    example only as a whole: a `=` there is padding or a glued part, never an</span>
+<span class="sd">    assignment (#414).</span>
 
 <span class="sd">    &gt;&gt;&gt; ex = {"abc123"}</span>
-<span class="sd">    &gt;&gt;&gt; _is_example("abc123", ex), _is_example("key = 'abc123'", ex)</span>
+<span class="sd">    &gt;&gt;&gt; _is_example("abc123", ex), _is_example("key = 'abc123'", ex, "secret_assignment")</span>
 <span class="sd">    (True, True)</span>
-<span class="sd">    &gt;&gt;&gt; _is_example("abc1234", ex), _is_example("key = abc123456", ex)</span>
+<span class="sd">    &gt;&gt;&gt; _is_example("abc1234", ex), _is_example("key = abc123456", ex, "secret_assignment")</span>
 <span class="sd">    (False, False)</span>
-<span class="sd">    &gt;&gt;&gt; _is_example("eyJx.y.z.k=abc123", ex, "json_web_token")</span>
+<span class="sd">    &gt;&gt;&gt; _is_example("pass" "word=s3cretvalue1=abc123", ex, "secret_assignment")</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; _is_example("Bearer s3cretvalue1=abc123", ex, "bearer_token")</span>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"json_web_token"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">matched</span> <span class="ow">in</span> <span class="n">examples</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[:=]\s*"</span><span class="p">,</span> <span class="n">matched</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">matched</span> <span class="ow">in</span> <span class="n">examples</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">examples</span>
+    <span class="k">if</span> <span class="n">matched</span> <span class="ow">in</span> <span class="n">examples</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ASSIGNMENTS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*[:=]+\s*"</span><span class="p">,</span> <span class="n">matched</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># `:=`, `==` are one</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">examples</span>
 
 
 <div class="viewcode-block" id="find_credentials">
