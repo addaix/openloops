@@ -1152,9 +1152,9 @@ function closeTasksSheet() {
   if (!tq.sheet) return;
   tq.sheet = false;
   const url = tasksToHash(TV);
-  if (url === tq.sheetFrom) { history.back(); return }      // popstate renders
+  if (url === tq.sheetFrom) { tq.sheetClosing = true; history.back(); return }      // popstate renders, then refocuses
   if (location.hash !== url) history.replaceState(null, "", url);
-  committedUrl = url; acted.clear(); tq.limit = 0; render();
+  committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true);
 }
 $("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
@@ -1331,7 +1331,7 @@ function cardDetails(t, d, readOnlyOrg) {
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
       ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l))) : null,
     t.links?.length > 1 ? el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))) : null,
-    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so closing is off. Reload the page.") : null);
+    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done may still close the issue. Reload the page.") : null);
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
@@ -1556,10 +1556,10 @@ function selAskText(plan, extra) {
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
   if (plan.posts) {
-    // with no settings loaded, the page cannot tell the read-only organisations, where the Mac says nothing: "may"
+    // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
     const comments = plan.posts - plan.manual, may = !CONFIG_OK;
-    if (may) lines.push("Board settings did not load, so this page cannot tell where Claude comments: what follows may not happen for some of them.");
-    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: the Mac ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
+    if (may) lines.push("Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.");
+    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
     if (comments > 0) lines.push(`${plural(comments, may ? "may get" : "gets", may ? "may get" : "get")} a comment on GitHub: "Done by the owner."`);
     lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
   }
@@ -1572,6 +1572,7 @@ function selAskText(plan, extra) {
    ask again. Cancel takes the focus, so a held Enter never confirms. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
 function selAsk(plan, extra) {
   const dl = $("#selask"), said = selAskText(plan, extra);
+  if (!dl.open) selAskFrom = selHeld();
   const cancel = el("button", { class: "btn", onclick: () => dl.close() }, "Cancel");
   dl.replaceChildren(el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
@@ -1634,6 +1635,8 @@ function selRow(t) {
     el("span", { class: "lt" }, t.title || t.ask),
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
+/* The control that opened the question, as its key: a redraw under the open dialog may have replaced it. */
+let selAskFrom = null;
 /* After a redraw, the focus goes back to the control that was used (or to what replaced it). */
 function selRefocus(m) {
   const k = tsel.focus, root = document.documentElement.style, dock = m.querySelector(".seldock"); tsel.focus = null;
@@ -1644,7 +1647,9 @@ function selRefocus(m) {
   if (to) to.focus({ preventScroll: true });
   else {  // Select is gone (one task left or none): the count line, which says what is left; never the page body
     const c = m.querySelector(".summary .count");
-    if (c) { c.tabIndex = -1; c.addEventListener("blur", () => c.removeAttribute("tabindex"), { once: true }); c.focus({ preventScroll: true }) }
+    // its tabindex goes on a real focus move only: leaving the app blurs it too, and the focus must find it on return
+    const drop = () => { if (document.hasFocus()) { c.removeAttribute("tabindex"); c.removeEventListener("focusout", drop) } };
+    if (c) { c.tabIndex = -1; c.addEventListener("focusout", drop); c.focus({ preventScroll: true }) }
   }
 }
 const selGo = (focus, fn) => () => { fn(); tsel.focus = focus; render() };
@@ -2402,7 +2407,16 @@ function render() {
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
-addEventListener("popstate", () => { committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); if ($("#selask").open) $("#selask").close(); render() });
+/* Closing the question or the filter sheet never leaves the focus on the page body: a redraw under it may have
+   replaced the control that opened it, so the focus goes to what replaced it. */
+const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+$("#selask").addEventListener("close", () => {
+  const k = selAskFrom; selAskFrom = null;
+  if (!focusLost()) return;
+  tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
+});
+const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); if ($("#selask").open) $("#selask").close(); render(); sheetFocusBack(had) });
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });

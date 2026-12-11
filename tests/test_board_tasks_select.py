@@ -165,7 +165,7 @@ out.third = [events.map(e => e.task_id), offers.length, toasts.at(-1)];
     assert out["first"][2] == {
         "title": "Mark 2 tasks done?",
         "lines": [
-            "1 is a manual task: the Mac checks each one and closes its issue on GitHub when the check passes.",
+            "1 is a manual task: Claude checks each one and closes its issue on GitHub when the check passes.",
             '1 gets a comment on GitHub: "Done by the owner."',
             "Undo retracts what was said, with a second comment; it cannot unsend it.",
         ],
@@ -233,8 +233,8 @@ out.said = selAskText(selPlan("done", [TASKS[0], TASKS[1]], new Set(TASKS.map(t 
 """
     )
     assert out["said"] == [
-        "Board settings did not load, so this page cannot tell where Claude comments: what follows may not happen for some of them.",
-        "1 is a manual task: the Mac may check each one and close its issue on GitHub when the check passes.",
+        "Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.",
+        "1 is a manual task: Claude may check each one and close its issue on GitHub when the check passes.",
         '1 may get a comment on GitHub: "Done by the owner."',
         "Undo retracts what was said, with a second comment; it cannot unsend it.",
     ]
@@ -381,3 +381,26 @@ def test_the_mode_ends_with_escape_and_on_leaving_the_tasks_view():
     )
     assert PAGE.count('e.key === "Escape" && tsel.on') == 1
     assert "else if (tsel.on) selEnd();" in PAGE[PAGE.index("function render() {") :]
+
+
+def test_the_count_line_keeps_its_tabindex_when_the_app_is_left():
+    """#377: leaving the app blurs the count line; its tabindex goes on a real focus move only."""
+    assert 'c.addEventListener("blur", () => c.removeAttribute("tabindex")' not in PAGE
+    assert re.search(r'addEventListener\("focusout", drop\)', PAGE)
+    assert re.search(r"const drop = \(\) => \{ if \(document\.hasFocus\(\)\)", PAGE)
+
+
+def test_a_card_without_settings_says_done_may_still_close():
+    """#377: with no settings the card still offers Done, which the receiver may run as `ol done`."""
+    assert "so closing is off" not in PAGE
+    assert "Done may still close the issue" in PAGE
+
+
+def test_closing_the_question_or_the_sheet_never_leaves_the_focus_on_the_body():
+    """#377: a redraw under the open question or sheet replaces its opener; closing refocuses."""
+    assert "if (!dl.open) selAskFrom = selHeld();" in PAGE
+    close = PAGE[PAGE.index('$("#selask").addEventListener("close"') :]
+    close = close[: close.index("});")]
+    assert "focusLost()" in close and 'selRefocus($("#main"))' in close
+    assert "sheetFocusBack(had)" in PAGE and "render(); sheetFocusBack(true);" in PAGE
+    assert "tq.sheetClosing = true; history.back()" in PAGE
