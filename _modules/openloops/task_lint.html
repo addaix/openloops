@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a9fbbcc5"></script>
+    <script src="../../_static/documentation_options.js?v=41e11f07"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.237" />
+  <meta name="docsearch:version" content="0.1.238" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1334,8 +1334,15 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The text between an agent's verb and the next one when that next verb has the same</span>
 <span class="c1">#: doer: no sentence ends, and the verb follows ``and``/a comma (``then`` after them, or</span>
 <span class="c1">#: after at most one object word: "run it then paste"); "and you then" is a new doer.</span>
+<span class="c1">#: A ``.``, ``!`` or ``?`` before a lowercase letter, a digit or ``_`` is inside a word</span>
+<span class="c1">#: ("tests.sh", "setup.py", "v1.2") and ends no sentence (#364); before anything else (a</span>
+<span class="c1">#: space, a capital, a closing ``**``, ``)`` or quote) it ends one, as it did.</span>
+<span class="n">_IN_WORD</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[.!?](?=(?-i:[a-z0-9_]))"</span>
+<span class="n">_NOT_END</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[^.!?;]|</span><span class="si">{</span><span class="n">_IN_WORD</span><span class="si">}</span><span class="s2">)"</span>
+<span class="n">_WORD_CHAR</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[^.!?;,\s]|</span><span class="si">{</span><span class="n">_IN_WORD</span><span class="si">}</span><span class="s2">)"</span>
 <span class="n">_SAME_DOER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"^(?:[^.!?;]*(?:,|\band)\s+(?:then\s+)?|[^.!?;,\s]*\s*(?:[^.!?;,\s]+\s+)?then\s+)$"</span><span class="p">,</span>
+    <span class="sa">rf</span><span class="s2">"^(?:</span><span class="si">{</span><span class="n">_NOT_END</span><span class="si">}</span><span class="s2">*(?:,|\band)\s+(?:then\s+)?"</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">*\s*(?:</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">+\s+)?then\s+)$"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="c1">#: An open subordinate clause: the agent's verb in it does not make the main clause the</span>
