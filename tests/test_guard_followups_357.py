@@ -134,6 +134,9 @@ def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
         "\x1b[0meyJ" * 25_000,
         "\x1b[0meyJ" + "x" * 200_000,
         "\\n" + "eyJ" * 66_000,
+        "\\n-eyJ" * 33_000,
+        "\x1b[31m--eyJ" * 20_000,
+        "\x1b[0m" + "-" * 200_000 + "eyJ",
     )
     for crafted in runs:
         start = time.perf_counter()
@@ -258,7 +261,8 @@ _JWT_382 = "eyJ" + _b64(20) + "." + _b64(30, "y") + "." + _b64(40, "z")
 @pytest.mark.parametrize(
     "before",
     ["\\n", "\\t", "\\r", '"text": "a\\n', "\x1b[32m", "\x1b[1;31m", "\x1b[0m",
-     "\x1b[38;5;208m", "\x1b[m"],
+     "\x1b[38;5;208m", "\x1b[m", "\\n-", "\\n--", "\\n---", "\x1b[31m-", "\x1b[31m--",
+     "\x1b[31m---", "\x1b[32m+", "-", "--", "---", "a -", "\n-"],
 )  # fmt: skip
 def test_a_token_after_a_json_escape_or_a_colour_code_is_withheld(before):
     from openloops.egress import find_credentials, redact_credentials
@@ -267,7 +271,10 @@ def test_a_token_after_a_json_escape_or_a_colour_code_is_withheld(before):
     assert _JWT_382 not in redact_credentials(before + _JWT_382)
 
 
-@pytest.mark.parametrize("before", ["n", "xm", "0m", "[0m", "\x1b[0", "ab"])
+@pytest.mark.parametrize(
+    "before",
+    ["n", "xm", "0m", "[0m", "\x1b[0", "ab", "id-", "x--", "----", "\\n----", "n-"],
+)
 def test_a_token_glued_to_a_word_is_still_left_alone(before):
     from openloops.egress import find_credentials
 
