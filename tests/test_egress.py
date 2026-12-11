@@ -235,7 +235,9 @@ def test_the_example_allowlist_can_be_turned_off():
 
 # Each crafted run once made some pattern start afresh at every word and scan to the end.
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
-            "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=")  # fmt: skip
+            "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
+            '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
+            "password=" + "A_" * 126 + "KEYS9-")  # fmt: skip
 
 
 def _seconds(fn, text, *, tries=1):
@@ -331,3 +333,85 @@ def test_a_long_or_capitalised_scheme_is_still_found(scheme):
     from openloops.egress import find_credentials
 
     assert find_credentials(scheme + "://user:" + "Ab1" + "x" * 10 + "@example.org")
+
+
+# --------------------------------------------- #384: a quoted name, as in JSON or a dict
+
+_JSON_VALUE = "Ab1" + "x" * 20
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'"api_key": "{_JSON_VALUE}"',
+        f"'password': '{_JSON_VALUE}'",
+        f'{{"GITHUB_TOKEN":"{_JSON_VALUE}"}}',
+        f'  "client_secret" : "{_JSON_VALUE}",',
+    ],
+)
+def test_a_quoted_name_is_found(text):
+    from openloops.egress import find_credentials, redact_credentials
+
+    assert find_credentials(text)
+    assert _JSON_VALUE not in redact_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'"token_count": "{_JSON_VALUE}"',  # the keyword must still end the name
+        '"password": "hunter2"',  # too short, no digit mix
+        f'"tokenizer": "{_JSON_VALUE}"',
+    ],
+)
+def test_a_quoted_name_that_is_not_a_secret_is_left_alone(text):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"s3_secret_key": "COSMO_S3_SECRET_KEY_2",',  # a config map to an env variable
+        "SECRET_KEY=MY_APP_SECRET_KEY_V2",
+        "'password': 'DB_PASSWORD_FROM_ENV_1'",
+    ],
+)
+def test_the_name_of_an_environment_variable_is_not_a_secret(text):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(text)
+
+
+def test_an_upper_case_value_that_is_not_a_name_is_still_found():
+    from openloops.egress import find_credentials
+
+    assert find_credentials('"api_key": "' + "AB1CD" * 4 + '"')  # no underscore
+    assert find_credentials('"api_key": "' + "AB1_CD" * 3 + 'x"')  # a lower-case letter
+
+
+def test_an_upper_case_password_that_names_no_secret_is_still_found():
+    """Only a name holding a secret word reads as an environment variable (#384 review)."""
+    from openloops.egress import find_credentials
+
+    for words in (
+        ["CORRECT", "HORSE", "BATTERY", "9"],
+        ["CORRECT", "HORSE", "MONKEY", "9"],  # KEY inside a word is not the word
+        ["TURKEY", "PASSPORT", "STAPLE", "4"],
+        ["AUTHOR", "COMPASS", "BYPASS", "77"],
+    ):
+        value = "_".join(words)
+        assert find_credentials("password=" + value), value
+        assert find_credentials('"password": "' + value + '"'), value
+
+
+@pytest.mark.parametrize(
+    "words",
+    [["AWS", "SECRET", "ACCESS", "KEY"], ["OAUTH", "CLIENT", "SECRET"],
+     ["GCP", "CREDENTIALS", "JSON"], ["DB", "PASSWORD", "1"], ["API", "KEYS", "V2"]],
+)  # fmt: skip
+def test_a_variable_name_with_a_whole_secret_word_is_left_alone(words):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials('"secret_ref": "' + "_".join(words) + '"')
