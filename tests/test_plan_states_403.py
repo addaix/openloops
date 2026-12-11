@@ -62,20 +62,55 @@ def test_a_split_plan_is_superseded_and_left_out_of_the_listing(tmp_path):
     assert "p-auto" in row["why"] and "p-terminal" in row["why"]
 
 
-def test_one_saved_half_is_enough_to_supersede(tmp_path):
+def test_one_saved_half_is_not_enough_to_supersede(tmp_path):
+    """Its other half's steps would vanish from the listing (#403 review 2)."""
     store = _store(tmp_path)
     parent = _plan(interactive=True)
     save_plan(parent, store=store)
-    auto, _ = split(parent)
+    save_plan(split(parent)[0], store=store)
+    assert _states(store)["p"] == "waiting"
+
+
+def test_a_stale_split_plan_made_again_can_be_approved(tmp_path):
+    """Made again under the same id and steps, it carries a new date: old halves are not its."""
+    store = _store(tmp_path)
+    old = _plan(interactive=True, days_old=DFLT_STALE_PLAN_DAYS + 1)
+    save_plan(old, store=store)
+    for half in split(old):
+        save_plan(half, store=store)
+    assert _states(store, include_ran=True)["p-auto"] == "stale"
+    again = Plan(old.id, NOW.isoformat(timespec="seconds"), steps=old.steps)
+    save_plan(again, store=store)
+    assert not_current(again, store=store, now=NOW) == ""
+    approve(again, via="terminal", store=store, now=NOW)
+
+
+def test_a_half_edited_after_the_split_still_supersedes_its_parent(tmp_path):
+    store = _store(tmp_path)
+    parent = _plan(interactive=True)
+    save_plan(parent, store=store)
+    approve(parent, via="terminal", store=store, now=NOW)
+    auto, term = split(parent)
+    auto.steps[0].command = "echo a, corrected"
     save_plan(auto, store=store)
-    assert "p" not in _states(store)
+    save_plan(term, store=store)
+    ran = run_plan(parent, store=store, now=NOW, runner=_never, close=_never)
+    assert "superseded" in ran["refused"] and not ran["steps"]
+
+
+def test_a_bare_date_of_today_east_of_utc_is_not_the_future():
+    today_east = (NOW + timedelta(hours=13)).date().isoformat()
+    assert not_current(_plan_dated(today_east), store={}, now=NOW) == ""
+    two_days = (NOW + timedelta(days=2)).date().isoformat()
+    assert not_current(_plan_dated(two_days), store={}, now=NOW).startswith("stale:")
 
 
 def test_a_superseded_plan_cannot_be_approved(tmp_path):
     store = _store(tmp_path)
     parent = _plan(interactive=True)
     save_plan(parent, store=store)
-    save_plan(split(parent)[0], store=store)
+    for half in split(parent):
+        save_plan(half, store=store)
     with pytest.raises(ValueError, match="superseded"):
         approve(parent, via="terminal", store=store, now=NOW)
 
@@ -168,7 +203,8 @@ def test_a_plan_made_again_under_the_same_id_is_not_superseded_by_old_halves(tmp
     old = _plan(interactive=True)
     for half in split(old):
         save_plan(half, store=store)
-    again = Plan(old.id, old.created, steps=[
+    # made again: `ol runbook-issue` stamps it to the second
+    again = Plan(old.id, NOW.isoformat(timespec="seconds"), steps=[
         Step("s1", "o/r#1", "echo a, corrected"),
         Step("s2", "o/r#2", "npm login", interactive=True)])  # fmt: skip
     save_plan(again, store=store)
@@ -202,7 +238,16 @@ def test_the_receiver_tick_leaves_a_request_whose_plans_are_all_stale(tmp_path):
     assert [r["state"] for r in rows] == ["stale"]
     outbox = {"e1": {"action": "runbook", "task_ids": ["o/r#1"],
                      "createdAt": "2026-11-01T00:00:00Z"}}  # fmt: skip
-    assert plan_receipts(outbox, {"e1": {"status": "dispatched"}}, rows) == {}
+    new = plan_receipts(outbox, {"e1": {"status": "ready"}}, rows)["e1"]
+    assert (
+        new["status"] == "ready"
+    )  # the status stays; the rows say why, with no command
+    (row,) = new["result"]["plans"]
+    assert (
+        row["state"] == "stale"
+        and row["approve"] == ""
+        and row["why"].startswith("stale:")
+    )
 
 
 def _never(*a, **k):

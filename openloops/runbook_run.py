@@ -82,6 +82,7 @@ DFLT_APPROVAL_HOURS = 48
 DFLT_STALE_PLAN_DAYS = 7
 #: How far in the future a plan's date may be (clocks differ) before it reads stale.
 DFLT_CLOCK_SKEW_MINUTES = 5
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
 #: The time limit of a step that needs the owner's hands when he runs the plan at his
@@ -106,20 +107,22 @@ def _now() -> datetime:
 
 
 def _halves(plan: Plan, store: Mapping[str, str]) -> list[str]:
-    """The ids of *plan*'s halves saved in *store*, when every half saved under a half's
-    id is the very half :func:`openloops.runbook.split` makes of *plan* (same hash); else
-    none. So a plan made again under the same id (old halves left behind, one of them
-    perhaps unchanged), or another plan named ``<id>-auto``, is not superseded."""
+    """The ids of *plan*'s halves, when every non-empty half :func:`openloops.runbook.split`
+    makes of it is saved and was made from this very plan: same ``created`` (split copies
+    it, a plan made again gets a new one) and the same steps by id. Else none. So a plan
+    made again under the same id, another plan named ``<id>-auto``, or a parent with only
+    one half saved is not superseded; a half edited after the split still is its half."""
     found = []
     for half in split(plan):
-        raw = store.get(f"plans/{half.id}.json")
-        if raw is None:
+        if not half.steps:
             continue
         try:
-            same = plan_hash(Plan.from_mapping(json.loads(raw))) == plan_hash(half)
-        except (ValueError, TypeError, KeyError):
-            same = False
-        if not same:
+            saved = Plan.from_mapping(json.loads(store[f"plans/{half.id}.json"]))
+        except (KeyError, ValueError, TypeError):
+            return []
+        if saved.created != plan.created or [s.id for s in saved.steps] != [
+            s.id for s in half.steps
+        ]:
             return []
         found.append(half.id)
     return found
@@ -167,7 +170,11 @@ def not_current(
     age = plan_age_days(plan, now=now)
     if age is None:
         return f"stale: its date ({plan.created!r}) cannot be read; {remake}"
-    if age < -DFLT_CLOCK_SKEW_MINUTES / (24 * 60):
+    # a bare date is the whole of that day somewhere on Earth: up to 14 h ahead of UTC
+    skew_days = (14 * 60 if _DATE_ONLY.fullmatch(plan.created.strip()) else 0) / (
+        24 * 60
+    ) + DFLT_CLOCK_SKEW_MINUTES / (24 * 60)
+    if age < -skew_days:
         return f"stale: it is dated in the future ({plan.created}); {remake}"
     if age > stale_days:
         return (

@@ -446,8 +446,10 @@ def test_an_approval_expires(tmp_path):
 
 def test_an_unapprovable_plan_cannot_be_approved(tmp_path):
     plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "sudo rm -rf /")])
-    with pytest.raises(ValueError, match="cannot be approved"):
-        approve(plan, via="terminal", store=_store(tmp_path))
+    with pytest.raises(
+        ValueError, match="cannot be approved:\n"
+    ):  # by validate, not by its date
+        approve(plan, via="terminal", store=_store(tmp_path), now=NOW)
 
 
 def test_run_order_dependencies_prechecks_and_closing(tmp_path):

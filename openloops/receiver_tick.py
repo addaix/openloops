@@ -249,16 +249,24 @@ def plan_receipts(
         if old.get("status") not in _PLANNABLE:
             continue
         states = {p.get("state") for p in found}
+        # only stale or superseded plans (#403): the status stays, the rows say why
         status = next(
             (PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states),
-            None,
+            old.get("status"),
         )
-        if status is None:  # only stale or superseded plans (#403): nothing to move to
-            continue
         rows = [
             {
                 k: p.get(k)
-                for k in ("plan", "title", "state", "page", "approve", "held", "counts")
+                for k in (
+                    "plan",
+                    "title",
+                    "state",
+                    "page",
+                    "approve",
+                    "held",
+                    "counts",
+                    "why",
+                )
             }
             for p in sorted(found, key=lambda p: str(p.get("plan")))
         ]

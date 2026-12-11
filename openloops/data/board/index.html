@@ -1787,8 +1787,9 @@ function planRequestsCard() {
       el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say),
         q.plans.length ? el("span", { class: "plantitle" }, q.plans.map(pl => pl.title || pl.plan).join(" · ")) : null),
       el("p", { class: "small" }, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`),
-      ...q.plans.filter(pl => pl.state !== "ran").map(pl => el("div", { class: "runline" },
+      ...q.plans.filter(pl => pl.state !== "ran" && pl.state !== "superseded").map(pl => el("div", { class: "runline" },
         q.plans.length > 1 ? el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "approved" ? " · approved, not run yet" : "")) : null,
+        pl.why ? el("p", { class: "small stale" }, pl.why) : null,  // a stale plan has no command: it says how to make it again (#403)
         el("div", { class: "sub" },
           pl.page ? el("a", { class: "btn primary", href: pl.page, target: "_blank", rel: "noopener" }, "Open the plan ↗") : null,
           pl.approve ? el("button", { class: "btn", onclick: () => copy(pl.approve, "Copied: paste it into a terminal on the Mac") }, "Copy the command") : null),
