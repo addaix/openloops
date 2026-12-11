@@ -605,10 +605,12 @@ def _current_lines(body: str) -> list[str]:
 #: The text between an agent's verb and the next one when that next verb has the same
 #: doer: no sentence ends, and the verb follows ``and``/a comma (``then`` after them, or
 #: after at most one object word: "run it then paste"); "and you then" is a new doer.
-#: A ``.``, ``!`` or ``?`` ends a sentence only before whitespace or the end: inside a word
-#: ("tests.sh", "setup.py", "v1.2") it is part of it (#364).
-_NOT_END = r"(?:[^.!?;]|[.!?](?=\S))"
-_WORD_CHAR = r"(?:[^.!?;,\s]|[.!?](?=[^\s,;]))"
+#: A ``.``, ``!`` or ``?`` before a lowercase letter, a digit or ``_`` is inside a word
+#: ("tests.sh", "setup.py", "v1.2") and ends no sentence (#364); before anything else (a
+#: space, a capital, a closing ``**``, ``)`` or quote) it ends one, as it did.
+_IN_WORD = r"[.!?](?=(?-i:[a-z0-9_]))"
+_NOT_END = rf"(?:[^.!?;]|{_IN_WORD})"
+_WORD_CHAR = rf"(?:[^.!?;,\s]|{_IN_WORD})"
 _SAME_DOER = re.compile(
     rf"^(?:{_NOT_END}*(?:,|\band)\s+(?:then\s+)?"
     rf"|{_WORD_CHAR}*\s*(?:{_WORD_CHAR}+\s+)?then\s+)$",
