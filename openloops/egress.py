@@ -45,28 +45,42 @@ from pathlib import Path
 
 #: One base64url character, the alphabet of a JWT's parts.
 _B64 = r"[A-Za-z0-9_\-]"
-#: Where a token may start: after zero to three dashes (a diff's removed line, a flag), and
-#: before them no word character and no dash, or the word character that ends a
-#: JSON-escaped `\n`, `\t` or `\r` (a raw transcript line, gh JSON) or an ANSI colour
-#: code such as `ESC[1;32m` (a check's coloured output) (#379, #382). Each case is a
-#: fixed-width look back, tried only at an `e` (every header starts with one); a backslash
-#: or an ESC ends a base64 run, so each start scans only its own run and the match stays
-#: linear. Four dashes or more, or a word glued on (`id-eyJ...`), is no start.
-_TOKEN_START = (
-    # a one-character filter first: before the token, no word character but the
-    # `m`, `n`, `r` or `t` that ends an escape or a colour code; then the look backs
-    r"(?=e)(?<![A-Za-lo-qsu-z0-9_])(?:"
-    + "|".join(
-        alt
-        for dashes in ("", "-", "--", "---")
-        for alt in (
-            rf"(?<=(?<![A-Za-z0-9_\-]){dashes})",
-            rf"(?<=\\[ntr]{dashes})",
-            *(rf"(?<=\x1b\[[0-9;]{{{n}}}m{dashes})" for n in range(9)),
-        )
-    )
-    + ")"
-)
+#: Where a token may start: after zero to three dashes (a diff's removed line, a flag) with
+#: no word character or dash before them (#379), tried only at an `e`, as every header
+#: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:
+#: the patterns run on :func:`_view`, where each is filler that is not a word character.
+_TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
+
+#: Sequences that format or encode text rather than carry it, so a credential glued to
+#: one is still found (#382, #408): a CSI sequence of any length and final letter (colour
+#: `ESC[1;38;5;208m`, `ESC[K`, `ESC[?25h`), raw or written out as text (`\u001b[`,
+#: `\x1b[`, `\033[`, `\e[`); a JSON-escaped `\n`, `\t` or `\r`; a URL escape (`%2E`).
+# (the final byte is any of `@`-`~` but a backslash, which starts the next escape: #412)
+_CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-\[\]-~]")
+_ESCAPED_SPACE = re.compile(r"\\[ntr]")
+_URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+
+
+def _view(text: str) -> str:
+    r"""*text* with each escape sequence replaced by filler of the same length.
+
+    The patterns run on this view and their spans are read back from *text*, so a hit is
+    reported, and withheld, as the original characters. Formatting and escaped whitespace
+    become spaces; a URL escape becomes NUL, a character that is neither a word nor
+    whitespace, so a URL's password keeps its length and its place.
+
+    >>> _view("\x1b[1;31mred\x1b[0m a\\nb %2E")
+    '       red     a  b \x00\x00\x00'
+    >>> _view("plain") == "plain"
+    True
+    """
+    if "\x1b" in text or "\\" in text:
+        text = _CSI.sub(lambda m: " " * len(m.group(0)), text)
+        text = _ESCAPED_SPACE.sub("  ", text)
+    if "%" in text:
+        text = _URL_ESCAPE.sub("\x00\x00\x00", text)
+    return text
+
 
 __all__ = [
     "CredentialFound",
@@ -393,11 +407,14 @@ def find_credentials(
     [('aws_access_key_id', 0)]
     """
     examples = frozenset(examples)
-    hits: list[tuple[str, int]] = []
-    for name, pattern in CREDENTIAL_PATTERNS:
-        for m in pattern.finditer(text):
-            if not _is_example(m.group(0), examples):
-                hits.append((name, m.start()))
+    # the text as it is, then its view (#408): a hit on either counts, so the view only
+    # adds what an escape sequence hid, and never loses what the text shows
+    hits: dict[tuple[str, int], None] = {}  # ordered as found, as before: by pattern
+    for source in dict.fromkeys((text, _view(text))):
+        for name, pattern in CREDENTIAL_PATTERNS:
+            for m in pattern.finditer(source):
+                if not _is_example(text[m.start() : m.end()], examples):
+                    hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
 
 
@@ -425,18 +442,42 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
     'nothing here'
     """
     examples = frozenset(examples)
-    # a key's body, not only its header line; to the end when no END line follows
-    text = _KEY_BLOCK.sub("[withheld: private_key_block]", text)
-    for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
-        text = pattern.sub(
-            lambda m: (
-                m.group(0)
-                if _is_example(m.group(0), examples)
-                else f"[withheld: {name}]"
-            ),
-            text,
+
+    def withhold(
+        text: str, view: str, pattern: re.Pattern, name: str, *, whole_block=False
+    ) -> tuple[str, str]:
+        # matched on the view, replaced in both: the spans are the same, and the view of
+        # "[withheld: ...]" is itself, so the view is built once, not once per pattern
+        parts, view_parts, last = [], [], 0
+        for m in pattern.finditer(view):
+            hit = text[m.start() : m.end()]
+            keep = not whole_block and _is_example(hit, examples)
+            repl = (
+                (hit, view[m.start() : m.end()])
+                if keep
+                else (f"[withheld: {name}]",) * 2
+            )
+            parts += [text[last : m.start()], repl[0]]
+            view_parts += [view[last : m.start()], repl[1]]
+            last = m.end()
+        if not parts:
+            return text, view
+        return "".join(parts) + text[last:], "".join(view_parts) + view[last:]
+
+    def every_pattern(text: str, view: str) -> str:
+        # a key's body, not only its header line; to the end when no END line follows
+        text, view = withhold(
+            text, view, _KEY_BLOCK, "private_key_block", whole_block=True
         )
-    return text
+        for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
+            text, view = withhold(text, view, pattern, name)
+        return text
+
+    # the text as it is first, as before #408, then the view of what is left: the view
+    # only withholds more, what an escape sequence hid
+    text = every_pattern(text, text)
+    view = _view(text)
+    return text if view == text else every_pattern(text, view)
 
 
 def find_absolute_paths(
