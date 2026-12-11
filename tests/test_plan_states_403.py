@@ -14,6 +14,7 @@ from openloops.runbook_run import (
     approve,
     not_current,
     plans,
+    run_plan,
     save_plan,
 )
 from openloops.store import AtomicTextFiles
@@ -108,17 +109,104 @@ def test_the_stale_age_is_a_keyword():
     assert not_current(plan, store={}, now=NOW, stale_days=2).startswith("stale:")
 
 
-def test_an_approved_plan_is_never_marked_stale(tmp_path):
-    """Approved within its window is a decision already taken: it stays approved."""
+def test_an_approved_plan_that_goes_stale_reads_stale_and_does_not_run(tmp_path):
+    """Approved on day 6.9, its 48 h approval still live on day 8: run_plan refuses it."""
     store = _store(tmp_path)
     plan = _plan(days_old=1)
     save_plan(plan, store=store)
     approve(plan, via="terminal", store=store, now=NOW)
-    assert _states(store, stale_days=0.5) == {"p": "approved"}
+    assert _states(store) == {"p": "approved"}
+    assert _states(store, stale_days=0.5) == {"p": "stale"}
+    later = NOW + timedelta(days=DFLT_STALE_PLAN_DAYS)
+    ran = run_plan(plan, store=store, now=later, runner=_never, close=_never)
+    assert ran["refused"].startswith("plan p cannot run: stale:") and not ran["steps"]
 
 
-def test_an_unreadable_created_is_never_stale():
-    assert not_current(Plan("p", "someday", steps=[]), store={}, now=NOW) == ""
+def test_an_approved_plan_then_split_does_not_run_twice(tmp_path):
+    store = _store(tmp_path)
+    parent = _plan(interactive=True)
+    save_plan(parent, store=store)
+    approve(parent, via="terminal", store=store, now=NOW)
+    for half in split(parent):
+        save_plan(half, store=store)
+    assert "p" not in _states(store)
+    ran = run_plan(parent, store=store, now=NOW, runner=_never, close=_never)
+    assert "superseded" in ran["refused"] and not ran["steps"]
+
+
+def test_a_dry_run_of_a_stale_plan_still_shows_it(tmp_path):
+    store = _store(tmp_path)
+    plan = _plan(days_old=DFLT_STALE_PLAN_DAYS + 1)
+    save_plan(plan, store=store)
+    out = run_plan(
+        plan, store=store, now=NOW, dry_run=True, runner=_never, close=_never
+    )
+    assert "cannot run" not in out["refused"]
+
+
+@pytest.mark.parametrize(
+    "created", ["someday", "", "12/01/2026", "2099-01-01", "2026-12-11T12:30:00+00:00"]
+)
+def test_an_unreadable_or_future_date_reads_stale(created):
+    found = not_current(Plan("p", created, steps=[Step("s", "o/r#1", "echo a")]),
+                        store={}, now=NOW)  # fmt: skip
+    assert found.startswith("stale:"), created
+
+
+def test_a_date_a_minute_ahead_is_clock_skew_not_stale():
+    ahead = (NOW + timedelta(minutes=1)).isoformat(timespec="seconds")
+    assert not_current(_plan_dated(ahead), store={}, now=NOW) == ""
+
+
+def _plan_dated(created):
+    return Plan("p", created, steps=[Step("s", "o/r#1", "echo a")])
+
+
+def test_a_plan_made_again_under_the_same_id_is_not_superseded_by_old_halves(tmp_path):
+    """`ol runbook-issue` gives an issue the same id each time; old halves stay saved."""
+    store = _store(tmp_path)
+    old = _plan(interactive=True)
+    for half in split(old):
+        save_plan(half, store=store)
+    again = Plan(old.id, old.created, steps=[
+        Step("s1", "o/r#1", "echo a, corrected"),
+        Step("s2", "o/r#2", "npm login", interactive=True)])  # fmt: skip
+    save_plan(again, store=store)
+    assert not_current(again, store=store, now=NOW) == ""
+    assert _states(store)["p"] == "waiting"
+    approve(again, via="terminal", store=store, now=NOW)
+
+
+def test_another_plan_named_like_a_half_supersedes_nothing(tmp_path):
+    store = _store(tmp_path)
+    deploy = _plan("deploy", interactive=True)
+    save_plan(deploy, store=store)
+    save_plan(_plan("deploy-auto"), store=store)
+    assert _states(store) == {"deploy": "waiting", "deploy-auto": "waiting"}
+
+
+def test_a_checks_only_plan_is_never_stale():
+    checks = Plan(
+        "c", "2020-01-01", steps=[Step("s", "o/r#1", "true", check="test -e x")]
+    )
+    assert not_current(checks, store={}, now=NOW) == ""
+
+
+def test_the_receiver_tick_leaves_a_request_whose_plans_are_all_stale(tmp_path):
+    from openloops.receiver_tick import plan_receipts
+
+    store = _store(tmp_path)
+    plan = _plan(days_old=DFLT_STALE_PLAN_DAYS + 3)
+    save_plan(plan, store=store)
+    rows = plans(store=store, now=NOW, include_ran=True)
+    assert [r["state"] for r in rows] == ["stale"]
+    outbox = {"e1": {"action": "runbook", "task_ids": ["o/r#1"],
+                     "createdAt": "2026-11-01T00:00:00Z"}}  # fmt: skip
+    assert plan_receipts(outbox, {"e1": {"status": "dispatched"}}, rows) == {}
+
+
+def _never(*a, **k):
+    raise AssertionError("nothing may run")
 
 
 def test_the_cli_names_why(tmp_path, monkeypatch):

@@ -250,8 +250,11 @@ def plan_receipts(
             continue
         states = {p.get("state") for p in found}
         status = next(
-            PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states
+            (PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states),
+            None,
         )
+        if status is None:  # only stale or superseded plans (#403): nothing to move to
+            continue
         rows = [
             {
                 k: p.get(k)

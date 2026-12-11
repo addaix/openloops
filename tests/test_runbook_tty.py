@@ -9,7 +9,7 @@ import pytest
 from openloops.runbook import Plan, Step
 from openloops.runbook_run import approve, run_plan, shell_runner
 
-from test_runbook import NOW, FakeRunner, _closes, _store
+from test_runbook import MADE, NOW, FakeRunner, _closes, _store
 
 
 class TimedRunner(FakeRunner):
@@ -29,7 +29,7 @@ class TimedRunner(FakeRunner):
 def _paste_plan():
     return Plan(
         "p",
-        "d",
+        MADE,
         steps=[
             Step(
                 "t09",
@@ -89,7 +89,7 @@ def test_a_step_needing_hands_has_no_time_limit_when_attended(tmp_path):
 
 
 def test_unattended_steps_keep_their_own_limit(tmp_path):
-    plan = Plan("p", "d", steps=[Step("s1", "o/r#1", "echo a", timeout=60)])
+    plan = Plan("p", MADE, steps=[Step("s1", "o/r#1", "echo a", timeout=60)])
     runner = TimedRunner()
     _run(plan, tmp_path, runner, tty=False)
     assert runner.limits == {"echo a": 60.0}
@@ -221,7 +221,7 @@ def test_ctrl_c_at_a_paste_step_stops_the_run_and_keeps_the_report(tmp_path):
 
     plan = Plan(
         "p",
-        "d",
+        MADE,
         steps=[
             Step("a", "o/r#1", "read -rs -p 'A: ' T", interactive=True, close=False),
             Step("b", "o/r#2", "echo never", interactive=True, close=False),

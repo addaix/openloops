@@ -56,7 +56,7 @@ from openloops.obligations import (
     PredicateOutcome,
     shell_predicate,
 )
-from openloops.runbook import Plan, Step, plan_hash, steps_by_issue, validate
+from openloops.runbook import Plan, Step, plan_hash, split, steps_by_issue, validate
 from openloops.predicate_safety import write_effect
 from openloops.store import AtomicTextFiles, data_dir
 
@@ -80,8 +80,8 @@ DFLT_APPROVAL_HOURS = 48
 #: Days after which a plan still waiting is ``stale`` (#403): its issues may have changed
 #: since it was made, so it is made again (``ol runbook-issue``) rather than approved.
 DFLT_STALE_PLAN_DAYS = 7
-#: The ids :func:`openloops.runbook.split` gives a plan's halves.
-SPLIT_SUFFIXES = ("-auto", "-terminal")
+#: How far in the future a plan's date may be (clocks differ) before it reads stale.
+DFLT_CLOCK_SKEW_MINUTES = 5
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
 #: The time limit of a step that needs the owner's hands when he runs the plan at his
@@ -105,13 +105,24 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _halves(plan_id: str, store: Mapping[str, str]) -> list[str]:
-    """The ids of *plan_id*'s halves saved in *store* (:func:`openloops.runbook.split`)."""
-    return [
-        plan_id + suffix
-        for suffix in SPLIT_SUFFIXES
-        if f"plans/{plan_id}{suffix}.json" in store
-    ]
+def _halves(plan: Plan, store: Mapping[str, str]) -> list[str]:
+    """The ids of *plan*'s halves saved in *store*, when every half saved under a half's
+    id is the very half :func:`openloops.runbook.split` makes of *plan* (same hash); else
+    none. So a plan made again under the same id (old halves left behind, one of them
+    perhaps unchanged), or another plan named ``<id>-auto``, is not superseded."""
+    found = []
+    for half in split(plan):
+        raw = store.get(f"plans/{half.id}.json")
+        if raw is None:
+            continue
+        try:
+            same = plan_hash(Plan.from_mapping(json.loads(raw))) == plan_hash(half)
+        except (ValueError, TypeError, KeyError):
+            same = False
+        if not same:
+            return []
+        found.append(half.id)
+    return found
 
 
 def plan_age_days(plan: Plan, *, now: datetime | None = None) -> float | None:
@@ -142,18 +153,26 @@ def not_current(
     now: datetime | None = None,
     stale_days: float = DFLT_STALE_PLAN_DAYS,
 ) -> str:
-    """Why *plan* is no longer the plan to approve ('' when it is): it was split into
-    halves saved on their own (``superseded``), or it waited over ``stale_days``
-    (``stale``: its issues may have changed since). #403.
+    """Why *plan* is no longer the plan to approve or run ('' when it is): it was split
+    into halves saved on their own (``superseded``), or it is over ``stale_days`` old
+    (``stale``: its issues may have changed since). A date that cannot be read, or one
+    in the future, reads stale too: an approval binds to what the issues said when the
+    plan was made (#403). A checks-only plan needs no approval and is always current.
     """
-    if halves := _halves(plan.id, store):
+    if _checks_only(plan):
+        return ""
+    if halves := _halves(plan, store):
         return f"superseded: split into {', '.join(halves)}; approve those"
+    remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
     age = plan_age_days(plan, now=now)
-    if age is not None and age > stale_days:
-        refs = " ".join(_issues_of(plan))
+    if age is None:
+        return f"stale: its date ({plan.created!r}) cannot be read; {remake}"
+    if age < -DFLT_CLOCK_SKEW_MINUTES / (24 * 60):
+        return f"stale: it is dated in the future ({plan.created}); {remake}"
+    if age > stale_days:
         return (
             f"stale: made {int(age)} days ago, and its issues may have changed since; "
-            f"make it again: ol runbook-issue {refs}"
+            f"{remake}"
         )
     return ""
 
@@ -279,9 +298,11 @@ def plans(
 
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
     ``approved`` (approved, no run since), ``ran`` (a report exists since the approval),
-    ``superseded`` (split into halves saved on their own) or ``stale`` (waiting over
-    ``stale_days``: make it again). ``ran`` and ``superseded`` plans are left out unless
-    ``include_ran``; a stale one stays listed, since its issues still wait (#403).
+    ``superseded`` (split into halves saved on their own) or ``stale`` (over
+    ``stale_days`` old, or its date unreadable: make it again), the last two whether or
+    not it was approved, since :func:`run_plan` refuses both. ``ran`` and ``superseded``
+    plans are left out unless ``include_ran``; a stale one stays listed, since its issues
+    still wait (#403).
     """
     from openloops.runbook import counts, held_steps
 
@@ -318,7 +339,7 @@ def plans(
             ]
             state = "ran" if full_runs else "approved"
         why = ""
-        if state == "waiting" and (
+        if state in ("waiting", "approved") and (
             why := not_current(plan, store=store, now=now, stale_days=stale_days)
         ):
             state = why.split(":", 1)[0]
@@ -752,6 +773,9 @@ def run_plan(
             )
             return report
     else:
+        if not dry_run and (why := not_current(plan, store=store, now=started)):
+            report["refused"] = f"plan {plan.id} cannot run: {why}"
+            return report
         approval = approval_of(plan, store=store, now=started)
         if approval is None:
             report["refused"] = (
