@@ -20,6 +20,7 @@ Pure: no I/O.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -73,7 +74,10 @@ class ReadForm:
     (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``). With
     *any_args*, any operands and options follow the verbs except those in *refused*
     (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set.
-    A ``*`` among the verbs stands for any one word that is no option (``service * status``)."""
+    A ``*`` among the verbs stands for any one word that is no option (``service * status``).
+    With *operand_pattern*, every operand and option value must match it whole: a
+    program that reads a path given as ``local:/x`` (and sources it) only reads when its
+    values are plain names."""
 
     verbs: tuple[str, ...]
     operands: int = 0
@@ -83,6 +87,7 @@ class ReadForm:
     refused: frozenset[str] = frozenset()
     requires: frozenset[str] = frozenset()
     single_dash_long: bool = False
+    operand_pattern: str | None = None
 
     def matches(self, args: Sequence[str]) -> bool:
         """Do *args* (the words after the program) use this form and nothing else?
@@ -112,6 +117,12 @@ class ReadForm:
             if self.single_dash_long:  # `-show_format` is one option, not a group
                 return not any(w.split("=")[0] in self.refused for w in rest)
             return not any(_names_refused(word, self.refused) for word in rest)
+
+        def plain(value: str) -> bool:
+            return self.operand_pattern is None or bool(
+                re.fullmatch(self.operand_pattern, value)
+            )
+
         operands, i = 0, 0
         while i < len(rest):
             word = rest[i]
@@ -119,12 +130,17 @@ class ReadForm:
                 if word.split("=", 1)[0] in self.values:
                     if "=" not in word and i + 1 >= len(rest):
                         return False
+                    value = word.split("=", 1)[1] if "=" in word else rest[i + 1]
+                    if not plain(value):
+                        return False
                     i += 1 if "=" in word else 2
                     continue
                 if word not in self.flags:
                     return False
             elif "=" in word:
                 return False  # `sysctl -n name=value` sets it
+            elif not plain(word):
+                return False
             else:
                 operands += 1
             i += 1
@@ -154,6 +170,10 @@ def _names_refused(word: str, refused: frozenset[str]) -> bool:
 
 
 _HELP = frozenset({"-h", "--help"})
+#: A machine or a variable name, as `priv secrets` takes them: no path, no `local:`.
+_BARE_NAME = r"[A-Za-z_][A-Za-z0-9_-]{0,63}"
+#: How many machines (after `--on`'s first) and names a `priv secrets` read may list.
+_PRIV_MACHINES, _PRIV_NAMES = 8, 32
 _RUFF_WRITES = frozenset(
     {"--fix", "--unsafe-fixes", "--fix-only", "--add-noqa", "--watch", "-w"}
     | {"--output-file", "-o", "--cache-dir", "--config"}
@@ -278,7 +298,28 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     # `hook` write (ledger state, a send): never reads.
     "notices": _verbs("channels", "status", "route"),
     "keeptabs": _verbs("pending"),
-    "priv": _verbs("secrets check"),
+    # `secrets names` lists names and lengths, never a value (#402); `secrets check` says
+    # where a name is visible; `push` writes. Both source the env files they read, so a
+    # location they are given (`--file`, `--on local:/x`) would run that file: only
+    # registered machines and variable names, as bare words, and the flags listed.
+    "priv": (
+        ReadForm(
+            ("secrets", "names"),
+            operands=_PRIV_MACHINES,
+            flags=_HELP,
+            values=frozenset({"--on", "-o"}),
+            operand_pattern=_BARE_NAME,
+        ),
+        ReadForm(
+            ("secrets", "check"),
+            operands=_PRIV_MACHINES + _PRIV_NAMES,
+            flags=_HELP | {"--no-compare", "-n"},
+            values=frozenset({"--on", "-o", "--source", "-s"}),
+            operand_pattern=_BARE_NAME,
+        ),
+        ReadForm(("--help",)),
+        ReadForm(("-h",)),
+    ),
     "hatchway": _verbs("check"),
     "projreg": (
         ReadForm(("search",), any_args=True, refused=frozenset({"--sem"})),
