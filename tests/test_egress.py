@@ -483,3 +483,52 @@ def test_what_the_text_shows_is_still_found_beside_the_view(text):
 
     assert find_credentials(text), repr(text)
     assert redact_credentials(text) != text
+
+
+@pytest.mark.parametrize("before", ["\\n", "\x1b[31m", "\\t-", "\x1b[0m--"])
+def test_a_token_after_an_escape_is_not_split_by_a_later_pattern(before):
+    """The first pass takes the token as it did before #408, ahead of the URL (#413)."""
+    from openloops.egress import redact_credentials
+
+    text = "x " + before + _jwt_408() + ".sig.https:" + "//u:pw123456@host y"
+    out = redact_credentials(text)
+    assert out.startswith("x " + before + "[withheld: json_web_token]"), out
+    assert "eyJ" not in out and "aaaa" not in out and "bbbb" not in out
+    assert "pw123456" not in out, out
+
+
+@pytest.mark.parametrize("before", ["", "\\n", "\x1b[31m"])
+@pytest.mark.parametrize("join", [".", "..", ".sig.", ".sig..", ".sig.git+"])
+def test_the_url_after_a_token_keeps_its_password_withheld(before, join):
+    """A token's tail stops before a URL's scheme, so both are withheld (#413)."""
+    from openloops.egress import redact_credentials
+
+    text = "x " + before + _jwt_408() + join + "https:" + "//u:pw123456@host/p y"
+    out = redact_credentials(text)
+    assert "[withheld: json_web_token]" in out and "pw123456" not in out, out
+    assert "aaaa" not in out and "cccc" not in out, out
+    assert out.endswith("host/p y"), out
+
+
+@pytest.mark.parametrize("scheme", ["https", "git+https", "postgres"])
+def test_a_url_where_a_token_signature_would_be_keeps_its_password_withheld(scheme):
+    """The scheme right after the payload's dot is the URL's, not a signature (#413)."""
+    from openloops.egress import redact_credentials
+
+    head_payload = _jwt_408().rsplit(".", 1)[0]
+    text = "x \\n" + head_payload + "." + scheme + ":" + "//u:pw123456@host y"
+    out = redact_credentials(text)
+    assert "[withheld: json_web_token]" in out and "pw123456" not in out, out
+    assert "aaaa" not in out and "bbbb" not in out, out
+
+
+def test_a_token_ending_in_an_example_value_is_still_withheld():
+    """A token's last `=` is not an assignment of an example key (#414 review)."""
+    from openloops.egress import EXAMPLE_KEYS, find_credentials, redact_credentials
+
+    example = sorted(EXAMPLE_KEYS)[0]
+    text = _jwt_408() + ".x=" + example + ".https:" + "//u:pw123456@host y"
+    assert ("json_web_token", 0) in find_credentials(text)
+    out = redact_credentials(text)
+    assert out.startswith("[withheld: json_web_token]"), out
+    assert "pw123456" not in out and "aaaa" not in out, out

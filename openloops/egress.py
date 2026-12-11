@@ -49,6 +49,8 @@ _B64 = r"[A-Za-z0-9_\-]"
 #: no word character or dash before them (#379), tried only at an `e`, as every header
 #: starts with one. Escape sequences before a token (`\n`, a colour code) are no obstacle:
 #: the patterns run on :func:`_view`, where each is filler that is not a word character.
+#: Not the start of a URL with a password, scheme first (url_inline_password's shape, #413).
+_NOT_A_URL_SCHEME = r"(?![a-z0-9+\-]{1,32}://[^/\s:@]+:[^/\s@]{6,}@)"
 _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
 
 #: Sequences that format or encode text rather than carry it, so a credential glued to
@@ -59,6 +61,22 @@ _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<!
 _CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-\[\]-~]")
 _ESCAPED_SPACE = re.compile(r"\\[ntr]")
 _URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+#: The escapes a token could follow before #412, when the JWT start looked back past
+#: them itself (#382): a JSON-escaped `\n`, `\t` or `\r`, or a raw colour code of up to
+#: eight parameters. The first redaction pass matches the JWT on a view of these alone,
+#: which is that start exactly, so that pass withholds what it withheld then (#413).
+_FIRST_PASS_ESCAPES = re.compile(r"\x1b\[[0-9;]{0,8}m|\\[ntr]")
+
+
+def _first_pass_view(text: str) -> str:
+    r"""*text* with the escapes of `_FIRST_PASS_ESCAPES` as spaces of the same length.
+
+    >>> _first_pass_view("a\\nb \x1b[1;31mc \\u001b[0md")
+    'a  b        c \\u001b[0md'
+    """
+    if "\x1b" not in text and "\\" not in text:
+        return text
+    return _FIRST_PASS_ESCAPES.sub(lambda m: " " * len(m.group(0)), text)
 
 
 def _view(text: str) -> str:
@@ -213,9 +231,11 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             # A header alone, cut with "..." or followed by ".json", is not a token.
             rf"{_TOKEN_START}"
             rf"(?:eyJ|ewog|ewoJ|eyAi){_B64}{{10,}}\."
-            rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*"
-            rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.{_B64}*)"
-            r"(?:\.+[A-Za-z0-9_\-+/=]+)*"
+            # A part that is the whole scheme of a URL with a password is not taken: it
+            # is left to url_inline_password, which withholds it with the password (#413).
+            rf"(?:{_B64}{{10,}}\.(?:{_NOT_A_URL_SCHEME}[A-Za-z0-9_\-+/=]+)?"
+            rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.(?:{_NOT_A_URL_SCHEME}{_B64}+)?)"
+            rf"(?:\.+{_NOT_A_URL_SCHEME}[A-Za-z0-9_\-+/=]+)*"
         ),
     ),
     # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
@@ -374,16 +394,23 @@ def rewrite_paths(text: str, aliases: Mapping[str, str] | None = None) -> str:
     return _ENCODED_PATH_RE.sub(FOREIGN_HOME, text)
 
 
-def _is_example(matched: str, examples: Iterable[str]) -> bool:
+def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
     """Whether a credential match is a documented example key: the whole token, or the
     whole value of an ``name = value`` assignment.
+
+    A JSON Web Token is an example only as a whole: a `=` in it is padding or a glued
+    part, never an assignment (#414).
 
     >>> ex = {"abc123"}
     >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex)
     (True, True)
     >>> _is_example("abc1234", ex), _is_example("key = abc123456", ex)
     (False, False)
+    >>> _is_example("eyJx.y.z.k=abc123", ex, "json_web_token")
+    False
     """
+    if name == "json_web_token":
+        return matched in examples
     value = re.split(r"[:=]\s*", matched)[-1].strip("'\"")
     return matched in examples or value in examples
 
@@ -413,7 +440,7 @@ def find_credentials(
     for source in dict.fromkeys((text, _view(text))):
         for name, pattern in CREDENTIAL_PATTERNS:
             for m in pattern.finditer(source):
-                if not _is_example(text[m.start() : m.end()], examples):
+                if not _is_example(text[m.start() : m.end()], examples, name):
                     hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
 
@@ -451,7 +478,7 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
         parts, view_parts, last = [], [], 0
         for m in pattern.finditer(view):
             hit = text[m.start() : m.end()]
-            keep = not whole_block and _is_example(hit, examples)
+            keep = not whole_block and _is_example(hit, examples, name)
             repl = (
                 (hit, view[m.start() : m.end()])
                 if keep
@@ -464,18 +491,25 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
             return text, view
         return "".join(parts) + text[last:], "".join(view_parts) + view[last:]
 
-    def every_pattern(text: str, view: str) -> str:
+    def every_pattern(text: str, view: str, *, first_pass: bool = False) -> str:
         # a key's body, not only its header line; to the end when no END line follows
         text, view = withhold(
             text, view, _KEY_BLOCK, "private_key_block", whole_block=True
         )
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
-            text, view = withhold(text, view, pattern, name)
+            if first_pass and name == "json_web_token":
+                # before #412 a token after a `\n` or a colour code was taken here, ahead
+                # of any later pattern that could take part of it (#413)
+                jwt_view = _first_pass_view(text)
+                text, _ = withhold(text, jwt_view, pattern, name)
+                view = text
+            else:
+                text, view = withhold(text, view, pattern, name)
         return text
 
-    # the text as it is first, as before #408, then the view of what is left: the view
+    # the text as it is first, as before #412, then the view of what is left: the view
     # only withholds more, what an escape sequence hid
-    text = every_pattern(text, text)
+    text = every_pattern(text, text, first_pass=True)
     view = _view(text)
     return text if view == text else every_pattern(text, view)
 
