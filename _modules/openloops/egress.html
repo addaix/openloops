@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c60aa811"></script>
+    <script src="../../_static/documentation_options.js?v=f1f2227b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.231" />
+  <meta name="docsearch:version" content="0.1.232" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1305,9 +1305,22 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># overlap, the one taken first above left the other's characters in the clear, so</span>
     <span class="c1"># the union of the overlapping spans is withheld, as one placeholder (#415).</span>
     <span class="n">extra</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_independent_hits</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">examples</span><span class="p">))</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">extra</span><span class="p">:</span>
+    <span class="n">placed</span> <span class="o">=</span> <span class="n">_union_spans</span><span class="p">(</span><span class="n">spans</span><span class="p">,</span> <span class="n">extra</span><span class="p">)</span> <span class="k">if</span> <span class="n">extra</span> <span class="k">else</span> <span class="n">spans</span>
+    <span class="c1"># A placeholder's edge is a boundary a key's own `\b` or lookahead can now pass: a</span>
+    <span class="c1"># key glued to a URL's scheme was no hit, then the URL's placeholder cut it off</span>
+    <span class="c1"># and it showed (#420). So the visible text beside each new placeholder is matched</span>
+    <span class="c1"># again, as many rounds as new hits keep appearing, up to a bound.</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">placed</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_BOUNDARY_ROUNDS</span><span class="p">):</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_boundary_hits</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">placed</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">examples</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">placed</span><span class="p">)</span>
+        <span class="n">placed</span> <span class="o">=</span> <span class="n">_union_spans</span><span class="p">(</span><span class="n">placed</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
+        <span class="n">edges</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">placed</span><span class="p">)</span> <span class="o">-</span> <span class="n">before</span>
+    <span class="k">if</span> <span class="n">placed</span> <span class="ow">is</span> <span class="n">spans</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">text</span>
-    <span class="k">return</span> <span class="n">_withhold_union</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">spans</span><span class="p">,</span> <span class="n">extra</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_render</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">placed</span><span class="p">)</span></div>
 
 
 
@@ -1330,19 +1343,19 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">yield</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="s2">"json_web_token"</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_withhold_union</span><span class="p">(</span>
-    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
-    <span class="n">extra</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""*text* with *spans* withheld, and every character of *extra* they leave visible.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_union_spans</span><span class="p">(</span>
+    <span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="n">extra</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""*spans* and the pieces of *extra* they leave uncovered, sorted and disjoint.</span>
 
-<span class="sd">    *spans* are the sequential redaction's placeholders (disjoint, sorted), *extra* every</span>
-<span class="sd">    pattern's own hits. A hit's characters that no span covers are withheld beside them</span>
-<span class="sd">    under its own name; hits whose pieces overlap share one placeholder. Where the</span>
-<span class="sd">    spans already cover every hit, the text is what the sequential redaction made.</span>
+<span class="sd">    *spans* are placeholders already decided (disjoint, sorted; they keep their names),</span>
+<span class="sd">    *extra* other hits. A hit's characters that no span covers become a piece under its</span>
+<span class="sd">    own name, beside the spans; pieces that overlap merge into one. Spans that only</span>
+<span class="sd">    touch stay apart.</span>
 
-<span class="sd">    &gt;&gt;&gt; _withhold_union("ab-cd-ef", [(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])</span>
+<span class="sd">    &gt;&gt;&gt; _union_spans([(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])</span>
+<span class="sd">    [(0, 2, 'x'), (2, 4, 'y'), (6, 8, 'z')]</span>
+<span class="sd">    &gt;&gt;&gt; _render("ab-cd-ef", _)</span>
 <span class="sd">    '[withheld: x][withheld: y]d-[withheld: z]'</span>
 <span class="sd">    """</span>
     <span class="n">starts</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">]</span>
@@ -1366,11 +1379,61 @@ window.runMermaid = runMermaid;</script>
             <span class="n">merged</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">merged</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span> <span class="n">e</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">merged</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">s</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span><span class="p">])</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">([</span><span class="o">*</span><span class="n">spans</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">merged</span><span class="p">)])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_render</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">placed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* with each of the sorted, disjoint *placed* spans as its placeholder."""</span>
     <span class="n">out</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
-    <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">([</span><span class="o">*</span><span class="n">spans</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">merged</span><span class="p">)]):</span>
+    <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">placed</span><span class="p">:</span>
         <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">text</span><span class="p">[</span><span class="n">last</span><span class="p">:</span><span class="n">s</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"[withheld: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">]"</span><span class="p">]</span>
         <span class="n">last</span> <span class="o">=</span> <span class="n">e</span>
     <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">+</span> <span class="n">text</span><span class="p">[</span><span class="n">last</span><span class="p">:]</span>
+
+
+<span class="c1">#: How many times the visible text beside new placeholders is matched again (#420): a</span>
+<span class="c1">#: chain of keys glued end to end takes one round each, and the bound keeps it linear.</span>
+<span class="n">_BOUNDARY_ROUNDS</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="c1">#: The spaces put where a placeholder touches a stretch of visible text: longer than any</span>
+<span class="c1">#: pattern's look-behind; no look-ahead reads across a space, and a hit that runs into</span>
+<span class="c1">#: the pad is dropped.</span>
+<span class="n">_EDGE_PAD</span> <span class="o">=</span> <span class="s2">" "</span> <span class="o">*</span> <span class="mi">8</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_boundary_hits</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">placed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+    <span class="n">edges</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+    <span class="n">examples</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Hits wholly inside the visible text beside the *edges* among *placed*.</span>
+
+<span class="sd">    Each stretch of text between two placeholders, next to one in *edges*, is matched</span>
+<span class="sd">    as if each placeholder beside it were spaces, so a pattern's boundary passes there;</span>
+<span class="sd">    a hit that would reach into a placeholder is not one.</span>
+
+<span class="sd">    &gt;&gt;&gt; key = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0h2K"</span>
+<span class="sd">    &gt;&gt;&gt; text = "a " + key + "x:" + "//u:pw123456@h"  # the URL's placeholder cut the key</span>
+<span class="sd">    &gt;&gt;&gt; list(_boundary_hits(text, [(41, 56, "u")], {(41, 56, "u")}, frozenset()))</span>
+<span class="sd">    [(2, 41, 'google_api_key')]</span>
+<span class="sd">    &gt;&gt;&gt; text = "Bearer " + "x" * 32 + " abcdefghijklmnopqrstuvwx"  # a token-like word</span>
+<span class="sd">    &gt;&gt;&gt; list(_boundary_hits(text, [(7, 39, "t")], {(7, 39, "t")}, frozenset()))</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="n">neighbours</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="n">placed</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">placed</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">left</span><span class="p">,</span> <span class="n">right</span> <span class="o">=</span> <span class="n">neighbours</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">neighbours</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">gap_start</span> <span class="o">=</span> <span class="n">left</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">left</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">gap_end</span> <span class="o">=</span> <span class="n">right</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">right</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">gap_end</span> <span class="o">&lt;=</span> <span class="n">gap_start</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">({</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">edges</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">lpad</span> <span class="o">=</span> <span class="n">_EDGE_PAD</span> <span class="k">if</span> <span class="n">left</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">rpad</span> <span class="o">=</span> <span class="n">_EDGE_PAD</span> <span class="k">if</span> <span class="n">right</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">seg</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">gap_start</span><span class="p">:</span><span class="n">gap_end</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_independent_hits</span><span class="p">(</span><span class="n">lpad</span> <span class="o">+</span> <span class="n">seg</span> <span class="o">+</span> <span class="n">rpad</span><span class="p">,</span> <span class="n">examples</span><span class="p">):</span>
+            <span class="n">s</span><span class="p">,</span> <span class="n">e</span> <span class="o">=</span> <span class="n">s</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">lpad</span><span class="p">),</span> <span class="n">e</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">lpad</span><span class="p">)</span>
+            <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">s</span> <span class="o">&lt;</span> <span class="n">e</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">seg</span><span class="p">):</span>
+                <span class="k">yield</span> <span class="n">gap_start</span> <span class="o">+</span> <span class="n">s</span><span class="p">,</span> <span class="n">gap_start</span> <span class="o">+</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span>
 
 
 <div class="viewcode-block" id="find_absolute_paths">
