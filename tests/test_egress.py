@@ -730,3 +730,57 @@ def test_a_sentence_dot_after_a_token_stays():
     for tail in [". Next", "... and", ". https:" + "//example.org/x", ". x:" + "//u@h"]:
         out = redact_credentials("a " + _jwt_408() + tail)
         assert out == "a [withheld: json_web_token]" + tail, out
+
+
+def _secret_418():
+    return "Qw7" + "eR9tY2uI4oP6aS8d"  # 19 characters, letters and digits
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token={h}:{s}",
+        "token={h};{s}",
+        "token={h}%3D{s}",
+        "API_KEY:='{s}'",
+        'API_KEY:="{s}"',
+        "TOKEN=={s}",
+        "password=:{s}",
+        "password=:={s}",
+        "export API_KEY:={s}",
+    ],
+)
+def test_an_assigned_value_is_withheld_past_a_cut_and_after_a_separator_run(shape):
+    """A value cut at `:` `;` `%` goes to the end of its word; `:=` `==` `=:` separate (#418)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    head = "Zx5" + "cV7bN9mL1kJ3hG5f"
+    text = "a " + shape.format(h=head, s=_secret_418()) + " b"
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out and head[:8] not in out, out
+    assert out.startswith("a ") and out.endswith(" b"), out
+    assert find_credentials(text), text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'config = {"api_key": "{s}", "region": "eu-west-1"}',
+        "TOKEN={s}, then the next words",
+        "token={s}` in the docs",
+        "use password=:short here",
+        "token: the one we discussed: see notes",
+    ],
+)
+def test_a_value_stops_at_a_quote_comma_or_backtick_and_short_values_stay(line):
+    """The tail of a cut value stops where a value closes; prose stays as it was (#418)."""
+    from openloops.egress import redact_credentials
+
+    text = line.replace("{s}", _secret_418())
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out, out
+    for kept in ['"region": "eu-west-1"}', ", then the next words", "` in the docs"]:
+        if kept in text:
+            assert out.endswith(kept), out
+    if "{s}" not in line:
+        assert out == text, out

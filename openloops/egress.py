@@ -173,13 +173,20 @@ def _secret_assignment() -> re.Pattern:
         r"(?![A-Z]))"
     )
     env_name = rf"(?-i:{env_word}[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?!{chars})"
+    # A value cut by a character outside `chars` (`:`, `;`, a URL's `%3D`) goes on to the
+    # end of its word: the tail may be the secret (#418). Not past a quote, a backtick or
+    # a comma, which close a value in code and in JSON.
+    tail = r"(?:[:;%][^\s'\"`,]*)?"
     value = (
         rf"(?!{env_name})"
-        rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}"
+        rf"(?={chars}{{0,255}}?[A-Za-z])(?={chars}{{0,255}}?\d){chars}{{16,}}{tail}"
     )
-    # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384)
+    # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384);
+    # the separator may be a run, as in `KEY:=`, `TOKEN==` or `password=:=` (#418), of
+    # at most three: `=` is a value character too, so an open run is tried at every
+    # split of `token=====...`, each with the value's 256-character look-ahead
     return re.compile(
-        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?\s*[:=]\s*['\"]?({value})['\"]?"
+        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?\s*[:=]{{1,3}}\s*['\"]?({value})['\"]?"
     )
 
 
