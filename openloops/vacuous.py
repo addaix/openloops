@@ -156,6 +156,62 @@ class Vacuity:
 # --------------------------------------------------------------------------- parsing
 
 
+def _end_of_paren(text: str, j: int) -> int:
+    """Where a ``$(`` body that starts at *j* ends (just past its ``)``), the shell's
+    way: quotes, escapes, backticks and nested ``$(`` inside it are skipped whole."""
+    depth, n = 1, len(text)
+    while j < n:
+        c = text[j]
+        if c == "\\":
+            j += 2
+        elif c == "'":
+            k = text.find("'", j + 1)
+            j = n if k < 0 else k + 1
+        elif c == '"':
+            j = _end_of_dquote(text, j + 1)
+        elif c == "`":
+            j = _end_of_backtick(text, j + 1)
+        elif c == "$" and text.startswith("(", j + 1):
+            j = _end_of_paren(text, j + 2)
+        else:
+            depth += {"(": 1, ")": -1}.get(c, 0)
+            j += 1
+            if not depth:
+                return j
+    return n
+
+
+def _end_of_dquote(text: str, j: int) -> int:
+    """Where a double-quoted string whose body starts at *j* ends (past its ``"``)."""
+    n = len(text)
+    while j < n:
+        c = text[j]
+        if c == "\\":
+            j += 2
+        elif c == '"':
+            return j + 1
+        elif c == "$" and text.startswith("(", j + 1):
+            j = _end_of_paren(text, j + 2)
+        elif c == "`":
+            j = _end_of_backtick(text, j + 1)
+        else:
+            j += 1
+    return n
+
+
+def _end_of_backtick(text: str, j: int) -> int:
+    """Where a backtick body that starts at *j* ends (past its unescaped backtick)."""
+    n = len(text)
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "`":
+            return j + 1
+        else:
+            j += 1
+    return n
+
+
 def _mask_substitutions(command: str) -> str:
     """The command's top-level structure as plain text: ``$(...)``, ``<(...)``,
     ``>(...)`` and backtick bodies as one opaque word each, a newline outside quotes as
@@ -193,16 +249,11 @@ def _mask_substitutions(command: str) -> str:
                 i += 1
         elif c in "$<>" and command.startswith("(", i + 1):
             # also inside "...": the body's own quotes must not end the outer ones
-            depth, j = 1, i + 2
-            while j < n and depth:
-                depth += {"(": 1, ")": -1}.get(command[j], 0)
-                j += 1
             out.append("SUBST")
-            i = j
+            i = _end_of_paren(command, i + 2)
         elif c == "`":
-            j = command.find("`", i + 1)
             out.append("SUBST")
-            i = n if j < 0 else j + 1
+            i = _end_of_backtick(command, i + 1)
         else:
             out.append(c)
             i += 1

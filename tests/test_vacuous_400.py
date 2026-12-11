@@ -92,6 +92,12 @@ def _body(command):
         "df -h \\\n /tmp",
         'grep -q "x\\"" f\ndf -h',
         "test -f x &",
+        # fix review: a substitution's own quotes, escapes and parentheses
+        'test "$(echo ")")" = x || true',
+        "[ \"$(sed -n 's/^v(//p' f)\" = 1 ] || true",
+        "test -n \"$(echo '(')\" ; df -h",
+        'test "`echo \\`date\\``" = x ; df -h',
+        "test $(echo ')') = x ; df -h",
     ],
 )
 def test_a_check_that_cannot_fail_is_an_error(command):
@@ -151,6 +157,8 @@ def test_a_check_that_cannot_fail_is_an_error(command):
         '[ "$(ssh h "test -f /x && echo yes || echo no")" = yes ]',
         '[ "`ssh h "ls | wc -l"`" -ge 3 ]',
         '[ "$(cat "a b")" = x ] && test -f y',
+        '[ "$(echo \')\' ; ssh h "ls | wc -l")" -ge 3 ]',
+        "[ $(( $(wc -l < f) + 1 )) -ge 3 ]",
         "set -e; test -f x; echo ok",
         "set -o errexit; test -f x; echo ok",
         "bash -ec 'test -f x; echo ok'",
