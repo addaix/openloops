@@ -394,25 +394,36 @@ def rewrite_paths(text: str, aliases: Mapping[str, str] | None = None) -> str:
     return _ENCODED_PATH_RE.sub(FOREIGN_HOME, text)
 
 
-def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
-    """Whether a credential match is a documented example key: the whole token, or the
-    whole value of an ``name = value`` assignment.
+#: The patterns whose match is ``name = value``: an example key is their whole value.
+_ASSIGNMENTS = frozenset({"secret_assignment", "aws_secret_access_key"})
 
-    A JSON Web Token is an example only as a whole: a `=` in it is padding or a glued
-    part, never an assignment (#414).
+
+def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
+    """Whether a credential match is a documented example key: the whole match, or, for
+    an assignment (`secret_assignment`, `aws_secret_access_key`), its whole value.
+
+    The value is everything after the assignment's first `:` or `=` (a `:=` or `==`
+    counts as one), so a secret that merely ends in `=<example>` is not an example
+    (#416). Every other pattern, a JSON Web Token or a bearer token included, is an
+    example only as a whole: a `=` there is padding or a glued part, never an
+    assignment (#414).
 
     >>> ex = {"abc123"}
-    >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex)
+    >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex, "secret_assignment")
     (True, True)
-    >>> _is_example("abc1234", ex), _is_example("key = abc123456", ex)
+    >>> _is_example("abc1234", ex), _is_example("key = abc123456", ex, "secret_assignment")
     (False, False)
-    >>> _is_example("eyJx.y.z.k=abc123", ex, "json_web_token")
+    >>> _is_example("pass" "word=s3cretvalue1=abc123", ex, "secret_assignment")
+    False
+    >>> _is_example("Bearer s3cretvalue1=abc123", ex, "bearer_token")
     False
     """
-    if name == "json_web_token":
-        return matched in examples
-    value = re.split(r"[:=]\s*", matched)[-1].strip("'\"")
-    return matched in examples or value in examples
+    if matched in examples:
+        return True
+    if name not in _ASSIGNMENTS:
+        return False
+    parts = re.split(r"\s*[:=]+\s*", matched, maxsplit=1)  # `:=`, `==` are one
+    return len(parts) == 2 and parts[1].strip("'\"") in examples
 
 
 def find_credentials(
