@@ -286,22 +286,32 @@ def test_a_token_glued_to_a_word_is_still_left_alone(before):
 # ------------------------------------------- #409: tokens joined by a "." are all withheld
 
 
-def _jwt_409(c):
-    return "eyJ" + _b64(12, c) + "." + _b64(12, c.upper()) + "." + _b64(12, c) + "+/+"
+def _jwt_409(c, kind="jws"):
+    """A JWS, a five-part JWE, or a JWE with alg "dir" (an empty second part)."""
+    head, low, up = "eyJ" + _b64(12, c), _b64(12, c), _b64(12, c.upper())
+    if kind == "jwe":
+        return f"{head}.{low}.{up}.{low}.{up}"
+    if kind == "dir":
+        return f"{head}..{low}.{up}.{low}"
+    return f"{head}.{up}.{low}+/+"
 
 
-@pytest.mark.parametrize("join", [".", "+.", ".."])
-def test_tokens_joined_by_a_dot_are_all_withheld(join):
+@pytest.mark.parametrize("join", [".", "+.", "..", ".-", "=."])
+@pytest.mark.parametrize(
+    "kinds", [("jws",) * 3, ("jwe", "dir", "jws"), ("dir", "dir", "jwe")]
+)
+def test_tokens_joined_by_a_dot_are_all_withheld(join, kinds):
     from openloops.egress import redact_credentials
 
-    first, second, third = _jwt_409("a"), _jwt_409("d"), _jwt_409("g")
-    out = redact_credentials(first + join + second + join + third)
+    tokens = [_jwt_409(c, kind) for c, kind in zip("adg", kinds)]
+    out = redact_credentials(join.join(tokens))
     for part in ("aaaa", "AAAA", "dddd", "DDDD", "gggg", "GGGG", "+/+"):
-        assert part not in out, (join, part, out)
+        assert part not in out, (join, kinds, part, out)
 
 
 def test_a_token_then_a_sentence_keeps_the_sentence():
     from openloops.egress import redact_credentials
 
-    out = redact_credentials("the token " + _jwt_409("a") + ". Then we left.")
-    assert out.endswith(". Then we left."), out
+    for end in (". Then we left.", "... Then we left.", ".\nThen we left."):
+        out = redact_credentials("the token " + _jwt_409("a") + end)
+        assert out.endswith(end), out
