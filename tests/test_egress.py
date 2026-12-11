@@ -237,7 +237,7 @@ def test_the_example_allowlist_can_be_turned_off():
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
             "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
             '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
-            "password=" + "A_" * 126 + "KEYS9-", "token=a1+=", "=password=A1", "token=='",
+            "password=" + "A_" * 126 + "KEYS9-", "token=a1+=", "=password=A1", "token=='", "token!='", "token != '", "token!=='",
             "token=A1+=token+=", "+=my_token_", "token=A1_password=",
             "me", "ne", "-e", "\\ne", "\x1b[0me", "%2E", "\x1b[", "\x1b[0", "\\u001b[", "%",
             "\\", "\x1b[38;2;1;2;3m")  # fmt: skip
