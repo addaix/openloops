@@ -730,3 +730,135 @@ def test_a_sentence_dot_after_a_token_stays():
     for tail in [". Next", "... and", ". https:" + "//example.org/x", ". x:" + "//u@h"]:
         out = redact_credentials("a " + _jwt_408() + tail)
         assert out == "a [withheld: json_web_token]" + tail, out
+
+
+def _secret_418():
+    return "Qw7" + "eR9tY2uI4oP6aS8d"  # 19 characters, letters and digits
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token={h}:{s}",
+        "token={h};{s}",
+        "token={h}%3D{s}",
+        "API_KEY:='{s}'",
+        'API_KEY:="{s}"',
+        "TOKEN=={s}",
+        "password=:{s}",
+        "password=:={s}",
+        "export API_KEY:={s}",
+    ],
+)
+def test_an_assigned_value_is_withheld_past_a_cut_and_after_a_separator_run(shape):
+    """A value cut at `:` `;` `%` goes to the end of its word; `:=` `==` `=:` separate (#418)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    head = "Zx5" + "cV7bN9mL1kJ3hG5f"
+    text = "a " + shape.format(h=head, s=_secret_418()) + " b"
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out and head[:8] not in out, out
+    assert out.startswith("a ") and out.endswith(" b"), out
+    assert find_credentials(text), text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'config = {"api_key": "{s}", "region": "eu-west-1"}',
+        "TOKEN={s}, then the next words",
+        "token={s}` in the docs",
+        "use password=:short here",
+        "token: the one we discussed: see notes",
+    ],
+)
+def test_a_value_stops_at_a_quote_comma_or_backtick_and_short_values_stay(line):
+    """The tail of a cut value stops where a value closes; prose stays as it was (#418)."""
+    from openloops.egress import redact_credentials
+
+    text = line.replace("{s}", _secret_418())
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out, out
+    for kept in ['"region": "eu-west-1"}', ", then the next words", "` in the docs"]:
+        if kept in text:
+            assert out.endswith(kept), out
+    if "{s}" not in line:
+        assert out == text, out
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token={v1};password='{v2}'",
+        'token={v1};password="{v2}"',
+        "token={v1};password= {v2}",
+        "token={v1};x;password={v2}",
+        "token={v1}:secret: {v2}",
+    ],
+)
+def test_a_tail_never_takes_the_next_assignment_and_its_value(shape):
+    """The next assignment is still found when a cut value's tail runs over its name."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    v1, v2 = "Zx5" + "cV7bN9mL1kJ3hG5f", _secret_418()
+    text = "a " + shape.format(v1=v1, v2=v2) + " b"
+    out = redact_credentials(text)
+    assert v1[:8] not in out and v2[:8] not in out, out
+    assert len(find_credentials(text)) >= 2, text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "if token == someLongVariable2Name:",
+        "token === prevTokenValue2Name",
+        "x = (token := get_auth_token_v2())",
+        "token=EXAMPLE;",
+    ],
+)
+def test_comparisons_and_an_example_before_a_semicolon_stay(line):
+    """A run before spaces is a comparison; an empty tail adds nothing (#428 review)."""
+    from openloops.egress import redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6"
+    text = line.replace("EXAMPLE", ex)
+    assert redact_credentials(text, examples=frozenset({ex})) == text
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["token={ex};x", "token={ex}%20and", "token={ex}:8080", "?api_key={ex}%26next=1"],
+)
+def test_an_example_with_a_harmless_tail_stays_an_example(shape):
+    """A tail with nothing secret-shaped in it keeps the example an example (#428 review)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6"
+    text = "a " + shape.format(ex=ex) + " b"
+    assert redact_credentials(text, examples=frozenset({ex})) == text
+    assert find_credentials(text, examples=frozenset({ex})) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "use secret::SecretManager2Client;",
+        "token::TokenStream2Builder",
+        'if token == "abcdefgh12345678":',
+    ],
+)
+def test_a_path_or_a_comparison_is_not_an_assignment(line):
+    """A run without both `:` and `=`, or with spaces before a value, is code (#428 review)."""
+    from openloops.egress import redact_credentials
+
+    assert redact_credentials(line) == line
+
+
+def test_an_aws_secret_ending_past_an_example_is_still_withheld():
+    """Only `secret_assignment`'s value has a tail; an AWS one is an example only whole."""
+    from openloops.egress import redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6mn7op8"
+    for rest in [";;lu&next=/a", "%https:" + "//u:pw@h"]:
+        text = "x aws_secret_access_key=" + ex + rest
+        assert ex[:8] not in redact_credentials(text, examples=frozenset({ex})), text
