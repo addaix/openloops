@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f1f2227b"></script>
+    <script src="../../_static/documentation_options.js?v=558aa662"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.232" />
+  <meta name="docsearch:version" content="0.1.233" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1333,14 +1333,44 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_KEY_BLOCK</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
             <span class="k">yield</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="s2">"private_key_block"</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">,</span> <span class="o">*</span><span class="n">_REDACT_ALSO</span><span class="p">):</span>
+            <span class="n">floor</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+                <span class="n">start</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"url_inline_password"</span><span class="p">:</span>
+                    <span class="n">start</span><span class="p">,</span> <span class="n">floor</span> <span class="o">=</span> <span class="n">_glued_start</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">floor</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()],</span> <span class="n">examples</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-                    <span class="k">yield</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="n">name</span>
+                    <span class="k">yield</span> <span class="n">start</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="n">name</span>
     <span class="n">first</span> <span class="o">=</span> <span class="n">_first_pass_view</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">first</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">views</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">CREDENTIAL_PATTERNS</span><span class="p">)[</span><span class="s2">"json_web_token"</span><span class="p">]</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">first</span><span class="p">):</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_example</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()],</span> <span class="n">examples</span><span class="p">,</span> <span class="s2">"json_web_token"</span><span class="p">):</span>
                 <span class="k">yield</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="s2">"json_web_token"</span>
+
+
+<span class="c1">#: The characters of a key a URL's scheme can be glued to (#422). Not ``=``, ``/``, ``:``</span>
+<span class="c1">#: or quotes: ``DATABASE_URL=postgres://...`` keeps its name, a path its folders.</span>
+<span class="n">_GLUED_KEY_CHARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-+"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_glued_start</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">floor</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where a URL hit at *start* begins once the run of key characters it cuts is added.</span>
+
+<span class="sd">    The scheme is read back from ``://``, so a key glued to it loses its last characters</span>
+<span class="sd">    to the scheme, and what is left is too short for its own pattern (#422). When a key</span>
+<span class="sd">    character comes right before the hit, the whole run of them is withheld with the</span>
+<span class="sd">    URL, back to *floor* (the end of the previous URL hit, so the scan stays linear).</span>
+
+<span class="sd">    &gt;&gt;&gt; _glued_start("see AbC1x://u", 7, 0)</span>
+<span class="sd">    4</span>
+<span class="sd">    &gt;&gt;&gt; _glued_start("see x://u", 4, 0)</span>
+<span class="sd">    4</span>
+<span class="sd">    """</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="n">start</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_GLUED_KEY_CHARS</span><span class="p">:</span>
+        <span class="n">i</span> <span class="o">-=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">i</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_union_spans</span><span class="p">(</span>
