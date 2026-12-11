@@ -498,7 +498,7 @@ def test_a_token_after_an_escape_is_not_split_by_a_later_pattern(before):
 
 
 @pytest.mark.parametrize("before", ["", "\\n", "\x1b[31m"])
-@pytest.mark.parametrize("join", [".", "..", ".sig.", ".sig.."])
+@pytest.mark.parametrize("join", [".", "..", ".sig.", ".sig..", ".sig.git+"])
 def test_the_url_after_a_token_keeps_its_password_withheld(before, join):
     """A token's tail stops before a URL's scheme, so both are withheld (#413)."""
     from openloops.egress import redact_credentials
@@ -508,3 +508,15 @@ def test_the_url_after_a_token_keeps_its_password_withheld(before, join):
     assert "[withheld: json_web_token]" in out and "pw123456" not in out, out
     assert "aaaa" not in out and "cccc" not in out, out
     assert out.endswith("host/p y"), out
+
+
+@pytest.mark.parametrize("scheme", ["https", "git+https", "postgres"])
+def test_a_url_where_a_token_signature_would_be_keeps_its_password_withheld(scheme):
+    """The scheme right after the payload's dot is the URL's, not a signature (#413)."""
+    from openloops.egress import redact_credentials
+
+    head_payload = _jwt_408().rsplit(".", 1)[0]
+    text = "x \\n" + head_payload + "." + scheme + ":" + "//u:pw123456@host y"
+    out = redact_credentials(text)
+    assert "[withheld: json_web_token]" in out and "pw123456" not in out, out
+    assert "aaaa" not in out and "bbbb" not in out, out
