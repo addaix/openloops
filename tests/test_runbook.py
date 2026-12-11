@@ -592,13 +592,14 @@ def test_plans_lists_what_waits_for_the_owner(tmp_path):
     from openloops.runbook_run import plans
 
     store = _store(tmp_path)
+    today = datetime.now(timezone.utc).date().isoformat()  # a plan ages (#403)
     waiting = Plan(
         "p-wait",
-        "2026-11-30",
+        today,
         steps=[Step("s1", "o/r#1", "echo a")],
         page="https://example.com/p",
     )
-    approved = Plan("p-ok", "2026-11-29", steps=[Step("s1", "o/r#2", "echo b")])
+    approved = Plan("p-ok", today, steps=[Step("s1", "o/r#2", "echo b")])
     for p in (waiting, approved):
         save_plan(p, store=store)
     approve(approved, via="terminal", store=store)
