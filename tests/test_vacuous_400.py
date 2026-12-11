@@ -23,7 +23,7 @@ SHAPES = [
     ("no condition", "ssh host df -h /tmp", "error"),
     (
         "a word both answers contain",
-        "hatchway check owner/x | grep -q allowed",
+        "ssh tw 'hatchway check owner/x' | grep -m1 allowed",  # the real line's form
         "warning",
     ),
     (
@@ -75,6 +75,23 @@ def _body(command):
         "cd /x\necho done",
         "echo a # a comment",
         "ssh host df -h / 2>&1",
+        # found by the second review: ssh/sudo hid these, and so did a leading cd
+        "ssh host 'df -h; true'",
+        'ssh h "df -h; :"',
+        "ssh host 'test -f x || true'",
+        "sudo sh -c 'test -f x || true'",
+        "ssh h 'test -f x; exit 0'",
+        "cd ~ && df -h",
+        "cd ~ && ls x | wc -l",
+        "cd ~ && cd /x && echo done",
+        "exit 0",
+        "test -f x; exit 0",
+        "test -f x || exit 0",
+        "cd -- ~ || exit 1\n\ndf -h",
+        "test -f x \\\n|| true",
+        "df -h \\\n /tmp",
+        'grep -q "x\\"" f\ndf -h',
+        "test -f x &",
     ],
 )
 def test_a_check_that_cannot_fail_is_an_error(command):
@@ -129,10 +146,25 @@ def test_a_check_that_cannot_fail_is_an_error(command):
         "xcrun simctl list devices | grep -q Booted",
         "gh issue view 1 -R me/r --json title -q .title | grep -q Foo",
         "cd ~/x && gh issue view 1 | grep -q merged",  # another repository's issue 1
+        "set -e; test -f x; echo ok",
+        "set -o errexit; test -f x; echo ok",
+        "bash -ec 'test -f x; echo ok'",
+        "test -f x  # then; echo it",
+        "test -f x; exit",
+        "test -f x; exit $?",
+        "systemctl is-enabled foo | grep -q enabled",
+        "gh pr view 5 --json state | grep -qi open",
+        "cd /x && test -f y",
+        "sudo -n true",
     ],
 )
 def test_a_check_that_can_fail_or_is_not_judged_passes(command):
     assert cannot_fail(command, ref=REF) is None, command
+
+
+def test_an_ssh_carried_read_of_the_issue_is_caught():
+    found = cannot_fail("ssh h 'gh issue view 1 -R me/r' | grep -q foo", ref=REF)
+    assert found is not None and found.level == "error"
 
 
 def test_the_own_issue_rule_needs_the_ref():
@@ -146,11 +178,13 @@ def test_the_own_issue_rule_needs_the_ref():
     "command",
     [
         "systemctl is-active foo | grep -q active",
-        "curl -s https://x/api | grep -qi ENABLED",
+        "curl -s https://x/api | grep -qi ALLOWED",
         "adb devices | grep -q device",
         "flutter devices | grep -q -e iPhone",
         "xcrun xctrace list devices 2>&1 | grep -q iPhone",
         "gh api x --jq .state | grep -q active",  # one value, and `inactive` matches
+        "kubectl get nodes | grep -q Ready",  # `NotReady` holds it
+        "ssh tw 'hatchway check o/x' | grep -m1 allowed",
     ],
 )
 def test_likely_vacuous_checks_are_warnings(command):

@@ -86,12 +86,7 @@ FILTERS = frozenset(
 #: Words for which ``grep WORD`` also matches the other answer in a JSON-ish answer:
 #: ``"allowed": false``. Matched case-insensitively. Not judged when the producer prints
 #: one value (``--jq``, ``-q``, ``jq -r``): there is no key beside a value then.
-BOTH_ANSWER_WORDS = frozenset(
-    {
-        "allowed", "enabled", "ok", "passed", "exists", "present", "running", "granted",
-        "online", "done", "completed", "open",
-    }
-)  # fmt: skip
+BOTH_ANSWER_WORDS = frozenset({"allowed", "ok", "granted"})
 #: Words a negation contains (``inactive``, ``unavailable``, ``not ready``): ``grep -q
 #: active`` matches both answers whatever the producer prints.
 NEGATED_WORDS = frozenset(
@@ -162,19 +157,27 @@ class Vacuity:
 
 
 def _mask_substitutions(command: str) -> str:
-    """``$(...)``, ``<(...)``, ``>(...)`` and backtick bodies as one opaque word each, a
-    newline outside quotes as ``;``, and ``2>&1``-style redirections dropped.
+    """The command's top-level structure as plain text: ``$(...)``, ``<(...)``,
+    ``>(...)`` and backtick bodies as one opaque word each, a newline outside quotes as
+    ``;``, a line continuation and a ``# comment`` dropped, ``2>&1``-style redirections
+    dropped.
 
     A substitution's content does not decide the outer exit status, and its parentheses
     would only confuse the split; a redirection's ``&`` is no background list. Quotes
-    are followed roughly: this is for the top-level structure, not for judging what a
-    body does.
+    and backslashes are followed: this is for the top-level structure, not for judging
+    what a body does.
     """
-    command = _DUP_REDIRECT.sub(" ", command)
+    command = _DUP_REDIRECT.sub(" ", command.replace("\r\n", "\n"))
     out, i, n, quote = [], 0, len(command), ""
     while i < n:
         c = command[i]
-        if quote:
+        if c == "\\" and quote != "'" and i + 1 < n:
+            if (
+                command[i + 1] != "\n"
+            ):  # a line continuation goes; any other escape stays
+                out.append(command[i : i + 2])
+            i += 2
+        elif quote:
             quote = "" if c == quote else quote
             out.append(c)
             i += 1
@@ -185,6 +188,9 @@ def _mask_substitutions(command: str) -> str:
         elif c == "\n":
             out.append(" ; ")
             i += 1
+        elif c == "#" and (not out or out[-1][-1:] in (" ", "\t", ";", "")):
+            while i < n and command[i] != "\n":  # a comment, to the end of its line
+                i += 1
         elif c in "$<>" and command.startswith("(", i + 1):
             depth, j = 1, i + 2
             while j < n and depth:
@@ -214,17 +220,25 @@ def _tokens(command: str) -> list[str] | None:
         return None
 
 
+#: ``set -e``, ``set -o errexit``: an earlier failure ends the run, so the last command
+#: does not decide alone. Not judged, like ``pipefail``.
+_ERREXIT = re.compile(r"pipefail|errexit|\bset\s+-[a-zA-Z]*e")
+
+
 def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
     """The command as ``[(operator before it, pipeline)]``, a pipeline being its simple
-    commands' words; ``None`` for what is not judged (see the module docstring)."""
+    commands' words; ``None`` for what is not judged (see the module docstring). A list
+    sent to the background by a final ``&`` ends in ``("&", [])``."""
     tokens = _tokens(command)
-    if not tokens or "pipefail" in command:
+    if not tokens or _ERREXIT.search(command):
         return None
     lists: list[tuple[str, list[list[str]]]] = []
     op, pipeline, words = "", [], []
     for token in tokens:
         if token in _OPS:
             if not words:
+                if token == ";" and not pipeline:
+                    continue  # a blank line, or `;` twice: nothing between
                 return None
             pipeline.append(words)
             words = []
@@ -242,6 +256,8 @@ def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
         return None
     if pipeline:
         lists.append((op, pipeline))
+    elif op == "&":
+        lists.append(("&", []))
     return lists or None
 
 
@@ -268,11 +284,10 @@ def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None, bool]:
             continue
         if name in SHELLS:
             for k, word in enumerate(words[1:], 1):
-                if (
-                    word.startswith("-")
-                    and "c" in word.lstrip("-")
-                    and k + 1 < len(words)
-                ):
+                flags = word.lstrip("-") if word.startswith("-") else ""
+                if "c" in flags and k + 1 < len(words):
+                    if "e" in flags or "-e" in words[1:k]:
+                        return words, None, gated  # errexit: not judged
                     return [], words[k + 1], gated
             return words, None, gated
         if name == "ssh":
@@ -332,9 +347,11 @@ def _filter_can_fail(name: str, args: Sequence[str]) -> bool:
 
 def _reports_only(words: Sequence[str], *, piped: bool, gated: bool = False) -> str:
     """Why this simple command, at the end of a pipeline, cannot fail ('' when it can).
-    ``gated``: it runs behind ``ssh`` or ``sudo``, where getting in is the check."""
+    ``gated``: it runs behind ``ssh`` or ``sudo`` directly, where getting in is the check."""
     name = words[0].rsplit("/", 1)[-1]
-    if name == "exit" and gated:
+    if name == "exit":
+        if not gated and words[1:] == ["0"]:
+            return "`exit 0` exits 0 whatever the task's state"
         return ""
     if name in REPORTERS and not (gated and name in REACH_CHECKS):
         return f"`{name}` exits 0 whatever the task's state: it shows, it does not test"
@@ -343,30 +360,53 @@ def _reports_only(words: Sequence[str], *, piped: bool, gated: bool = False) -> 
     return ""
 
 
-def _status_vacuity(command: str, *, depth: int = 0, gated: bool = False) -> str:
+def _one_reach_check(command: str) -> bool:
+    """Whether *command* is a single :data:`REACH_CHECKS` command (or an ``exit``), and
+    nothing else: the whole of what ``ssh host`` or ``sudo`` runs, when getting in is the
+    check. ``ssh host 'df -h; true'`` is not one."""
+    lists = _parse(command)
+    if not lists or len(lists) != 1 or len(lists[0][1]) != 1:
+        return False
+    words = lists[0][1][0]
+    name = words[0].rsplit("/", 1)[-1]
+    return name in REACH_CHECKS or name == "exit"
+
+
+def _moves(pipeline: list[list[str]]) -> bool:
+    return len(pipeline) == 1 and pipeline[0][0] in ("cd", "pushd")
+
+
+def _status_vacuity(command: str, *, depth: int = 0) -> str:
     """Why *command*'s exit status cannot be non-zero ('' when it can, or is unjudged)."""
     if depth > 3:
         return ""
     lists = _parse(command)
     if lists is None:
         return ""
+    if lists[-1] == ("&", []):
+        return "it ends in `&`, which sends it to the background and exits 0 at once"
 
     def pipeline_reason(pipeline: list[list[str]]) -> str:
         words, inner, through = _unwrap(pipeline[-1])
         if inner is not None:
-            return _status_vacuity(inner, depth=depth + 1, gated=gated or through)
+            if through and _one_reach_check(inner):
+                return ""
+            return _status_vacuity(inner, depth=depth + 1)
         if not words:
             return ""
-        return _reports_only(words, piped=len(pipeline) > 1, gated=gated or through)
+        return _reports_only(words, piped=len(pipeline) > 1, gated=through)
 
     # `;` and `&` lists: the last one decides. Within an and-or list, `A && B` cannot
-    # fail only if neither can; `A || B` cannot fail if either cannot.
+    # fail only if neither can; `A || B` cannot fail if either cannot. A leading `cd`
+    # (every command handed to the owner starts with one) decides nothing.
     last_start = max((k for k, (op, _) in enumerate(lists) if op in ("", ";", "&")))
-    reason = ""
-    for k, (op, pipeline) in enumerate(lists[last_start:]):
+    reason, started = "", False
+    for op, pipeline in lists[last_start:]:
+        if not started and _moves(pipeline):
+            continue
         here = pipeline_reason(pipeline)
-        if k == 0:
-            reason = here
+        if not started:
+            reason, started = here, True
         elif op == "&&":
             reason = reason if (reason and here) else ""
         elif op == "||":
@@ -379,7 +419,9 @@ def _status_vacuity(command: str, *, depth: int = 0, gated: bool = False) -> str
 
 
 def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
-    """Every pipeline of *command* with wrappers taken off, reparsing carried commands."""
+    """Every pipeline of *command* with wrappers taken off. A carried command (``ssh h
+    'CMD' | grep x``) is judged on its own, and its last pipeline's commands stand in its
+    place in the outer pipeline: they are what feeds the ``|``."""
     if depth > 3:
         return []
     lists = _parse(command) or []
@@ -389,7 +431,10 @@ def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
         for words in pipeline:
             inner_words, inner, _ = _unwrap(words)
             if inner is not None:
-                out.extend(_pipelines(inner, depth=depth + 1))
+                carried = _pipelines(inner, depth=depth + 1)
+                out.extend(carried)
+                if carried:
+                    unwrapped.extend(carried[-1])
             elif inner_words:
                 unwrapped.append(inner_words)
         if unwrapped:
@@ -499,12 +544,14 @@ def _both_answers(pipeline: list[list[str]]) -> str:
     word = patterns[0]
     if not _BARE_WORD.match(word):
         return ""
-    if word[0].isupper() and not ({"-i", "--ignore-case"} & flags):
-        return ""  # a table's `Running`, `Up`: a JSON key is lower case
-    words = NEGATED_WORDS
-    if not _prints_one_value(pipeline[:-1]):
-        words = words | BOTH_ANSWER_WORDS
-    if word.lower() in words:
+    # A negation holds the word whatever its case (`NotReady`); a JSON key is lower case,
+    # so a capitalised word is a table's (`Running`), and a projected value has no key.
+    json_key = (
+        word.lower() in BOTH_ANSWER_WORDS
+        and not _prints_one_value(pipeline[:-1])
+        and (word[0].islower() or bool({"-i", "--ignore-case"} & flags))
+    )
+    if word.lower() in NEGATED_WORDS or json_key:
         return (
             f'`grep {word}` also matches the other answer (such as `"{word}": false` '
             f"or `not {word}`): match the whole value, e.g. "
