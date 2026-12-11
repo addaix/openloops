@@ -177,7 +177,7 @@ def _mask_substitutions(command: str) -> str:
             ):  # a line continuation goes; any other escape stays
                 out.append(command[i : i + 2])
             i += 2
-        elif quote:
+        elif quote and not (quote == '"' and (c == "`" or command.startswith("$(", i))):
             quote = "" if c == quote else quote
             out.append(c)
             i += 1
@@ -192,6 +192,7 @@ def _mask_substitutions(command: str) -> str:
             while i < n and command[i] != "\n":  # a comment, to the end of its line
                 i += 1
         elif c in "$<>" and command.startswith("(", i + 1):
+            # also inside "...": the body's own quotes must not end the outer ones
             depth, j = 1, i + 2
             while j < n and depth:
                 depth += {"(": 1, ")": -1}.get(command[j], 0)

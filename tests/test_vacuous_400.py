@@ -146,6 +146,11 @@ def test_a_check_that_cannot_fail_is_an_error(command):
         "xcrun simctl list devices | grep -q Booted",
         "gh issue view 1 -R me/r --json title -q .title | grep -q Foo",
         "cd ~/x && gh issue view 1 | grep -q merged",  # another repository's issue 1
+        # third review: a substitution inside "..." has quotes of its own
+        '[ "$(ssh h "ls /x | wc -l")" -ge 3 ]',
+        '[ "$(ssh h "test -f /x && echo yes || echo no")" = yes ]',
+        '[ "`ssh h "ls | wc -l"`" -ge 3 ]',
+        '[ "$(cat "a b")" = x ] && test -f y',
         "set -e; test -f x; echo ok",
         "set -o errexit; test -f x; echo ok",
         "bash -ec 'test -f x; echo ok'",
