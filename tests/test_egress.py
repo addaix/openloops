@@ -537,13 +537,15 @@ def test_a_token_ending_in_an_example_value_is_still_withheld():
 @pytest.mark.parametrize(
     "shape",
     ["password={s}={ex}", "aws_secret_access_key = {s}={ex}", "Bearer {s}={ex}",
-     "api_key: '{s}={ex}'", "token={s}:{ex}"],
+     "api_key: '{s}={ex}'", "token={s}:{ex}", "API_KEY:={s}={ex}",
+     "aws_secret_access_key={s},id={ex}", "aws_secret_access_key={s};X={ex}"],
 )  # fmt: skip
 def test_a_secret_ending_in_an_example_key_is_still_withheld(shape):
     """Only an assignment's whole value can be an example, never its tail (#416)."""
     from openloops.egress import EXAMPLE_KEYS, find_credentials, redact_credentials
 
-    secret = "Q7w" + "e9r" * 6 + "T2y"
+    # the aws shapes take a letters-only secret: secret_assignment needs a digit
+    secret = "Qwe" + "rty" * 7 if "aws" in shape else "Q7w" + "e9r" * 6 + "T2y"
     for ex in sorted(EXAMPLE_KEYS):
         text = "x " + shape.format(s=secret, ex=ex) + " y"
         if not shape.startswith("Bearer"):
@@ -552,8 +554,10 @@ def test_a_secret_ending_in_an_example_key_is_still_withheld(shape):
 
 
 @pytest.mark.parametrize(
-    "shape", ["password={ex}", "api_key = '{ex}'", 'token: "{ex}"', "{ex}"]
-)
+    "shape",
+    ["password={ex}", "api_key = '{ex}'", 'token: "{ex}"', "{ex}", "API_KEY:={ex}",
+     "TOKEN=={ex}"],
+)  # fmt: skip
 def test_an_example_key_alone_or_as_a_whole_value_is_still_kept(shape):
     from openloops.egress import EXAMPLE_KEYS, find_credentials, redact_credentials
 

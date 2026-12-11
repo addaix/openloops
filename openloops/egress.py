@@ -402,10 +402,11 @@ def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
     """Whether a credential match is a documented example key: the whole match, or, for
     an assignment (`secret_assignment`, `aws_secret_access_key`), its whole value.
 
-    The value is everything after the assignment's first `:` or `=`, so a secret that
-    merely ends in `=<example>` is not an example (#416). Every other pattern, a JSON
-    Web Token or a bearer token included, is an example only as a whole: a `=` there is
-    padding or a glued part, never an assignment (#414).
+    The value is everything after the assignment's first `:` or `=` (a `:=` or `==`
+    counts as one), so a secret that merely ends in `=<example>` is not an example
+    (#416). Every other pattern, a JSON Web Token or a bearer token included, is an
+    example only as a whole: a `=` there is padding or a glued part, never an
+    assignment (#414).
 
     >>> ex = {"abc123"}
     >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex, "secret_assignment")
@@ -421,7 +422,7 @@ def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
         return True
     if name not in _ASSIGNMENTS:
         return False
-    parts = re.split(r"\s*[:=]\s*", matched, maxsplit=1)
+    parts = re.split(r"\s*[:=]+\s*", matched, maxsplit=1)  # `:=`, `==` are one
     return len(parts) == 2 and parts[1].strip("'\"") in examples
 
 
