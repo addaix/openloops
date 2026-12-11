@@ -164,6 +164,13 @@ def _end_of_paren(text: str, j: int) -> int:
         c = text[j]
         if c == "\\":
             j += 2
+        elif c == "$" and text.startswith(
+            "'", j + 1
+        ):  # $'...': backslash escapes, \' too
+            j += 2
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            j += 1
         elif c == "'":
             k = text.find("'", j + 1)
             j = n if k < 0 else k + 1
@@ -261,9 +268,14 @@ def _mask_substitutions(command: str) -> str:
 
 
 def _tokens(command: str) -> list[str] | None:
-    lexer = shlex.shlex(
-        _mask_substitutions(command), posix=True, punctuation_chars=";&|"
-    )
+    """The command's top-level words, or ``None`` (not judged) when it does not parse or
+    nests substitutions past what the scanners follow: the write guard refuses such a
+    check before it runs anyway."""
+    try:
+        masked = _mask_substitutions(command)
+    except RecursionError:
+        return None
+    lexer = shlex.shlex(masked, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
     lexer.commenters = ""
     try:

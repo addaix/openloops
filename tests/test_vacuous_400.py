@@ -98,6 +98,7 @@ def _body(command):
         "test -n \"$(echo '(')\" ; df -h",
         'test "`echo \\`date\\``" = x ; df -h',
         "test $(echo ')') = x ; df -h",
+        "test -f x $(printf $'\\'' ) ; df",  # an ANSI-C string inside a substitution
     ],
 )
 def test_a_check_that_cannot_fail_is_an_error(command):
@@ -346,3 +347,13 @@ def test_a_run_plan_step_with_a_vacuous_check_still_runs_its_command():
 
     out = run_task(step, runner=runner, run_check=lambda cmd: PredicateOutcome(0, ""))
     assert out["result"] == "ok" and ran == ["do-it"]
+
+
+def test_an_ansi_c_string_inside_a_substitution_ends_where_the_shell_ends_it():
+    assert cannot_fail("echo $(printf $'\\'' ) ; test -f x") is None
+
+
+def test_substitutions_nested_too_deep_are_not_judged_and_do_not_crash():
+    deep = "test -n " + "$(" * 1200 + "x" + ")" * 1200
+    assert cannot_fail(deep) is None
+    assert cannot_fail('test -n "' + '$(echo "' * 600 + "x" + '")' * 600 + '"') is None
