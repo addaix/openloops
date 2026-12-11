@@ -55,7 +55,8 @@ _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<!
 #: one is still found (#382, #408): a CSI sequence of any length and final letter (colour
 #: `ESC[1;38;5;208m`, `ESC[K`, `ESC[?25h`), raw or written out as text (`\u001b[`,
 #: `\x1b[`, `\033[`, `\e[`); a JSON-escaped `\n`, `\t` or `\r`; a URL escape (`%2E`).
-_CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-~]")
+# (the final byte is any of `@`-`~` but a backslash, which starts the next escape: #412)
+_CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-\[\]-~]")
 _ESCAPED_SPACE = re.compile(r"\\[ntr]")
 _URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
 
@@ -443,14 +444,14 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
     examples = frozenset(examples)
 
     def withhold(
-        text: str, view: str, pattern: re.Pattern, name: str
+        text: str, view: str, pattern: re.Pattern, name: str, *, whole_block=False
     ) -> tuple[str, str]:
         # matched on the view, replaced in both: the spans are the same, and the view of
         # "[withheld: ...]" is itself, so the view is built once, not once per pattern
         parts, view_parts, last = [], [], 0
         for m in pattern.finditer(view):
             hit = text[m.start() : m.end()]
-            keep = name != "private_key_block" and _is_example(hit, examples)
+            keep = not whole_block and _is_example(hit, examples)
             repl = (
                 (hit, view[m.start() : m.end()])
                 if keep
@@ -465,7 +466,9 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
 
     def every_pattern(text: str, view: str) -> str:
         # a key's body, not only its header line; to the end when no END line follows
-        text, view = withhold(text, view, _KEY_BLOCK, "private_key_block")
+        text, view = withhold(
+            text, view, _KEY_BLOCK, "private_key_block", whole_block=True
+        )
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
             text, view = withhold(text, view, pattern, name)
         return text

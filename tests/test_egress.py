@@ -430,7 +430,7 @@ def _jwt_408():
     "before",
     ["\x1b[38;2;255;100;0m", "\x1b[1;38;5;208m", "\x1b[01;31m\x1b[K", "\x1b[?25h",
      "\x1b[2K", "\\u001b[31m", "\\u001B[0m", "\\x1b[32m", "\\033[1m", "\\e[0m",
-     "%2E", "%3D", "\x1b[31m-", "\\u001b[31m--"],
+     "%2E", "%3D", "\x1b[31m-", "\\u001b[31m--", "\\u001b[\\n", "\x1b[\\t", "\\033[-\\n"],
 )  # fmt: skip
 def test_a_token_after_any_escape_sequence_is_found_and_withheld(before):
     from openloops.egress import find_credentials, redact_credentials
