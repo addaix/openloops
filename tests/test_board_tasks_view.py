@@ -370,7 +370,8 @@ def test_an_expired_arm_redraws_so_its_label_goes():
 def test_no_render_lands_inside_a_tap():
     """#359 item 3: a render between mousedown and mouseup replaces the button under the
     pointer and loses the click; render() waits for the press to end, and a press that
-    never ends (the window lost focus, a context menu) is let go of."""
+    never ends (the window lost focus, a context menu) is let go of. #372: the press is
+    the mouse events', so a pen through the mouse path is held too, and a tap is not."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the behaviour check needs it")
@@ -387,18 +388,24 @@ def test_no_render_lands_inside_a_tap():
         "const render = () => { if (pointerDown) { renderOnUp = true; return } renders++ };\n"
         + block
         + """
-const out = {}, run = () => timers.splice(0).forEach(f => f()), mouse = { pointerType: "mouse" };
-on.pointerdown(mouse); renderAfterTap(); run(); out.whileDown = renders;  // its timer fires mid-press: it waits
-on.pointerup(); run(); out.afterUp = renders;
+const out = {}, run = () => timers.splice(0).forEach(f => f());
+on.mousedown(); renderAfterTap(); run(); out.whileDown = renders;  // its timer fires mid-press: it waits
+on.mouseup(); run(); out.afterUp = renders;
 on.pointerup(); run(); out.noSecond = renders;
 renderAfterTap(); run(); out.noPointer = renders;
-for (const end of ["pointercancel", "contextmenu"]) { on.pointerdown(mouse); render(); on[end](); run() }
-on.pointerdown(mouse); render(); on.blur({ target: window }); run();
+for (const end of ["pointercancel", "contextmenu"]) { on.mousedown(); render(); on[end](); run() }
+on.mousedown(); render(); on.blur({ target: window }); run();
 out.ends = renders;
-on.pointerdown(mouse); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-tap: still waits
-on.pointerup(); run();
-on.pointerdown(mouse); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
-on.pointerdown({ pointerType: "touch" }); render(); out.touch = renders;  // a tap's click comes later: never wait
+on.mousedown(); on.blur({ target: {} }); renderAfterTap(); run(); out.textareaBlur = renders;  // mid-press: still waits
+on.mouseup(); run();
+on.mousedown(); on.blur({ target: window }); renderAfterTap(); run(); out.letGo = renders;  // a press that never ended
+on.pointerdown?.({ pointerType: "touch" }); render(); out.touch = renders;  // a tap's click comes later: never wait
+// #372: a pen through the mouse path sends mousedown at the press: held like a mouse until its mouseup
+on.pointerdown?.({ pointerType: "pen" }); on.mousedown(); render(); out.penDown = renders;
+on.pointerup({ pointerType: "pen" }); on.mouseup(); run(); out.penUp = renders;
+// a tap: pointerdown, then (a later task) mousedown, mouseup, click together; a render before them is not held
+on.pointerdown?.({ pointerType: "touch" }); on.pointerup({ pointerType: "touch" }); render(); out.tapBlur = renders;
+on.mousedown(); on.mouseup(); run(); out.tapClick = renders;
 console.log(JSON.stringify(out));
 """
     )
@@ -416,6 +423,10 @@ console.log(JSON.stringify(out));
         "textareaBlur": 5,
         "letGo": 7,
         "touch": 8,
+        "penDown": 8,
+        "penUp": 9,
+        "tapBlur": 10,
+        "tapClick": 10,
     }
 
 

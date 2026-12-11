@@ -1224,18 +1224,20 @@ function tierChips(t) {
   const dos = (t.task_labels || []).filter(l => DO_CHIPS[l]);
   return dos.length ? dos.map(l => el("span", { class: "tier " + DO_CHIPS[l][1], title: l }, DO_CHIPS[l][0])) : [el("span", { class: "tier " + t.tier }, TIER_LABEL[t.tier] || t.tier)];
 }
-/* No render lands inside a mouse press: one between mousedown and mouseup replaces the button under the pointer,
+/* No render lands inside a press: one between mousedown and mouseup replaces the button under the pointer,
    and the click is lost (#359). render() waits for the press to end (a blur's render, a store snapshot, a timer
-   alike). Mouse only: a tap's blur and click come after pointerup, in a later task, so waiting for pointerup on
-   touch would put a render between the two, and the tap guard would swallow the tap. A press that never ends
-   (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
+   alike). The press is the mouse events', not the pointer's (#372): a mouse, and a pen that comes through the
+   mouse path (a drawing tablet), send mousedown at the press and mouseup and click together at the release; a
+   tap sends its compatibility mousedown, mouseup and click together in one later task, so nothing is held
+   between them, and waiting from pointerdown would put the tap's blur render between the two and lose it. A
+   press that never ends (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
 let pointerDown = false, renderOnUp = false;
-addEventListener("pointerdown", e => { if (e.pointerType === "mouse") pointerDown = true }, true);
+addEventListener("mousedown", () => { pointerDown = true }, true);
 const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which a mouse sends in this same task
 };
-for (const type of ["pointerup", "pointercancel", "contextmenu"]) addEventListener(type, pressEnded, true);
+for (const type of ["mouseup", "pointerup", "pointercancel", "contextmenu"]) addEventListener(type, pressEnded, true);
 // the window's own blur only: this listener also hears every element's blur, and a textarea blurs mid-tap
 addEventListener("blur", e => { if (e.target === window) pressEnded() }, true);
 function renderAfterTap() { setTimeout(render, 0) }
