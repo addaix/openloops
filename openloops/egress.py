@@ -603,11 +603,10 @@ def _independent_hits(
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
             floor = 0
             for m in pattern.finditer(source):
+                start = m.start()
+                if name == "url_inline_password":
+                    start, floor = _glued_start(source, start, floor), m.end()
                 if not _is_example(text[m.start() : m.end()], examples, name):
-                    start = m.start()
-                    if name == "url_inline_password":
-                        start = _glued_start(source, start, floor)
-                        floor = m.end()
                     yield start, m.end(), name
     first = _first_pass_view(text)
     if first not in views:
