@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=31457626"></script>
+    <script src="../../_static/documentation_options.js?v=facce6eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.223" />
+  <meta name="docsearch:version" content="0.1.224" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -993,6 +993,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"agent-trash"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"list"</span><span class="p">,</span> <span class="s2">"where"</span><span class="p">),</span>
     <span class="c1"># read verbs the open manual tasks' Verify lines use (#289's flip)</span>
     <span class="s2">"correspond"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">,</span> <span class="s2">"requirements"</span><span class="p">,</span> <span class="s2">"capabilities"</span><span class="p">),</span>
+    <span class="c1"># each channel's setup check, one notice's copies, which channels a notice would get;</span>
+    <span class="c1"># `channels` may start Reminders/Calendar and raise a macOS prompt once. `poll` and</span>
+    <span class="c1"># `hook` write (ledger state, a send): never reads.</span>
+    <span class="s2">"notices"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"route"</span><span class="p">),</span>
     <span class="s2">"keeptabs"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"pending"</span><span class="p">),</span>
     <span class="s2">"priv"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"secrets check"</span><span class="p">),</span>
     <span class="s2">"hatchway"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"check"</span><span class="p">),</span>
