@@ -134,6 +134,8 @@ def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
         "\x1b[0meyJ" * 25_000,
         "\x1b[0meyJ" + "x" * 200_000,
         "\\n" + "eyJ" * 66_000,
+        "eyJ" + "x" * 12 + "." + "y" * 12 + "." + "z." * 100_000,  # #409: the tail
+        ("eyJ" + "x" * 12 + "." + "y" * 12 + ".") * 7_000,
         "\\n-eyJ" * 33_000,
         "\x1b[31m--eyJ" * 20_000,
         "\x1b[0m" + "-" * 200_000 + "eyJ",
@@ -279,3 +281,27 @@ def test_a_token_glued_to_a_word_is_still_left_alone(before):
     from openloops.egress import find_credentials
 
     assert not find_credentials(before + _JWT_382), repr(before)
+
+
+# ------------------------------------------- #409: tokens joined by a "." are all withheld
+
+
+def _jwt_409(c):
+    return "eyJ" + _b64(12, c) + "." + _b64(12, c.upper()) + "." + _b64(12, c) + "+/+"
+
+
+@pytest.mark.parametrize("join", [".", "+.", ".."])
+def test_tokens_joined_by_a_dot_are_all_withheld(join):
+    from openloops.egress import redact_credentials
+
+    first, second, third = _jwt_409("a"), _jwt_409("d"), _jwt_409("g")
+    out = redact_credentials(first + join + second + join + third)
+    for part in ("aaaa", "AAAA", "dddd", "DDDD", "gggg", "GGGG", "+/+"):
+        assert part not in out, (join, part, out)
+
+
+def test_a_token_then_a_sentence_keeps_the_sentence():
+    from openloops.egress import redact_credentials
+
+    out = redact_credentials("the token " + _jwt_409("a") + ". Then we left.")
+    assert out.endswith(". Then we left."), out

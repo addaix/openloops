@@ -190,13 +190,17 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "json_web_token",
         re.compile(
-            # a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;
-            # a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,
-            # cut with "..." or followed by ".json", is not a token.
+            # a JWS (or a JWE with an encrypted key): payload of 10 or more, then the signature;
+            # a JWE with alg "dir": an empty second part, then two parts of 10 or more. Then every
+            # further non-empty dot-joined part (a JWE's tail, or a second token glued on with
+            # a "."), so no part is left in the clear (#409); each starts with a ".", so the
+            # match stays linear, and a sentence's closing "." after a token stays.
+            # A header alone, cut with "..." or followed by ".json", is not a token.
             rf"{_TOKEN_START}"
             rf"(?:eyJ|ewog|ewoJ|eyAi){_B64}{{10,}}\."
-            rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*(?:\.{_B64}*\.{_B64}*)?"
+            rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*"
             rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.{_B64}*)"
+            r"(?:\.[A-Za-z0-9_\-+/=]+)*"
         ),
     ),
     # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
