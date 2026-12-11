@@ -954,3 +954,22 @@ def test_a_past_run_a_sentence_end_or_an_agent_is_no_ask(line):
 )
 def test_the_new_exceptions_stay_narrow(line):
     assert "command-inline" in codes(f"**Ask:** do it.\n{line}" + _V)
+
+
+@pytest.mark.parametrize("word", ["tests.sh", "setup.py", "v1.2", "a.b.c"])
+def test_a_dot_inside_the_object_word_does_not_end_the_agents_sentence(word):
+    """`.` ends a sentence only before whitespace (#364): the next verb is still ours."""
+    body = f"**Ask:** approve. We will run {word} then run `make b`." + _V
+    assert "command-inline" not in codes(body), word
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Ask:** approve. We will run `make a`. Then run `make b`." + _V,
+        "**Ask:** approve. We will run `make a`! Then run `make b`." + _V,
+    ],
+)
+def test_a_dot_before_a_space_still_ends_the_agents_sentence(body):
+    """A new sentence after the agent's is the owner's to run (#364)."""
+    assert "command-inline" in codes(body), body
