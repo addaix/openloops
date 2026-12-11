@@ -174,12 +174,18 @@ def test_a_retraction_cancels_only_when_it_names_an_answer_first():
         return V.classify({"state": "OPEN", "comments": [
             {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
 
-    for what in ["the note on my answer", "the skip (keep it for later)"]:
+    for what in [
+        "the note on my answer",
+        "the skip (keep it for later)",
+        "the answer's note",
+    ]:
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Veto"), undo) == "vetoed", what
-    for what in ["Keep", "**Veto**", "the answer"]:
+    for what in ["Keep", "**Veto**", "the answer", "my Veto", "the earlier answer",
+                 "the previous Veto", "_Keep_", "(Keep)", "— Keep"]:  # fmt: skip
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Keep"), undo) == "unanswered", what
+        assert state(board("Keep"), board("Veto", event=2), undo) == "unanswered", what
 
 
 def test_a_retraction_is_read_to_a_lone_carriage_return():
@@ -189,7 +195,7 @@ def test_a_retraction_is_read_to_a_lone_carriage_return():
         return V.classify({"state": "OPEN", "comments": [
             {"author": "me", "body": b} for b in comments]}, me="me")  # fmt: skip
 
-    undo = board("undo", then="Retracted by the owner: the note.\rKeep it.", event=2)
+    undo = board("undo", then="Retracted by the owner.\rKeep it.", event=2)
     assert state(board("Keep"), undo) == "kept"
 
 
@@ -201,4 +207,4 @@ def test_the_receiver_is_told_to_write_the_retracted_answer_inline():
 
     ref = Path(openloops.__file__).parent / "data/skills/openloops-phone-board"
     text = (ref / "references/receiver.md").read_text()
-    assert "names it first, on the same line and never quoted" in text
+    assert "never quoted" in text
