@@ -574,9 +574,22 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
     # overlap, the one taken first above left the other's characters in the clear, so
     # the union of the overlapping spans is withheld, as one placeholder (#415).
     extra = list(_independent_hits(original, examples))
-    if not extra:
+    placed = _union_spans(spans, extra) if extra else spans
+    # A placeholder's edge is a boundary a key's own `\b` or lookahead can now pass: a
+    # key glued to a URL's scheme was no hit, then the URL's placeholder cut it off
+    # and it showed (#420). So the visible text beside each new placeholder is matched
+    # again, as many rounds as new hits keep appearing, up to a bound.
+    edges = set(placed)
+    for _ in range(_BOUNDARY_ROUNDS):
+        found = list(_boundary_hits(original, placed, edges, examples))
+        if not found:
+            break
+        before = set(placed)
+        placed = _union_spans(placed, found)
+        edges = set(placed) - before
+    if placed is spans:
         return text
-    return _withhold_union(original, spans, extra)
+    return _render(original, placed)
 
 
 def _independent_hits(
@@ -598,19 +611,19 @@ def _independent_hits(
                 yield m.start(), m.end(), "json_web_token"
 
 
-def _withhold_union(
-    text: str,
-    spans: list[tuple[int, int, str]],
-    extra: list[tuple[int, int, str]],
-) -> str:
-    """*text* with *spans* withheld, and every character of *extra* they leave visible.
+def _union_spans(
+    spans: list[tuple[int, int, str]], extra: list[tuple[int, int, str]]
+) -> list[tuple[int, int, str]]:
+    """*spans* and the pieces of *extra* they leave uncovered, sorted and disjoint.
 
-    *spans* are the sequential redaction's placeholders (disjoint, sorted), *extra* every
-    pattern's own hits. A hit's characters that no span covers are withheld beside them
-    under its own name; hits whose pieces overlap share one placeholder. Where the
-    spans already cover every hit, the text is what the sequential redaction made.
+    *spans* are placeholders already decided (disjoint, sorted; they keep their names),
+    *extra* other hits. A hit's characters that no span covers become a piece under its
+    own name, beside the spans; pieces that overlap merge into one. Spans that only
+    touch stay apart.
 
-    >>> _withhold_union("ab-cd-ef", [(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])
+    >>> _union_spans([(0, 2, "x")], [(1, 4, "y"), (6, 8, "z"), (0, 1, "w")])
+    [(0, 2, 'x'), (2, 4, 'y'), (6, 8, 'z')]
+    >>> _render("ab-cd-ef", _)
     '[withheld: x][withheld: y]d-[withheld: z]'
     """
     starts = [s for s, _, _ in spans]
@@ -634,11 +647,61 @@ def _withhold_union(
             merged[-1][1] = max(merged[-1][1], e)
         else:
             merged.append([s, e, n])
+    return sorted([*spans, *map(tuple, merged)])
+
+
+def _render(text: str, placed: list[tuple[int, int, str]]) -> str:
+    """*text* with each of the sorted, disjoint *placed* spans as its placeholder."""
     out, last = [], 0
-    for s, e, n in sorted([*spans, *map(tuple, merged)]):
+    for s, e, n in placed:
         out += [text[last:s], f"[withheld: {n}]"]
         last = e
     return "".join(out) + text[last:]
+
+
+#: How many times the visible text beside new placeholders is matched again (#420): a
+#: chain of keys glued end to end takes one round each, and the bound keeps it linear.
+_BOUNDARY_ROUNDS = 4
+#: The spaces put where a placeholder touches a stretch of visible text: longer than any
+#: pattern's look-behind; no look-ahead reads across a space, and a hit that runs into
+#: the pad is dropped.
+_EDGE_PAD = " " * 8
+
+
+def _boundary_hits(
+    text: str,
+    placed: list[tuple[int, int, str]],
+    edges: set[tuple[int, int, str]],
+    examples: frozenset[str],
+) -> Iterator[tuple[int, int, str]]:
+    """Hits wholly inside the visible text beside the *edges* among *placed*.
+
+    Each stretch of text between two placeholders, next to one in *edges*, is matched
+    as if each placeholder beside it were spaces, so a pattern's boundary passes there;
+    a hit that would reach into a placeholder is not one.
+
+    >>> key = "AIza" + "Sy" + "Q7w2E9r4T6y8U3i5O1p0A2s4D6f8G0h2K"
+    >>> text = "a " + key + "x:" + "//u:pw123456@h"  # the URL's placeholder cut the key
+    >>> list(_boundary_hits(text, [(41, 56, "u")], {(41, 56, "u")}, frozenset()))
+    [(2, 41, 'google_api_key')]
+    >>> text = "Bearer " + "x" * 32 + " abcdefghijklmnopqrstuvwx"  # a token-like word
+    >>> list(_boundary_hits(text, [(7, 39, "t")], {(7, 39, "t")}, frozenset()))
+    []
+    """
+    neighbours = [None, *placed, None]
+    for k in range(len(placed) + 1):
+        left, right = neighbours[k], neighbours[k + 1]
+        gap_start = left[1] if left else 0
+        gap_end = right[0] if right else len(text)
+        if gap_end <= gap_start or not ({left, right} & edges):
+            continue
+        lpad = _EDGE_PAD if left else ""
+        rpad = _EDGE_PAD if right else ""
+        seg = text[gap_start:gap_end]
+        for s, e, n in _independent_hits(lpad + seg + rpad, examples):
+            s, e = s - len(lpad), e - len(lpad)
+            if 0 <= s < e <= len(seg):
+                yield gap_start + s, gap_start + e, n
 
 
 def find_absolute_paths(
