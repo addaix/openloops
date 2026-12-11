@@ -187,9 +187,14 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # a quote may close the name before the separator: JSON's `"api_key": "..."` (#384);
     # the separator may be a run, as in `KEY:=`, `TOKEN==` or `password=:=` (#418), of
     # at most three: `=` is a value character too, so an open run is tried at every
-    # split of `token=====...`, each with the value's 256-character look-ahead. Spaces
-    # after a run only before a quote: `if token == other_name2:` is a comparison.
-    sep = r"(?:\s*[:=]\s*|\s*[:=]{2,3}(?:(?!\s)|\s*(?=['\"])))"
+    # split of `token=====...`, each with the value's 256-character look-ahead. A run
+    # holds both a `:` and a `=` (`token::Name` is a path; `==` is a single `=` then a
+    # value starting with `=`), and spaces after it only before a quote: `token == x`
+    # and `token := f(x)` are code, `KEY := 'v'` is a setting.
+    sep = (
+        r"(?:\s*[:=]\s*"
+        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"])))"
+    )
     return re.compile(
         rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
     )
@@ -436,13 +441,44 @@ def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
     False
     >>> _is_example("Bearer s3cretvalue1=abc123", ex, "bearer_token")
     False
+
+    An assignment's value that goes on past a `:`, `;` or `%` (#418) is still the example
+    when its head is one and what follows holds nothing that looks like a secret: a
+    port, a query, a `;x`. Only `secret_assignment`'s value has such a tail; elsewhere
+    the whole value must be the example.
+
+    >>> _is_example("token=abc123:8080", ex, "secret_assignment")
+    True
+    >>> _is_example("token=abc123;s3cretvalue1234567", ex, "secret_assignment")
+    False
     """
     if matched in examples:
         return True
     if name not in _ASSIGNMENTS:
         return False
     parts = re.split(r"\s*[:=]+\s*", matched, maxsplit=1)  # `:=`, `==` are one
-    return len(parts) == 2 and parts[1].strip("'\"") in examples
+    if len(parts) != 2:
+        return False
+    value = parts[1].strip("'\"")
+    if value in examples:
+        return True
+    if name != "secret_assignment":  # the one pattern whose value has a tail
+        return False
+    head, *rest = re.split(r"[:;%]", value, maxsplit=1)
+    return bool(rest) and head in examples and not _has_secret_run(rest[0])
+
+
+def _has_secret_run(text: str) -> bool:
+    """Whether *text* holds a run an assignment's value could be: 16 or more of its
+    characters, with a letter and a digit.
+
+    >>> _has_secret_run("8080/path"), _has_secret_run("x;s3cretvalue1234567")
+    (False, True)
+    """
+    return any(
+        re.search(r"[A-Za-z]", run) and re.search(r"\d", run)
+        for run in re.findall(r"[A-Za-z0-9+/=_\-.]{16,}", text)
+    )
 
 
 def find_credentials(
@@ -481,14 +517,14 @@ _KEY_BLOCK = re.compile(
     r"(?:-{4,5} ?END [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY(?: BLOCK)? ?-{4,5}|\Z)",
     re.DOTALL,
 )
-#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
-#: HTTP bearer token printed by a check.
 #: Patterns run beside CREDENTIAL_PATTERNS when finding and in the union, never alone:
 #: an assignment's value without its tail, which the tail may have run over (#428).
 _FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("secret_assignment", _secret_assignment(tail=False)),
 )
 
+#: Shapes redacted from shown output but not refused by :func:`scrub` (which raises): an
+#: HTTP bearer token printed by a check.
 _REDACT_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("bearer_token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]{16,}")),
 )

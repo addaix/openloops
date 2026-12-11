@@ -823,3 +823,42 @@ def test_comparisons_and_an_example_before_a_semicolon_stay(line):
     ex = "Ab1" + "cd2ef3gh4ij5kl6"
     text = line.replace("EXAMPLE", ex)
     assert redact_credentials(text, examples=frozenset({ex})) == text
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["token={ex};x", "token={ex}%20and", "token={ex}:8080", "?api_key={ex}%26next=1"],
+)
+def test_an_example_with_a_harmless_tail_stays_an_example(shape):
+    """A tail with nothing secret-shaped in it keeps the example an example (#428 review)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6"
+    text = "a " + shape.format(ex=ex) + " b"
+    assert redact_credentials(text, examples=frozenset({ex})) == text
+    assert find_credentials(text, examples=frozenset({ex})) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "use secret::SecretManager2Client;",
+        "token::TokenStream2Builder",
+        'if token == "abcdefgh12345678":',
+    ],
+)
+def test_a_path_or_a_comparison_is_not_an_assignment(line):
+    """A run without both `:` and `=`, or with spaces before a value, is code (#428 review)."""
+    from openloops.egress import redact_credentials
+
+    assert redact_credentials(line) == line
+
+
+def test_an_aws_secret_ending_past_an_example_is_still_withheld():
+    """Only `secret_assignment`'s value has a tail; an AWS one is an example only whole."""
+    from openloops.egress import redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6mn7op8"
+    for rest in [";;lu&next=/a", "%https:" + "//u:pw@h"]:
+        text = "x aws_secret_access_key=" + ex + rest
+        assert ex[:8] not in redact_credentials(text, examples=frozenset({ex})), text
