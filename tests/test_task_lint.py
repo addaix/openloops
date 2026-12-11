@@ -958,7 +958,7 @@ def test_the_new_exceptions_stay_narrow(line):
 
 @pytest.mark.parametrize("word", ["tests.sh", "setup.py", "v1.2", "a.b.c", "what?x"])
 def test_a_dot_inside_the_object_word_does_not_end_the_agents_sentence(word):
-    """`.` ends a sentence only before whitespace (#364): the next verb is still ours."""
+    """A mark before a lowercase letter, digit or `_` ends no sentence (#364)."""
     body = f"**Ask:** approve. We will run {word} then run `make b`." + _V
     assert "command-inline" not in codes(body), word
 
