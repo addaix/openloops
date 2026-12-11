@@ -237,7 +237,9 @@ def test_the_example_allowlist_can_be_turned_off():
 _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_", "secret-",
             "credential_", "token=", "token_", "Bearer ", "eyJ.", "-----BEGIN ", "a ", "0", "=",
             '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
-            "password=" + "A_" * 126 + "KEYS9-")  # fmt: skip
+            "password=" + "A_" * 126 + "KEYS9-",
+            "me", "ne", "-e", "\\ne", "\x1b[0me", "%2E", "\x1b[", "\x1b[0", "\\u001b[", "%",
+            "\\", "\x1b[38;2;1;2;3m")  # fmt: skip
 
 
 def _seconds(fn, text, *, tries=1):
@@ -415,3 +417,55 @@ def test_a_variable_name_with_a_whole_secret_word_is_left_alone(words):
     from openloops.egress import find_credentials
 
     assert not find_credentials('"secret_ref": "' + "_".join(words) + '"')
+
+
+# ----------------------------------- #408: a credential after any escape sequence is found
+
+
+def _jwt_408():
+    return "eyJ" + "a" * 20 + "." + "b" * 20 + "." + "c" * 20
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["\x1b[38;2;255;100;0m", "\x1b[1;38;5;208m", "\x1b[01;31m\x1b[K", "\x1b[?25h",
+     "\x1b[2K", "\\u001b[31m", "\\u001B[0m", "\\x1b[32m", "\\033[1m", "\\e[0m",
+     "%2E", "%3D", "\x1b[31m-", "\\u001b[31m--"],
+)  # fmt: skip
+def test_a_token_after_any_escape_sequence_is_found_and_withheld(before):
+    from openloops.egress import find_credentials, redact_credentials
+
+    text = "x " + before + _jwt_408() + " y"
+    assert find_credentials(text), repr(before)
+    out = redact_credentials(text)
+    assert out == "x " + before + "[withheld: json_web_token] y", out
+
+
+def test_the_escape_stays_as_it_was_around_a_withheld_hit():
+    from openloops.egress import redact_credentials
+
+    gh = "ghp_" + "A1b2" * 9
+    text = "\x1b[32mtoken " + gh + "\x1b[0m done\\n"
+    assert (
+        redact_credentials(text)
+        == "\x1b[32mtoken [withheld: github_token]\x1b[0m done\\n"
+    )
+
+
+def test_a_url_password_with_a_url_escape_is_withheld_whole():
+    from openloops.egress import find_credentials, redact_credentials
+
+    text = "https://user:" + "pa%40ss" + "Word9x@example.org/x"
+    assert find_credentials(text)
+    assert "%40" not in redact_credentials(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["plain text with a 100% claim", "C:\\new\\table", "\x1b[1mbold\x1b[0m words",
+     "eyJ" + "a" * 20 + "...", "id-" + "eyJ" + "a" * 20 + "." + "b" * 20 + "." + "c" * 20],
+)  # fmt: skip
+def test_escapes_alone_create_no_hit(text):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(text)
