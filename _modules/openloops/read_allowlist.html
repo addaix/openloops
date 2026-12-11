@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e5999b1e"></script>
+    <script src="../../_static/documentation_options.js?v=876c1b95"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.239" />
+  <meta name="docsearch:version" content="0.1.240" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -734,6 +734,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 
@@ -789,7 +790,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (*flags*, and *values* taking a value as ``--opt V`` or ``--opt=V``). With</span>
 <span class="sd">    *any_args*, any operands and options follow the verbs except those in *refused*</span>
 <span class="sd">    (``ruff check`` but not ``ruff check --fix``), and one of *requires* if it is set.</span>
-<span class="sd">    A ``*`` among the verbs stands for any one word that is no option (``service * status``)."""</span>
+<span class="sd">    A ``*`` among the verbs stands for any one word that is no option (``service * status``).</span>
+<span class="sd">    With *operand_pattern*, every operand and option value must match it whole: a</span>
+<span class="sd">    program that reads a path given as ``local:/x`` (and sources it) only reads when its</span>
+<span class="sd">    values are plain names."""</span>
 
     <span class="n">verbs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">operands</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
@@ -799,6 +803,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">refused</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">requires</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">single_dash_long</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">operand_pattern</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="ReadForm.matches">
 <a class="viewcode-back" href="../../_autosummary/openloops.read_allowlist.html#openloops.command_risk.ReadForm.matches">[docs]</a>
@@ -830,6 +835,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">single_dash_long</span><span class="p">:</span>  <span class="c1"># `-show_format` is one option, not a group</span>
                 <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">refused</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">)</span>
             <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_names_refused</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">refused</span><span class="p">)</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">plain</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">operand_pattern</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span>
+                <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">operand_pattern</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="p">)</span>
+
         <span class="n">operands</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
         <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
             <span class="n">word</span> <span class="o">=</span> <span class="n">rest</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
@@ -837,12 +848,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">:</span>
                     <span class="k">if</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">word</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
                         <span class="k">return</span> <span class="kc">False</span>
+                    <span class="n">value</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">else</span> <span class="n">rest</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">plain</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+                        <span class="k">return</span> <span class="kc">False</span>
                     <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span> <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span> <span class="k">else</span> <span class="mi">2</span>
                     <span class="k">continue</span>
                 <span class="k">if</span> <span class="n">word</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">flags</span><span class="p">:</span>
                     <span class="k">return</span> <span class="kc">False</span>
             <span class="k">elif</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">word</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># `sysctl -n name=value` sets it</span>
+            <span class="k">elif</span> <span class="ow">not</span> <span class="n">plain</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">False</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">operands</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
@@ -874,6 +890,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_HELP</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">})</span>
+<span class="c1">#: A machine or a variable name, as `priv secrets` takes them: no path, no `local:`.</span>
+<span class="n">_BARE_NAME</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z_][A-Za-z0-9_-]{0,63}"</span>
+<span class="c1">#: How many machines (after `--on`'s first) and names a `priv secrets` read may list.</span>
+<span class="n">_PRIV_MACHINES</span><span class="p">,</span> <span class="n">_PRIV_NAMES</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">32</span>
 <span class="n">_RUFF_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">"--fix"</span><span class="p">,</span> <span class="s2">"--unsafe-fixes"</span><span class="p">,</span> <span class="s2">"--fix-only"</span><span class="p">,</span> <span class="s2">"--add-noqa"</span><span class="p">,</span> <span class="s2">"--watch"</span><span class="p">,</span> <span class="s2">"-w"</span><span class="p">}</span>
     <span class="o">|</span> <span class="p">{</span><span class="s2">"--output-file"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--cache-dir"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">}</span>
@@ -998,7 +1018,28 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># `hook` write (ledger state, a send): never reads.</span>
     <span class="s2">"notices"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"route"</span><span class="p">),</span>
     <span class="s2">"keeptabs"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"pending"</span><span class="p">),</span>
-    <span class="s2">"priv"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"secrets check"</span><span class="p">),</span>
+    <span class="c1"># `secrets names` lists names and lengths, never a value (#402); `secrets check` says</span>
+    <span class="c1"># where a name is visible; `push` writes. Both source the env files they read, so a</span>
+    <span class="c1"># location they are given (`--file`, `--on local:/x`) would run that file: only</span>
+    <span class="c1"># registered machines and variable names, as bare words, and the flags listed.</span>
+    <span class="s2">"priv"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">ReadForm</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"secrets"</span><span class="p">,</span> <span class="s2">"names"</span><span class="p">),</span>
+            <span class="n">operands</span><span class="o">=</span><span class="n">_PRIV_MACHINES</span><span class="p">,</span>
+            <span class="n">flags</span><span class="o">=</span><span class="n">_HELP</span><span class="p">,</span>
+            <span class="n">values</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--on"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">}),</span>
+            <span class="n">operand_pattern</span><span class="o">=</span><span class="n">_BARE_NAME</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">ReadForm</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"secrets"</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">),</span>
+            <span class="n">operands</span><span class="o">=</span><span class="n">_PRIV_MACHINES</span> <span class="o">+</span> <span class="n">_PRIV_NAMES</span><span class="p">,</span>
+            <span class="n">flags</span><span class="o">=</span><span class="n">_HELP</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"--no-compare"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">},</span>
+            <span class="n">values</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--on"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--source"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">}),</span>
+            <span class="n">operand_pattern</span><span class="o">=</span><span class="n">_BARE_NAME</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--help"</span><span class="p">,)),</span>
+        <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-h"</span><span class="p">,)),</span>
+    <span class="p">),</span>
     <span class="s2">"hatchway"</span><span class="p">:</span> <span class="n">_verbs</span><span class="p">(</span><span class="s2">"check"</span><span class="p">),</span>
     <span class="s2">"projreg"</span><span class="p">:</span> <span class="p">(</span>
         <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"search"</span><span class="p">,),</span> <span class="n">any_args</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--sem"</span><span class="p">})),</span>

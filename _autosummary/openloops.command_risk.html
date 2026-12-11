@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e5999b1e"></script>
+    <script src="../_static/documentation_options.js?v=876c1b95"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.239" />
+  <meta name="docsearch:version" content="0.1.240" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -528,14 +528,17 @@ they run at <code class="docutils literal notranslate"><span class="pre">show</s
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.command_risk.ReadForm">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">ReadForm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">any_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refused</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">requires</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_dash_long</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/read_allowlist.html#ReadForm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.ReadForm" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.command_risk.</span></span><span class="sig-name descname"><span class="pre">ReadForm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">any_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refused</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">requires</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_dash_long</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operand_pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/read_allowlist.html#ReadForm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.command_risk.ReadForm" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One way a program that also writes does only read: the words that open it
 (<em>verbs</em>), at most <em>operands</em> operands after them, and only the options listed
 (<em>flags</em>, and <em>values</em> taking a value as <code class="docutils literal notranslate"><span class="pre">--opt</span> <span class="pre">V</span></code> or <code class="docutils literal notranslate"><span class="pre">--opt=V</span></code>). With
 <em>any_args</em>, any operands and options follow the verbs except those in <em>refused</em>
 (<code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span></code> but not <code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">--fix</span></code>), and one of <em>requires</em> if it is set.
-A <code class="docutils literal notranslate"><span class="pre">*</span></code> among the verbs stands for any one word that is no option (<code class="docutils literal notranslate"><span class="pre">service</span> <span class="pre">*</span> <span class="pre">status</span></code>).</p>
+A <code class="docutils literal notranslate"><span class="pre">*</span></code> among the verbs stands for any one word that is no option (<code class="docutils literal notranslate"><span class="pre">service</span> <span class="pre">*</span> <span class="pre">status</span></code>).
+With <em>operand_pattern</em>, every operand and option value must match it whole: a
+program that reads a path given as <code class="docutils literal notranslate"><span class="pre">local:/x</span></code> (and sources it) only reads when its
+values are plain names.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">

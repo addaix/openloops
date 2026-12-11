@@ -66,7 +66,7 @@ danger words: deploying merged code and publishing are pre-authorised releases, 
 they run at `show`; a credential or a login is not a level but needs his hands
 ([`HANDS`](#openloops.command_risk.HANDS)).
 
-### *class* openloops.command_risk.ReadForm(verbs, operands=0, flags=frozenset({}), values=frozenset({}), any_args=False, refused=frozenset({}), requires=frozenset({}), single_dash_long=False)
+### *class* openloops.command_risk.ReadForm(verbs, operands=0, flags=frozenset({}), values=frozenset({}), any_args=False, refused=frozenset({}), requires=frozenset({}), single_dash_long=False, operand_pattern=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -76,6 +76,9 @@ One way a program that also writes does only read: the words that open it
 *any_args*, any operands and options follow the verbs except those in *refused*
 (`ruff check` but not `ruff check --fix`), and one of *requires* if it is set.
 A `*` among the verbs stands for any one word that is no option (`service * status`).
+With *operand_pattern*, every operand and option value must match it whole: a
+program that reads a path given as `local:/x` (and sources it) only reads when its
+values are plain names.
 
 #### matches(args)
 
