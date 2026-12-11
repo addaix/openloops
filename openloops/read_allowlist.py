@@ -273,6 +273,10 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
     "agent-trash": _verbs("list", "where"),
     # read verbs the open manual tasks' Verify lines use (#289's flip)
     "correspond": _verbs("channels", "requirements", "capabilities"),
+    # each channel's setup check, one notice's copies, which channels a notice would get;
+    # `channels` may start Reminders/Calendar and raise a macOS prompt once. `poll` and
+    # `hook` write (ledger state, a send): never reads.
+    "notices": _verbs("channels", "status", "route"),
     "keeptabs": _verbs("pending"),
     "priv": _verbs("secrets check"),
     "hatchway": _verbs("check"),

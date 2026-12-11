@@ -23,6 +23,9 @@ RUN = [
     "env",
     "env | grep -c PATH",
     "env -0",
+    "notices channels",
+    "notices status n-1",
+    "notices route 'x' --kind next",
 ]
 
 SHOW = [
@@ -57,6 +60,12 @@ SHOW = [
     "./ls",
     "./cat x",
     "env ./ls",
+    "notices send x",
+    "notices tick",
+    "notices retract n-1",
+    "notices poll",
+    "notices hook",
+    "notices",
 ]
 
 
