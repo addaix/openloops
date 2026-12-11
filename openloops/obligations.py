@@ -141,6 +141,7 @@ from typing import Any
 
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
+from openloops.vacuous import cannot_fail
 
 __all__ = [
     "set_aside_snoozed",
@@ -1003,6 +1004,8 @@ def _verdict(
     verify: bool,
     run_predicate: Callable[[str], Any],
     write_guard: Callable[[str], str],
+    vacuity: Callable[..., Any] = cannot_fail,
+    ref: str = "",
 ) -> tuple[str, str]:
     """``(state, evidence)`` for one obligation. The whole three-state rule lives here.
 
@@ -1038,6 +1041,9 @@ def _verdict(
         return UNKNOWN, f"not evaluated: owner {owner!r} is not in trusted_owners"
     if effect := write_guard(command):
         return UNKNOWN, f"unverified: predicate not read-only ({effect}); not run"
+    if found := vacuity(command, ref=ref or None):
+        # Its exit 0 would say nothing (#400): `?`, never `discharged`.
+        return UNKNOWN, f"unverified: the check cannot fail ({found.reason}); not run"
     try:
         outcome = _as_outcome(run_predicate(command))
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
@@ -1194,6 +1200,7 @@ def owed(
     issues_source: Any = None,
     run_predicate: Callable[[str], Any] | None = None,
     write_guard: Callable[[str], str] = write_effect,
+    vacuity: Callable[..., Any] = cannot_fail,
 ) -> dict[str, Any]:
     """The open `manual-task` obligations, each re-checked against the world.
 
@@ -1211,6 +1218,12 @@ def owed(
     must not start a deploy (openloops#43). ``write_guard=`` is the seam: any callable
     from command to a non-empty reason (refuse) or ``""`` (run); ``lambda c: ""``
     restores the old behaviour.
+
+    A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a
+    grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit
+    0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot
+    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and
+    ``ref=``) to ``None`` or a finding with a ``reason``.
 
     Two seams, each one keyword argument, each defaulting to a real implementation:
     ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and
@@ -1308,6 +1321,8 @@ def owed(
             verify=verify,
             run_predicate=run_predicate,
             write_guard=write_guard,
+            vacuity=vacuity,
+            ref=f"{repo}#{int(issue.get('number') or 0)}",
         )
         rows.append(
             Obligation(

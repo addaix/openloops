@@ -11,6 +11,11 @@ What is checked, by code:
 - ``verify-missing``, ``verify-refused``, ``verify-prose-condition``: the ``**Verify:**``
   predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the
   task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).
+- ``vacuous-verify``: the Verify command cannot fail (:mod:`openloops.vacuous`): an
+  error when it is certain (``df -h /tmp``, ``... | head``, ``... || true``, a grep over
+  the issue's own text), a warning when it is likely (``grep -q allowed`` also matches
+  ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol
+  owed`` refuse to read such a check at either level (#400).
 - ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
   Not reported on a decision's own fields and Options list, in a quoted, struck or
@@ -498,9 +503,10 @@ def _browser_prompt(body: str) -> tuple[str, str, int]:
     return "absent", "", -1
 
 
-def _verify_findings(body: str) -> list[Finding]:
+def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
     from openloops.obligations import parse_verify
     from openloops.predicate_safety import write_effect
+    from openloops.vacuous import cannot_fail
 
     command, text = parse_verify(body)
     if not text:
@@ -526,6 +532,21 @@ def _verify_findings(body: str) -> list[Finding]:
                 "error" if strong else "warning",
                 "the Verify's answer is in prose, and the command exits 0 whatever it prints: "
                 'make the command fail when not done, e.g. test "$(CMD)" = VALUE or CMD | grep -qx VALUE',
+                "author",
+                _ev(text),
+            )
+        )
+    prose_error = any(
+        f.code == "verify-prose-condition" and f.level == "error" for f in out
+    )
+    if command and not prose_error and (vacuity := cannot_fail(command, ref=ref)):
+        # One fault said once: a prose answer already says the command cannot fail.
+        out.append(
+            Finding(
+                "vacuous-verify",
+                vacuity.level,
+                "the Verify check cannot fail, so `ol done` would close the task undone: "
+                + vacuity.reason,
                 "author",
                 _ev(text),
             )
@@ -789,7 +810,7 @@ def check_task(
     """
     body = _lf(body)
     found = [
-        *_verify_findings(body),
+        *_verify_findings(body, ref),
         *_run_line_findings(body, ref),
         *_runnable_findings(body),
         *_inline_findings(body),

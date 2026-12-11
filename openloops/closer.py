@@ -18,7 +18,10 @@ A close needs a **passing check**: a read-only command (``write_effect`` finds n
 whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner
 approved with a run plan (ADR-018). A report alone ("I ran it") never closes; a model's
 reading of an output never closes. With no check, nothing is closed: only the person's
-own tap does that. A run with no check is still reported in one comment.
+own tap does that. A run with no check is still reported in one comment. A check that cannot
+fail (``df -h /tmp``, ``... | head``, a grep over the issue's own text:
+:func:`openloops.vacuous.cannot_fail`, #400) counts as no check: it is not run, and the
+task is "left open: the check cannot fail".
 
 Every comment ends with a hidden marker carrying the attempt id, so a retry never posts
 twice. Comments say what ran and what the check returned; they never carry command
@@ -66,6 +69,7 @@ from openloops.egress import CredentialFound, scrub
 from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
+from openloops.vacuous import cannot_fail
 from openloops.store import CONFIG_ENV, config_path  # noqa: F401  (re-exported)
 
 __all__ = [
@@ -484,8 +488,10 @@ def _comment(
     by: str = "",
     note: str = "",
     shown_note: bool = True,
+    vacuous: str = "",
 ) -> str:
-    """The one comment. ``code`` (the text is the real command, shown on a private
+    """The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task
+    stays open instead of an exit status. ``code`` (the text is the real command, shown on a private
     repository) formats the command and the check as Markdown code. ``by`` names who
     reported; ``note`` is the reason a report-only outcome gives."""
     show = _code if code else (lambda text: text)
@@ -509,7 +515,12 @@ def _comment(
         lines.append(
             f"Ran (owner-approved): {show(_safe(ran))}, outcome **{outcome}**."
         )
-    if not check:
+    if vacuous:
+        lines.append(
+            f"The check cannot fail{f' ({vacuous})' if code else ''}, "
+            "so it stays open until you close it."
+        )
+    elif not check:
         lines.append("This task has no check, so it stays open until you close it.")
     else:
         shown = (
@@ -638,6 +649,7 @@ def report(
     source = check_source if check else "the issue's Verify line"
     result["check"] = command or None
     status: int | None = None
+    vacuous = ""
     if not command:
         result.update(
             action="no-check",
@@ -649,6 +661,16 @@ def report(
         if effect := write_effect(command):
             result["reason"] = f"the check writes ({effect}); a check must only read"
             return result
+        if vacuity := cannot_fail(command, ref=issue.get("ref") or ref):
+            vacuous = vacuity.reason
+            result.update(
+                action="no-check",
+                reason=f"left open: the check cannot fail ({vacuity.reason})",
+                vacuous=vacuity.reason,
+            )
+            if not (ran and outcome in ("done", "failed")):
+                return result
+    if command and not vacuous:
         status = run_check(command).status
         result["check_status"] = status
         if status != 0 and outcome == "check-only":
@@ -684,6 +706,7 @@ def report(
         status=status,
         attempt=attempt,
         code=private,
+        vacuous=vacuous,
     )
     if dry_run:
         result["comment"] = body
@@ -775,7 +798,7 @@ def task_done(
         shared_repos=shared_repos,
         dry_run=dry_run,
     )
-    if row["action"] == "no-check":
+    if row["action"] == "no-check" and not row.get("vacuous"):
         row["reason"] = (
             "no Verify check, so a report cannot close it: close it yourself if it is done"
         )

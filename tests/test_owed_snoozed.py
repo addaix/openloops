@@ -105,7 +105,7 @@ def test_owed_sets_a_snoozed_task_aside_and_out_of_the_counts():
 
 def test_a_done_task_is_shown_whatever_its_snooze():
     report = _owed(
-        {"me/r#1": "2026-12-07T12:00:00Z"}, [_issue(1, verify="true")], passing={"true"}
+        {"me/r#1": "2026-12-07T12:00:00Z"}, [_issue(1, verify="test -e done")], passing={"test -e done"}
     )
     assert [r["state"] for r in report["rows"]] == [DISCHARGED]
     assert report["snoozed"] == []
