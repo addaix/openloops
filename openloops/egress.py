@@ -394,16 +394,23 @@ def rewrite_paths(text: str, aliases: Mapping[str, str] | None = None) -> str:
     return _ENCODED_PATH_RE.sub(FOREIGN_HOME, text)
 
 
-def _is_example(matched: str, examples: Iterable[str]) -> bool:
+def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
     """Whether a credential match is a documented example key: the whole token, or the
     whole value of an ``name = value`` assignment.
+
+    A JSON Web Token is an example only as a whole: a `=` in it is padding or a glued
+    part, never an assignment (#414).
 
     >>> ex = {"abc123"}
     >>> _is_example("abc123", ex), _is_example("key = 'abc123'", ex)
     (True, True)
     >>> _is_example("abc1234", ex), _is_example("key = abc123456", ex)
     (False, False)
+    >>> _is_example("eyJx.y.z.k=abc123", ex, "json_web_token")
+    False
     """
+    if name == "json_web_token":
+        return matched in examples
     value = re.split(r"[:=]\s*", matched)[-1].strip("'\"")
     return matched in examples or value in examples
 
@@ -433,7 +440,7 @@ def find_credentials(
     for source in dict.fromkeys((text, _view(text))):
         for name, pattern in CREDENTIAL_PATTERNS:
             for m in pattern.finditer(source):
-                if not _is_example(text[m.start() : m.end()], examples):
+                if not _is_example(text[m.start() : m.end()], examples, name):
                     hits[(name, m.start())] = None
     return sorted(hits, key=lambda t: t[1])
 
@@ -471,7 +478,7 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
         parts, view_parts, last = [], [], 0
         for m in pattern.finditer(view):
             hit = text[m.start() : m.end()]
-            keep = not whole_block and _is_example(hit, examples)
+            keep = not whole_block and _is_example(hit, examples, name)
             repl = (
                 (hit, view[m.start() : m.end()])
                 if keep
