@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5eb462f2"></script>
+    <script src="../../_static/documentation_options.js?v=694ce898"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.225" />
+  <meta name="docsearch:version" content="0.1.226" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -759,6 +759,28 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: One base64url character, the alphabet of a JWT's parts.</span>
 <span class="n">_B64</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9_\-]"</span>
+<span class="c1">#: Where a token may start: after zero to three dashes (a diff's removed line, a flag), and</span>
+<span class="c1">#: before them no word character and no dash, or the word character that ends a</span>
+<span class="c1">#: JSON-escaped `\n`, `\t` or `\r` (a raw transcript line, gh JSON) or an ANSI colour</span>
+<span class="c1">#: code such as `ESC[1;32m` (a check's coloured output) (#379, #382). Each case is a</span>
+<span class="c1">#: fixed-width look back, tried only at an `e` (every header starts with one); a backslash</span>
+<span class="c1">#: or an ESC ends a base64 run, so each start scans only its own run and the match stays</span>
+<span class="c1">#: linear. Four dashes or more, or a word glued on (`id-eyJ...`), is no start.</span>
+<span class="n">_TOKEN_START</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="c1"># a one-character filter first: before the token, no word character but the</span>
+    <span class="c1"># `m`, `n`, `r` or `t` that ends an escape or a colour code; then the look backs</span>
+    <span class="sa">r</span><span class="s2">"(?=e)(?&lt;![A-Za-lo-qsu-z0-9_])(?:"</span>
+    <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="n">alt</span>
+        <span class="k">for</span> <span class="n">dashes</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="s2">"---"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">alt</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">"(?&lt;=(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">dashes</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+            <span class="sa">rf</span><span class="s2">"(?&lt;=</span><span class="se">\\</span><span class="s2">[ntr]</span><span class="si">{</span><span class="n">dashes</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+            <span class="o">*</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?&lt;=\x1b\[[0-9;]</span><span class="se">{{</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="se">}}</span><span class="s2">m</span><span class="si">{</span><span class="n">dashes</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">9</span><span class="p">)),</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="o">+</span> <span class="s2">")"</span>
+<span class="p">)</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"CredentialFound"</span><span class="p">,</span>
@@ -888,7 +910,7 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;</span>
             <span class="c1"># a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,</span>
             <span class="c1"># cut with "..." or followed by ".json", is not a token.</span>
-            <span class="sa">rf</span><span class="s2">"(?&lt;![A-Za-z0-9_])(?&lt;![A-Za-z0-9_]-)(?&lt;![A-Za-z0-9_]--)(?&lt;![A-Za-z0-9_]---)(?&lt;!----)"</span>
+            <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TOKEN_START</span><span class="si">}</span><span class="s2">"</span>
             <span class="sa">rf</span><span class="s2">"(?:eyJ|ewog|ewoJ|eyAi)</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\."</span>
             <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.[A-Za-z0-9_\-+/=]*(?:\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)?"</span>
             <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="se">{{</span><span class="s2">10,</span><span class="se">}}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_B64</span><span class="si">}</span><span class="s2">*)"</span>
