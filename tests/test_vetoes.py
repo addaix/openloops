@@ -178,11 +178,26 @@ def test_a_retraction_cancels_only_when_it_names_an_answer_first():
         "the note on my answer",
         "the skip (keep it for later)",
         "the answer's note",
+        # #431: the answer must end its clause; anything after it undoes something else
+        "the answer note",
+        "my Veto note",
+        "the Veto reason",
+        "the Keep-for-later skip",
+        "Veto? no, the note",
+        "this Keeping",
+        "the answer\u2019s note",
+        "the Kept-items list",
+        "Vetoes",
     ]:
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Veto"), undo) == "vetoed", what
     for what in ["Keep", "**Veto**", "the answer", "my Veto", "the earlier answer",
-                 "the previous Veto", "_Keep_", "(Keep)", "— Keep"]:  # fmt: skip
+                 "the previous Veto", "_Keep_", "(Keep)", "— Keep",
+                 # #431: rarer phrasings, and rows that kill the regex's mutants
+                 "the owner's Keep", "the owner\u2019s Veto", "the most recent Keep",
+                 "the board answer", "the 'Keep'", "the \u201cVeto\u201d", "the last Kept",
+                 "this Veto", "the latest Keep", "Keep (by mistake)", "Veto - by mistake",
+                 "the answer above", "Keep by mistake", "Veto in error", "Kept"]:  # fmt: skip
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Keep"), undo) == "unanswered", what
         assert state(board("Keep"), board("Veto", event=2), undo) == "unanswered", what

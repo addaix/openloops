@@ -58,9 +58,17 @@ _RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b([^\r\n]*)")
 #: Keep", or "...: the answer"): an undo of a note or another action leaves the answer
 #: before it standing, even when its words mention one ("the note on my answer", "the
 #: skip (keep it for later)", #368).
+#: The answer must end its clause (#431): "...: the Veto reason", "...: my Veto note",
+#: "...: the Keep-for-later skip" or "...: Veto? no, the note" undo something else;
+#: a place or a reason may follow ("the answer above", "Keep by mistake").
 _NAMES_AN_ANSWER = re.compile(
-    r"(?i)^[\W_]*(?:(?:the|my|your|this|that|earlier|previous|last)\s+)*"
+    r"(?i)^[\W_]*"
+    r"(?:(?:the|my|your|this|that|earlier|previous|last|latest|prior|board|"
+    r"most\s+recent|owner['\u2019]s)\s+)*"
+    r"['\"\u2018\u201c`*_]*"
     r"(?:Keep|Kept|Veto|Vetoed|answer)(?![A-Za-z0-9]|['\u2019]s\b)"
+    r"(?=[.,;:)!*_`'\"\u2019\u201d]|\s*$|\s+[-\u2013\u2014(]|\s*\("
+    r"|\s+(?:above|below|before|earlier|again|in\s+error|by\s+mistake)\b)"
 )
 _MARKER = re.compile(r"<!--\s*ptb:[^>]*-->\s*\Z")
 #: Every state a row can have, in the order they are reported.
