@@ -494,3 +494,17 @@ def test_a_token_after_an_escape_is_not_split_by_a_later_pattern(before):
     out = redact_credentials(text)
     assert out.startswith("x " + before + "[withheld: json_web_token]"), out
     assert "eyJ" not in out and "aaaa" not in out and "bbbb" not in out
+    assert "pw123456" not in out, out
+
+
+@pytest.mark.parametrize("before", ["", "\\n", "\x1b[31m"])
+@pytest.mark.parametrize("join", [".", "..", ".sig.", ".sig.."])
+def test_the_url_after_a_token_keeps_its_password_withheld(before, join):
+    """A token's tail stops before a URL's scheme, so both are withheld (#413)."""
+    from openloops.egress import redact_credentials
+
+    text = "x " + before + _jwt_408() + join + "https:" + "//u:pw123456@host/p y"
+    out = redact_credentials(text)
+    assert "[withheld: json_web_token]" in out and "pw123456" not in out, out
+    assert "aaaa" not in out and "cccc" not in out, out
+    assert out.endswith("host/p y"), out

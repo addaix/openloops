@@ -59,7 +59,7 @@ _TOKEN_START = r"(?=e)(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<!
 _CSI = re.compile(r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)\[[0-?]*[ -/]*[@-\[\]-~]")
 _ESCAPED_SPACE = re.compile(r"\\[ntr]")
 _URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
-#: The escapes a token could follow before #408, when the JWT start looked back past
+#: The escapes a token could follow before #412, when the JWT start looked back past
 #: them itself (#382): a JSON-escaped `\n`, `\t` or `\r`, or a raw colour code of up to
 #: eight parameters. The first redaction pass matches the JWT on a view of these alone,
 #: which is that start exactly, so that pass withholds what it withheld then (#413).
@@ -231,7 +231,9 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             rf"(?:eyJ|ewog|ewoJ|eyAi){_B64}{{10,}}\."
             rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*"
             rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.{_B64}*)"
-            r"(?:\.+[A-Za-z0-9_\-+/=]+)*"
+            # A part is taken whole and never when "://" follows it: that part is a URL's
+            # scheme, left to url_inline_password, which withholds its password (#413).
+            r"(?:\.+[A-Za-z0-9_\-+/=]+(?![A-Za-z0-9_\-+/=])(?!://))*"
         ),
     ),
     # PEM ("RSA PRIVATE KEY", "OPENSSH PRIVATE KEY"...), PGP ("PGP PRIVATE KEY BLOCK", #366; "PGP SECRET KEY
@@ -487,7 +489,7 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
         )
         for name, pattern in (*CREDENTIAL_PATTERNS, *_REDACT_ALSO):
             if first_pass and name == "json_web_token":
-                # before #408 a token after a `\n` or a colour code was taken here, ahead
+                # before #412 a token after a `\n` or a colour code was taken here, ahead
                 # of any later pattern that could take part of it (#413)
                 jwt_view = _first_pass_view(text)
                 text, _ = withhold(text, jwt_view, pattern, name)
@@ -496,7 +498,7 @@ def redact_credentials(text: str, *, examples: Iterable[str] = EXAMPLE_KEYS) -> 
                 text, view = withhold(text, view, pattern, name)
         return text
 
-    # the text as it is first, as before #408, then the view of what is left: the view
+    # the text as it is first, as before #412, then the view of what is left: the view
     # only withholds more, what an escape sequence hid
     text = every_pattern(text, text, first_pass=True)
     view = _view(text)
