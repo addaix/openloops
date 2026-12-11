@@ -45,6 +45,28 @@ from pathlib import Path
 
 #: One base64url character, the alphabet of a JWT's parts.
 _B64 = r"[A-Za-z0-9_\-]"
+#: Where a token may start: after zero to three dashes (a diff's removed line, a flag), and
+#: before them no word character and no dash, or the word character that ends a
+#: JSON-escaped `\n`, `\t` or `\r` (a raw transcript line, gh JSON) or an ANSI colour
+#: code such as `ESC[1;32m` (a check's coloured output) (#379, #382). Each case is a
+#: fixed-width look back, tried only at an `e` (every header starts with one); a backslash
+#: or an ESC ends a base64 run, so each start scans only its own run and the match stays
+#: linear. Four dashes or more, or a word glued on (`id-eyJ...`), is no start.
+_TOKEN_START = (
+    # a one-character filter first: before the token, no word character but the
+    # `m`, `n`, `r` or `t` that ends an escape or a colour code; then the look backs
+    r"(?=e)(?<![A-Za-lo-qsu-z0-9_])(?:"
+    + "|".join(
+        alt
+        for dashes in ("", "-", "--", "---")
+        for alt in (
+            rf"(?<=(?<![A-Za-z0-9_\-]){dashes})",
+            rf"(?<=\\[ntr]{dashes})",
+            *(rf"(?<=\x1b\[[0-9;]{{{n}}}m{dashes})" for n in range(9)),
+        )
+    )
+    + ")"
+)
 
 __all__ = [
     "CredentialFound",
@@ -171,7 +193,7 @@ CREDENTIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             # a JWS (or a JWE with an encrypted key): payload of 10 or more, signature, optional JWE tail;
             # a JWE with alg "dir": an empty second part, then two parts of 10 or more. A header alone,
             # cut with "..." or followed by ".json", is not a token.
-            rf"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?<![A-Za-z0-9_]--)(?<![A-Za-z0-9_]---)(?<!----)"
+            rf"{_TOKEN_START}"
             rf"(?:eyJ|ewog|ewoJ|eyAi){_B64}{{10,}}\."
             rf"(?:{_B64}{{10,}}\.[A-Za-z0-9_\-+/=]*(?:\.{_B64}*\.{_B64}*)?"
             rf"|{_B64}*\.{_B64}{{10,}}\.{_B64}{{10,}}\.{_B64}*)"

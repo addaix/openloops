@@ -130,6 +130,13 @@ def test_the_jwt_pattern_stays_linear_on_a_crafted_run():
         "x--eyJ" * 33_000,
         "-eyJ" + "x" * 12 + "." * 50_000,
         "." * 200_000,
+        "\\neyJ" * 40_000,  # #382: each start after an escape scans only its own run
+        "\x1b[0meyJ" * 25_000,
+        "\x1b[0meyJ" + "x" * 200_000,
+        "\\n" + "eyJ" * 66_000,
+        "\\n-eyJ" * 33_000,
+        "\x1b[31m--eyJ" * 20_000,
+        "\x1b[0m" + "-" * 200_000 + "eyJ",
     )
     for crafted in runs:
         start = time.perf_counter()
@@ -244,3 +251,31 @@ def test_a_token_after_dashes_is_withheld(dashes):
 def test_more_header_shapes_are_withheld(head):
     token = head + _b64(20) + ".eyJ" + _b64(30) + "." + _b64(40)
     assert redact_credentials(token) == "[withheld: json_web_token]"
+
+
+# ------------------------------------- #382: a JWT after a JSON escape or a colour code
+
+_JWT_382 = "eyJ" + _b64(20) + "." + _b64(30, "y") + "." + _b64(40, "z")
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["\\n", "\\t", "\\r", '"text": "a\\n', "\x1b[32m", "\x1b[1;31m", "\x1b[0m",
+     "\x1b[38;5;208m", "\x1b[m", "\\n-", "\\n--", "\\n---", "\x1b[31m-", "\x1b[31m--",
+     "\x1b[31m---", "\x1b[32m+", "-", "--", "---", "a -", "\n-"],
+)  # fmt: skip
+def test_a_token_after_a_json_escape_or_a_colour_code_is_withheld(before):
+    from openloops.egress import find_credentials, redact_credentials
+
+    assert find_credentials(before + _JWT_382), repr(before)
+    assert _JWT_382 not in redact_credentials(before + _JWT_382)
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["n", "xm", "0m", "[0m", "\x1b[0", "ab", "id-", "x--", "----", "\\n----", "n-"],
+)
+def test_a_token_glued_to_a_word_is_still_left_alone(before):
+    from openloops.egress import find_credentials
+
+    assert not find_credentials(before + _JWT_382), repr(before)
