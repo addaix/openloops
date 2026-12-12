@@ -253,13 +253,13 @@ def test_closer_refuses_without_all_five_conditions(issue, owners, why):
 def test_closer_refuses_a_shared_repo_unless_listed(outside):
     """A team's or a client's repository inside a trusted owner is refused by default,
     and so is one whose collaborators cannot be read; listing it allows it."""
-    issue = _issue(body="**Verify:** `true`")
+    issue = _issue(body="**Verify:** `test -e done`")
     gh = FakeGh({"me/r#1": issue}, shared={"me/r": outside})
     out = closer.report(
         "me/r#1",
         attempt="a",
         gh=gh,
-        run_check=_checks({"true"}),
+        run_check=_checks({"test -e done"}),
         owners=("me",),
         shared_repos=(),
     )
@@ -269,7 +269,7 @@ def test_closer_refuses_a_shared_repo_unless_listed(outside):
         "me/r#1",
         attempt="a",
         gh=gh,
-        run_check=_checks({"true"}),
+        run_check=_checks({"test -e done"}),
         owners=("me",),
         shared_repos=("me/r",),
     )

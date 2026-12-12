@@ -58,6 +58,7 @@ from openloops.obligations import (
 )
 from openloops.runbook import Plan, Step, plan_hash, split, steps_by_issue, validate
 from openloops.predicate_safety import write_effect
+from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
 __all__ = [
@@ -689,7 +690,9 @@ def run_task(
     ``tty``), ``ok`` or ``failed``. ADR-015 §2's ``ol do`` is this plus
     :func:`openloops.closer.report`.
     """
-    if step.check and run_check(check_command(step)).status == 0:
+    # A check that cannot fail (#400) would skip the command forever: judge it not passed.
+    judged = step.check and not cannot_fail(step.check, ref=step.issue or None)
+    if judged and run_check(check_command(step)).status == 0:
         return {
             "result": "already-done",
             "why": "its check already passes; the command did not run",

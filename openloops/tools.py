@@ -57,6 +57,7 @@ from openloops.store import (
 )
 from openloops._sync import retained, sync as _sync
 from openloops.transcripts import ClaudeCodeTranscripts
+from openloops.vacuous import cannot_fail
 
 __all__ = [
     "ROW_FIELDS",
@@ -2373,7 +2374,9 @@ def runbook_issues(
                 "check": verify or "",
                 "closes": steps[-1].close,
                 "keep_open": "" if steps[-1].close else steps[-1].note,
+                # a check that cannot fail says nothing (#400): never "already done"
                 "already_done": bool(verify)
+                and not cannot_fail(verify, ref=issue["ref"])
                 and check(rr.check_command(steps[-1])).status == 0,
             }
         )
@@ -2467,6 +2470,7 @@ def runbook_issue(
     verify = parse_verify(issue.get("body") or "")[0]
     already = (
         bool(verify)
+        and not cannot_fail(verify, ref=where)  # it would say nothing (#400)
         and (run_check or rr.plan_check)(rr.check_command(plan.steps[-1])).status == 0
     )
     last = plan.steps[-1]
