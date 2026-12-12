@@ -188,6 +188,14 @@ def test_a_retraction_cancels_only_when_it_names_an_answer_first():
         "the answer\u2019s note",
         "the Kept-items list",
         "Vetoes",
+        # #431 review: markup or quotes around the answer do not end its clause
+        "the **Veto** reason",
+        "the `Keep` label",
+        "the 'Keep' label",
+        'the "Veto" reason',
+        "the _Keep_ skip",
+        "the Veto earlier note",
+        "the Veto again note",
     ]:
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Veto"), undo) == "vetoed", what
@@ -197,7 +205,17 @@ def test_a_retraction_cancels_only_when_it_names_an_answer_first():
                  "the owner's Keep", "the owner\u2019s Veto", "the most recent Keep",
                  "the board answer", "the 'Keep'", "the \u201cVeto\u201d", "the last Kept",
                  "this Veto", "the latest Keep", "Keep (by mistake)", "Veto - by mistake",
-                 "the answer above", "Keep by mistake", "Veto in error", "Kept"]:  # fmt: skip
+                 "the answer above", "Keep by mistake", "Veto in error", "Kept",
+                 # #431 review: one row per alternative, and natural tails
+                 "your Keep", "that Veto", "the prior Keep", "his Keep", "their Veto",
+                 "the original Keep", "the accidental Veto", "the mistaken Keep",
+                 "the board's Keep", 'the "Keep"', "the \u2018Veto\u2019", "the `Keep`",
+                 "the *Veto*", "the _Keep_", "the ~~Keep~~", "the [Veto]", "Vetoed;",
+                 "Keep, by mistake", "Veto: wrong", "Keep!", "Keep\u2026", "Veto \u2013 wrong",
+                 "Veto \u2014 wrong", "Keep (wrong)", "Keep(wrong)", "Keep below",
+                 "Veto before", "Keep earlier", "Veto again", "the Keep answer",
+                 "the Veto decision", "Keep and its note", "the Keep sent in error",
+                 "the Keep tapped by mistake"]:  # fmt: skip
         undo = board("undo", then=f"Retracted by the owner: {what}.", event=2)
         assert state(board("Keep"), undo) == "unanswered", what
         assert state(board("Keep"), board("Veto", event=2), undo) == "unanswered", what
