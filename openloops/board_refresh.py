@@ -961,6 +961,7 @@ def enrich_board(
     state = {
         **load_state(work),
         "kit_hash": installed["kit_hash"],
+        "page_hash": packaged_page_hash(),  # it installed the packaged page too (#398)
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {

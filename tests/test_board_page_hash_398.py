@@ -70,3 +70,29 @@ def test_a_board_from_before_the_hash_rebuilds_once(tmp_path):
     (work / "refresh.json").write_text(json.dumps(state))
     assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is True
     assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is False
+
+
+def test_an_enrich_records_the_page_it_installed(tmp_path, monkeypatch):
+    """#398 review: after `ol board-enrich` installs a new page, the timer does not rebuild again."""
+    pkg = _packaged_copy(tmp_path, monkeypatch)
+    work = _seeded(tmp_path / "w")
+    refresh.refresh_board(work, gather=_sweep(_item(1)))
+    page = pkg / "index.html"
+    page.write_text(page.read_text() + "\n<!-- a new release -->\n")
+    refresh.enrich_board(work, [])
+    assert _state(work)["page_hash"] == refresh.packaged_page_hash()
+    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["status"] == "unchanged"
+
+
+def test_a_page_change_under_a_refused_mass_close_keeps_the_closes_back(
+    tmp_path, monkeypatch
+):
+    pkg = _packaged_copy(tmp_path, monkeypatch)
+    work = _seeded(tmp_path / "w")
+    items = [_item(n) for n in range(1, 13)]
+    refresh.refresh_board(work, gather=_sweep(*items))
+    page = pkg / "index.html"
+    page.write_text(page.read_text() + "\n<!-- a new release -->\n")
+    out = refresh.refresh_board(work, gather=_sweep(_item(1)))
+    assert out["status"] == "partial" and out["refused_closes"] == 11
+    assert len(json.loads((work / "board" / "tasks.json").read_text())) == 12
