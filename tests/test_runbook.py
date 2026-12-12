@@ -26,6 +26,10 @@ from openloops.runbook_run import (
 )
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+#: A plan's date: the day of NOW (a plan of unreadable date reads stale, #403).
+MADE = NOW.date().isoformat()
+#: Today's date, for a test that runs on the real clock.
+TODAY = datetime.now(timezone.utc).date().isoformat()
 
 
 @pytest.fixture(autouse=True)
@@ -353,28 +357,28 @@ def test_risk_floor(command, level):
 def test_a_reviewer_can_raise_a_level_never_lower_it():
     plan = Plan(
         "p",
-        "d",
+        MADE,
         steps=[Step("s1", "o/r#1", "rm x", level="run", review={"level": "run"})],
     )
     assert any("needs the owner's yes" in m for m in validate(plan))
     assert validate(plan, discussed=["s1"]) == []
     raised = Plan(
         "p",
-        "d",
+        MADE,
         steps=[Step("s1", "o/r#1", "gh issue list", review={"level": "discuss"})],
     )
     assert validate(raised) != []
 
 
 def test_a_credential_step_must_be_marked_for_the_owners_hands():
-    plan = Plan("p", "d", steps=[Step("s1", "o/r#1", "gh secret set X -R o/r < k")])
+    plan = Plan("p", MADE, steps=[Step("s1", "o/r#1", "gh secret set X -R o/r < k")])
     assert any("hands" in m for m in validate(plan))
     plan.steps[0].interactive = True
     assert validate(plan) == []
 
 
 def test_the_hash_binds_to_what_runs():
-    plan = Plan("p", "d", steps=[Step("s1", "o/r#1", "true", check="true")])
+    plan = Plan("p", MADE, steps=[Step("s1", "o/r#1", "true", check="true")])
     digest = plan_hash(plan)
     plan.steps[0].note = "a note"
     plan.steps[0].reasons = ["x"]
@@ -416,7 +420,7 @@ def _closes():
 
 def test_an_unapproved_plan_runs_nothing(tmp_path):
     store = _store(tmp_path)
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "echo hi")])
     runner = FakeRunner()
     report = run_plan(plan, store=store, runner=runner, now=NOW)
     assert "no live approval" in report["refused"] and runner.ran == []
@@ -424,7 +428,7 @@ def test_an_unapproved_plan_runs_nothing(tmp_path):
 
 def test_an_edited_plan_loses_its_approval(tmp_path):
     store = _store(tmp_path)
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "echo hi")])
     approve(plan, via="terminal", store=store, now=NOW)
     plan.steps[0].command = "echo bye"
     runner = FakeRunner()
@@ -434,23 +438,25 @@ def test_an_edited_plan_loses_its_approval(tmp_path):
 
 def test_an_approval_expires(tmp_path):
     store = _store(tmp_path)
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo hi")])
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "echo hi")])
     approve(plan, via="terminal", store=store, now=NOW)
     assert approval_of(plan, store=store, now=NOW + timedelta(hours=1))
     assert approval_of(plan, store=store, now=NOW + timedelta(days=3)) is None
 
 
 def test_an_unapprovable_plan_cannot_be_approved(tmp_path):
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "sudo rm -rf /")])
-    with pytest.raises(ValueError, match="cannot be approved"):
-        approve(plan, via="terminal", store=_store(tmp_path))
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "sudo rm -rf /")])
+    with pytest.raises(
+        ValueError, match="cannot be approved:\n"
+    ):  # by validate, not by its date
+        approve(plan, via="terminal", store=_store(tmp_path), now=NOW)
 
 
 def test_run_order_dependencies_prechecks_and_closing(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
         "p1",
-        "d",
+        MADE,
         steps=[
             Step("s1", "o/r#1", "echo dry", close=False),
             Step("s2", "o/r#1", "echo real", after=["s1"], check="check-1"),
@@ -492,7 +498,7 @@ def test_run_order_dependencies_prechecks_and_closing(tmp_path):
 
 def test_expect_must_match_the_output(tmp_path):
     store = _store(tmp_path)
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo x", expect=r'"ok": true')])
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "echo x", expect=r'"ok": true')])
     approve(plan, via="terminal", store=store, now=NOW)
     calls, close = _closes()
     report = run_plan(
@@ -509,7 +515,7 @@ def test_checks_only_needs_no_approval_and_runs_no_command(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
         "p1",
-        "d",
+        MADE,
         steps=[
             Step("s1", "o/r#1", "echo x", check="c1"),
             Step("s2", "o/r#2", "echo y", check="c2"),
@@ -535,7 +541,7 @@ def test_checks_only_closes_a_done_step_whatever_comes_before_it(tmp_path):
     # A deploy done by hand closes even while the step it was ordered after is held.
     plan = Plan(
         "p1",
-        "d",
+        MADE,
         steps=[
             Step("s1", "o/r#1", "echo a", check="c1"),
             Step("s2", "o/r#2", "echo b", check="c2", after=["s1"]),
@@ -559,7 +565,7 @@ def test_checks_only_closes_a_done_step_whatever_comes_before_it(tmp_path):
 def test_a_pilot_holds_the_other_steps(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
-        "p1", "d", steps=[Step("s1", "o/r#1", "echo a"), Step("s2", "o/r#2", "echo b")]
+        "p1", MADE, steps=[Step("s1", "o/r#1", "echo a"), Step("s2", "o/r#2", "echo b")]
     )
     approve(plan, via="terminal", store=store, now=NOW)
     runner = FakeRunner()
@@ -592,13 +598,14 @@ def test_plans_lists_what_waits_for_the_owner(tmp_path):
     from openloops.runbook_run import plans
 
     store = _store(tmp_path)
+    today = datetime.now(timezone.utc).date().isoformat()  # a plan ages (#403)
     waiting = Plan(
         "p-wait",
-        "2026-11-30",
+        today,
         steps=[Step("s1", "o/r#1", "echo a")],
         page="https://example.com/p",
     )
-    approved = Plan("p-ok", "2026-11-29", steps=[Step("s1", "o/r#2", "echo b")])
+    approved = Plan("p-ok", today, steps=[Step("s1", "o/r#2", "echo b")])
     for p in (waiting, approved):
         save_plan(p, store=store)
     approve(approved, via="terminal", store=store)
@@ -625,7 +632,7 @@ def test_plans_lists_what_waits_for_the_owner(tmp_path):
 def test_a_weak_check_may_not_close():
     plan = Plan(
         "p",
-        "d",
+        MADE,
         steps=[
             Step(
                 "s1",
@@ -677,7 +684,7 @@ def test_an_approval_is_used_again_but_a_step_never_runs_twice(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
         "p1",
-        "d",
+        MADE,
         steps=[
             Step("s1", "o/r#1", "echo a"),
             Step("s2", "o/r#2", "npm login", interactive=True),
@@ -700,7 +707,7 @@ def test_an_approval_is_used_again_but_a_step_never_runs_twice(tmp_path):
 
 
 def test_checks_only_refuses_a_check_that_writes(tmp_path):
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="touch /tmp/x")])
+    plan = Plan("p1", MADE, steps=[Step("s1", "o/r#1", "echo a", check="touch /tmp/x")])
     runner, ran = FakeRunner(), []
     report = run_plan(
         plan,
@@ -716,7 +723,7 @@ def test_checks_only_refuses_a_check_that_writes(tmp_path):
 def test_close_false_is_honoured_even_when_already_done(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
-        "p1", "d", steps=[Step("s1", "o/r#1", "echo a", check="c1", close=False)]
+        "p1", MADE, steps=[Step("s1", "o/r#1", "echo a", check="c1", close=False)]
     )
     approve(plan, via="terminal", store=store, now=NOW)
     calls, close = _closes()
@@ -733,8 +740,8 @@ def test_close_false_is_honoured_even_when_already_done(tmp_path):
 
 def test_an_approval_of_another_plan_or_from_the_future_does_not_count(tmp_path):
     store = _store(tmp_path)
-    one = Plan("one", "d", steps=[Step("s1", "o/r#1", "echo a")])
-    two = Plan("two", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    one = Plan("one", MADE, steps=[Step("s1", "o/r#1", "echo a")])
+    two = Plan("two", MADE, steps=[Step("s1", "o/r#1", "echo a")])
     approve(one, via="terminal", store=store, now=NOW)
     assert approval_of(two, store=store, now=NOW) is None
     assert approval_of(one, store=store, now=NOW - timedelta(hours=1)) is None
@@ -744,7 +751,7 @@ def test_step_fields_are_type_checked():
     plan = Plan.from_mapping(
         {
             "id": "p",
-            "created": "d",
+            "created": MADE,
             "steps": [
                 {
                     "id": "../x",
@@ -766,7 +773,7 @@ def test_approving_needs_the_hash_you_read(tmp_path):
     from openloops import tools
 
     store = str(tmp_path / "rb")
-    plan = Plan("p1", "d", steps=[Step("s1", "o/r#1", "echo a")])
+    plan = Plan("p1", TODAY, steps=[Step("s1", "o/r#1", "echo a")])
     save_plan(plan, store=runbooks_store(store))
     with pytest.raises(ValueError, match="at least 8"):
         tools.runbook_approve("p1", store=store)
@@ -817,7 +824,7 @@ def test_a_plan_with_a_value_still_to_fill_in_is_not_saved(tmp_path):
 
     plan = {
         "id": "p",
-        "created": "d",
+        "created": MADE,
         "steps": [
             {
                 "id": "t11",
@@ -882,7 +889,7 @@ def test_a_check_in_a_missing_folder_fails_it_does_not_pass(tmp_path):
 def test_the_closer_is_given_the_check_in_the_steps_folder(tmp_path):
     store = _store(tmp_path)
     plan = Plan(
-        "p1", "d", steps=[Step("s1", "o/r#1", "echo hi", cwd="/tmp", check="c1")]
+        "p1", MADE, steps=[Step("s1", "o/r#1", "echo hi", cwd="/tmp", check="c1")]
     )
     approve(plan, via="terminal", store=store, now=NOW)
     calls, close = _closes()
@@ -1022,7 +1029,7 @@ def test_a_wrapped_check_is_still_judged_whole():
 def _held_plan():
     return Plan(
         "p-held",
-        "a deploy and a read",
+        MADE,
         steps=[
             Step("s1", "o/r#1", "gh issue view 1 -R o/r", check="true"),
             Step("s2", "o/r#2", "rm -rf ~/x", check="true"),
@@ -1045,7 +1052,7 @@ def test_held_steps_name_the_step_its_issue_and_why_but_not_the_command():
     assert held_steps(_held_plan()) == [
         {"id": "s2", "issue": "o/r#2", "why": "irreversible: deletes files"}
     ]
-    assert held_steps(Plan("p", "d", steps=[Step("s1", "o/r#1", "ls")])) == []
+    assert held_steps(Plan("p", MADE, steps=[Step("s1", "o/r#1", "ls")])) == []
 
 
 def test_a_plan_card_with_a_held_step_offers_the_command_that_can_pass():
@@ -1055,7 +1062,7 @@ def test_a_plan_card_with_a_held_step_offers_the_command_that_can_pass():
     plan = _held_plan()
     store: dict = {}
     store[f"plans/{plan.id}.json"] = json.dumps(plan.to_dict())
-    (row,) = rr.plans(store=store)
+    (row,) = rr.plans(store=store, now=NOW)
     assert row["held"] == [
         {"id": "s2", "issue": "o/r#2", "why": "irreversible: deletes files"}
     ]
@@ -1071,9 +1078,9 @@ def test_a_plan_with_nothing_held_is_offered_the_plain_command():
 
     plan = Plan(
         "p-ok",
-        "a read",
+        MADE,
         steps=[Step("s1", "o/r#1", "gh issue view 1 -R o/r", check="true")],
     )
     store = {f"plans/{plan.id}.json": json.dumps(plan.to_dict())}
-    (row,) = rr.plans(store=store)
+    (row,) = rr.plans(store=store, now=NOW)
     assert row["held"] == [] and "--discussed" not in row["approve"]

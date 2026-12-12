@@ -2464,7 +2464,8 @@ def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT) -> str:
 
 
 def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
-    """Run plans waiting for your approval (and approved ones not yet run). --all: with ran ones."""
+    """Run plans waiting for your approval (and approved ones not yet run); a plan made
+    over a week ago reads `stale` (make it again). --all: with ran and superseded (split) ones."""
     report = tools.runbook_plans(include_ran=all)
     if json_out:
         return json.dumps(report, indent=1)
@@ -2474,9 +2475,10 @@ def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
     for r in report["plans"]:
         c = r["counts"]
         lines.append(
-            f"{r['state']:<9}{r['plan']}  {r['hash12']}  runs {c['runs']}, hands {c['hands']}, "
+            f"{r['state']:<11}{r['plan']}  {r['hash12']}  runs {c['runs']}, hands {c['hands']}, "
             f"decide {c['decide']}, skipped {c['skipped']}"
-            + (f"\n         {r['page']}" if r["page"] else "")
+            + (f"\n           {r['why']}" if r.get("why") else "")
+            + (f"\n           {r['page']}" if r["page"] else "")
         )
     return "\n".join(lines)
 
