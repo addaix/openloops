@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=876c1b95"></script>
+    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.240" />
+  <meta name="docsearch:version" content="0.1.241" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2638,15 +2638,19 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Run plans waiting for the owner (or approved, not yet run). Reads only.</span>
 
-<span class="sd">    Each row: ``{plan, title, hash12, state, counts, page, created}``; ``state`` is</span>
-<span class="sd">    ``waiting`` (needs the owner's approval) or ``approved``; ``include_ran`` adds the</span>
-<span class="sd">    ones that ran. A ``waiting`` plan is a "needs me" item for any attention surface.</span>
+<span class="sd">    Each row: ``{plan, title, hash12, state, counts, page, created, issues, held,</span>
+<span class="sd">    approve, why}``; ``state`` is ``waiting`` (needs the owner's approval), ``approved``,</span>
+<span class="sd">    or ``stale`` (too old to approve or run: ``why`` says to make it again, #403);</span>
+<span class="sd">    ``include_ran`` adds the ones that ran and the ``superseded`` ones (split into</span>
+<span class="sd">    halves). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention</span>
+<span class="sd">    surface: its issues still wait.</span>
 <span class="sd">    """</span>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">include_ran</span><span class="o">=</span><span class="n">include_ran</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
         <span class="s2">"waiting"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"waiting"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span>
+        <span class="s2">"stale"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"stale"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span>
         <span class="s2">"plans"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
     <span class="p">}</span>
 

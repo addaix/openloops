@@ -31,18 +31,18 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 
 ### Functions
 
-| [`runbooks_store`](#openloops.runbook_run.runbooks_store)([root])                            | `~/.local/share/openloops/runbooks/`: `plans/`, `approvals/`, `reports/`.                                                                                                                                                  |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`save_plan`](#openloops.runbook_run.save_plan)(plan, \*, store)                        | Write *plan* under `plans/<id>.json`; returns its hash.                                                                                                                                                                    |
-| [`load_plan`](#openloops.runbook_run.load_plan)(ref, \*, store)                         | A plan by id, or by the path of a plan file.                                                                                                                                                                               |
-| [`approve`](#openloops.runbook_run.approve)(plan, \*, via[, discussed, now])          | Record the owner's approval of *plan*'s current hash.                                                                                                                                                                      |
-| [`approval_of`](#openloops.runbook_run.approval_of)(plan, \*, store[, now, hours])        | The live approval of *plan*'s current hash, or `None`.                                                                                                                                                                     |
-| [`plans`](#openloops.runbook_run.plans)(\*, store[, now, include_ran])              | The stored plans, newest first, each `{plan, title, hash12, state, counts, page, created, issues, approve}` (`issues`: every issue it covers; `approve`: [`approve_line()`](#openloops.runbook_run.approve_line)). |
-| [`run_step`](#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path, ...])  | Run one step's command; `ok` when it exits 0 and its output matches `expect`.                                                                                                                                              |
-| [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                       |
-| [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                |
-| [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                 |
-| [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                           |
+| [`runbooks_store`](#openloops.runbook_run.runbooks_store)([root])                            | `~/.local/share/openloops/runbooks/`: `plans/`, `approvals/`, `reports/`.                                                                                                                                                                                                                           |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`save_plan`](#openloops.runbook_run.save_plan)(plan, \*, store)                        | Write *plan* under `plans/<id>.json`; returns its hash.                                                                                                                                                                                                                                             |
+| [`load_plan`](#openloops.runbook_run.load_plan)(ref, \*, store)                         | A plan by id, or by the path of a plan file.                                                                                                                                                                                                                                                        |
+| [`approve`](#openloops.runbook_run.approve)(plan, \*, via[, discussed, now])          | Record the owner's approval of *plan*'s current hash.                                                                                                                                                                                                                                               |
+| [`approval_of`](#openloops.runbook_run.approval_of)(plan, \*, store[, now, hours])        | The live approval of *plan*'s current hash, or `None`.                                                                                                                                                                                                                                              |
+| [`plans`](#openloops.runbook_run.plans)(\*, store[, now, include_ran, stale_days])  | The stored plans, newest first, each `{plan, title, hash12, state, counts, page, created, issues, approve, why}` (`issues`: every issue it covers; `approve`: [`approve_line()`](#openloops.runbook_run.approve_line), empty when it cannot be approved; `why`: what `not_current()` says). |
+| [`run_step`](#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path, ...])  | Run one step's command; `ok` when it exits 0 and its output matches `expect`.                                                                                                                                                                                                                       |
+| [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                                                                                                |
+| [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                                                                                         |
+| [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                                                                                          |
+| [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                                                                                                    |
 
 ### openloops.runbook_run.approval_of(plan, , store, now=None, hours=48)
 
@@ -89,15 +89,20 @@ A plan by id, or by the path of a plan file.
 * **Return type:**
   [`Plan`](openloops.runbook.html.md#openloops.runbook.Plan)
 
-### openloops.runbook_run.plans(, store, now=None, include_ran=False)
+### openloops.runbook_run.plans(, store, now=None, include_ran=False, stale_days=7)
 
 The stored plans, newest first, each `{plan, title, hash12, state, counts, page,
-created, issues, approve}` (`issues`: every issue it covers; `approve`:
-[`approve_line()`](#openloops.runbook_run.approve_line)).
+created, issues, approve, why}` (`issues`: every issue it covers; `approve`:
+[`approve_line()`](#openloops.runbook_run.approve_line), empty when it cannot be approved; `why`: what
+`not_current()` says).
 
 `state` is `waiting` (no live approval for its current hash: it needs the owner),
-`approved` (approved, no run since), or `ran` (a report exists since the
-approval). `ran` plans are left out unless `include_ran`.
+`approved` (approved, no run since), `ran` (a report exists since the approval),
+`superseded` (split into halves saved on their own) or `stale` (over
+`stale_days` old, or its date unreadable: make it again), the last two whether or
+not it was approved, since [`run_plan()`](#openloops.runbook_run.run_plan) refuses both. `ran` and `superseded`
+plans are left out unless `include_ran`; a stale one stays listed, since its issues
+still wait (#403).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
