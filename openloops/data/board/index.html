@@ -1331,7 +1331,7 @@ function cardDetails(t, d, readOnlyOrg) {
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
       ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l))) : null,
     t.links?.length > 1 ? el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))) : null,
-    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done may still close the issue. Reload the page.") : null);
+    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done may still comment on the issue, and close it if it is a manual task. Reload the page.") : null);
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
@@ -2411,6 +2411,7 @@ setNav(load("navopen", false) === true);
    replaced the control that opened it, so the focus goes to what replaced it. */
 const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
 $("#selask").addEventListener("close", () => {
+  if ($("#selask").open) return; // asked again at once: this close belongs to the first question
   const k = selAskFrom; selAskFrom = null;
   if (!focusLost()) return;
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line

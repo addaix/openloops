@@ -393,7 +393,8 @@ def test_the_count_line_keeps_its_tabindex_when_the_app_is_left():
 def test_a_card_without_settings_says_done_may_still_close():
     """#377: with no settings the card still offers Done, which the receiver may run as `ol done`."""
     assert "so closing is off" not in PAGE
-    assert "Done may still close the issue" in PAGE
+    assert "close it if it is a manual task" in PAGE
+    assert 'if ($("#selask").open) return;' in PAGE
 
 
 def test_closing_the_question_or_the_sheet_never_leaves_the_focus_on_the_body():
