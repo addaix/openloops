@@ -329,7 +329,7 @@ to find.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
+### openloops.obligations.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>, vacuity=<function cannot_fail>)
 
 The open `manual-task` obligations, each re-checked against the world.
 
@@ -347,6 +347,12 @@ push`… see [`openloops.predicate_safety`](openloops.predicate_safety.html.md#m
 must not start a deploy (openloops#43). `write_guard=` is the seam: any callable
 from command to a non-empty reason (refuse) or `""` (run); `lambda c: ""`
 restores the old behaviour.
+
+A predicate that *cannot fail* (`df -h /tmp`, `... | head`, `... || true`, a
+grep over the issue’s own text: [`openloops.vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)) is not run either: its exit
+0 would say nothing, so the row reads `unknown` with `unverified: the check cannot
+fail` (openloops#400). `vacuity=` is that seam: a callable from command (and
+`ref=`) to `None` or a finding with a `reason`.
 
 Two seams, each one keyword argument, each defaulting to a real implementation:
 `issues_source=` (defaults to [`gh_issues()`](#openloops.obligations.gh_issues); a list of dicts substitutes) and

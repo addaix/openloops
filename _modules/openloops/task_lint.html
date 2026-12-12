@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -725,6 +725,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">- ``verify-missing``, ``verify-refused``, ``verify-prose-condition``: the ``**Verify:**``</span>
 <span class="sd">  predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the</span>
 <span class="sd">  task is not done (``` `cmd` prints `3` ``` exits 0 whatever it prints).</span>
+<span class="sd">- ``vacuous-verify``: the Verify command cannot fail (:mod:`openloops.vacuous`): an</span>
+<span class="sd">  error when it is certain (``df -h /tmp``, ``... | head``, ``... || true``, a grep over</span>
+<span class="sd">  the issue's own text), a warning when it is likely (``grep -q allowed`` also matches</span>
+<span class="sd">  ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol</span>
+<span class="sd">  owed`` refuse to read such a check at either level (#400).</span>
 <span class="sd">- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.</span>
 <span class="sd">- ``command-inline``: the step says "run this" but the command is not in a shell block.</span>
 <span class="sd">  Not reported on a decision's own fields and Options list, in a quoted, struck or</span>
@@ -1227,9 +1232,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_verify</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 
     <span class="n">command</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
@@ -1255,6 +1261,21 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"error"</span> <span class="k">if</span> <span class="n">strong</span> <span class="k">else</span> <span class="s2">"warning"</span><span class="p">,</span>
                 <span class="s2">"the Verify's answer is in prose, and the command exits 0 whatever it prints: "</span>
                 <span class="s1">'make the command fail when not done, e.g. test "$(CMD)" = VALUE or CMD | grep -qx VALUE'</span><span class="p">,</span>
+                <span class="s2">"author"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">prose_error</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">"verify-prose-condition"</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"error"</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">out</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">prose_error</span> <span class="ow">and</span> <span class="p">(</span><span class="n">vacuity</span> <span class="o">:=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">)):</span>
+        <span class="c1"># One fault said once: a prose answer already says the command cannot fail.</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"vacuous-verify"</span><span class="p">,</span>
+                <span class="n">vacuity</span><span class="o">.</span><span class="n">level</span><span class="p">,</span>
+                <span class="s2">"the Verify check cannot fail, so `ol done` would close the task undone: "</span>
+                <span class="o">+</span> <span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
                 <span class="s2">"author"</span><span class="p">,</span>
                 <span class="n">_ev</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
             <span class="p">)</span>
@@ -1520,7 +1541,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="o">*</span><span class="n">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_run_line_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_runnable_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>

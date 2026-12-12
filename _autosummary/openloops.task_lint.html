@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -371,6 +371,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.weekly_review.html">openloops.weekly_review</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.whenthen_job.html">openloops.whenthen_job</a></li>
@@ -453,6 +454,11 @@ given (the issue exists, so its Run line can be named); without one it is a draf
 <li><p><code class="docutils literal notranslate"><span class="pre">verify-missing</span></code>, <code class="docutils literal notranslate"><span class="pre">verify-refused</span></code>, <code class="docutils literal notranslate"><span class="pre">verify-prose-condition</span></code>: the <code class="docutils literal notranslate"><span class="pre">**Verify:**</span></code>
 predicate is run unattended, so it must exist, be read-only, and <em>exit</em> non-zero when the
 task is not done (<code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">`cmd`</span> <span class="pre">prints</span> <span class="pre">`3`</span> <span class="pre">`</span></code> exits 0 whatever it prints).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">vacuous-verify</span></code>: the Verify command cannot fail (<a class="reference internal" href="openloops.vacuous.html#module-openloops.vacuous" title="openloops.vacuous"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.vacuous</span></code></a>): an
+error when it is certain (<code class="docutils literal notranslate"><span class="pre">df</span> <span class="pre">-h</span> <span class="pre">/tmp</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">|</span> <span class="pre">head</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">||</span> <span class="pre">true</span></code>, a grep over
+the issue’s own text), a warning when it is likely (<code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">-q</span> <span class="pre">allowed</span></code> also matches
+<code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>; a device listing that shows simulators). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span>
+<span class="pre">owed</span></code> refuse to read such a check at either level (#400).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-missing</span></code>: a shell block, so <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> should be the first line.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">command-inline</span></code>: the step says “run this” but the command is not in a shell block.
 Not reported on a decision’s own fields and Options list, in a quoted, struck or

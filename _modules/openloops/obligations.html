@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -855,6 +855,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPEN</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"set_aside_snoozed"</span><span class="p">,</span>
@@ -1747,6 +1748,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">verify</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">run_predicate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">write_guard</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="n">vacuity</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">cannot_fail</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""``(state, evidence)`` for one obligation. The whole three-state rule lives here.</span>
 
@@ -1782,6 +1785,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"not evaluated: owner </span><span class="si">{</span><span class="n">owner</span><span class="si">!r}</span><span class="s2"> is not in trusted_owners"</span>
     <span class="k">if</span> <span class="n">effect</span> <span class="o">:=</span> <span class="n">write_guard</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"unverified: predicate not read-only (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">); not run"</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="o">:=</span> <span class="n">vacuity</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="c1"># Its exit 0 would say nothing (#400): `?`, never `discharged`.</span>
+        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"unverified: the check cannot fail (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">); not run"</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">outcome</span> <span class="o">=</span> <span class="n">_as_outcome</span><span class="p">(</span><span class="n">run_predicate</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an evaluator that blew up is not an answer</span>
@@ -1940,6 +1946,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">issues_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run_predicate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">write_guard</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">write_effect</span><span class="p">,</span>
+    <span class="n">vacuity</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">cannot_fail</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The open `manual-task` obligations, each re-checked against the world.</span>
 
@@ -1957,6 +1964,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    must not start a deploy (openloops#43). ``write_guard=`` is the seam: any callable</span>
 <span class="sd">    from command to a non-empty reason (refuse) or ``""`` (run); ``lambda c: ""``</span>
 <span class="sd">    restores the old behaviour.</span>
+
+<span class="sd">    A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a</span>
+<span class="sd">    grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit</span>
+<span class="sd">    0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot</span>
+<span class="sd">    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and</span>
+<span class="sd">    ``ref=``) to ``None`` or a finding with a ``reason``.</span>
 
 <span class="sd">    Two seams, each one keyword argument, each defaulting to a real implementation:</span>
 <span class="sd">    ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and</span>
@@ -2054,6 +2067,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">verify</span><span class="o">=</span><span class="n">verify</span><span class="p">,</span>
             <span class="n">run_predicate</span><span class="o">=</span><span class="n">run_predicate</span><span class="p">,</span>
             <span class="n">write_guard</span><span class="o">=</span><span class="n">write_guard</span><span class="p">,</span>
+            <span class="n">vacuity</span><span class="o">=</span><span class="n">vacuity</span><span class="p">,</span>
+            <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">Obligation</span><span class="p">(</span>

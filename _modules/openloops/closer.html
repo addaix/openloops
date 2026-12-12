@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -732,7 +732,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner</span>
 <span class="sd">approved with a run plan (ADR-018). A report alone ("I ran it") never closes; a model's</span>
 <span class="sd">reading of an output never closes. With no check, nothing is closed: only the person's</span>
-<span class="sd">own tap does that. A run with no check is still reported in one comment.</span>
+<span class="sd">own tap does that. A run with no check is still reported in one comment. A check that cannot</span>
+<span class="sd">fail (``df -h /tmp``, ``... | head``, a grep over the issue's own text:</span>
+<span class="sd">:func:`openloops.vacuous.cannot_fail`, #400) counts as no check: it is not run, and the</span>
+<span class="sd">task is "left open: the check cannot fail".</span>
 
 <span class="sd">Every comment ends with a hidden marker carrying the attempt id, so a retry never posts</span>
 <span class="sd">twice. Comments say what ran and what the check returned; they never carry command</span>
@@ -780,6 +783,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredicateOutcome</span><span class="p">,</span> <span class="n">default_run_check</span><span class="p">,</span> <span class="n">parse_verify</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_ref</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">CONFIG_ENV</span><span class="p">,</span> <span class="n">config_path</span>  <span class="c1"># noqa: F401  (re-exported)</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1246,8 +1250,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">shown_note</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">vacuous</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The one comment. ``code`` (the text is the real command, shown on a private</span>
+<span class="w">    </span><span class="sd">"""The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task</span>
+<span class="sd">    stays open instead of an exit status. ``code`` (the text is the real command, shown on a private</span>
 <span class="sd">    repository) formats the command and the check as Markdown code. ``by`` names who</span>
 <span class="sd">    reported; ``note`` is the reason a report-only outcome gives."""</span>
     <span class="n">show</span> <span class="o">=</span> <span class="n">_code</span> <span class="k">if</span> <span class="n">code</span> <span class="k">else</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">text</span><span class="p">:</span> <span class="n">text</span><span class="p">)</span>
@@ -1271,7 +1277,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Ran (owner-approved): </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">_safe</span><span class="p">(</span><span class="n">ran</span><span class="p">))</span><span class="si">}</span><span class="s2">, outcome **</span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">**."</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">check</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">vacuous</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The check cannot fail</span><span class="si">{</span><span class="sa">f</span><span class="s1">' (</span><span class="si">{</span><span class="n">vacuous</span><span class="si">}</span><span class="s1">)'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">code</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="s2">"so it stays open until you close it."</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="n">check</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"This task has no check, so it stays open until you close it."</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">shown</span> <span class="o">=</span> <span class="p">(</span>
@@ -1402,6 +1413,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">source</span> <span class="o">=</span> <span class="n">check_source</span> <span class="k">if</span> <span class="n">check</span> <span class="k">else</span> <span class="s2">"the issue's Verify line"</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="n">command</span> <span class="ow">or</span> <span class="kc">None</span>
     <span class="n">status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">vacuous</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="n">action</span><span class="o">=</span><span class="s2">"no-check"</span><span class="p">,</span>
@@ -1413,6 +1425,16 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
             <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the check writes (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">); a check must only read"</span>
             <span class="k">return</span> <span class="n">result</span>
+        <span class="k">if</span> <span class="n">vacuity</span> <span class="o">:=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ref</span><span class="p">):</span>
+            <span class="n">vacuous</span> <span class="o">=</span> <span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+                <span class="n">action</span><span class="o">=</span><span class="s2">"no-check"</span><span class="p">,</span>
+                <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"left open: the check cannot fail (</span><span class="si">{</span><span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+                <span class="n">vacuous</span><span class="o">=</span><span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">ran</span> <span class="ow">and</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"done"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)):</span>
+                <span class="k">return</span> <span class="n">result</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">vacuous</span><span class="p">:</span>
         <span class="n">status</span> <span class="o">=</span> <span class="n">run_check</span><span class="p">(</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="n">status</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"check_status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status</span>
         <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">outcome</span> <span class="o">==</span> <span class="s2">"check-only"</span><span class="p">:</span>
@@ -1448,6 +1470,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
         <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
+        <span class="n">vacuous</span><span class="o">=</span><span class="n">vacuous</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"comment"</span><span class="p">]</span> <span class="o">=</span> <span class="n">body</span>
@@ -1542,7 +1565,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">shared_repos</span><span class="o">=</span><span class="n">shared_repos</span><span class="p">,</span>
         <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"no-check"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"no-check"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"vacuous"</span><span class="p">):</span>
         <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"no Verify check, so a report cannot close it: close it yourself if it is done"</span>
         <span class="p">)</span>

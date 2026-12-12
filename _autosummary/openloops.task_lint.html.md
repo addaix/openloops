@@ -13,6 +13,11 @@ What is checked, by code:
 - `verify-missing`, `verify-refused`, `verify-prose-condition`: the `**Verify:**`
   predicate is run unattended, so it must exist, be read-only, and *exit* non-zero when the
   task is not done (`` `cmd` prints `3` `` exits 0 whatever it prints).
+- `vacuous-verify`: the Verify command cannot fail ([`openloops.vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)): an
+  error when it is certain (`df -h /tmp`, `... | head`, `... || true`, a grep over
+  the issue’s own text), a warning when it is likely (`grep -q allowed` also matches
+  `"allowed": false`; a device listing that shows simulators). `ol done` and `ol
+  owed` refuse to read such a check at either level (#400).
 - `run-line-missing`: a shell block, so `ol runbook-issue` should be the first line.
 - `command-inline`: the step says “run this” but the command is not in a shell block.
   Not reported on a decision’s own fields and Options list, in a quoted, struck or

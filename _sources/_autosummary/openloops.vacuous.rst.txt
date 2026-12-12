@@ -1,0 +1,30 @@
+openloops.vacuous
+=================
+
+.. automodule:: openloops.vacuous
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      REPORTERS
+      REACH_CHECKS
+      GATES
+      FILTERS
+      BOTH_ANSWER_WORDS
+      NEGATED_WORDS
+      STAND_INS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      cannot_fail
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Vacuity
+   

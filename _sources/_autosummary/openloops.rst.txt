@@ -120,6 +120,7 @@
    tools
    transcripts
    unblocks
+   vacuous
    vetoes
    weekly_review
    whenthen_job

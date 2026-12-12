@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">split</span><span class="p">,</span> <span class="n">steps_by_issue</span><span class="p">,</span> <span class="n">validate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">AtomicTextFiles</span><span class="p">,</span> <span class="n">data_dir</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1432,7 +1433,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``tty``), ``ok`` or ``failed``. ADR-015 §2's ``ol do`` is this plus</span>
 <span class="sd">    :func:`openloops.closer.report`.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">check</span> <span class="ow">and</span> <span class="n">run_check</span><span class="p">(</span><span class="n">check_command</span><span class="p">(</span><span class="n">step</span><span class="p">))</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="c1"># A check that cannot fail (#400) would skip the command forever: judge it not passed.</span>
+    <span class="n">judged</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">check</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">check</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">step</span><span class="o">.</span><span class="n">issue</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">judged</span> <span class="ow">and</span> <span class="n">run_check</span><span class="p">(</span><span class="n">check_command</span><span class="p">(</span><span class="n">step</span><span class="p">))</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"result"</span><span class="p">:</span> <span class="s2">"already-done"</span><span class="p">,</span>
             <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"its check already passes; the command did not run"</span><span class="p">,</span>

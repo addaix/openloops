@@ -900,7 +900,7 @@ than writing a secret into a store that may be synced.
 * **Return type:**
   [`Digest`](openloops.base.html.md#openloops.base.Digest)
 
-### openloops.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>)
+### openloops.owed(\*, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, now=None, issues_source=None, run_predicate=None, write_guard=<function write_effect>, vacuity=<function cannot_fail>)
 
 The open `manual-task` obligations, each re-checked against the world.
 
@@ -918,6 +918,12 @@ push`… see [`openloops.predicate_safety`](openloops.predicate_safety.html.md#m
 must not start a deploy (openloops#43). `write_guard=` is the seam: any callable
 from command to a non-empty reason (refuse) or `""` (run); `lambda c: ""`
 restores the old behaviour.
+
+A predicate that *cannot fail* (`df -h /tmp`, `... | head`, `... || true`, a
+grep over the issue’s own text: [`openloops.vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)) is not run either: its exit
+0 would say nothing, so the row reads `unknown` with `unverified: the check cannot
+fail` (openloops#400). `vacuity=` is that seam: a callable from command (and
+`ref=`) to `None` or a finding with a `reason`.
 
 Two seams, each one keyword argument, each defaulting to a real implementation:
 `issues_source=` (defaults to [`gh_issues()`](#openloops.gh_issues); a list of dicts substitutes) and
@@ -1317,6 +1323,7 @@ fixture) never writes provenance into the real data directory by accident.
 | [`tools`](openloops.tools.html.md#module-openloops.tools)                       | The package's single list of operations: plain functions, JSON-ready dicts.                                                                                                                                                                                                                                                                                                                                                                                   |
 | [`transcripts`](openloops.transcripts.html.md#module-openloops.transcripts)           | The default `transcript_source`: a direct reader of Claude Code's on-disk state.                                                                                                                                                                                                                                                                                                                                                                              |
 | [`unblocks`](openloops.unblocks.html.md#module-openloops.unblocks)                 | What a manual task's closing frees up, as data (ADR-015 §5).                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)                   | Checks that cannot fail: a `**Verify:**` command whose exit status says nothing (#400).                                                                                                                                                                                                                                                                                                                                                                       |
 | [`vetoes`](openloops.vetoes.html.md#module-openloops.vetoes)                     | How the owner answered the decisions agents made on their own (ADR-010, #358).                                                                                                                                                                                                                                                                                                                                                                                |
 | [`weekly_review`](openloops.weekly_review.html.md#module-openloops.weekly_review)       | The weekly review, built on a schedule and delivered (#387): one page, one notice.                                                                                                                                                                                                                                                                                                                                                                            |
 | [`whenthen_job`](openloops.whenthen_job.html.md#module-openloops.whenthen_job)         | Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.                                                                                                                                                                                                                                                                                                                                                                      |

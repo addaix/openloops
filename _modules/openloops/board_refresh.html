@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=23149f8c"></script>
+    <script src="../../_static/documentation_options.js?v=14ec15e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.241" />
+  <meta name="docsearch:version" content="0.1.242" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1350,6 +1350,22 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 
 
+<span class="c1">#: The packaged files a board is built from, beside its items: a release that changes</span>
+<span class="c1">#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).</span>
+<span class="n">PAGE_FILES</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">_board</span><span class="o">.</span><span class="n">TEMPLATE_FILES</span><span class="p">,</span> <span class="s2">"runs.json"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">packaged_page_hash</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in</span>
+<span class="sd">    ``refresh.json`` when a board is built from them."""</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PAGE_FILES</span><span class="p">:</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">board_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">name</span>
+        <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_install_board</span><span class="p">(</span>
     <span class="n">built</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kit_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
@@ -1689,6 +1705,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">state</span> <span class="o">=</span> <span class="p">{</span>
         <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
         <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
+        <span class="s2">"page_hash"</span><span class="p">:</span> <span class="n">packaged_page_hash</span><span class="p">(),</span>  <span class="c1"># it installed the packaged page too (#398)</span>
     <span class="p">}</span>  <span class="c1"># last_run / last_status stay the timer's: an enrich is not a tick</span>
     <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -1878,7 +1895,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">outcome</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">remedy</span><span class="o">=</span><span class="n">remedy</span><span class="p">)</span>
         <span class="n">_record_refusal</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">refused</span><span class="p">)</span>
         <span class="c1"># A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.</span>
-        <span class="n">rebuild</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span><span class="p">)</span>
+        <span class="c1"># A packaged page that changed since the last build does (#398): a release ships it.</span>
+        <span class="n">page_hash</span> <span class="o">=</span> <span class="n">packaged_page_hash</span><span class="p">()</span>
+        <span class="n">page_changed</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page_hash"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">page_hash</span>
+        <span class="n">rebuild</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span> <span class="ow">or</span> <span class="n">page_changed</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">rebuild</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">tasks_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="n">seen_now</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">}</span>
             <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">stale</span><span class="p">:</span>
@@ -1924,6 +1944,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
                     <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">},</span>
                     <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
+                    <span class="s2">"page_hash"</span><span class="p">:</span> <span class="n">page_hash</span><span class="p">,</span>
                 <span class="p">},</span>
             <span class="p">)</span>
             <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">CANDIDATES_FILE</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
@@ -1937,6 +1958,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">kit</span><span class="o">=</span><span class="n">installed</span><span class="p">[</span><span class="s2">"kit"</span><span class="p">],</span>
                 <span class="n">needs_republish</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">page_changed</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span><span class="p">):</span>
+                <span class="n">outcome</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="s2">"the packaged page changed: rebuilt with the same items"</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">refusal</span><span class="p">:</span>
                 <span class="n">outcome</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">refusal</span>
 
