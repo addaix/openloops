@@ -164,9 +164,9 @@ def _end_of_paren(text: str, j: int) -> int:
         c = text[j]
         if c == "\\":
             j += 2
-        elif c == "$" and text.startswith(
-            "'", j + 1
-        ):  # $'...': backslash escapes, \' too
+        elif text.startswith("$$", j):  # the shell's pid, then whatever follows
+            j += 2
+        elif text.startswith("$'", j):  # $'...': backslash escapes, \' too
             j += 2
             while j < n and text[j] != "'":
                 j += 2 if text[j] == "\\" else 1

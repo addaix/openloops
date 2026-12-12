@@ -357,3 +357,10 @@ def test_substitutions_nested_too_deep_are_not_judged_and_do_not_crash():
     deep = "test -n " + "$(" * 1200 + "x" + ")" * 1200
     assert cannot_fail(deep) is None
     assert cannot_fail('test -n "' + '$(echo "' * 600 + "x" + '")' * 600 + '"') is None
+
+
+def test_the_pid_before_a_quote_is_no_ansi_c_string():
+    """`$$'...'` is the shell's pid, then a quoted string: the substitution still ends at `)`."""
+    found = cannot_fail("test -f $(echo $$'\\') || true")
+    assert found is not None and found.level == "error"
+    assert cannot_fail("x=$(echo $$'\\'); true") is not None
