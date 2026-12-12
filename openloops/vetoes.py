@@ -58,9 +58,26 @@ _RETRACTED = re.compile(r"(?i)\bRetracted by the owner\b([^\r\n]*)")
 #: Keep", or "...: the answer"): an undo of a note or another action leaves the answer
 #: before it standing, even when its words mention one ("the note on my answer", "the
 #: skip (keep it for later)", #368).
+#: The answer must end its clause (#431): "...: the Veto reason", "...: my Veto note",
+#: "...: the **Veto** reason", "...: the Keep-for-later skip" or "...: Veto? no, the note"
+#: undo something else. After the answer (and any closing markup or quote) comes
+#: punctuation, the end of the line, a dash or parenthesis, "answer"/"decision", "and",
+#: or a place or reason ("the answer above", "Keep by mistake", "the Keep sent in error").
+#: Quotes and markup before the answer are taken only after a lead-in word, so no two
+#: parts of the pattern compete for the same characters (linear time).
+_LEADS = (
+    r"the|my|your|his|their|this|that|earlier|previous|last|latest|prior|original|"
+    r"accidental|mistaken|board|board['’]s|most\s+recent|owner['’]s"
+)
+_MARKS = "['\"‘“`*_~\\[]"
+_CLOSES = "['\"’”`*_~\\]]"
 _NAMES_AN_ANSWER = re.compile(
-    r"(?i)^[\W_]*(?:(?:the|my|your|this|that|earlier|previous|last)\s+)*"
-    r"(?:Keep|Kept|Veto|Vetoed|answer)(?![A-Za-z0-9]|['\u2019]s\b)"
+    rf"(?i)^[\W_]*(?:(?:(?:{_LEADS})\s+)+{_MARKS}*)?"
+    r"(?:Keep|Kept|Veto|Vetoed|answer)"  # the end check below keeps out Keeping, answer's
+    rf"(?={_CLOSES}*(?:[.,;:)!…]|\s*$|\s+[-–—(]|\s*\("
+    r"|\s+(?:answer|decision|and)\b"
+    r"|(?:\s+(?:sent|tapped|given|made|pressed))?\s+(?:in\s+error|by\s+mistake)\b"
+    r"|\s+(?:above|below|before|earlier|again)\s*(?:[.,;:)!…]|$)))"
 )
 _MARKER = re.compile(r"<!--\s*ptb:[^>]*-->\s*\Z")
 #: Every state a row can have, in the order they are reported.
