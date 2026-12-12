@@ -609,6 +609,22 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+#: The packaged files a board is built from, beside its items: a release that changes
+#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).
+PAGE_FILES = (*_board.TEMPLATE_FILES, "runs.json")
+
+
+def packaged_page_hash() -> str:
+    """One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in
+    ``refresh.json`` when a board is built from them."""
+    h = hashlib.sha256()
+    for name in PAGE_FILES:
+        path = _board.board_dir() / name
+        h.update(name.encode() + b"\0")
+        h.update(path.read_bytes() if path.exists() else b"")
+    return h.hexdigest()
+
+
 def _install_board(
     built: Path, board_dir: Path, *, kit_hash: str | None = None
 ) -> dict[str, str]:
@@ -945,6 +961,7 @@ def enrich_board(
     state = {
         **load_state(work),
         "kit_hash": installed["kit_hash"],
+        "page_hash": packaged_page_hash(),  # it installed the packaged page too (#398)
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {
@@ -1132,7 +1149,10 @@ def refresh_board(
             outcome.update(remedy=remedy)
         _record_refusal(work, refused)
         # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
-        rebuild = bool(plan.added or plan.closed or plan.updated)
+        # A packaged page that changed since the last build does (#398): a release ships it.
+        page_hash = packaged_page_hash()
+        page_changed = load_state(work).get("page_hash") != page_hash
+        rebuild = bool(plan.added or plan.closed or plan.updated or page_changed)
         if not rebuild and not force and tasks_path.exists():
             seen_now = {c["id"]: c.get("updated") for c in candidates}
             if plan.stale:
@@ -1178,6 +1198,7 @@ def refresh_board(
                     **load_state(work),
                     "seen_updated": {c["id"]: c.get("updated") for c in candidates},
                     "kit_hash": installed["kit_hash"],
+                    "page_hash": page_hash,
                 },
             )
             _write_json(work / CANDIDATES_FILE, dict(report))
@@ -1191,6 +1212,10 @@ def refresh_board(
                 kit=installed["kit"],
                 needs_republish=store.get("kind", "artifact") == "artifact",
             )
+            if page_changed and not (plan.added or plan.closed or plan.updated):
+                outcome["reason"] = (
+                    "the packaged page changed: rebuilt with the same items"
+                )
             if refusal:
                 outcome["reason"] = refusal
 
