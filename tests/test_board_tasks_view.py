@@ -454,3 +454,13 @@ def test_a_redraw_of_the_more_dialog_keeps_the_focus_in_it():
         "controls.find(c => c.textContent === had)" in draw
         and "if (had !== null && dl.open)" in draw
     )
+
+
+def test_a_press_is_held_from_mousedown_only_and_a_drag_ends_it():
+    """#372 review: the stub's `pointerdown` rows mean something only while the page does
+    not listen to it; a drag of a link or text in WebKit ends with `dragend`, not mouseup."""
+    block = PAGE[
+        PAGE.index("let pointerDown = false") : PAGE.index("function noteBox(")
+    ]
+    assert '"pointerdown"' not in block
+    assert '"dragend"]) addEventListener(type, pressEnded, true)' in PAGE

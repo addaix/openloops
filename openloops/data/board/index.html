@@ -1237,7 +1237,7 @@ const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which a mouse sends in this same task
 };
-for (const type of ["mouseup", "pointerup", "pointercancel", "contextmenu"]) addEventListener(type, pressEnded, true);
+for (const type of ["mouseup", "pointerup", "pointercancel", "contextmenu", "dragend"]) addEventListener(type, pressEnded, true);
 // the window's own blur only: this listener also hears every element's blur, and a textarea blurs mid-tap
 addEventListener("blur", e => { if (e.target === window) pressEnded() }, true);
 function renderAfterTap() { setTimeout(render, 0) }
