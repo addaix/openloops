@@ -44,6 +44,7 @@ from typing import Any
 from openloops import loops as _loops
 
 __all__ = [
+    "coming_rows",
     "TIERS",
     "SEVERITIES",
     "TIER_LABELS",
@@ -250,6 +251,48 @@ def loop_rows(
     return rows
 
 
+#: How far ahead the board lists reminders still to come, so a tap on a hidden push
+#: finds its loop there (the board is rebuilt hourly; a push is set hours ahead).
+DFLT_COMING_AHEAD = timedelta(hours=36)
+
+
+def coming_rows(
+    loops: Iterable[_loops.Loop],
+    now: datetime,
+    *,
+    ahead: timedelta = DFLT_COMING_AHEAD,
+    listed: Iterable[str] = (),
+) -> list[Row]:
+    """Open reminders set to push within ``ahead`` (or pushed and not yet answered), not
+    already in ``listed`` (loop ids with a row of their own). Not ranked and not counted:
+    they are what a hidden push's tap opens on the board (``#needs?loop=ID``). Pure.
+
+    >>> now = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+    >>> soon = _loops.new_loop("Listen", now=now, id="l-1", remind_at="2026-12-14T18:00:00Z")
+    >>> later = _loops.new_loop("Later", now=now, id="l-2", remind_at="2026-12-20T09:00:00Z")
+    >>> [(r["ref"], r["tier"], r["why"]) for r in coming_rows([soon, later], now)]
+    [('l-1', 'coming', 'reminds you at 2026-12-14T18:00:00Z')]
+    """
+    now = _loops.to_utc(now)
+    skip = set(listed)
+    rows = []
+    for loop in loops:
+        if not loop.open or loop.id in skip or not loop.remind_at:
+            continue
+        at = _loops.to_utc(loop.remind_at)
+        if at - now > ahead:
+            continue
+        why = (
+            f"reminds you at {_loops.iso(at)}"
+            if at > now
+            else f"reminded you at {_loops.iso(at)}"
+        )
+        rows.append(_row("loops", loop.id, kind="loop", tier="coming", severity="low",
+                         title=loop.title, why=why, at=_loops.iso(at),
+                         act=f"ol done {loop.id}"))  # fmt: skip
+    return rows
+
+
 _DECIDE_NEEDS = frozenset({"decision", "question"})
 _LEFT_OUT = frozenset({"not-for-user", "likely-done", "stale"})
 
@@ -449,12 +492,14 @@ def _loops_source(
         found = store if store is not None else _remind.loops_store()
         loops, skipped = _remind._load(found)
         rows = loop_rows(loops, now, rearm=s.rearm)
+        coming = coming_rows(loops, now, listed=(r["ref"] for r in rows))
         if skipped:
             return {
                 "rows": rows,
+                "coming": coming,
                 "partial": f"{len(skipped)} reminder file(s) could not be read",
             }
-        return rows
+        return {"rows": rows, "coming": coming}
 
     return read
 
@@ -549,8 +594,9 @@ def needs_me(
 ) -> dict[str, Any]:
     """Every source's rows, ranked, with what each source did.
 
-    Returns ``{at, rows, total, shown, counts, sources, listed}``: ``rows`` the ranked
-    rows (the first ``limit`` when given), ``counts`` per tier over all of them,
+    Returns ``{at, rows, total, shown, counts, sources, listed, coming}``: ``rows`` the
+    ranked rows (the first ``limit`` when given), ``counts`` per tier over all of them,
+    ``coming`` the reminders still to come that a source gave besides (not counted),
     ``sources`` per source ``{ok, rows, error}``, and ``listed`` false when a source
     failed (its rows are missing, so a short list is not "nothing needs you"). A source
     that is ``not installed`` does not make ``listed`` false.
@@ -558,13 +604,17 @@ def needs_me(
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     sources = default_sources() if sources is None else sources
     all_rows: list[Row] = []
+    coming: list[Row] = []
     report: dict[str, dict[str, Any]] = {}
     for name, read in sources.items():
         try:
             got = read(now)
             partial = None
-            if isinstance(got, Mapping):  # {"rows": [...], "partial": "why"}
+            if isinstance(
+                got, Mapping
+            ):  # {"rows": [...], "partial": "why", "coming": [...]}
                 partial = got.get("partial")
+                coming.extend(dict(r) for r in got.get("coming") or [])
                 got = got.get("rows") or []
             got = [dict(r) for r in got]
         except SourceMissing as exc:
@@ -596,6 +646,7 @@ def needs_me(
         "labels": {t: TIER_LABELS.get(t, t) for t in tiers},
         "sources": report,
         "listed": all(r["ok"] or r.get("missing") for r in report.values()),
+        "coming": sorted(coming, key=lambda r: r.get("at") or ""),
     }
 
 
@@ -636,20 +687,27 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
     """``data`` scrubbed, each needs-me row on its own: one that cannot be is held."""
 
     def needs(env: Mapping[str, Any]) -> dict[str, Any]:
-        rows, held = [], 0
-        for row in env.get("rows") or []:
-            try:
-                rows.append(_scrubbed(row, scrub))
-            except (
-                Exception
-            ):  # a credential, or egress's own postcondition: never published
-                held += 1
-        rest = {k: v for k, v in env.items() if k != "rows"}
+        held = 0
+
+        def each(key: str) -> list[dict[str, Any]]:
+            nonlocal held
+            kept = []
+            for row in env.get(key) or []:
+                try:
+                    kept.append(_scrubbed(row, scrub))
+                except (
+                    Exception
+                ):  # a credential, or egress's own postcondition: never published
+                    held += 1
+            return kept
+
+        rows, coming = each("rows"), each("coming")
+        rest = {k: v for k, v in env.items() if k not in ("rows", "coming")}
         try:
             rest = _scrubbed(rest, scrub)
         except Exception:
             rest = {k: v for k, v in rest.items() if k != "sources"}
-        return {**rest, "rows": rows, "held": held}
+        return {**rest, "rows": rows, "coming": coming, "held": held}
 
     if "needs_me" in data:
         out = {**{k: v for k, v in data.items() if k not in ("needs_me", "review")},

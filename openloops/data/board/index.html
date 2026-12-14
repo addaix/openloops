@@ -431,6 +431,7 @@ main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
 .nm-tiers::-webkit-scrollbar { display: none }
 .nm-tiers a { text-decoration: none; white-space: nowrap }
 .nm-sec { display: grid; gap: 6px; align-content: start; min-width: 0 }
+.nm-focus { border: 2px solid var(--accent, currentColor); border-radius: 12px; padding: 4px 10px 10px; margin-bottom: 8px }
 .nm-h { margin: 10px 2px 0; font: 700 var(--fs-3)/1.3 var(--f-display); display: flex; gap: 8px; align-items: baseline; scroll-margin-top: calc(var(--bar-h, 0px) + 8px) }
 .nm-h .n { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 ol.nm { padding: 0; margin: 0; list-style: none }
@@ -2433,7 +2434,22 @@ const NM_SHORT = { escalated: "Past due", decide: "Decide", fired: "Came back", 
 function needsData(p) {
   const n = p && typeof p === "object" ? (p.needs_me && typeof p.needs_me === "object" ? { ...p.needs_me, last_review: p.last_review || p.at } : p) : null;
   if (!n || !Array.isArray(n.rows)) return null;
-  return { ...n, rows: n.rows.filter(r => r && typeof r === "object" && typeof r.title === "string"), counts: n.counts || {}, labels: n.labels || {}, sources: n.sources || {} };
+  const ok = r => r && typeof r === "object" && typeof r.title === "string";
+  return { ...n, rows: n.rows.filter(ok), coming: Array.isArray(n.coming) ? n.coming.filter(ok) : [], counts: n.counts || {}, labels: n.labels || {}, sources: n.sources || {} };
+}
+/* The loop a hidden reminder's tap opens (#needs?loop=ID): its row, from the list or the reminders still to come. */
+function nmLoopFocus() {
+  const id = new URLSearchParams(String(location.hash || "").split("?")[1] || "").get("loop");
+  if (!id) return null;
+  const row = [...NEEDS.rows, ...NEEDS.coming].find(r => r.source === "loops" && r.ref === id);
+  const all = el("a", { class: "linkbtn", href: "#needs" }, "Show everything that needs you");
+  if (row) return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
+    el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"), el("ol", { class: "nm", role: "list" }, nmRow(row)), all);
+  const cmd = "ol show " + id;
+  return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
+    el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"),
+    el("p", { class: "small" }, "It is not on this page yet: the board is rebuilt every hour, and this one was set or changed since. On the Mac:"),
+    el("p", {}, el("button", { class: "linkbtn", type: "button", title: cmd, onclick: () => copy(cmd, "Copied: paste it in a terminal") }, "Copy: " + cmd)), all);
 }
 /* Where a row's tap goes: a task opens its card on the board, a capture the Pile tab, an ask its turn. */
 function nmTarget(r) {
@@ -2458,6 +2474,8 @@ function viewNeeds(m) {
   if (failed.length) kids.push(el("p", { class: "banner", role: "status" }, `Not read, so this list is short of them: ${failed.join("; ")}`));
   else if (NEEDS.listed === false) kids.push(el("p", { class: "banner", role: "status" }, "A source was not read, so this list may be short."));
   if (NEEDS.held) kids.push(el("p", { class: "small" }, `${NEEDS.held} left off this page: it looked like it held a credential (ol needs-me on the Mac shows it).`));
+  const focus = nmLoopFocus();
+  if (focus) kids.push(focus);
   const present = tiers.filter(t => NEEDS.rows.some(r => r.tier === t));
   if (present.length > 1) kids.push(el("nav", { class: "nm-tiers", "aria-label": "Jump to" },
     ...present.map(t => el("a", { class: "chip", href: "#needs", onclick: e => { e.preventDefault(); document.getElementById("nm-" + t)?.scrollIntoView({ block: "start" }) } },
