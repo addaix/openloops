@@ -32,6 +32,9 @@ Three seams, each one keyword argument with a default that works:
 **Privacy.** ntfy.sh is a public relay: anyone holding the topic reads the push. A
 push says only that a reminder is due unless the loop was made with ``reveal=True``;
 the title then travels too. Reveal short labels only, never names, clients or secrets.
+A hidden push still says what to do (:func:`public_push`): its GTD list ("Reminder: next
+action"), a short id, and a tap that opens the loop on a page behind sign-in
+(``open_url``, e.g. the phone board's Needs me view); never its title, project or issue.
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from openloops import loops as _loops
@@ -82,6 +86,9 @@ __all__ = [
     "load_deliver",
     "DELIVER_ALIASES",
     "configured_deliver",
+    "public_push",
+    "show_loop",
+    "PLACE_WORDS",
     "apply_replies",
     "REPLY_TYPES",
 ]
@@ -119,6 +126,9 @@ class RemindSettings:
     #: A loop whose last push is older than this many days is not pushed again; it waits
     #: in the weekly review (``OPENLOOPS_REMIND_REARM_FRESH_DAYS``).
     rearm_fresh_days: float = _loops.DFLT_REARM.fresh_for.total_seconds() / 86400
+    #: The page a tap on a hidden reminder opens: behind sign-in, ``{id}`` for the loop id
+    #: (``OPENLOOPS_REMIND_OPEN_URL``, else ``remind.open_url`` in the settings file).
+    open_url: str | None = None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RemindSettings:
@@ -135,6 +145,19 @@ class RemindSettings:
             kwargs["morning"] = env["OPENLOOPS_REMIND_MORNING"]
         if env.get("OPENLOOPS_REMIND_DELIVER"):
             kwargs["deliver"] = env["OPENLOOPS_REMIND_DELIVER"]
+        if env.get("OPENLOOPS_REMIND_OPEN_URL"):
+            kwargs["open_url"] = env["OPENLOOPS_REMIND_OPEN_URL"]
+        elif environ is None:  # the process's own settings: the settings file too
+            try:
+                kwargs["open_url"] = _remind_section().get("open_url") or None
+            except ValueError as exc:  # a bad optional key never stops the reminders
+                _warn(f"{exc}; hidden pushes go out without a link")
+        if kwargs.get("open_url") and not _is_open_url(kwargs["open_url"]):
+            _warn(
+                f"remind open_url {kwargs['open_url']!r} is not an https:// page; "
+                "hidden pushes go out without a link"
+            )
+            kwargs["open_url"] = None
         for key, name, kind in (
             ("rearm_cap", "OPENLOOPS_REMIND_REARM_CAP", int),
             ("rearm_budget", "OPENLOOPS_REMIND_REARM_BUDGET", int),
@@ -161,6 +184,10 @@ class RemindSettings:
             self._rearm(zone=None)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"reminder settings: {exc}") from None
+        if self.open_url is not None and not _is_open_url(self.open_url):
+            raise ValueError(
+                f"reminder settings: open_url must be an https:// page behind sign-in, not {self.open_url!r}"
+            )
 
     @property
     def rearm(self) -> _loops.Rearm:
@@ -276,11 +303,21 @@ class NtfyDelivery:
             self._get_channel = self._get_channel or correspond.get_channel
         return self._send, self._get_channel
 
-    def _publish(self, loop: Loop, *, title: str, text: str, at: datetime | None):
+    def _publish(
+        self,
+        loop: Loop,
+        *,
+        title: str,
+        text: str,
+        at: datetime | None,
+        public: Mapping[str, Any] | None = None,
+    ):
         send, _ = self._correspond()
         native: dict[str, Any] = {"sequence_id": loop.id}
         if at is not None:
             native["at"] = int(at.timestamp())
+        if public and public.get("url"):
+            native["click"] = public["url"]
         try:
             result = send(self.ref, text, title=title, priority="high", native=native)
         except Exception as exc:  # correspond raises its own error types
@@ -288,13 +325,28 @@ class NtfyDelivery:
         if not result.ok:
             raise DeliveryError(result.error or "the channel refused the message")
 
-    def schedule(self, loop: Loop, *, at: datetime, title: str, text: str) -> None:
-        """Schedule ``title``/``text`` for ``loop`` to be delivered at ``at``."""
-        self._publish(loop, title=title, text=text, at=at)
+    def schedule(
+        self,
+        loop: Loop,
+        *,
+        at: datetime,
+        title: str,
+        text: str,
+        public: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Schedule ``title``/``text`` for ``loop`` to be delivered at ``at``; a tap opens ``public['url']``."""
+        self._publish(loop, title=title, text=text, at=at, public=public)
 
-    def now(self, loop: Loop, *, title: str, text: str) -> None:
-        """Deliver ``title``/``text`` for ``loop`` immediately."""
-        self._publish(loop, title=title, text=text, at=None)
+    def now(
+        self,
+        loop: Loop,
+        *,
+        title: str,
+        text: str,
+        public: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Deliver ``title``/``text`` for ``loop`` immediately; a tap opens ``public['url']``."""
+        self._publish(loop, title=title, text=text, at=None, public=public)
 
     def cancel(self, loop: Loop) -> None:
         """Cancel the scheduled delivery for ``loop``; ``DeliveryError`` if the channel refuses."""
@@ -434,22 +486,46 @@ def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     return loops, skipped
 
 
-def configured_deliver(*, path: Path | None = None) -> str | None:
-    """The ``remind.deliver`` reference in the openloops settings file, if any.
+def _is_open_url(url: Any) -> bool:
+    """An https link with no space or control character in it."""
+    text = str(url)
+    return text.startswith("https://") and not any(
+        c.isspace() or ord(c) < 32 for c in text
+    )
 
-    A missing file or key means none; an unreadable file is an error, never a silent
-    default (a reminder sent the wrong way is worse than one refused).
+
+def _warn(message: str) -> None:
+    import sys
+
+    print(f"openloops remind: {message}", file=sys.stderr)
+
+
+def _remind_section(*, path: Path | None = None) -> dict[str, Any]:
+    """The ``remind`` section of the openloops settings file (``{}`` when there is none).
+
+    An unreadable file is an error, never a silent default (a reminder sent the wrong way
+    is worse than one refused).
     """
     from openloops.store import config_path
 
     path = path or config_path()
     if not path.exists():
-        return None
+        return {}
     try:
         section = json.loads(path.read_text(encoding="utf-8")).get("remind") or {}
-        return section.get("deliver") or None
+        if not isinstance(section, dict):
+            raise ValueError("'remind' is not an object")
+        return section
     except (OSError, ValueError, AttributeError) as exc:
         raise ValueError(f"{path}: cannot read the remind settings ({exc})") from exc
+
+
+def configured_deliver(*, path: Path | None = None) -> str | None:
+    """The ``remind.deliver`` reference in the openloops settings file, if any.
+
+    A missing file or key means none; an unreadable file is an error.
+    """
+    return _remind_section(path=path).get("deliver") or None
 
 
 #: Short names for a ``deliver`` reference (``OPENLOOPS_REMIND_DELIVER=notices``).
@@ -527,14 +603,99 @@ def find(
     )
 
 
+#: The words a hidden push may say for each GTD list: the method's own, so they say
+#: nothing about the loop. Another list's push just says "Reminder".
+PLACE_WORDS = {
+    "in": "to sort",
+    "next": "next action",
+    "waiting": "waiting for",
+    "someday": "someday",
+    "reference": "reference",
+}
+
+
+def public_push(
+    loop: Loop, settings: RemindSettings, *, late_minutes: int = 0
+) -> dict[str, Any]:
+    """What a public relay may show for a hidden loop, so the push can still be acted on.
+
+    Its GTD list, a short id (the id's last part, which ``ol loop`` and ``ol done`` take),
+    whether it is late or back again, and ``url``: the settings' ``open_url`` for this loop
+    (a page behind sign-in; ``{short}`` is the short id, ``{id}`` the whole one, which
+    also carries the day it was set), else ``None`` and the text names the command. Never
+    the title, project, contexts or an issue: those can name people, clients or
+    repositories. Pure.
+
+    >>> s = RemindSettings(open_url="https://board.example/#needs?loop={short}")
+    >>> p = public_push(_loops.new_loop("Call Dr Smith", id="loop-20261214-c5f66d"), s)
+    >>> p["title"], p["text"]
+    ('Reminder: next action', 'Tap to open it on your board (c5f66d).')
+    >>> p["url"]
+    'https://board.example/#needs?loop=c5f66d'
+    >>> public_push(_loops.new_loop("x", id="loop-1-ab12"), RemindSettings())["text"]
+    'A reminder you set is due. On the Mac: ol loop ab12'
+    """
+    word = PLACE_WORDS.get(getattr(loop, "list", None) or "")
+    title = f"{settings.generic_title}: {word}" if word else settings.generic_title
+    short = loop.id.rsplit("-", 1)[-1]
+    url = (
+        settings.open_url.replace("{short}", quote(short, safe="")).replace(
+            "{id}", quote(loop.id, safe="")
+        )
+        if settings.open_url
+        else None
+    )
+    text = (
+        f"Tap to open it on your board ({short})."
+        if url
+        else f"{settings.generic_text} On the Mac: ol loop {short}"
+    )
+    if late_minutes > 1:
+        text += f" (late by {late_minutes} min)"
+    if loop.repeat is not None:
+        n = int(loop.repeat.get("asked") or 0) + 1
+        times = "the first time" if n == 1 else f"{_ordinal(n)} time"
+        text += f" Asking {times}: it comes back until it is done or you drop it."
+    elif _loops.rearms(loop):
+        text += (
+            f" Back a {_ordinal(_loops.rearms(loop) + 1)} time, as it is still open."
+        )
+    return {"title": title[:120], "text": text, "url": url}
+
+
+def _takes_public(method: Any) -> bool:
+    """Whether a ``deliver`` method names a ``public=`` parameter (notices' does; an older
+    one may not, and one that takes only ``**kwargs`` is not assumed to)."""
+    import inspect
+
+    if method is None:
+        return False
+    try:
+        return "public" in inspect.signature(method).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _send(deliver: Any, op: str, loop: Loop, public: dict[str, Any], **kwargs) -> None:
+    """``deliver.schedule`` / ``deliver.now``, handing over ``public`` when it takes it."""
+    method = getattr(deliver, op)
+    if not loop.reveal and _takes_public(method):
+        kwargs["public"] = public
+    method(loop, **kwargs)
+
+
 def _push_text(
     loop: Loop, settings: RemindSettings, *, late_minutes: int = 0, deliver: Any = None
 ):
     """The title and text of a push: generic unless the loop reveals itself or the
     channel ``redacts`` per channel on its own (it gets the real title and ``loop.reveal``)."""
     shown = loop.reveal or getattr(deliver, "redacts", False) is True
-    title = loop.title if shown else settings.generic_title
-    text = loop.title if shown else settings.generic_text
+    if not shown:  # the channel shows what it is given: only what a public relay may
+        if not _takes_public(getattr(deliver, "now", None)):  # no link can go with it
+            settings = replace(settings, open_url=None)
+        public = public_push(loop, settings, late_minutes=late_minutes)
+        return public["title"], public["text"]
+    title = text = loop.title
     if late_minutes > 1:
         text += f" (late by {late_minutes} min)"
     if loop.repeat is not None:
@@ -648,13 +809,14 @@ def _apply(
         if kind == "arm":
             at = _loops.to_utc(action["at"])
             title, text = _push_text(loop, settings, deliver=deliver)
+            public = public_push(loop, settings)
             if at - now < _loops.MIN_SCHEDULE_LEAD:
-                deliver.now(loop, title=title, text=text)
+                _send(deliver, "now", loop, public, title=title, text=text)
                 woke = _loops.mark(
                     loop, now, "woke", state="input-required", armed=None
                 )
                 return _rearm(woke, now, settings) if loop.repeat is not None else woke
-            deliver.schedule(loop, at=at, title=title, text=text)
+            _send(deliver, "schedule", loop, public, at=at, title=title, text=text)
             return _loops.mark(
                 loop,
                 now,
@@ -663,10 +825,10 @@ def _apply(
                 note=f"scheduled on {settings.channel_label} for {action['at']}",
             )
         if kind == "deliver":
-            title, text = _push_text(
-                loop, settings, late_minutes=action["late_minutes"], deliver=deliver
-            )
-            deliver.now(loop, title=title, text=text)
+            late = action["late_minutes"]
+            title, text = _push_text(loop, settings, late_minutes=late, deliver=deliver)
+            public = public_push(loop, settings, late_minutes=late)
+            _send(deliver, "now", loop, public, title=title, text=text)
             woke = _loops.mark(
                 loop,
                 now,
@@ -1077,6 +1239,14 @@ def until_done(
     )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}
+
+
+def show_loop(ref: str, *, store: Mapping[str, Loop] | None = None) -> dict[str, Any]:
+    """One loop, by id, a unique prefix or its last part (the short id a hidden push
+    shows): its summary and its log."""
+    store = loops_store() if store is None else store
+    loop = find(store, ref)
+    return {**_summary(loop), "log": [dict(e) for e in loop.log]}
 
 
 def list_loops(

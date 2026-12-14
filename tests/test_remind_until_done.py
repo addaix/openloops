@@ -44,7 +44,9 @@ def test_it_comes_back_each_morning_counting_until_the_issue_closes():
     assert made["repeat"]["at"] == "09:00" and made["done_when"] == {"issue": "o/r#730"}
     first = kit["deliver"].calls[-1]
     assert first[0] == "schedule" and "Asking the first time" in first[4]
-    assert "o/r#730 is closed" in first[4] and f"ol done {made['id']}" in first[4]
+    # a hidden push names no issue: a repository name on a public relay says too much
+    assert "o/r#730" not in first[3] + first[4]
+    assert f"ol loop {made['id'].rsplit('-', 1)[-1]}" in first[4]
 
     loop = _fire(
         kit, made["id"], datetime(2026, 12, 5, 9, 0, 30, tzinfo=timezone.utc), issues
@@ -83,7 +85,9 @@ def test_it_comes_back_each_morning_counting_until_the_issue_closes():
     assert made["repeat"]["at"] == "09:00" and made["done_when"] == {"issue": "o/r#730"}
     first = kit["deliver"].calls[-1]
     assert first[0] == "schedule" and "Asking the first time" in first[4]
-    assert "o/r#730 is closed" in first[4] and f"ol done {made['id']}" in first[4]
+    # a hidden push names no issue: a repository name on a public relay says too much
+    assert "o/r#730" not in first[3] + first[4]
+    assert f"ol loop {made['id'].rsplit('-', 1)[-1]}" in first[4]
 
     loop = _fire(
         kit, made["id"], datetime(2026, 12, 5, 9, 0, 30, tzinfo=timezone.utc), issues

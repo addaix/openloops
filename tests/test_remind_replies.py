@@ -50,7 +50,8 @@ def test_a_channel_that_redacts_gets_the_real_title_even_without_reveal():
     plain, redacting = FakeDelivery(), Replying()
     _made(plain)
     _made(redacting)
-    assert plain.calls[-1][3] == SETTINGS.generic_title
+    assert plain.calls[-1][3].startswith(SETTINGS.generic_title)
+    assert "milk" not in plain.calls[-1][3] + plain.calls[-1][4]
     assert redacting.calls[-1][3] == "Buy milk"
 
 
