@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.248] - 2026-12-14
+
+- Hidden reminders: the push says its list and a short id, and opens the loop on the board ([#448](https://github.com/addaix/openloops/pull/448))
+
 ## [0.1.0] - 2026-08-25
 
 First release. The session-digest extractor and reader, and nothing else.
