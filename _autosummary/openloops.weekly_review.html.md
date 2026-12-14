@@ -37,7 +37,7 @@ reminder runner, reaches the delivery channel. [`render_html()`](#openloops.week
 
 Rows the packet’s page lists (the rest are counted).
 
-### openloops.weekly_review.command_publisher(template, , timeout=120)
+### openloops.weekly_review.command_publisher(template, `*`, timeout=120)
 
 A publisher that runs `template` (`{path}` replaced, quoted) and returns the
 first `https://` link it prints, or `None`. A non-zero exit raises.
@@ -45,7 +45,7 @@ first `https://` link it prints, or `None`. A non-zero exit raises.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### openloops.weekly_review.deliver_review(, packet=None, board_dir=None, out_dir=None, publish=None, notify=None, settings=None, now=None)
+### openloops.weekly_review.deliver_review(`*`, packet=None, board_dir=None, out_dir=None, publish=None, notify=None, settings=None, now=None)
 
 Build, keep, put on the board, publish and announce the weekly review.
 
@@ -60,14 +60,14 @@ naming the board instead. Returns what was done, for a scheduler’s log.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.weekly_review.last_review(, out_dir=None)
+### openloops.weekly_review.last_review(`*`, out_dir=None)
 
 The date of the last packet kept (`YYYY-MM-DD`), or `None`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.weekly_review.render_html(packet, , limit=40)
+### openloops.weekly_review.render_html(packet, `*`, limit=40)
 
 One script-free page for a packet (or a bare [`openloops.needs_me.needs_me()`](openloops.needs_me.html.md#openloops.needs_me.needs_me)
 result): the ranked rows by tier, then the reminders’ review sections. Every value
@@ -76,7 +76,7 @@ is escaped; the page loads nothing (CSP `default-src 'none'`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.weekly_review.review_settings(, path=None)
+### openloops.weekly_review.review_settings(`*`, path=None)
 
 The `review` section of the openloops settings file (`{}` when absent).
 

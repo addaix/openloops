@@ -277,7 +277,7 @@ every blocker is closed. The work can proceed and nobody has been told.
 * **Type:**
   Loop state
 
-### openloops.blockers.blocked(, resolve=True, owners=None, repos=(), query='is:blocked', limit=50, timeout=30.0, now=None, issues_source=None, blockers_source=None)
+### openloops.blockers.blocked(`*`, resolve=True, owners=None, repos=(), query='is:blocked', limit=50, timeout=30.0, now=None, issues_source=None, blockers_source=None)
 
 Open issues that carry a blocker edge, with every edge resolved.
 
@@ -340,7 +340,7 @@ Discovery that could not run is not “nothing is waiting”:
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.blockers.gh_blocked_by(repo, number, , timeout=30.0)
+### openloops.blockers.gh_blocked_by(repo, number, `*`, timeout=30.0)
 
 The default `blockers_source`: the blocker edges out of one issue.
 
@@ -351,7 +351,7 @@ out of them. An issue with no edges answers `[]`, which is an answer.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.blockers.gh_blocked_candidates(, owners=(), repos=(), query='is:blocked', limit=50, timeout=30.0)
+### openloops.blockers.gh_blocked_candidates(`*`, owners=(), repos=(), query='is:blocked', limit=50, timeout=30.0)
 
 The default `issues_source`: open issues that *may* carry a blocker edge.
 

@@ -147,7 +147,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### openloops.dashboard.rail(chip, tone, age, unit='d', , extra='')
+### openloops.dashboard.rail(chip, tone, age, unit='d', `*`, extra='')
 
 The fixed left column of every row: what state it is in, and for how long.
 
@@ -172,7 +172,7 @@ Nothing here is escaped, `extra` least of all: see the module docstring.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.dashboard.register(, ident, name, figure, tone, rule, body, folds=False, start_open=False, extra='')
+### openloops.dashboard.register(`*`, ident, name, figure, tone, rule, body, folds=False, start_open=False, extra='')
 
 One band: a heading, the count in the largest figure on the page, and its rule.
 
@@ -214,7 +214,7 @@ unquoted attribute, so they are the two that must be literals or already safe.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.dashboard.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
+### openloops.dashboard.render_dashboard(owed, blocked, sessions, `*`, made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
 
 The three envelopes as one self-contained HTML page. No network, no script.
 

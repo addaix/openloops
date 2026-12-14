@@ -83,7 +83,7 @@ shell keywords and `VAR=value` prefixes dropped. Text that does not parse gives 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.predicate_safety.write_effect(command, , unknown_program=None)
+### openloops.predicate_safety.write_effect(command, `*`, unknown_program=None)
 
 Why *command* is refused as a predicate, or `""` if it only reads.
 

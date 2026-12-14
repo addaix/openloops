@@ -46,7 +46,7 @@ Pure: no I/O.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.facets.task_facets(task, , now=None)
+### openloops.facets.task_facets(task, `*`, now=None)
 
 Each family’s values for one task record (lists: a task can run on two machines).
 

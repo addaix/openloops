@@ -125,7 +125,7 @@ The agent host’s config directory: `target`, `CLAUDE_CONFIG_DIR`, or `~/.claud
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.skills.install_skills(, target=None, only=None, copy=False, force=False, dry_run=False)
+### openloops.skills.install_skills(`*`, target=None, only=None, copy=False, force=False, dry_run=False)
 
 Make the bundled skills and subagent visible to an agent host. Idempotent.
 

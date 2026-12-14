@@ -55,7 +55,7 @@ without a display. Unknown counts as no: the path is printed instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.plan_page.plan_page(row, , answer_action=None)
+### openloops.plan_page.plan_page(row, `*`, answer_action=None)
 
 The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as
 one HTML page with no script. Pure.
@@ -67,7 +67,7 @@ hash; without it, the page has no form and no control at all.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.plan_page.show_plan_page(row, , directory=None, open_browser=True, can_open=None, opener=None)
+### openloops.plan_page.show_plan_page(row, `*`, directory=None, open_browser=True, can_open=None, opener=None)
 
 Write the plan’s page and, when *open_browser* and a browser can show it here,
 open it. Returns the path and whether a browser was asked to open it.
@@ -75,7 +75,7 @@ open it. Returns the path and whether a browser was asked to open it.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### openloops.plan_page.write_plan_page(row, , directory=None)
+### openloops.plan_page.write_plan_page(row, `*`, directory=None)
 
 Write [`plan_page()`](#openloops.plan_page.plan_page) of *row* to `DIRECTORY/<plan>-<hash12>.html`, readable by
 its owner alone (0600), never through a symlink. Each version of a plan gets its own

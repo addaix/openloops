@@ -46,7 +46,7 @@ Options a program takes before its subcommand, each with how many values follow 
 Shell builtins and small tools whose flags are not worth a `--help` round trip
 (and whose BSD versions answer `--help` with an error).
 
-### openloops.command_syntax.help_text(argv, cwd=None, , timeout=20.0)
+### openloops.command_syntax.help_text(argv, cwd=None, `*`, timeout=20.0)
 
 `argv --help`’s output (run in *cwd*), or `""` when the program gives none
 (missing, an error without a usage line, a timeout, no option named) or when asking
@@ -67,7 +67,7 @@ The `--long` options in *words* (values after `=` dropped), in order, once each.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.command_syntax.subcommand_path(words, , depth=2)
+### openloops.command_syntax.subcommand_path(words, `*`, depth=2)
 
 The program and up to *depth* subcommand-looking words after it.
 

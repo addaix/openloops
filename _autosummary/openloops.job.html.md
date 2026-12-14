@@ -80,7 +80,7 @@ Variables a job needs that are secret-like. On a whenthen job they never go on t
 command line (the job record would hold them): they are written to `JOB_ENV_FILE`,
 which only the owner can read, and the job reads it with `--env-file`.
 
-### openloops.job.install(, label='openloops.sync', interval=900, dry_run=False, use_whenthen=None, source='ol install-job', quote='')
+### openloops.job.install(`*`, label='openloops.sync', interval=900, dry_run=False, use_whenthen=None, source='ol install-job', quote='')
 
 Install (or replace) the periodic sync job. Returns the paths it wrote.
 
@@ -92,7 +92,7 @@ nothing to do.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_receiver(work_dir, , dry_run=False, use_whenthen=None, source='ol install-receiver-job', quote='', \*\*kwargs)
+### openloops.job.install_receiver(work_dir, `*`, dry_run=False, use_whenthen=None, source='ol install-receiver-job', quote='', \*\*kwargs)
 
 Install (or replace) the board-receiver job. Returns the paths it wrote.
 
@@ -104,14 +104,14 @@ in the working folder, with the same environment, env file and limits.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.install_remind(, dry_run=False, use_whenthen=None, source='ol install-remind-job', quote='', \*\*kwargs)
+### openloops.job.install_remind(`*`, dry_run=False, use_whenthen=None, source='ol install-remind-job', quote='', \*\*kwargs)
 
 Install (or replace) the reminder tick job. `kwargs` are [`remind_job_spec()`](#openloops.job.remind_job_spec)’s.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.job.job_status(, label='openloops.sync', env_file=PosixPath('~/.config/openloops/board-receiver.env'))
+### openloops.job.job_status(`*`, label='openloops.sync', env_file=PosixPath('~/.config/openloops/board-receiver.env'))
 
 Installed? loaded? and — the question that matters — when did it last write?
 
@@ -124,7 +124,7 @@ last tick that had work (its log).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`object`](https://docs.python.org/3/builtins/functions.html#object)]
 
-### openloops.job.plist_xml(, label, program_args, env, interval, log_path, working_dir=None)
+### openloops.job.plist_xml(`*`, label, program_args, env, interval, log_path, working_dir=None)
 
 The launchd property list, as text. Pure, so it can be tested on any platform.
 
@@ -138,7 +138,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.job.receiver_job_spec(work_dir, , claude=None, model='sonnet', max_budget_usd=1.0, allowed_tools='Bash(gh:\*) Bash(curl:\*) Bash(python3:\*) Bash(crowsnest:\*) Bash(mkdir:\*) Bash(date:\*) Bash(set:\*) Bash(umask:\*) Bash(source:\*) Bash(jq:\*) Bash(cat:\*) Bash(ls:\*) Bash(shasum:\*) Bash(vm_stat:\*) Bash(sysctl:\*) Bash(ol done:\*) Bash(ol snooze:\*) Bash(ol unsnooze:\*) Bash(ol last-check:\*) Bash(ol check-brief:\*) Bash(ol pile-event-plan:\*) Read Write Edit Glob Grep Skill', env_file=PosixPath('~/.config/openloops/board-receiver.env'), interval=300, label='openloops.board-receiver', require_claude=True)
+### openloops.job.receiver_job_spec(work_dir, `*`, claude=None, model='sonnet', max_budget_usd=1.0, allowed_tools='Bash(gh:\*) Bash(curl:\*) Bash(python3:\*) Bash(crowsnest:\*) Bash(mkdir:\*) Bash(date:\*) Bash(set:\*) Bash(umask:\*) Bash(source:\*) Bash(jq:\*) Bash(cat:\*) Bash(ls:\*) Bash(shasum:\*) Bash(vm_stat:\*) Bash(sysctl:\*) Bash(ol done:\*) Bash(ol snooze:\*) Bash(ol unsnooze:\*) Bash(ol last-check:\*) Bash(ol check-brief:\*) Bash(ol pile-event-plan:\*) Read Write Edit Glob Grep Skill', env_file=PosixPath('~/.config/openloops/board-receiver.env'), interval=300, label='openloops.board-receiver', require_claude=True)
 
 The receiver job as data: program arguments, environment, plist. Pure but for
 looking up where `claude` and `node` are, so it can be tested anywhere.
@@ -153,7 +153,7 @@ name instead of refused.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`object`](https://docs.python.org/3/builtins/functions.html#object)]
 
-### openloops.job.remind_job_spec(, interval=3600, label='openloops.remind-tick')
+### openloops.job.remind_job_spec(`*`, interval=3600, label='openloops.remind-tick')
 
 The reminder tick as data: `python -m openloops remind-tick` every `interval` s.
 
@@ -164,7 +164,7 @@ by correspond (`NTFY_TOPIC`, else the Keychain), and the owner’s zone by
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`object`](https://docs.python.org/3/builtins/functions.html#object)]
 
-### openloops.job.uninstall(, label='openloops.sync')
+### openloops.job.uninstall(`*`, label='openloops.sync')
 
 Unload the job and remove its plist and its whenthen job, whichever exist. Idempotent.
 

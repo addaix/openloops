@@ -79,7 +79,7 @@ GTD’s decision tree over `answers` (keys: `questions`), as data.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-#### engage(loops, now, , limit=None, context=None, minutes=None, energy=None)
+#### engage(loops, now, `*`, limit=None, context=None, minutes=None, energy=None)
 
 What to do now: Next Actions available now, filtered by context, time and energy.
 
@@ -98,7 +98,7 @@ a proposal never shows. Priority orders what is left.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-#### organise(loop, place, now, , others=(), \*\*fields)
+#### organise(loop, place, now, `*`, others=(), \*\*fields)
 
 The changes a move of `loop` to `place` makes, checked against GTD’s rules.
 

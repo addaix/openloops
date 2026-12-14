@@ -98,7 +98,7 @@ Days since the item was created, as of `now` (default: the present moment).
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-#### as_dict(, now=None)
+#### as_dict(`*`, now=None)
 
 The item as a JSON-ready dict, with `age_days` rounded to a tenth.
 
@@ -125,7 +125,7 @@ key’s `source`: typed, turn, voice, notes); `None` for any other item.
 The placeholder a plan’s later steps carry for what the first step produced (an
 issue URL, a loop id, an idea id). The caller substitutes it.
 
-### openloops.pile.agent_identity(by=None, session=None, , env=None)
+### openloops.pile.agent_identity(by=None, session=None, `*`, env=None)
 
 Who is writing: `by` (an agent or session name) and `session` (a URL or address).
 
@@ -159,7 +159,7 @@ A first guess from the words alone. An agent’s reading replaces it (`proposer=
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.pile.is_own_private(repo, , owner, run_gh=None)
+### openloops.pile.is_own_private(repo, `*`, owner, run_gh=None)
 
 True only for a `PRIVATE` repo of `owner` with no outside collaborators:
 anything else is treated as public.
@@ -171,7 +171,7 @@ visibility or collaborator list that cannot be read all get the public treatment
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.pile.items(, repo=None, label='pile', run_gh=None)
+### openloops.pile.items(`*`, repo=None, label='pile', run_gh=None)
 
 The open items carrying `label` (default: untriaged), oldest first. Read-only.
 
@@ -181,7 +181,7 @@ Each item’s comments are read only to count its returns (`returns`,
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`PileItem`](#openloops.pile.PileItem)]
 
-### openloops.pile.migrate_status_plan(, repo=None, run_gh=None)
+### openloops.pile.migrate_status_plan(`*`, repo=None, run_gh=None)
 
 The steps that give items handed off before the native status the status too. Changes nothing.
 
@@ -198,7 +198,7 @@ Returns `{repo, kind: "migrate-status", labelled, already, steps}`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.pile.nudge(, stale_days=3.0, at='09:00', repo=None, run_gh=None, loops_api=None, now=None)
+### openloops.pile.nudge(`*`, stale_days=3.0, at='09:00', repo=None, run_gh=None, loops_api=None, now=None)
 
 Keep one reminder coming while any pile item waits longer than `stale_days`.
 
@@ -229,14 +229,14 @@ True
 * **Return type:**
   [`PileItem`](#openloops.pile.PileItem)
 
-### openloops.pile.pile_repo(repo=None, , run_gh=None)
+### openloops.pile.pile_repo(repo=None, `*`, run_gh=None)
 
 The pile repo: `repo`, else `OPENLOOPS_PILE_REPO`, else `<gh login>/_pile`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.pile.plan(number, kind, , reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, of=None, repo=None, run_gh=None, method=None, now=None)
+### openloops.pile.plan(number, kind, `*`, reading=None, by=None, session=None, title=None, when=None, reveal=False, place=None, target_repo=None, issue_body=None, tags=None, reason=None, force=False, of=None, repo=None, run_gh=None, method=None, now=None)
 
 The steps that carry out one decision the owner said yes to, as data. Changes nothing.
 
@@ -283,14 +283,14 @@ One proposal per item. Proposals change nothing; `apply()` acts on a yes.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.pile.show(number, , repo=None, run_gh=None)
+### openloops.pile.show(number, `*`, repo=None, run_gh=None)
 
 One item with its comments (any state).
 
 * **Return type:**
   [`PileItem`](#openloops.pile.PileItem)
 
-### openloops.pile.signature(by, session=None, , public=False)
+### openloops.pile.signature(by, session=None, `*`, public=False)
 
 The last lines of every comment an agent writes here.
 
@@ -309,7 +309,7 @@ Claude-Session: https://claude.ai/code/session_01X
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.pile.signed(text, , by=None, session=None, to_repo=None, run_gh=None)
+### openloops.pile.signed(text, `*`, by=None, session=None, to_repo=None, run_gh=None)
 
 `text` with the writer’s signature, for a comment on `to_repo` (default: the pile).
 
@@ -319,7 +319,7 @@ anywhere else (public, internal, a client’s, unreadable) the name alone.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.pile.working(, repo=None, run_gh=None)
+### openloops.pile.working(`*`, repo=None, run_gh=None)
 
 The open items handed to a session: native status `In progress` or the `working` label.
 

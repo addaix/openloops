@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e89d0f41"></script>
+    <script src="../../_static/documentation_options.js?v=4ce58b58"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.246" />
+  <meta name="docsearch:version" content="0.1.247" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1865,6 +1865,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``sort="returns"``: the loops whose want came back most often first (#361)."""</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"loops"</span><span class="p">:</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">list_loops</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">loop</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One loop, by id, a unique prefix or its last part (the short id a hidden push</span>
+<span class="sd">    shows): its summary and its log."""</span>
+    <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">show_loop</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="loop_returned">

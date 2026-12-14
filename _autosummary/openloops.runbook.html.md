@@ -133,7 +133,7 @@ plain words what it asks for before the owner copies a command that says yes to 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### openloops.runbook.placeholder_hits(text, , command=True)
+### openloops.runbook.placeholder_hits(text, `*`, command=True)
 
 The values still to fill in that *text* holds (`<public-url>`, `YOUR_TOKEN`),
 sorted, each once. In a `command`, single-quoted text is literal and not searched.

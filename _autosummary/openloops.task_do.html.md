@@ -58,7 +58,7 @@ neither runs nor writes anything.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.task_do.exit_kind(status, , interrupted=False)
+### openloops.task_do.exit_kind(status, `*`, interrupted=False)
 
 How a command’s exit status reads.
 
@@ -72,7 +72,7 @@ How a command’s exit status reads.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.task_do.receipts(, dir=None)
+### openloops.task_do.receipts(`*`, dir=None)
 
 Every receipt, newest first, each with a `state`: what ended it, or `stalled`
 when it was started and never finished (the wrapper was killed).

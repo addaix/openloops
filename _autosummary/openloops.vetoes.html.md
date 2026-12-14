@@ -62,7 +62,7 @@ answer, or the receiver’s sentence (`receiver.md`, ADR-010).
 
 Every state a row can have, in the order they are reported.
 
-### openloops.vetoes.classify(issue, , me)
+### openloops.vetoes.classify(issue, `*`, me)
 
 The state of one issue (one of [`STATES`](#openloops.vetoes.STATES)), from its `state` and its
 `comments` (`{author, body}`, oldest first): the newest board answer by `me`
@@ -71,7 +71,7 @@ wins, unless a newer retraction cancels it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.vetoes.veto_counts(, days=30, owners=None, now=None, run_gh=None, login=None)
+### openloops.vetoes.veto_counts(`*`, days=30, owners=None, now=None, run_gh=None, login=None)
 
 How the `agent-decided` issues opened in the last `days` were answered.
 

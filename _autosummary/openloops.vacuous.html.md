@@ -112,7 +112,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Why a check cannot fail. `level` is `error` (certain) or `warning` (likely).
 
-### openloops.vacuous.cannot_fail(command, , ref=None)
+### openloops.vacuous.cannot_fail(command, `*`, ref=None)
 
 Why the check *command* cannot fail, or `None` when it can (or is not judged).
 

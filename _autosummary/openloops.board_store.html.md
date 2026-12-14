@@ -86,7 +86,7 @@ One document, or a 404 [`BoardStoreError`](#openloops.board_store.BoardStoreErro
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.board_store.list_docs(store, collection, , max_docs=20000)
+### openloops.board_store.list_docs(store, collection, `*`, max_docs=20000)
 
 Every document of `collection`, sorted by id.
 
@@ -112,7 +112,7 @@ openloops.board_store.BoardStoreError: 400: body is not JSON
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### openloops.board_store.put_doc(store, collection, doc_id, data, , role, if_match=None, if_none_match=False, max_bytes=65536, allow_import=False)
+### openloops.board_store.put_doc(store, collection, doc_id, data, `*`, role, if_match=None, if_none_match=False, max_bytes=65536, allow_import=False)
 
 Write one document under the collection’s rules; return its id and version.
 

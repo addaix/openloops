@@ -100,7 +100,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 The outcome of [`repair_task()`](#openloops.task_lint.repair_task): the new `body`, the codes `applied` and the
 error/warning codes `left` for a writer.
 
-### openloops.task_lint.browser_prompt_draft(body, , title='')
+### openloops.task_lint.browser_prompt_draft(body, `*`, title='')
 
 A `**Browser prompt:**` field drafted from the body’s own step lines, or `""`
 when no step holds a console URL to start from (see `_draft_block()`).
@@ -133,7 +133,7 @@ steps.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`BrowserStep`](#openloops.task_lint.BrowserStep), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.task_lint.check_task(body, , ref=None, labels=None)
+### openloops.task_lint.check_task(body, `*`, ref=None, labels=None)
 
 Everything wrong with one manual-task body. Pure.
 
@@ -152,7 +152,7 @@ the label check.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Finding`](#openloops.task_lint.Finding), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.task_lint.repair_task(body, ref, , codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'}), title='')
+### openloops.task_lint.repair_task(body, ref, `*`, codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'}), title='')
 
 *body* with every `auto` repair applied: the Run line put back, a drafted Browser
 prompt, stop rules appended to one that lacks them, the marker moved last. Additive

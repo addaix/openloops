@@ -58,7 +58,7 @@ The whenthen job for a launchd label.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.whenthen_job.register(, label, intent_file, intent_key, params=None, interval, env=None, cwd=None, env_file=None, timeout='30m', delay=None, source, quote='', take_over, restore, dry_run=False, run_once=False)
+### openloops.whenthen_job.register(`*`, label, intent_file, intent_key, params=None, interval, env=None, cwd=None, env_file=None, timeout='30m', delay=None, source, quote='', take_over, restore, dry_run=False, run_once=False)
 
 Add the job for `label` and stop its launchd agent (`take_over`).
 

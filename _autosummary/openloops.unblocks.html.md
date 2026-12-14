@@ -36,7 +36,7 @@ go through three seams so a test needs no network.
 | [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                                |
 | [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case). |
 
-### openloops.unblocks.blocks_line_refs(body, , repo)
+### openloops.unblocks.blocks_line_refs(body, `*`, repo)
 
 The issues the body’s `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*’s).
 

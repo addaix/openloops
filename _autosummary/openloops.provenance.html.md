@@ -167,7 +167,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.provenance.who_made(target, , store=None, source=None, limit=10)
+### openloops.provenance.who_made(target, `*`, store=None, source=None, limit=10)
 
 The sessions that referred to a PR (URL or `owner/repo#N`) or a branch name.
 

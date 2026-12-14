@@ -261,7 +261,7 @@ difference between an answer and the absence of one.
 
 Nothing could be checked. Rendered `?`. Never collapsed into either other state.
 
-### openloops.obligations.configured_owners(, timeout=30.0)
+### openloops.obligations.configured_owners(`*`, timeout=30.0)
 
 Whose repositories to search, resolved once: one list for `ol owed` and the board.
 
@@ -282,7 +282,7 @@ resolved list is reported back on every result, so a partial answer is a visible
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.obligations.gh_issues(, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
+### openloops.obligations.gh_issues(`*`, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
 
 The default `issues_source`: the open `manual-task` issues, from `gh`.
 
@@ -474,7 +474,7 @@ A discharged row (its check passes) stays: it is done, whatever its snooze.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.obligations.shell_predicate(command, , timeout=20.0, env=None, isolate_python=True)
+### openloops.obligations.shell_predicate(command, `*`, timeout=20.0, env=None, isolate_python=True)
 
 The default `run_predicate`: run the command in a subshell, bounded in time.
 

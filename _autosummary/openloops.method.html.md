@@ -83,14 +83,14 @@ This method’s decision tree over `answers` (keyed by `questions`), as data.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-#### engage(loops, now, , limit=None, \*\*criteria)
+#### engage(loops, now, `*`, limit=None, \*\*criteria)
 
 What to do next among `loops` at `now`, filtered by `criteria`, at most `limit` of them.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-#### organise(loop, place, now, , others=(), \*\*fields)
+#### organise(loop, place, now, `*`, others=(), \*\*fields)
 
 Move `loop` to `place` at `now`, applying `fields`; `others` are the loops it is checked against.
 
@@ -135,7 +135,7 @@ The question as a plain dict; `choices` and `when` appear only when set.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### openloops.method.capture(title, , by, source=None, method=None, now=None, id=None)
+### openloops.method.capture(title, `*`, by, source=None, method=None, now=None, id=None)
 
 A capture made by `by`, on the method’s inbox; an agent’s is a proposal.
 
@@ -180,7 +180,7 @@ A method’s vocabulary as flat JSON: what an agent reads before clarifying for 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.method.organise(loop, place, now, , method=None, by='owner', accepted=False, others=(), \*\*fields)
+### openloops.method.organise(loop, place, now, `*`, method=None, by='owner', accepted=False, others=(), \*\*fields)
 
 `loop` moved to `place`, with what the method’s rules make of `fields`.
 

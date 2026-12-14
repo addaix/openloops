@@ -70,7 +70,7 @@ After a failed check starts a session, the next one waits this long, doubling wi
 each further failure up to `FAIL_OPEN_CAP`: a lasting fault must not start a
 paid session every tick, all day.
 
-### *class* openloops.receiver_tick.Pending(iterable=(),)
+### *class* openloops.receiver_tick.Pending(iterable=(), `/`)
 
 Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
@@ -102,7 +102,7 @@ A `queued` or transiently `failed` receipt is retried only once it is this old.
 
 A `processing` receipt older than this is a sweep that died (receiver.md, section 0).
 
-### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), , heartbeat_by=None, now=None, plans=None)
+### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), `*`, heartbeat_by=None, now=None, plans=None)
 
 Ask the store whether anything needs the receiver. Raises if it cannot ask:
 [`ConfigError`](#openloops.receiver_tick.ConfigError) when no session could fix it, anything else otherwise.
@@ -121,7 +121,7 @@ never fails the check: the board turning amber is how that shows.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### openloops.receiver_tick.pending_work(outbox, receipts, , now=None, retry_after=datetime.timedelta(seconds=3600))
+### openloops.receiver_tick.pending_work(outbox, receipts, `*`, now=None, retry_after=datetime.timedelta(seconds=3600))
 
 What needs the receiver, from the store’s two collections (`id -> data`).
 

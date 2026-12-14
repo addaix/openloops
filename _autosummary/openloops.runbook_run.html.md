@@ -44,7 +44,7 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                                                                                          |
 | [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                                                                                                    |
 
-### openloops.runbook_run.approval_of(plan, , store, now=None, hours=48)
+### openloops.runbook_run.approval_of(plan, `*`, store, now=None, hours=48)
 
 The live approval of *plan*’s current hash, or `None`.
 
@@ -54,7 +54,7 @@ future or without a time zone, and one older than `hours`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.runbook_run.approve(plan, , via, discussed=(), store, now=None)
+### openloops.runbook_run.approve(plan, `*`, via, discussed=(), store, now=None)
 
 Record the owner’s approval of *plan*’s current hash.
 
@@ -65,7 +65,7 @@ the owner said yes to by name. A plan that does not validate is not approvable.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_run.approve_line(plan_id, hash12, , discussed=())
+### openloops.runbook_run.approve_line(plan_id, hash12, `*`, discussed=())
 
 The one command that approves a plan’s current text and runs it at the terminal.
 
@@ -82,14 +82,14 @@ yes to (`--discussed`): a plan with such a step is never offered without them.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.runbook_run.load_plan(ref, , store)
+### openloops.runbook_run.load_plan(ref, `*`, store)
 
 A plan by id, or by the path of a plan file.
 
 * **Return type:**
   [`Plan`](openloops.runbook.html.md#openloops.runbook.Plan)
 
-### openloops.runbook_run.plans(, store, now=None, include_ran=False, stale_days=7)
+### openloops.runbook_run.plans(`*`, store, now=None, include_ran=False, stale_days=7)
 
 The stored plans, newest first, each `{plan, title, hash12, state, counts, page,
 created, issues, approve, why}` (`issues`: every issue it covers; `approve`:
@@ -156,14 +156,14 @@ One task step end to end, short of reporting: check first, then run.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.runbook_run.save_plan(plan, , store)
+### openloops.runbook_run.save_plan(plan, `*`, store)
 
 Write *plan* under `plans/<id>.json`; returns its hash.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.runbook_run.shell_runner(command, , cwd, timeout, tty, log_path)
+### openloops.runbook_run.shell_runner(command, `*`, cwd, timeout, tty, log_path)
 
 Run *command* with `bash`; return `(exit status, output)`.
 

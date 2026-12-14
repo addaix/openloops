@@ -55,7 +55,7 @@ Whether the claim is still held at `now`: claimed, and its `until` has not passe
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.claims.claims_in(comments, , author=None)
+### openloops.claims.claims_in(comments, `*`, author=None)
 
 Each session’s latest claim among `comments` (GitHub’s issue-comment dicts),
 oldest comment first. With `author`, only that login’s comments count.
@@ -63,7 +63,7 @@ oldest comment first. With `author`, only that login’s comments count.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Claim`](#openloops.claims.Claim)]
 
-### openloops.claims.holders(claims, , status=None, category=None, state='open', updated_at='', stale_after=24.0, now=None)
+### openloops.claims.holders(claims, `*`, status=None, category=None, state='open', updated_at='', stale_after=24.0, now=None)
 
 Who holds the issue, first-come first: each live claim; else, when the status
 says someone has it (`category` `started`, or by name), no claim still marked
@@ -86,7 +86,7 @@ claimed explains it, and the issue changed within `stale_after` hours, one
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.claims.in_flight(, owners=None, stale_days=14, now=None, run_gh=None, login=None)
+### openloops.claims.in_flight(`*`, owners=None, stale_days=14, now=None, run_gh=None, login=None)
 
 The open issues whose native status is `In progress`, across `owners`, each with
 who holds it, and the stale ones named. Reads only.

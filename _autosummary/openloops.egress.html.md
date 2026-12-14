@@ -70,7 +70,7 @@ Named credential patterns, checked in order. Most are well-known vendor prefixes
 which give near-zero false positives; the assignment rule at the end is the only
 heuristic among them, and the URL rule catches the shape a prefix list cannot.
 
-### *exception* openloops.egress.CredentialFound(pattern_name, offset, , where='')
+### *exception* openloops.egress.CredentialFound(pattern_name, offset, `*`, where='')
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -145,7 +145,7 @@ True
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
-### openloops.egress.find_credentials(text, , examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
+### openloops.egress.find_credentials(text, `*`, examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
 
 Every credential-pattern hit, as `(pattern_name, offset)` pairs.
 
@@ -167,7 +167,7 @@ that is one of the *examples* (vendor documentation keys) is not a credential; p
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
-### openloops.egress.redact_credentials(text, , examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
+### openloops.egress.redact_credentials(text, `*`, examples=frozenset({'AKIAIOSFODNN7EXAMPLE', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'}))
 
 *text* with every credential-pattern hit replaced by `[withheld: <pattern>]`:
 for text that is shown or kept but never meant to carry one, such as a check’s
@@ -202,7 +202,7 @@ part that identifies somebody.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.egress.scan(text, , aliases=None, where='')
+### openloops.egress.scan(text, `*`, aliases=None, where='')
 
 Report egress violations instead of raising — for auditing many files at once.
 
@@ -219,14 +219,14 @@ problem to converge.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.egress.scan_files(paths, , aliases=None)
+### openloops.egress.scan_files(paths, `*`, aliases=None)
 
 Run [`scan()`](#openloops.egress.scan) over each readable text file, accumulating every problem.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.egress.scrub(text, , aliases=None, where='')
+### openloops.egress.scrub(text, `*`, aliases=None, where='')
 
 Rewrite paths and raise on credentials. The only way text leaves openloops.
 

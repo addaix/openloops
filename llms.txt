@@ -2,11 +2,10 @@
 
 > Track the open loops between you and your coding agents: what they left open, what they need from you, and what is no longer blocked
 
-
 ## Pages
 
-- [openloops](index.html.md): An &#42;&#42;open loop&#42;&#42; is a commitment that outlived the session that made it and that
-- [API reference](api.html.md): | &#96;openloops&#96;   | What your Claude Code sessions were doing — kept after the transcripts are gone.  ...
+- [openloops](index.html.md): An open loop is a commitment that outlived the session that made it and that
+- [API reference](api.html.md): | openloops | What your Claude Code sessions were doing — kept after the transcripts are gone. |
 - [openloops](_autosummary/openloops.html.md): What your Claude Code sessions were doing — kept after the transcripts are gone.
 - [openloops.asks](_autosummary/openloops.asks.html.md): Questions and asks as open loops: what a person asked a session, and what a session
 - [openloops.base](_autosummary/openloops.base.html.md): Data structures shared across openloops: what a session is, and what a digest is.
@@ -29,7 +28,7 @@
 - [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
 - [openloops.inline_code](_autosummary/openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.isolation](_autosummary/openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
-- [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs &#96;ol sync&#96;, writes, and exits. No daemon.
+- [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs ol sync, writes, and exits. No daemon.
 - [openloops.loops](_autosummary/openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](_autosummary/openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.needs_me](_autosummary/openloops.needs_me.html.md): What needs me: one ranked list of the exceptions across every source (#387).
@@ -37,9 +36,9 @@
 - [openloops.pile](_autosummary/openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.pile_events](_autosummary/openloops.pile_events.html.md): Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
 - [openloops.plan_approval](_autosummary/openloops.plan_approval.html.md): Approve or decline a run plan from its page (#254, option C): a one-shot loopback server.
-- [openloops.plan_page](_autosummary/openloops.plan_page.html.md): A run plan as a readable page: &#96;ol runbook-issue --page&#96; (#254).
-- [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a &#96;manual-task&#96; verify predicate a pure read?
-- [openloops.provenance](_autosummary/openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by &#96;ol sync&#96;.
+- [openloops.plan_page](_autosummary/openloops.plan_page.html.md): A run plan as a readable page: ol runbook-issue --page (#254).
+- [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a manual-task verify predicate a pure read?
+- [openloops.provenance](_autosummary/openloops.provenance.html.md): Which session made this pull request or branch? A reverse index, kept by ol sync.
 - [openloops.publications](_autosummary/openloops.publications.html.md): What your agents handed you lately: recently published annals documents, per session.
 - [openloops.read_allowlist](_autosummary/openloops.read_allowlist.html.md): The programs known to only read, and the forms in which they do: the one allowlist both
 - [openloops.receiver_tick](_autosummary/openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
@@ -52,20 +51,20 @@
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.store](_autosummary/openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
 - [openloops.sweep_close](_autosummary/openloops.sweep_close.html.md): The sweep, when nobody reported (ADR-015 §6, #82): close an unreported manual task
-- [openloops.task_body](_autosummary/openloops.task_body.html.md): The body of a &#96;manual-task&#96; issue as a record, and the labels that index it (ADR-015 §7).
-- [openloops.task_do](_autosummary/openloops.task_do.html.md): &#96;ol do &lt;task&gt; -- &lt;command&gt;&#96;: run a manual task’s command and report it (ADR-015 §2-3).
+- [openloops.task_body](_autosummary/openloops.task_body.html.md): The body of a manual-task issue as a record, and the labels that index it (ADR-015 §7).
+- [openloops.task_do](_autosummary/openloops.task_do.html.md): ol do &lt;task&gt; -- &lt;command&gt;: run a manual task’s command and report it (ADR-015 §2-3).
 - [openloops.task_lint](_autosummary/openloops.task_lint.html.md): The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.
 - [openloops.tasks](_autosummary/openloops.tasks.html.md): Everything you could act on, as one list of task records: gather, classify, merge.
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
-- [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default &#96;transcript_source&#96;: a direct reader of Claude Code’s on-disk state.
+- [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default transcript_source: a direct reader of Claude Code’s on-disk state.
 - [openloops.unblocks](_autosummary/openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
-- [openloops.vacuous](_autosummary/openloops.vacuous.html.md): Checks that cannot fail: a &#96;&#42;&#42;Verify:&#42;&#42;&#96; command whose exit status says nothing (#400).
+- [openloops.vacuous](_autosummary/openloops.vacuous.html.md): Checks that cannot fail: a &#42;&#42;Verify:&#42;&#42; command whose exit status says nothing (#400).
 - [openloops.vetoes](_autosummary/openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).
 - [openloops.weekly_review](_autosummary/openloops.weekly_review.html.md): The weekly review, built on a schedule and delivered (#387): one page, one notice.
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
-- [For AI agents](ai-agents.html.md): &#96;openloops&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-12 00:43 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-14 19:05 UTC from commit 0ef2624 on branch main, for openloo...
 
 ## Optional
 

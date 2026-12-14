@@ -118,7 +118,7 @@ the hash of the `tasks.json` last published.
 * **Type:**
   The refresh’s own state
 
-### openloops.board_refresh.dir_publisher(destination, , timeout=300)
+### openloops.board_refresh.dir_publisher(destination, `*`, timeout=300)
 
 A publisher that copies the board’s files to `destination`.
 
@@ -160,7 +160,7 @@ unreadable or holds a scope value of the wrong shape.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.board_refresh.merge_refresh(live, candidates, , saturated=(), withhold_closes=False, seen_updated=None)
+### openloops.board_refresh.merge_refresh(live, candidates, `*`, saturated=(), withhold_closes=False, seen_updated=None)
 
 The rebuild’s records, the new candidates, and the plan. No I/O.
 
@@ -191,7 +191,7 @@ is (an id never seen before is not stale).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`RefreshPlan`](#openloops.board_refresh.RefreshPlan)]
 
-### openloops.board_refresh.pin_env_scope(work_dir, , environ=None, resolve_owners=None)
+### openloops.board_refresh.pin_env_scope(work_dir, `*`, environ=None, resolve_owners=None)
 
 Save what the environment makes the sweep’s scope into `WORK/refresh.json`.
 
@@ -282,7 +282,7 @@ is in place.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.board_refresh.refresh_status(work_dir, , job_status=None)
+### openloops.board_refresh.refresh_status(work_dir, `*`, job_status=None)
 
 Is the board’s rebuild job alive, and is the board where it should be? Read-only.
 

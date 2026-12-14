@@ -66,7 +66,7 @@ An item that looks like it holds a credential is never planned: it is reported a
 | [`NotesSource`](#openloops.capture.NotesSource)(\*args, \*\*kwargs)    | Where notes come from: read its text, and replace it only if it still holds what was read (the seam an Apple Notes source fills in). |
 | [`FileNotes`](#openloops.capture.FileNotes)(path, \*[, backups_dir]) | A local notes file.                                                                                                                  |
 
-### *class* openloops.capture.FileNotes(path, , backups_dir=None)
+### *class* openloops.capture.FileNotes(path, `*`, backups_dir=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -114,7 +114,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.capture.capture_marker(key, , source, event=None)
+### openloops.capture.capture_marker(key, `*`, source, event=None)
 
 The hidden last line of a capture’s pile body. *event* names the board event that
 filed it (a phone-board capture), so a run that lost its receipt finds its own item.
@@ -122,7 +122,7 @@ filed it (a phone-board capture), so a run that lost its receipt finds its own i
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.capture.capture_step(text, , repo, source, key=None, event=None)
+### openloops.capture.capture_step(text, `*`, repo, source, key=None, event=None)
 
 The step that puts *text* on the pile *repo* as one issue labelled `pile`.
 Changes nothing: the caller runs it as the skill’s `create_issue` op, with the label.
@@ -137,7 +137,7 @@ The issue title made from a capture: its first line, cut at [`MAX_TITLE`](#openl
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.capture.captured_keys(, repo=None, run_gh=None)
+### openloops.capture.captured_keys(`*`, repo=None, run_gh=None)
 
 `{key: url}` of every capture on an open pile issue. Raises on any read failure
 (an empty answer is never assumed).
@@ -145,7 +145,7 @@ The issue title made from a capture: its first line, cut at [`MAX_TITLE`](#openl
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.capture.dispatch_text(item, , repo)
+### openloops.capture.dispatch_text(item, `*`, repo)
 
 One capture as text to paste into a session: its words, then the pile item to
 report back on. *item* is a [`openloops.pile.PileItem`](openloops.pile.html.md#openloops.pile.PileItem) or its `as_dict()`.
@@ -153,7 +153,7 @@ report back on. *item* is a [`openloops.pile.PileItem`](openloops.pile.html.md#o
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.capture.import_notes(path=None, , source=None, repo=None, run_gh=None, remove_captured=False, keep_head=False, backups_dir=None, separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'))
+### openloops.capture.import_notes(path=None, `*`, source=None, repo=None, run_gh=None, remove_captured=False, keep_head=False, backups_dir=None, separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'))
 
 Plan the capture of a notes source’s items into the pile; with *remove_captured*,
 remove from it the items read back from an open pile issue. See the module docstring.
@@ -164,7 +164,7 @@ held, removed, reason}` (`file` is the name alone).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.capture.import_plan(notes, , captured, repo, source='notes')
+### openloops.capture.import_plan(notes, `*`, captured, repo, source='notes')
 
 `{steps, captured, held}`: a step for each note whose key no open pile issue
 holds (once per key), the notes an open issue already holds (`captured`: `{key,
@@ -190,7 +190,7 @@ it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.capture.split_notes(text, , separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
+### openloops.capture.split_notes(text, `*`, separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
 
 The non-empty items of a notes file, in order (front matter and, with
 *keep_head*, the text above the first separator are not items).
@@ -205,7 +205,7 @@ The non-empty items of a notes file, in order (front matter and, with
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.capture.without(text, keys, , separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
+### openloops.capture.without(text, keys, `*`, separator=re.compile('^[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*[—–―⸺⸻]+[\\\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]\*$'), keep_head=False)
 
 *text* without the items whose key is in *keys*, and how many went. Everything
 else (kept items, separator lines, line endings, front matter) is left as it was;

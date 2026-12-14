@@ -224,7 +224,7 @@ A `?` in either half is a fact about what could be read, never a shrug: an
 edge whose repository the payload did not name says so rather than borrowing
 the blocked issue’s own repository and inventing a same-repo dependency.
 
-### *class* openloops.ClaudeCodeTranscripts(root=None, , since_days=None, projects=None, skip_scratchpads=True)
+### *class* openloops.ClaudeCodeTranscripts(root=None, `*`, since_days=None, projects=None, skip_scratchpads=True)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Session`](openloops.base.html.md#openloops.base.Session)]
 
@@ -289,7 +289,7 @@ be compared without holding the whole index.
 
 Project-directory names starting with this are scratchpads, not work.
 
-### *exception* openloops.CredentialFound(pattern_name, offset, , where='')
+### *exception* openloops.CredentialFound(pattern_name, offset, `*`, where='')
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -537,7 +537,7 @@ The bundled subagent definitions, inside the installed package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.asks_the_human(text, , ask_cues=('want me to', 'do you want', 'would you like', 'shall i', 'should i', 'let me know', 'say the word', 'your call', 'up to you', 'over to you', 'which would you', 'tell me which', "if you'd prefer", 'if you would prefer', 'needs your input', 'needs your review', 'needs your decision', 'needs your go-ahead', 'needs your call'), chars=1200)
+### openloops.asks_the_human(text, `*`, ask_cues=('want me to', 'do you want', 'would you like', 'shall i', 'should i', 'let me know', 'say the word', 'your call', 'up to you', 'over to you', 'which would you', 'tell me which', "if you'd prefer", 'if you would prefer', 'needs your input', 'needs your review', 'needs your decision', 'needs your go-ahead', 'needs your call'), chars=1200)
 
 The ask cues in the closing lines, if those lines put a question to the reader.
 
@@ -556,7 +556,7 @@ question directed at the human” — defined once, here, rather than twice.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.blocked(, resolve=True, owners=None, repos=(), query='is:blocked', limit=50, timeout=30.0, now=None, issues_source=None, blockers_source=None)
+### openloops.blocked(`*`, resolve=True, owners=None, repos=(), query='is:blocked', limit=50, timeout=30.0, now=None, issues_source=None, blockers_source=None)
 
 Open issues that carry a blocker edge, with every edge resolved.
 
@@ -619,7 +619,7 @@ Discovery that could not run is not “nothing is waiting”:
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.classify(session, , ask_cues=('want me to', 'do you want', 'would you like', 'shall i', 'should i', 'let me know', 'say the word', 'your call', 'up to you', 'over to you', 'which would you', 'tell me which', "if you'd prefer", 'if you would prefer', 'needs your input', 'needs your review', 'needs your decision', 'needs your go-ahead', 'needs your call'), defer_cues=('still open', 'still owed', 'still outstanding', 'still pending', 'next step', 'next session', 'left off', 'waiting for you', 'waiting on', 'blocked on', 'blocked by', 'handoff', 'hand-off', 'pick it up', 'pick this up', 'pick that up', 'i left it', 'not yet done', 'not yet merged', 'not yet posted', 'open question', 'unresolved', 'i could not', "i couldn't", 'was unable to', 'were unable to', 'did not finish', "didn't finish", 'needs a human', 'needs you', 'still needs', "you'll need to", 'you will need to', 'requires you to'), close_cues=('nothing half-finished', 'nothing pending', 'nothing is pending', 'nothing left', 'nothing is blocking', 'nothing blocking', 'nothing to clean', 'nothing else outstanding', 'nothing outstanding', 'nothing further', 'no next action', 'no further action', 'no action needed', 'safe to close', 'safe to exit', "you're all set", 'you are all set', 'all done', 'everything is done', 'everything is green', 'everything is verified', 'not unfinished business', 'ready to close'), chars=1200)
+### openloops.classify(session, `*`, ask_cues=('want me to', 'do you want', 'would you like', 'shall i', 'should i', 'let me know', 'say the word', 'your call', 'up to you', 'over to you', 'which would you', 'tell me which', "if you'd prefer", 'if you would prefer', 'needs your input', 'needs your review', 'needs your decision', 'needs your go-ahead', 'needs your call'), defer_cues=('still open', 'still owed', 'still outstanding', 'still pending', 'next step', 'next session', 'left off', 'waiting for you', 'waiting on', 'blocked on', 'blocked by', 'handoff', 'hand-off', 'pick it up', 'pick this up', 'pick that up', 'i left it', 'not yet done', 'not yet merged', 'not yet posted', 'open question', 'unresolved', 'i could not', "i couldn't", 'was unable to', 'were unable to', 'did not finish', "didn't finish", 'needs a human', 'needs you', 'still needs', "you'll need to", 'you will need to', 'requires you to'), close_cues=('nothing half-finished', 'nothing pending', 'nothing is pending', 'nothing left', 'nothing is blocking', 'nothing blocking', 'nothing to clean', 'nothing else outstanding', 'nothing outstanding', 'nothing further', 'no next action', 'no further action', 'no action needed', 'safe to close', 'safe to exit', "you're all set", 'you are all set', 'all done', 'everything is done', 'everything is green', 'everything is verified', 'not unfinished business', 'ready to close'), chars=1200)
 
 Read a session’s loop state from its own last turn.
 
@@ -704,7 +704,7 @@ free.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.exchanges(records, , key='')
+### openloops.exchanges(records, `*`, key='')
 
 Every prompt of a transcript’s main thread, in order, each with its turn’s reply.
 
@@ -726,7 +726,7 @@ were written by the session, not to it.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Exchange`](#openloops.Exchange), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.gh_blocked_by(repo, number, , timeout=30.0)
+### openloops.gh_blocked_by(repo, number, `*`, timeout=30.0)
 
 The default `blockers_source`: the blocker edges out of one issue.
 
@@ -737,7 +737,7 @@ out of them. An issue with no edges answers `[]`, which is an answer.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.gh_blocked_candidates(, owners=(), repos=(), query='is:blocked', limit=50, timeout=30.0)
+### openloops.gh_blocked_candidates(`*`, owners=(), repos=(), query='is:blocked', limit=50, timeout=30.0)
 
 The default `issues_source`: open issues that *may* carry a blocker edge.
 
@@ -753,7 +753,7 @@ A large repository can take longer than `timeout` to paginate; that is a
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.gh_issues(, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
+### openloops.gh_issues(`*`, owners, label='manual-task', state='open', limit=1000, timeout=30.0)
 
 The default `issues_source`: the open `manual-task` issues, from `gh`.
 
@@ -789,7 +789,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### openloops.held_prs(, owners=None, stale_days=7, now=None, prs_source=None)
+### openloops.held_prs(`*`, owners=None, stale_days=7, now=None, prs_source=None)
 
 The open PRs you opened that are held, or stalled for `stale_days`, in one envelope.
 
@@ -815,7 +815,7 @@ Why `pr` is held, or `""` when it is not: a `Held:` line, a draft, a title start
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.install_skills(, target=None, only=None, copy=False, force=False, dry_run=False)
+### openloops.install_skills(`*`, target=None, only=None, copy=False, force=False, dry_run=False)
 
 Make the bundled skills and subagent visible to an agent host. Idempotent.
 
@@ -860,7 +860,7 @@ nothing is changed on its account.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.ls(, state='open', source=None, project=None, confidence=None, limit=20, digests_store=None)
+### openloops.ls(`*`, state='open', source=None, project=None, confidence=None, limit=20, digests_store=None)
 
 The digests in the store, newest last-turn first.
 
@@ -882,7 +882,7 @@ and a good few of those are open only because nothing said otherwise. Filtering 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.make_digest(session, verdict, , source, aliases=None)
+### openloops.make_digest(session, verdict, `*`, source, aliases=None)
 
 Render, scrub, and key one digest.
 
@@ -969,7 +969,7 @@ A listing that could not run is not “nothing owed”:
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.parse_session(records, , key='')
+### openloops.parse_session(records, `*`, key='')
 
 Read one transcript’s records into a [`Session`](openloops.base.html.md#openloops.base.Session).
 
@@ -1068,7 +1068,7 @@ Code blocks, quoted lines and table rows are skipped.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.render(session, verdict, , source)
+### openloops.render(session, verdict, `*`, source)
 
 The markdown for one digest. Pure, dated, and bounded.
 
@@ -1089,7 +1089,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.render_dashboard(owed, blocked, sessions, , made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
+### openloops.render_dashboard(owed, blocked, sessions, `*`, made_at=None, source='', title='Open Loops Board', max_sessions=40, standalone=True, aliases=None, published=None, published_per_session=3, claimed=None)
 
 The three envelopes as one self-contained HTML page. No network, no script.
 
@@ -1131,7 +1131,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.retained(store, sessions, , source=None)
+### openloops.retained(store, sessions, `*`, source=None)
 
 Digest keys whose session no longer has a transcript — the retention surplus.
 
@@ -1148,7 +1148,7 @@ from-scratch rebuild does not reproduce.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.scrub(text, , aliases=None, where='')
+### openloops.scrub(text, `*`, aliases=None, where='')
 
 Rewrite paths and raise on credentials. The only way text leaves openloops.
 
@@ -1167,7 +1167,7 @@ one, and a postcondition that is only true of benign inputs is not a postconditi
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.shell_predicate(command, , timeout=20.0, env=None, isolate_python=True)
+### openloops.shell_predicate(command, `*`, timeout=20.0, env=None, isolate_python=True)
 
 The default `run_predicate`: run the command in a subshell, bounded in time.
 
@@ -1191,7 +1191,7 @@ True
 * **Return type:**
   [`PredicateOutcome`](openloops.obligations.html.md#openloops.obligations.PredicateOutcome)
 
-### openloops.show(session, , source=None, digests_store=None)
+### openloops.show(session, `*`, source=None, digests_store=None)
 
 One digest in full, found by session id or by a unique prefix of one.
 
@@ -1228,7 +1228,7 @@ it elsewhere means “clear the cache” can never be mistyped into “delete th
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.status(, source=None, since_days=None, digests_store=None, transcript_source=None)
+### openloops.status(`*`, source=None, since_days=None, digests_store=None, transcript_source=None)
 
 Where everything is, how much of it there is, and how stale the cache is.
 
@@ -1240,7 +1240,7 @@ old the answer is.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.sync(, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False, provenance_store=None)
+### openloops.sync(`*`, transcript_source=None, digests_store=None, source=None, since_days=None, state_dir=None, force=False, provenance_store=None)
 
 Bring the digest store up to date with the sessions, and say what changed.
 

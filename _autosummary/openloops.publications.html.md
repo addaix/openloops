@@ -43,7 +43,7 @@ How many recent documents to read.
 
 Seconds to wait for `annals ls`.
 
-### openloops.publications.published(, limit=50, session=None, source=None, base_url='https://apps.thorwhalen.com/annals/d/', timeout=20.0)
+### openloops.publications.published(`*`, limit=50, session=None, source=None, base_url='https://apps.thorwhalen.com/annals/d/', timeout=20.0)
 
 Recently published documents, newest first, each with its session and link.
 

@@ -9,6 +9,7 @@ openloops.remind
    .. autosummary::
    
       DELIVER_ALIASES
+      PLACE_WORDS
       DFLT_REPEAT
       UNCANCELLABLE_NOTE
       REPLY_TYPES
@@ -40,6 +41,8 @@ openloops.remind
       engage
       load_deliver
       configured_deliver
+      public_push
+      show_loop
       apply_replies
    
    .. rubric:: Classes

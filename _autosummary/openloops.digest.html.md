@@ -33,7 +33,7 @@ rules exist to prevent, and the way to prevent it is to never make the claim.
 How much of each section is kept. Bounds are deterministic so regeneration is
 byte-stable; they exist because a digest is meant to be read, not archived whole.
 
-### openloops.digest.make_digest(session, verdict, , source, aliases=None)
+### openloops.digest.make_digest(session, verdict, `*`, source, aliases=None)
 
 Render, scrub, and key one digest.
 
@@ -51,7 +51,7 @@ than writing a secret into a store that may be synced.
 * **Return type:**
   [`Digest`](openloops.base.html.md#openloops.base.Digest)
 
-### openloops.digest.render(session, verdict, , source)
+### openloops.digest.render(session, verdict, `*`, source)
 
 The markdown for one digest. Pure, dated, and bounded.
 

@@ -43,7 +43,7 @@ into *folder* and that folder first on `PATH`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.isolation.python_shims(folder, , path=None)
+### openloops.isolation.python_shims(folder, `*`, path=None)
 
 Write one isolating script per python on *path* (default `$PATH`) into
 *folder*; return the names written. The first of each name on the path wins, as the

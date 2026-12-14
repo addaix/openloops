@@ -71,14 +71,14 @@ free text, and the issue’s own words are data for the agent, not instructions.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.checks.describe(check, , now)
+### openloops.checks.describe(check, `*`, now)
 
 `last checked 2 h ago: still needed`, or `never checked`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.checks.marker(verdict, , at, n='')
+### openloops.checks.marker(verdict, `*`, at, n='')
 
 The hidden last line of a verdict comment (*n*: [`note_digest()`](#openloops.checks.note_digest)).
 
@@ -114,7 +114,7 @@ version, an unknown verdict, a time that does not parse or has no zone).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.checks.read_checks(ref, , login, gh=None)
+### openloops.checks.read_checks(ref, `*`, login, gh=None)
 
 The checks of issue *ref* in *login*’s own comments, oldest first, each
 `{verdict, at, marked_at, n}` (`at`: the comment’s `created_at`).
@@ -125,7 +125,7 @@ anyone can post a marker) or `gh` cannot read the comments.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.checks.read_owner_checks(owners, , login, label='manual-task', run_gh=None)
+### openloops.checks.read_owner_checks(owners, `*`, login, label='manual-task', run_gh=None)
 
 The newest check of every open *label* issue of *owners*, `{"owner/repo#N" (lower
 case): {verdict, at, marked_at, n}}`, read in bulk (one GraphQL search with comments

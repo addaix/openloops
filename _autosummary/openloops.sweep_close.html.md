@@ -83,7 +83,7 @@ What a record binds to: a short hash of the check’s command (`""` for none).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.sweep_close.decide(row, record, , agent_filed, reads_only=True, min_gap=datetime.timedelta(seconds=600), now=None, refusal_ttl=datetime.timedelta(days=1))
+### openloops.sweep_close.decide(row, record, `*`, agent_filed, reads_only=True, min_gap=datetime.timedelta(seconds=600), now=None, refusal_ttl=datetime.timedelta(days=1))
 
 `(CLOSE, [])` when the sweep may close this task, `(LOOKS_DONE, missing)` when
 its check passes but a condition of ADR-015 §6 is not met, `("", [])` when its check
@@ -101,7 +101,7 @@ Where the sweep keeps what it saw: `<data dir>/observations/<owner>/<repo>/<N>.j
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.sweep_close.observe(record, state, now, , check='')
+### openloops.sweep_close.observe(record, state, now, `*`, check='')
 
 *record* after one look at the task’s check. Pure.
 
@@ -125,7 +125,7 @@ hidden a fail.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.sweep_close.recheck_closed(, owners=None, days=7, issues=None, owed=None, now=None)
+### openloops.sweep_close.recheck_closed(`*`, owners=None, days=7, issues=None, owed=None, now=None)
 
 The manual tasks closed as completed in the last *days* whose check fails now: a
 Done that was not done. Reads only; each row is `{ref, title, state, evidence}`.
@@ -137,7 +137,7 @@ row of its own with `state` `?`, so a silent “nothing to reopen” never hides
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.sweep_close.sweep_and_close(, close=False, owners=None, issues=None, store=None, owed=None, closer=None, now=None, min_gap=datetime.timedelta(seconds=600))
+### openloops.sweep_close.sweep_and_close(`*`, close=False, owners=None, issues=None, store=None, owed=None, closer=None, now=None, min_gap=datetime.timedelta(seconds=600))
 
 One pass: re-check every open manual task, record what was seen, and decide.
 

@@ -52,7 +52,7 @@ only for `--page` at a terminal.
 | [`ApprovalServer`](#openloops.plan_approval.ApprovalServer)(row, \*[, host])   | One plan's page and its one answer, on `127.0.0.1` (a context manager).   |
 |------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 
-### *class* openloops.plan_approval.ApprovalServer(row, , host='127.0.0.1')
+### *class* openloops.plan_approval.ApprovalServer(row, `*`, host='127.0.0.1')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -63,7 +63,7 @@ first answer (`"approve"` or `"decline"`), `via` says who gave it
 (`"page"`, `"terminal"` or `"timeout"`), [`answer()`](#openloops.plan_approval.ApprovalServer.answer) records one from
 elsewhere (the first wins), [`wait()`](#openloops.plan_approval.ApprovalServer.wait) waits for it.
 
-#### answer(decision, , via)
+#### answer(decision, `*`, via)
 
 Record *decision* if nothing answered yet; True if it was the first.
 

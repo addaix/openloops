@@ -89,7 +89,7 @@ Where the page template and the default run specs ship, inside the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.board.build_board(records, out_dir, , candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
+### openloops.board.build_board(records, out_dir, `*`, candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the board’s five files into `out_dir` and say what went in.
 
@@ -111,7 +111,7 @@ flushes what a phone already queued and takes no new taps.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.board.group_runs(tasks, , specs=None, extras=None)
+### openloops.board.group_runs(tasks, `*`, specs=None, extras=None)
 
 Repeated chores grouped into runs, ordered as the specs are.
 
@@ -138,7 +138,7 @@ Fill each record’s missing `created` from the gathered candidate with its URL.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.board.pile_records(items, , repo)
+### openloops.board.pile_records(items, `*`, repo)
 
 `{repo, items, held}` for `pile.json`: per open capture (`pile.items(...)`
 as dicts) its number, title, words (without the hidden key), hint, source, created

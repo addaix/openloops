@@ -40,7 +40,7 @@ and the tail of these same transcripts to say who is busy, idle or waiting on yo
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 | [`Revisioned`](#openloops.transcripts.Revisioned)(source)                               | Give any mapping of sessions a total `revision` / `changed_since` pair. |
 
-### *class* openloops.transcripts.ClaudeCodeTranscripts(root=None, , since_days=None, projects=None, skip_scratchpads=True)
+### *class* openloops.transcripts.ClaudeCodeTranscripts(root=None, `*`, since_days=None, projects=None, skip_scratchpads=True)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Session`](openloops.base.html.md#openloops.base.Session)]
 
@@ -161,7 +161,7 @@ Resolution order: the *root* argument, then `CLAUDE_PROJECTS_DIR`, then
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.transcripts.parse_session(records, , key='')
+### openloops.transcripts.parse_session(records, `*`, key='')
 
 Read one transcript’s records into a [`Session`](openloops.base.html.md#openloops.base.Session).
 

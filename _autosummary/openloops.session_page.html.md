@@ -67,7 +67,7 @@ Over this many characters of rendered turns, the page keeps the turns around `fo
 
 A single text, prompt or tool line longer than this is cut (after it is cleaned).
 
-### openloops.session_page.session_page(records, , focus=None, sanitizer=None, key='', max_bytes=400000, max_field_chars=20000)
+### openloops.session_page.session_page(records, `*`, focus=None, sanitizer=None, key='', max_bytes=400000, max_field_chars=20000)
 
 One self-contained HTML document for a transcript’s records. Pure.
 

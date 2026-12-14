@@ -45,8 +45,9 @@ captures not yet sorted.
 
 ### Functions
 
-| [`rank`](#openloops.needs_me.rank)(rows, \*[, tiers])                        | The rows in order, an issue named by two rows kept once (in its higher tier), each numbered `rank` from 1.                                                                                                                                                                                                                                                        |
+| [`coming_rows`](#openloops.needs_me.coming_rows)(loops, now, \*[, ahead, listed])   | Open reminders set to push within `ahead` (or pushed and not yet answered), not already in `listed` (loop ids with a row of their own).                                                                                                                                                                                                                           |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`rank`](#openloops.needs_me.rank)(rows, \*[, tiers])                        | The rows in order, an issue named by two rows kept once (in its higher tier), each numbered `rank` from 1.                                                                                                                                                                                                                                                        |
 | [`loop_rows`](#openloops.needs_me.loop_rows)(loops, now, \*[, rearm])             | Reminders that need you: past their deadline, came back unanswered, or still on the In list (a capture or an agent's proposal).                                                                                                                                                                                                                                   |
 | [`task_rows`](#openloops.needs_me.task_rows)(tasks, now, \*[, stale_after])       | The board's task records (`tasks.json`, [`openloops.tasks.Task`](openloops.tasks.html.md#openloops.tasks.Task)) as rows.                                                                                                                                                                                                                      |
 | [`pile_rows`](#openloops.needs_me.pile_rows)(items, now, \*[, repo, stale_after]) | Open captures on the pile (`pile.json`'s items, or [`openloops.pile.items()`](openloops.pile.html.md#openloops.pile.items)): each is a capture to sort, and one older than `stale_after` rises to medium.                                                                                                                                    |
@@ -112,7 +113,24 @@ The board’s work folder: `work_dir`, else `OPENLOOPS_BOARD_WORK`, else
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.needs_me.default_sources(, work_dir=None, board_only=False)
+### openloops.needs_me.coming_rows(loops, now, `*`, ahead=datetime.timedelta(days=1, seconds=43200), listed=())
+
+Open reminders set to push within `ahead` (or pushed and not yet answered), not
+already in `listed` (loop ids with a row of their own). Not ranked and not counted:
+they are what a hidden push’s tap opens on the board (`#needs?loop=ID`). Pure.
+
+```pycon
+>>> now = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+>>> soon = _loops.new_loop("Listen", now=now, id="l-1", remind_at="2026-12-14T18:00:00Z")
+>>> later = _loops.new_loop("Later", now=now, id="l-2", remind_at="2026-12-20T09:00:00Z")
+>>> [(r["ref"], r["tier"], r["why"]) for r in coming_rows([soon, later], now)]
+[('l-1', 'coming', 'reminds you at 2026-12-14T18:00:00Z')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.needs_me.default_sources(`*`, work_dir=None, board_only=False)
 
 The sources [`needs_me()`](#openloops.needs_me.needs_me) reads by default: reminders (the loops store), tasks
 (the board’s `tasks.json`, else the open manual tasks), the pile (the board’s
@@ -125,7 +143,7 @@ only from `pile.json`, so a pile kept off the board stays off it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
 
-### openloops.needs_me.loop_rows(loops, now, , rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
+### openloops.needs_me.loop_rows(loops, now, `*`, rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
 
 Reminders that need you: past their deadline, came back unanswered, or still on
 the In list (a capture or an agent’s proposal). Pure.
@@ -136,12 +154,13 @@ escalation: nothing else will bring it back.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.needs_me(, sources=None, now=None, limit=None, tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
+### openloops.needs_me.needs_me(`*`, sources=None, now=None, limit=None, tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
 
 Every source’s rows, ranked, with what each source did.
 
-Returns `{at, rows, total, shown, counts, sources, listed}`: `rows` the ranked
-rows (the first `limit` when given), `counts` per tier over all of them,
+Returns `{at, rows, total, shown, counts, sources, listed, coming}`: `rows` the
+ranked rows (the first `limit` when given), `counts` per tier over all of them,
+`coming` the reminders still to come that a source gave besides (not counted),
 `sources` per source `{ok, rows, error}`, and `listed` false when a source
 failed (its rows are missing, so a short list is not “nothing needs you”). A source
 that is `not installed` does not make `listed` false.
@@ -149,7 +168,7 @@ that is `not installed` does not make `listed` false.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.needs_me.pile_rows(items, now, , repo=None, stale_after=datetime.timedelta(days=3))
+### openloops.needs_me.pile_rows(items, now, `*`, repo=None, stale_after=datetime.timedelta(days=3))
 
 Open captures on the pile (`pile.json`’s items, or [`openloops.pile.items()`](openloops.pile.html.md#openloops.pile.items)):
 each is a capture to sort, and one older than `stale_after` rises to medium. Pure.
@@ -160,7 +179,7 @@ A row links to its issue only when the item carries a `url`: the board’s
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.rank(rows, , tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
+### openloops.needs_me.rank(rows, `*`, tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
 
 The rows in order, an issue named by two rows kept once (in its higher tier), each
 numbered `rank` from 1. Pure.
@@ -172,14 +191,14 @@ and the merged row keeps the others’ title and why under `merged`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.render_text(data, , limit=20)
+### openloops.needs_me.render_text(data, `*`, limit=20)
 
 Plain text of a [`needs_me()`](#openloops.needs_me.needs_me) result or a [`review_packet()`](#openloops.needs_me.review_packet), for a terminal.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.needs_me.review_packet(, needs=None, review=None, now=None, limit=None)
+### openloops.needs_me.review_packet(`*`, needs=None, review=None, now=None, limit=None)
 
 The weekly review: what needs you ([`needs_me()`](#openloops.needs_me.needs_me)) and the method’s review of the
 reminders ([`openloops.remind.review()`](openloops.remind.html.md#openloops.remind.review): In to clarify, Waiting For to chase,
@@ -197,7 +216,7 @@ credential held back and counted in `held`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### openloops.needs_me.task_rows(tasks, now, , stale_after=datetime.timedelta(days=14))
+### openloops.needs_me.task_rows(tasks, now, `*`, stale_after=datetime.timedelta(days=14))
 
 The board’s task records (`tasks.json`, [`openloops.tasks.Task`](openloops.tasks.html.md#openloops.tasks.Task)) as rows.
 

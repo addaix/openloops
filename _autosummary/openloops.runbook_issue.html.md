@@ -94,7 +94,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.runbook_issue.claude_reviewer(, claude='claude', model='opus', timeout=300)
+### openloops.runbook_issue.claude_reviewer(`*`, claude='claude', model='opus', timeout=300)
 
 The default reviewer: the shipped `openloops-risk-reviewer` instructions, run as
 `claude -p` with no tools and no saved session. Raises when it cannot run or its
@@ -104,7 +104,7 @@ alone unless the owner says so (`--no-review`).
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Plan`](openloops.runbook.html.md#openloops.runbook.Plan), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
-### openloops.runbook_issue.comment_bodies(ref, , gh=None, history=None)
+### openloops.runbook_issue.comment_bodies(ref, `*`, gh=None, history=None)
 
 The comments of issue *ref* posted after its body was last edited, oldest first.
 
@@ -115,7 +115,7 @@ the body’s last edit was already folded into it, or superseded by it. `history
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.runbook_issue.comments_since_edit(ref, , gh=None, history=None)
+### openloops.runbook_issue.comments_since_edit(ref, `*`, gh=None, history=None)
 
 [`comment_bodies()`](#openloops.runbook_issue.comment_bodies) with each comment’s author and the others who edited it:
 `[{body, author, editors}]`, oldest first; a deleted account is `"ghost"`. An edit
@@ -124,7 +124,7 @@ list that could not be read whole reads `["(unread)"]` among the editors.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.runbook_issue.foreign_edit_refusal(ref, history, login, , body=None)
+### openloops.runbook_issue.foreign_edit_refusal(ref, history, login, `*`, body=None)
 
 Why issue *ref*’s body is not the person’s own text to run, or `""` (#189).
 
@@ -167,7 +167,7 @@ deleted account reads as `"ghost"`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.runbook_issue.gather_facts(plan, , run=None)
+### openloops.runbook_issue.gather_facts(plan, `*`, run=None)
 
 Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
 `ssh` and, for each folder it works in that is a git checkout, its status and remote.
@@ -176,7 +176,7 @@ Reads only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### openloops.runbook_issue.issue_history(ref, , gh=None)
+### openloops.runbook_issue.issue_history(ref, `*`, gh=None)
 
 Issue *ref*’s body edits and comments, as GitHub’s GraphQL gives them (one read).
 
@@ -185,7 +185,7 @@ Issue *ref*’s body edits and comments, as GitHub’s GraphQL gives them (one r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.runbook_issue.merge_plans(plans, , also=(), plan_id_=None, made_by='ol runbook-issue (batch)', now=None)
+### openloops.runbook_issue.merge_plans(plans, `*`, also=(), plan_id_=None, made_by='ol runbook-issue (batch)', now=None)
 
 One plan from several one-issue plans, run one after another. Pure.
 
@@ -232,7 +232,7 @@ command. Whitespace is ignored when comparing.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.runbook_issue.parse_review(text, , ids)
+### openloops.runbook_issue.parse_review(text, `*`, ids)
 
 The reviewer’s JSON list, one object per step id in *ids*; an error otherwise.
 
@@ -244,7 +244,7 @@ The reviewer’s JSON list, one object per step id in *ids*; an error otherwise.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.runbook_issue.plan_from_issue(issue, , keep_open='', made_by='ol runbook-issue', now=None)
+### openloops.runbook_issue.plan_from_issue(issue, `*`, keep_open='', made_by='ol runbook-issue', now=None)
 
 A plan of one step per shell block of *issue*’s body, in order, each checked first
 by the issue’s own `**Verify:**` line. Pure.
@@ -276,7 +276,7 @@ The plan id for an issue: one plan per issue, replaced when planned again.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.runbook_issue.read_stale_commands(owners, , login, label='manual-task', run_gh=None)
+### openloops.runbook_issue.read_stale_commands(owners, `*`, login, label='manual-task', run_gh=None)
 
 `{"owner/repo#N" (lower case): the current command}` for each open *label* issue
 of *owners* whose command was corrected in a comment by *login* alone (one GraphQL
@@ -285,7 +285,7 @@ search per owner). Raises `LookupError` with no login or when no owner could be 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.runbook_issue.read_stale_verifies(owners, , login, label='manual-task', run_gh=None)
+### openloops.runbook_issue.read_stale_verifies(owners, `*`, login, label='manual-task', run_gh=None)
 
 As [`read_stale_commands()`](#openloops.runbook_issue.read_stale_commands), for the `**Verify:**` predicate.
 

@@ -176,21 +176,21 @@ The lifecycle, in A2A’s names (the same as equerry’s desk Item).
 
 Nothing leaves these.
 
-### openloops.loops.cancel(loop, now, , by='owner', note=None)
+### openloops.loops.cancel(loop, now, `*`, by='owner', note=None)
 
 Withdrawn: it will not fire. A reason belongs in `note`.
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.complete(loop, now, , by='owner', note=None)
+### openloops.loops.complete(loop, now, `*`, by='owner', note=None)
 
 Done. Refused on a loop already closed, so a second `done` is visible, not silent.
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.evaluate(loops, now, , horizon=datetime.timedelta(days=2, seconds=82800), rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
+### openloops.loops.evaluate(loops, now, `*`, horizon=datetime.timedelta(days=2, seconds=82800), rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
 
 What a runner should do now, as data. Pure: same loops and `now`, same actions.
 
@@ -247,14 +247,14 @@ UTC ISO with a `Z`, to the second.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.loops.mark(loop, now, event, , by='tick', detail=None, \*\*changes)
+### openloops.loops.mark(loop, now, event, `*`, by='tick', detail=None, \*\*changes)
 
 A copy with `changes` applied and one log entry appended (`detail` adds keys to it).
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.new_loop(title, , remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, method=None, \*\*extra)
+### openloops.loops.new_loop(title, `*`, remind_at=None, due=None, reveal=False, source=None, by='owner', now=None, id=None, method=None, \*\*extra)
 
 A new loop, logged as created. `extra` takes any other [`Loop`](#openloops.loops.Loop) field.
 
@@ -291,7 +291,7 @@ How many times the tick brought it back since someone last filed it.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### openloops.loops.repeat_gap_days(repeat, , since_start)
+### openloops.loops.repeat_gap_days(repeat, `*`, since_start)
 
 Days until a repeating reminder comes back: `every_days` for its first
 `after_days`, then `then_every_days` (it keeps asking, less often).
@@ -305,7 +305,7 @@ Days until a repeating reminder comes back: `every_days` for its first
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### openloops.loops.snooze(loop, until, now, , by='owner')
+### openloops.loops.snooze(loop, until, now, `*`, by='owner')
 
 Bring it back at `until`: scheduled again, one more snooze counted.
 

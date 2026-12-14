@@ -54,7 +54,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 The keys every [`ls()`](#openloops.tools.ls) row carries, whatever the digest happens to record.
 
-### openloops.tools.blocked(, resolve=True, owners=None, repos=None, query='is:blocked', limit=50, timeout=30.0, issues_source=None, blockers_source=None)
+### openloops.tools.blocked(`*`, resolve=True, owners=None, repos=None, query='is:blocked', limit=50, timeout=30.0, issues_source=None, blockers_source=None)
 
 What your repositories are waiting on — and what is no longer waiting.
 
@@ -79,7 +79,7 @@ itself failed — must not be readable as “nothing is waiting”.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_build(, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None, links=None)
+### openloops.tools.board_build(`*`, records, out_dir, candidates=None, reviews=None, run_specs=None, run_extras=None, title='Phone Task Board', session=None, read_only_orgs=None, machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the phone task board (page, `tasks.json`, `runs.json`) into `out_dir`.
 
@@ -96,7 +96,7 @@ header (and kept in `board.json`); without it the page is unchanged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_classify(, candidates, enriched=None, out=None)
+### openloops.tools.board_classify(`*`, candidates, enriched=None, out=None)
 
 Task records: the heuristic classifier over gathered candidates, overlaid by richer ones.
 
@@ -107,7 +107,7 @@ record for the same item. `out` writes the merged records there.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_enrich(, work_dir, enriched, publish_to=None)
+### openloops.tools.board_enrich(`*`, work_dir, enriched, publish_to=None)
 
 Fold classifier-brief records into the live board in one step (`ol board-enrich`).
 
@@ -120,7 +120,7 @@ saved settings and published like a refresh. Writes into `work_dir` and
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.board_gather(, owners=None, exclude_owners=None, exclude_repos=None, label='manual-task', searches=None, review_prs=False, limit=1000, timeout=30.0, out=None, run_gh=None)
+### openloops.tools.board_gather(`*`, owners=None, exclude_owners=None, exclude_repos=None, label='manual-task', searches=None, review_prs=False, limit=1000, timeout=30.0, out=None, run_gh=None)
 
 Every open item that asks something of you, across owners: the board’s input.
 
@@ -136,14 +136,14 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.cancel(ref, , note=None, by=None, only_source=None)
+### openloops.tools.cancel(ref, `*`, note=None, by=None, only_source=None)
 
 Withdraw a loop (GTD’s trash: not done, no longer wanted), cancelling its scheduled push.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.capture(title, , by=None, source=None, quote=None)
+### openloops.tools.capture(title, `*`, by=None, source=None, quote=None)
 
 Capture an item for the owner as a proposal on the method’s inbox (GTD: In). Never pushed.
 
@@ -163,7 +163,7 @@ with [`organise()`](#openloops.tools.organise), or [`cancel()`](#openloops.tools
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.dashboard(, verify=True, resolve=True, owners=None, repos=None, limit=1000, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50, claimed=False, claimed_report=None)
+### openloops.tools.dashboard(`*`, verify=True, resolve=True, owners=None, repos=None, limit=1000, candidate_limit=50, max_sessions=40, title='Open Loops Board', standalone=True, path=None, made_at=None, owed_report=None, blocked_report=None, sessions=None, digests_store=None, published_report=None, published_limit=50, claimed=False, claimed_report=None)
 
 All three answers as one self-contained HTML page, for looking at rather than reading.
 
@@ -200,7 +200,7 @@ same three-state rule as a reader looking at the page.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.done(ref, , note=None, only_source=None)
+### openloops.tools.done(ref, `*`, note=None, only_source=None)
 
 Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.
 
@@ -210,14 +210,14 @@ A manual task is reported with `task_done()`, which no surface reaches but `ol`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.engage(, context=None, minutes=None, energy=None, limit=None)
+### openloops.tools.engage(`*`, context=None, minutes=None, energy=None, limit=None)
 
 What to do now: the method’s best candidates (GTD: for this context, time and energy).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.in_flight(, owners=None, stale_days=14)
+### openloops.tools.in_flight(`*`, owners=None, stale_days=14)
 
 The issues claimed `In progress` across the owners, with who holds each and the
 stale ones named ([`openloops.claims.in_flight()`](openloops.claims.html.md#openloops.claims.in_flight)): the GitHub side of “in flight”.
@@ -226,7 +226,7 @@ Reads only. `listed` is false when nothing could be read.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.loop_returned(ref, , source, by='owner')
+### openloops.tools.loop_returned(ref, `*`, source, by='owner')
 
 Record on loop `ref` that `source` (a later capture’s URL) asked for it again:
 one `returned` event in its log, nothing else changed. The pile’s `repeat` plan
@@ -235,7 +235,7 @@ names this step (`loop_returned`). Recording a source twice changes nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.loops(, state='open', sort='soonest')
+### openloops.tools.loops(`*`, state='open', sort='soonest')
 
 The loops, soonest first. `state`: `open` (default), `closed`, `all`, or an A2A state.
 
@@ -244,7 +244,7 @@ The loops, soonest first. `state`: `open` (default), `closed`, `all`, or an A2A 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.ls(, state='open', source=None, project=None, confidence=None, limit=20, digests_store=None)
+### openloops.tools.ls(`*`, state='open', source=None, project=None, confidence=None, limit=20, digests_store=None)
 
 The digests in the store, newest last-turn first.
 
@@ -273,7 +273,7 @@ The organising method in use: its name, places (lists), inbox, clarify questions
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.organise(ref, place, , project=None, contexts=None, energy=None, minutes=None, waiting_on=None, chase=None, when=None, due=None, accept=False, by=None, only_source=None)
+### openloops.tools.organise(ref, place, `*`, project=None, contexts=None, energy=None, minutes=None, waiting_on=None, chase=None, when=None, due=None, accept=False, by=None, only_source=None)
 
 Move loop `ref` to `place` (one of the method’s lists), setting what is given.
 
@@ -287,7 +287,7 @@ is logged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.owed(, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None, snoozed=None, checks=False, checks_source=None, stale_source=None, verify_source=None)
+### openloops.tools.owed(`*`, verify=True, owners=None, trusted_owners=None, label='manual-task', limit=1000, timeout=30.0, predicate_timeout=20.0, issues_source=None, run_predicate=None, snoozed=None, checks=False, checks_source=None, stale_source=None, verify_source=None)
 
 What you still owe your agents, with each obligation re-checked against the world.
 
@@ -329,7 +329,7 @@ the core `openloops.owed()` and the block nudge do not read snoozes.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.page(session, , focus=None, out=None, transcript_source=None, max_bytes=None)
+### openloops.tools.page(session, `*`, focus=None, out=None, transcript_source=None, max_bytes=None)
 
 One session rendered as a single page (ADR-016): read here, written only to `out`.
 
@@ -350,7 +350,7 @@ KeyError: "no transcript for session 'nope'"
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.published(, limit=50, session=None, source=None)
+### openloops.tools.published(`*`, limit=50, session=None, source=None)
 
 What your agents handed you lately: recently published annals documents, per session.
 
@@ -367,7 +367,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.remind(title, , when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None, idempotency_key=None)
+### openloops.tools.remind(title, `*`, when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None, idempotency_key=None)
 
 Make a loop that comes back at `when` and push it to the phone then.
 
@@ -405,7 +405,7 @@ The review packet: only the loops that need a decision, in the method’s sectio
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.show(session, , source=None, digests_store=None)
+### openloops.tools.show(session, `*`, source=None, digests_store=None)
 
 One digest in full, found by session id or by a unique prefix of one.
 
@@ -422,7 +422,7 @@ into, where the same session can legitimately appear more than once.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.snooze(ref, , when, only_source=None, max_days=None)
+### openloops.tools.snooze(ref, `*`, when, only_source=None, max_days=None)
 
 Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push.
 
@@ -431,7 +431,7 @@ Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloop
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.status(, source=None, since_days=None, digests_store=None, transcript_source=None)
+### openloops.tools.status(`*`, source=None, since_days=None, digests_store=None, transcript_source=None)
 
 Where everything is, how much of it there is, and how stale the cache is.
 
@@ -443,7 +443,7 @@ old the answer is.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.sync(, source=None, since_days=None, force=False, transcript_source=None, digests_store=None, state_dir=None)
+### openloops.tools.sync(`*`, source=None, since_days=None, force=False, transcript_source=None, digests_store=None, state_dir=None)
 
 Read what changed in the sessions and write the digests. Returns a summary.
 
@@ -457,7 +457,7 @@ the cache alone writes the fixture’s revisions into the caller’s real one.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.until_done(ref, , issue=None)
+### openloops.tools.until_done(ref, `*`, issue=None)
 
 Make open loop `ref` come back until it is done or `issue` closes.
 
@@ -468,7 +468,7 @@ drops it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.vetoes(, days=30, owners=None, login=None)
+### openloops.tools.vetoes(`*`, days=30, owners=None, login=None)
 
 How the owner answered the `agent-decided` issues opened in the last `days`:
 kept, vetoed, commented by hand, closed with no answer, or unanswered, and the veto
@@ -478,7 +478,7 @@ login (default: the one `gh` is signed in as). Reads only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.who_made(target, , source=None, limit=10, provenance_store=None, digests_store=None)
+### openloops.tools.who_made(target, `*`, source=None, limit=10, provenance_store=None, digests_store=None)
 
 The sessions that made, pushed or mentioned a pull request or branch, likeliest first.
 

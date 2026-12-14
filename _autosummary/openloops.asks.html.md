@@ -230,7 +230,7 @@ ledger no longer lists it, or a later turn of the session replaced it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.asks.asks_store(rootdir=None, , create=True)
+### openloops.asks.asks_store(rootdir=None, `*`, create=True)
 
 The default store: one JSON file per ask under `<data dir>/asks/records/`.
 
@@ -254,7 +254,7 @@ True
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Ask`](#openloops.asks.Ask)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### openloops.asks.drop(store, ask_id, , now)
+### openloops.asks.drop(store, ask_id, `*`, now)
 
 Mark one ask `dropped` in `store` (the person no longer wants it listed); a
 prefix of an id is enough when it names one ask. Raises `KeyError` otherwise.
@@ -297,7 +297,7 @@ The issue and pull-request references in a text, as `owner/repo#N`, in order.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.asks.ledger_asks(text, , name, written_at='', sessions=())
+### openloops.asks.ledger_asks(text, `*`, name, written_at='', sessions=())
 
 The asks a session’s ledger lists in its `open questions` field.
 
@@ -320,7 +320,7 @@ written; either may be a bare date.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Ask`](#openloops.asks.Ask)]
 
-### openloops.asks.merge(previous, readings, , now, covered=None, forget_days=45)
+### openloops.asks.merge(previous, readings, `*`, now, covered=None, forget_days=45)
 
 The records after one pass: the previous ones, updated by what the sources read.
 
@@ -370,7 +370,7 @@ then the newest words first (a bare date counts as its day).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Ask`](#openloops.asks.Ask)]
 
-### openloops.asks.refresh(, store=None, questions=None, ledgers=None, transcripts=None, filed=None, now=None, discover_days=14)
+### openloops.asks.refresh(`*`, store=None, questions=None, ledgers=None, transcripts=None, filed=None, now=None, discover_days=14)
 
 Read every source once, merge into the kept records, and save them.
 
@@ -421,7 +421,7 @@ True
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### openloops.asks.transcript_ask(found, , session, name='', cwd='')
+### openloops.asks.transcript_ask(found, `*`, session, name='', cwd='')
 
 `(ask, last typed at)` for one session’s exchanges (`openloops.exchanges.
 exchanges()`): what its last turn asked of the person, if it asked anything, and when

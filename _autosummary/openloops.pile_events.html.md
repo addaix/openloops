@@ -89,7 +89,7 @@ both closed the item as not planned.
 * **Type:**
   The actions an Undo can take back
 
-### openloops.pile_events.event_plan(event, , pile_file, target=None, target_receipt=None, by=None, session=None, repo=None, login=None, run_gh=None)
+### openloops.pile_events.event_plan(event, `*`, pile_file, target=None, target_receipt=None, by=None, session=None, repo=None, login=None, run_gh=None)
 
 The plan for one Pile-tab event. Changes nothing.
 
@@ -122,7 +122,7 @@ True for an event of the Pile tab: a pile action, or an Undo on a `pile:` item.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.pile_events.store_text(value, , one_line=False)
+### openloops.pile_events.store_text(value, `*`, one_line=False)
 
 Store text made safe to post, as the receiver’s comment rule says: hidden comments
 (nested or unclosed ones too) and `ptb:` removed until none is left, control
