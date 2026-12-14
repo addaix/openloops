@@ -1240,6 +1240,24 @@ def loops(*, state: str = "open", sort: str = "soonest", json_out: bool = False)
     )
 
 
+def loop(ref: str, *, json_out: bool = False) -> str:
+    """Show one loop: by id, a unique prefix or its last part (the short id a hidden
+    reminder's push shows), with its log. `ol done REF` closes it."""
+    row = tools.loop(ref)
+    if json_out:
+        return json.dumps(row, indent=1)
+    lines = [_loop_line(row)]
+    for key in ("list", "project", "due", "done_when", "source"):
+        if row.get(key):
+            lines.append(f"  {key}: {row[key]}")
+    lines += [
+        f"  {e.get('at', '')}  {e.get('event', '')}  {e.get('note') or ''}".rstrip()
+        for e in row["log"][-5:]
+    ]
+    lines.append(f"  close it: ol done {row['id']}")
+    return "\n".join(lines)
+
+
 def loop_returned(ref: str, *, source: str, by: str = "owner") -> str:
     """Record on loop REF that --source (a later capture's URL) asked for it again.
 
@@ -3022,6 +3040,7 @@ _commands = [
     board_enrich,
     remind,
     loops,
+    loop,
     done,
     do,
     snooze,

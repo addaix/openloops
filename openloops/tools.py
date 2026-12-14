@@ -1096,6 +1096,12 @@ def loops(*, state: str = "open", sort: str = "soonest") -> dict[str, Any]:
     return {"loops": _remind_module().list_loops(state=state, sort=sort)}
 
 
+def loop(ref: str) -> dict[str, Any]:
+    """One loop, by id, a unique prefix or its last part (the short id a hidden push
+    shows): its summary and its log."""
+    return _remind_module().show_loop(ref)
+
+
 def loop_returned(ref: str, *, source: str, by: str = "owner") -> dict[str, Any]:
     """Record on loop ``ref`` that ``source`` (a later capture's URL) asked for it again:
     one ``returned`` event in its log, nothing else changed. The pile's ``repeat`` plan

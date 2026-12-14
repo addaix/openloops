@@ -40,6 +40,10 @@ def test_the_public_part_says_what_to_do_and_nothing_about_the_loop():
     assert p["text"].startswith("Tap to open it on your board (c5f66d).")
     assert "late by 30 min" in p["text"]
     assert p["url"] == OPEN.replace("{id}", "loop-20261214-c5f66d")
+    short = R.public_push(
+        loop, R.RemindSettings(open_url=OPEN.replace("{id}", "{short}"))
+    )
+    assert short["url"].endswith("loop=c5f66d")
     shown = p["title"] + p["text"] + p["url"]
     for secret in ("Smith", "scan", "Acme", "acme/secret", "phone"):
         assert secret not in shown
@@ -47,14 +51,55 @@ def test_the_public_part_says_what_to_do_and_nothing_about_the_loop():
 
 def test_without_a_link_the_text_names_the_command():
     p = R.public_push(_loop(), R.RemindSettings())
-    assert p["url"] is None and p["text"] == "On the Mac: ol show loop-20261214-c5f66d"
+    assert p["url"] is None and p["text"].endswith("On the Mac: ol loop c5f66d")
 
 
-def test_the_link_must_be_https():
+def test_the_link_must_be_https_and_a_bad_one_never_stops_the_reminders(capsys):
     with pytest.raises(ValueError, match="https"):
         R.RemindSettings(open_url="http://board.example/{id}")
     env = {"OPENLOOPS_REMIND_OPEN_URL": OPEN}
     assert R.RemindSettings.from_env(env).open_url == OPEN
+    bad = R.RemindSettings.from_env({"OPENLOOPS_REMIND_OPEN_URL": "http://x/{id}"})
+    assert bad.open_url is None and "without a link" in capsys.readouterr().err
+
+
+def test_an_unreadable_settings_file_drops_only_the_link(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "c.json"
+    cfg.write_text("{not json")
+    monkeypatch.setenv("OPENLOOPS_CONFIG", str(cfg))
+    monkeypatch.delenv("OPENLOOPS_REMIND_OPEN_URL", raising=False)
+    assert R.RemindSettings.from_env().open_url is None
+    assert "without a link" in capsys.readouterr().err
+
+
+def test_ol_loop_shows_one_loop_by_its_short_id():
+    store = {}
+    made = R.remind("Listen", in_="2h", store=store, deliver=_Takes(),
+                    settings=R.RemindSettings(tz="UTC"), now=NOW)  # fmt: skip
+    short = made["id"].rsplit("-", 1)[-1]
+    row = R.show_loop(short, store=store)
+    assert row["id"] == made["id"] and row["log"]
+
+
+def test_a_deliver_that_cannot_carry_the_link_is_not_told_to_tap():
+    class Plain:  # neither redacts nor takes public=
+        def __init__(self):
+            self.calls = []
+
+        def schedule(self, loop, *, at, title, text, **kw):
+            self.calls.append(text)
+
+        def now(self, loop, *, title, text, **kw):
+            self.calls.append(text)
+
+    d = Plain()
+    R.remind("Call Dr Smith", in_="2h", store={}, deliver=d,
+             settings=R.RemindSettings(tz="UTC", open_url=OPEN), now=NOW)  # fmt: skip
+    assert (
+        "Tap" not in d.calls[-1]
+        and "ol loop" in d.calls[-1]
+        and "Smith" not in d.calls[-1]
+    )
 
 
 def test_the_settings_file_gives_the_link(tmp_path, monkeypatch):
@@ -153,7 +198,9 @@ def _needs_block():
     "hash_, expect",
     [
         ("#needs?loop=l-soon", ["This reminder", "Listen: digest"]),
-        ("#needs?loop=l-gone", ["This reminder", "ol show l-gone"]),
+        ("#needs?loop=l-gone", ["This reminder", "ol loop l-gone"]),
+        ("#needs?loop=soon", ["This reminder", "Listen: digest"]),  # the short id
+        ("#needs?loop=x%3B%20curl%20evil%7Csh", []),  # not a loop id: nothing offered
         ("#needs", []),
     ],
 )

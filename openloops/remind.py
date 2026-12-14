@@ -87,6 +87,7 @@ __all__ = [
     "DELIVER_ALIASES",
     "configured_deliver",
     "public_push",
+    "show_loop",
     "PLACE_WORDS",
     "apply_replies",
     "REPLY_TYPES",
@@ -147,7 +148,16 @@ class RemindSettings:
         if env.get("OPENLOOPS_REMIND_OPEN_URL"):
             kwargs["open_url"] = env["OPENLOOPS_REMIND_OPEN_URL"]
         elif environ is None:  # the process's own settings: the settings file too
-            kwargs["open_url"] = _remind_section().get("open_url") or None
+            try:
+                kwargs["open_url"] = _remind_section().get("open_url") or None
+            except ValueError as exc:  # a bad optional key never stops the reminders
+                _warn(f"{exc}; hidden pushes go out without a link")
+        if kwargs.get("open_url") and not _is_open_url(kwargs["open_url"]):
+            _warn(
+                f"remind open_url {kwargs['open_url']!r} is not an https:// page; "
+                "hidden pushes go out without a link"
+            )
+            kwargs["open_url"] = None
         for key, name, kind in (
             ("rearm_cap", "OPENLOOPS_REMIND_REARM_CAP", int),
             ("rearm_budget", "OPENLOOPS_REMIND_REARM_BUDGET", int),
@@ -174,7 +184,7 @@ class RemindSettings:
             self._rearm(zone=None)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"reminder settings: {exc}") from None
-        if self.open_url is not None and not str(self.open_url).startswith("https://"):
+        if self.open_url is not None and not _is_open_url(self.open_url):
             raise ValueError(
                 f"reminder settings: open_url must be an https:// page behind sign-in, not {self.open_url!r}"
             )
@@ -476,6 +486,20 @@ def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     return loops, skipped
 
 
+def _is_open_url(url: Any) -> bool:
+    """An https link with no space or control character in it."""
+    text = str(url)
+    return text.startswith("https://") and not any(
+        c.isspace() or ord(c) < 32 for c in text
+    )
+
+
+def _warn(message: str) -> None:
+    import sys
+
+    print(f"openloops remind: {message}", file=sys.stderr)
+
+
 def _remind_section(*, path: Path | None = None) -> dict[str, Any]:
     """The ``remind`` section of the openloops settings file (``{}`` when there is none).
 
@@ -595,32 +619,36 @@ def public_push(
 ) -> dict[str, Any]:
     """What a public relay may show for a hidden loop, so the push can still be acted on.
 
-    Its GTD list, a short id, whether it is late or back again, and ``url``: the settings'
-    ``open_url`` for this loop (a page behind sign-in), else ``None`` and the text names
-    the command. Never the title, project, contexts or an issue: those can name people,
-    clients or repositories. Pure.
+    Its GTD list, a short id (the id's last part, which ``ol loop`` and ``ol done`` take),
+    whether it is late or back again, and ``url``: the settings' ``open_url`` for this loop
+    (a page behind sign-in; ``{short}`` is the short id, ``{id}`` the whole one, which
+    also carries the day it was set), else ``None`` and the text names the command. Never
+    the title, project, contexts or an issue: those can name people, clients or
+    repositories. Pure.
 
-    >>> s = RemindSettings(open_url="https://board.example/#needs?loop={id}")
+    >>> s = RemindSettings(open_url="https://board.example/#needs?loop={short}")
     >>> p = public_push(_loops.new_loop("Call Dr Smith", id="loop-20261214-c5f66d"), s)
     >>> p["title"], p["text"]
     ('Reminder: next action', 'Tap to open it on your board (c5f66d).')
     >>> p["url"]
-    'https://board.example/#needs?loop=loop-20261214-c5f66d'
+    'https://board.example/#needs?loop=c5f66d'
     >>> public_push(_loops.new_loop("x", id="loop-1-ab12"), RemindSettings())["text"]
-    'On the Mac: ol show loop-1-ab12'
+    'A reminder you set is due. On the Mac: ol loop ab12'
     """
     word = PLACE_WORDS.get(getattr(loop, "list", None) or "")
     title = f"{settings.generic_title}: {word}" if word else settings.generic_title
     short = loop.id.rsplit("-", 1)[-1]
     url = (
-        settings.open_url.replace("{id}", quote(loop.id, safe=""))
+        settings.open_url.replace("{short}", quote(short, safe="")).replace(
+            "{id}", quote(loop.id, safe="")
+        )
         if settings.open_url
         else None
     )
     text = (
         f"Tap to open it on your board ({short})."
         if url
-        else f"On the Mac: ol show {loop.id}"
+        else f"{settings.generic_text} On the Mac: ol loop {short}"
     )
     if late_minutes > 1:
         text += f" (late by {late_minutes} min)"
@@ -636,9 +664,12 @@ def public_push(
 
 
 def _takes_public(method: Any) -> bool:
-    """Whether a ``deliver`` method accepts ``public=`` (notices' does; an older one may not)."""
+    """Whether a ``deliver`` method names a ``public=`` parameter (notices' does; an older
+    one may not, and one that takes only ``**kwargs`` is not assumed to)."""
     import inspect
 
+    if method is None:
+        return False
     try:
         return "public" in inspect.signature(method).parameters
     except (TypeError, ValueError):
@@ -660,6 +691,8 @@ def _push_text(
     channel ``redacts`` per channel on its own (it gets the real title and ``loop.reveal``)."""
     shown = loop.reveal or getattr(deliver, "redacts", False) is True
     if not shown:  # the channel shows what it is given: only what a public relay may
+        if not _takes_public(getattr(deliver, "now", None)):  # no link can go with it
+            settings = replace(settings, open_url=None)
         public = public_push(loop, settings, late_minutes=late_minutes)
         return public["title"], public["text"]
     title = text = loop.title
@@ -1206,6 +1239,14 @@ def until_done(
     )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
     return {**_summary(loop), "echo": _echo(loop, settings, now)}
+
+
+def show_loop(ref: str, *, store: Mapping[str, Loop] | None = None) -> dict[str, Any]:
+    """One loop, by id, a unique prefix or its last part (the short id a hidden push
+    shows): its summary and its log."""
+    store = loops_store() if store is None else store
+    loop = find(store, ref)
+    return {**_summary(loop), "log": [dict(e) for e in loop.log]}
 
 
 def list_loops(

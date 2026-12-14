@@ -2440,12 +2440,12 @@ function needsData(p) {
 /* The loop a hidden reminder's tap opens (#needs?loop=ID): its row, from the list or the reminders still to come. */
 function nmLoopFocus() {
   const id = new URLSearchParams(String(location.hash || "").split("?")[1] || "").get("loop");
-  if (!id) return null;
-  const row = [...NEEDS.rows, ...NEEDS.coming].find(r => r.source === "loops" && r.ref === id);
+  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(id)) return null;  // a loop id or its last part, nothing else
+  const row = [...NEEDS.rows, ...NEEDS.coming].find(r => r.source === "loops" && (r.ref === id || String(r.ref || "").endsWith("-" + id)));
   const all = el("a", { class: "linkbtn", href: "#needs" }, "Show everything that needs you");
   if (row) return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
     el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"), el("ol", { class: "nm", role: "list" }, nmRow(row)), all);
-  const cmd = "ol show " + id;
+  const cmd = "ol loop " + id;
   return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
     el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"),
     el("p", { class: "small" }, "It is not on this page yet: the board is rebuilt every hour, and this one was set or changed since. On the Mac:"),
