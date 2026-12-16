@@ -1312,7 +1312,14 @@ def repair_body(
 
 
 def _icebox_comment(
-    *, until: Any, at: datetime, why: str, thawed: bool, private: bool, shown: bool, ref: str
+    *,
+    until: Any,
+    at: datetime,
+    why: str,
+    thawed: bool,
+    private: bool,
+    shown: bool,
+    ref: str,
 ) -> str:
     """The comment that puts an issue in the icebox (or takes it out), marker last.
 
@@ -1411,18 +1418,36 @@ def icebox_issue(
         settings = close_settings()
         owners = trusted_owners(gh=gh, settings=settings) if owners is None else owners
         shared_repos = settings.shared_repos if shared_repos is None else shared_repos
-    if why_not := decision_refusal(issue, owners=tuple(owners), shared_repos=tuple(shared_repos)):
+    if why_not := decision_refusal(
+        issue, owners=tuple(owners), shared_repos=tuple(shared_repos)
+    ):
         result["reason"] = why_not
         return result
     labelled = is_iceboxed(issue.get("labels") or [])
-    last = newest([m for line in issue.get("comment_last_lines") or [] if (m := parse_marker(line))])
+    last = newest(
+        [
+            m
+            for line in issue.get("comment_last_lines") or []
+            if (m := parse_marker(line))
+        ]
+    )
     if last and not last["thawed"] and last["until"]:
         result["was_until"] = str(last["until"])
     if thaw and not labelled:
         result.update(action="already", reason="not in the icebox")
         return result
-    if not thaw and labelled and last and not last["thawed"] and last["until"] == until_date:
-        result.update(action="already", reason=f"already iceboxed until {until_date}", until=str(until_date))
+    if (
+        not thaw
+        and labelled
+        and last
+        and not last["thawed"]
+        and last["until"] == until_date
+    ):
+        result.update(
+            action="already",
+            reason=f"already iceboxed until {until_date}",
+            until=str(until_date),
+        )
         return result
     result["until"] = str(until_date) if until_date else None
     private = bool(issue.get("private"))
@@ -1433,14 +1458,29 @@ def icebox_issue(
         shown=shown, ref=issue["ref"],
     )  # fmt: skip
     if dry_run:
-        result.update(action="would-thaw" if thaw else "would-icebox", reason="dry run", comment=body)
+        result.update(
+            action="would-thaw" if thaw else "would-icebox",
+            reason="dry run",
+            comment=body,
+        )
         return result
     if thaw or not labelled:
         ok, detail = deliver.label(issue["ref"], ICEBOX_LABEL, add=not thaw)
         if not ok and not thaw:  # the repository may not have the label yet
             repo = issue["ref"].split("#")[0]
-            gh(["label", "create", ICEBOX_LABEL, "-R", repo, "--color", LABEL_COLOR,
-                "--description", LABEL_DESCRIPTION])  # fmt: skip (fails harmlessly if it exists)
+            gh(
+                [
+                    "label",
+                    "create",
+                    ICEBOX_LABEL,
+                    "-R",
+                    repo,
+                    "--color",
+                    LABEL_COLOR,
+                    "--description",
+                    LABEL_DESCRIPTION,
+                ]
+            )  # fmt: skip (fails harmlessly if it exists)
             ok, detail = deliver.label(issue["ref"], ICEBOX_LABEL, add=True)
         if not ok:
             result.update(action="error", reason=f"the label failed: {detail}")
@@ -1454,4 +1494,3 @@ def icebox_issue(
     else:
         result.update(action="iceboxed", reason=f"iceboxed until {until_date}")
     return result
-

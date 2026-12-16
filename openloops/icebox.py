@@ -43,7 +43,9 @@ __all__ = [
 ICEBOX_LABEL = "icebox"
 #: Its colour and description when a repository does not have it yet.
 LABEL_COLOR = "c5def5"
-LABEL_DESCRIPTION = "Put off on purpose: kept open, out of the lists until its revisit date"
+LABEL_DESCRIPTION = (
+    "Put off on purpose: kept open, out of the lists until its revisit date"
+)
 MARKER = "openloops-icebox"
 MARKER_VERSION = 1
 #: How long an issue stays iceboxed when no date is given.
@@ -150,7 +152,11 @@ def parse_marker(line: str) -> dict[str, Any] | None:
         return None
     if record.get("v") != MARKER_VERSION or at.tzinfo is None:
         return None
-    return {"until": until, "at": at.astimezone(timezone.utc), "thawed": bool(record.get("thawed"))}
+    return {
+        "until": until,
+        "at": at.astimezone(timezone.utc),
+        "thawed": bool(record.get("thawed")),
+    }
 
 
 def newest(marks: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
@@ -164,13 +170,20 @@ def local_today() -> date:
     return datetime.now().astimezone().date()
 
 
-def _marks_in(comments: Iterable[Mapping[str, Any]], login: str) -> list[dict[str, Any]]:
+def _marks_in(
+    comments: Iterable[Mapping[str, Any]], login: str
+) -> list[dict[str, Any]]:
     """The markers in ``login``'s own comments (``{login, body}``): anyone else's are ignored."""
     found = []
     for comment in comments:
         if comment.get("login") != login:
             continue
-        lines = str(comment.get("body") or "").replace("\r\n", "\n").rstrip("\n").split("\n")
+        lines = (
+            str(comment.get("body") or "")
+            .replace("\r\n", "\n")
+            .rstrip("\n")
+            .split("\n")
+        )
         if lines and (mark := parse_marker(lines[-1])):
             found.append(mark)
     return found
@@ -193,7 +206,9 @@ def read_marks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str, 
     from openloops.runbook import parse_ref
 
     if not login or not _LOGIN.match(login):
-        raise LookupError(f"no GitHub login ({login!r}): markers are read only from your own comments")
+        raise LookupError(
+            f"no GitHub login ({login!r}): markers are read only from your own comments"
+        )
     owner, repo, number = parse_ref(ref)
     status, out = (gh or _gh_read)(
         ["api", f"repos/{owner}/{repo}/issues/{number}/comments", "--paginate",
@@ -249,7 +264,9 @@ def iceboxed(
             errors.append(f"{owner}: no usable JSON")
             continue
         if len(found) >= limit:
-            errors.append(f"{owner}: {limit} or more iceboxed issues, the list is cut short")
+            errors.append(
+                f"{owner}: {limit} or more iceboxed issues, the list is cut short"
+            )
         for issue in found:
             repo = (issue.get("repository") or {}).get("nameWithOwner") or ""
             if any(fnmatch.fnmatchcase(repo.lower(), g) for g in globs):

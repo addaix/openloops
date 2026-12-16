@@ -2708,12 +2708,16 @@ def thaw(ref: str, *, dry_run: bool = False) -> dict[str, Any]:
 def _follow(issue: str, when: str, *, move: str) -> dict[str, Any]:
     try:
         return _remind_module().follow_issue(issue, when, move=move)
-    except Exception as exc:  # the GitHub write stands; say the reminders were not moved
+    except (
+        Exception
+    ) as exc:  # the GitHub write stands; say the reminders were not moved
         return {"moved": [], "kept": [], "failed": {"*": f"{type(exc).__name__}: {exc}"[:200]},
                 "warnings": []}  # fmt: skip
 
 
-def iceboxed(*, due_only: bool = False, owners: Sequence[str] | None = None) -> dict[str, Any]:
+def iceboxed(
+    *, due_only: bool = False, owners: Sequence[str] | None = None
+) -> dict[str, Any]:
     """The open issues in the icebox (ADR-027) across the configured owners, each with its
     revisit date and whether it is due, soonest first, the board's excluded repositories
     left out. ``due_only``: only those whose date has come (the weekly review's list:

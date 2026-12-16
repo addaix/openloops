@@ -2941,7 +2941,9 @@ def icebox(
     label and one comment with the revisit date (--why is written only on a private
     repository nobody else reads); the reminders tied to the issue wait until that date
     too. Trusted, unshared repositories only. Exit 1 if refused, 3 if gh failed (retry)."""
-    return _icebox_out(tools.icebox(ref, until=until or None, why=why, dry_run=dry_run), json_out)
+    return _icebox_out(
+        tools.icebox(ref, until=until or None, why=why, dry_run=dry_run), json_out
+    )
 
 
 def thaw(ref: str, *, dry_run: bool = False, json_out: bool = False) -> str:
@@ -2973,9 +2975,14 @@ def _icebox_out(row: dict, json_out: bool) -> str:
         lines = [f"{row['action']}: {row['ref']} {row['title']} ({row['reason']})"]
         loops = row.get("loops") or {}
         if loops.get("moved"):
-            lines.append(f"  reminders tied to it moved with it: {', '.join(loops['moved'])}")
+            lines.append(
+                f"  reminders tied to it moved with it: {', '.join(loops['moved'])}"
+            )
         lines += [f"  ! {w}" for w in loops.get("warnings") or []]
-        lines += [f"  ! reminder {k} not moved: {v}" for k, v in (loops.get("failed") or {}).items()]
+        lines += [
+            f"  ! reminder {k} not moved: {v}"
+            for k, v in (loops.get("failed") or {}).items()
+        ]
         text = "\n".join(lines)
     if row["action"] in ("refused", "error"):
         print(text)
