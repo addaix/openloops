@@ -2953,7 +2953,7 @@ def thaw(ref: str, *, dry_run: bool = False, json_out: bool = False) -> str:
     """Take issue REF out of the icebox (ADR-027): the `icebox` label goes, one comment
     says so, and it is back in open loops, the board, Needs me and the desk; its
     reminders come back the next morning. To end it
-    instead, close the issue (`gh issue close`). Exit 1 if refused, 3 if gh failed."""
+    instead, close it on GitHub. Exit 1 if refused, 3 if gh failed."""
     from datetime import date, timedelta
 
     from openloops.closer import icebox_issue
