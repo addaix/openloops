@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -758,6 +758,21 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"needs/money"</span><span class="p">,</span>
     <span class="s2">"irreversible"</span><span class="p">,</span>
 <span class="p">)</span>
+
+<span class="c1">#: Each label's description on GitHub, in the owner's words (``closer.repair_body`` makes a</span>
+<span class="c1">#: missing label with it). ``do/run`` and ``do/hands`` are the board's "You needed" facet</span>
+<span class="c1">#: (``unattended``, ``attended``): both read from the same body, through the same rule.</span>
+<span class="n">LABEL_DESCRIPTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"do/decide"</span><span class="p">:</span> <span class="s2">"Asks you to choose between options"</span><span class="p">,</span>
+    <span class="s2">"do/hands"</span><span class="p">:</span> <span class="s2">"One command finishes it, but you must be at the terminal (login, 2FA, a prompt)"</span><span class="p">,</span>
+    <span class="s2">"do/run"</span><span class="p">:</span> <span class="s2">"One command finishes it, without you (ol runbook-issue)"</span><span class="p">,</span>
+    <span class="s2">"do/browse"</span><span class="p">:</span> <span class="s2">"Needs you in a browser (a Browser prompt is given)"</span><span class="p">,</span>
+    <span class="s2">"needs/secret"</span><span class="p">:</span> <span class="s2">"Reads, sets or creates a credential"</span><span class="p">,</span>
+    <span class="s2">"needs/money"</span><span class="p">:</span> <span class="s2">"Spends money or changes a paid plan"</span><span class="p">,</span>
+    <span class="s2">"irreversible"</span><span class="p">:</span> <span class="s2">"Cannot be undone"</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="c1">#: Their colours on GitHub.</span>
+<span class="n">LABEL_COLORS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"do"</span><span class="p">:</span> <span class="s2">"0e8a16"</span><span class="p">,</span> <span class="s2">"needs"</span><span class="p">:</span> <span class="s2">"d93f0b"</span><span class="p">,</span> <span class="s2">"irreversible"</span><span class="p">:</span> <span class="s2">"b60205"</span><span class="p">}</span>
 
 <span class="c1">#: Field name (as written, case-insensitive) to the attribute it fills.</span>
 <span class="n">_FIELDS</span> <span class="o">=</span> <span class="p">{</span>

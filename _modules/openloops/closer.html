@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -916,6 +916,19 @@ window.runMermaid = runMermaid;</script>
         <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repo</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">flag</span> <span class="o">=</span> <span class="s2">"--add-label"</span> <span class="k">if</span> <span class="n">add</span> <span class="k">else</span> <span class="s2">"--remove-label"</span>
         <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gh</span><span class="p">([</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">flag</span><span class="p">,</span> <span class="n">name</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GhDeliver.ensure_label">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.GhDeliver.ensure_label">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">ensure_label</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">color</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Make the label ``name`` in ``ref``'s repository (an existing one is left as is)."""</span>
+        <span class="n">repo</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repo</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+        <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gh</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"create"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--color"</span><span class="p">,</span> <span class="n">color</span><span class="p">,</span> <span class="s2">"--description"</span><span class="p">,</span> <span class="n">description</span><span class="p">]</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span></div>
 
 
@@ -1922,24 +1935,23 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_kept_lines</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""The stripped, non-empty lines of *text* and, for each, whether a repair may replace</span>
-<span class="sd">    it: a ``**Run it:**`` line naming ``ol runbook-issue`` or the marker alone on its line,</span>
-<span class="sd">    outside fenced code (nothing else: the owner's own text always survives)."""</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_mask</span><span class="p">,</span> <span class="n">marker_lines</span>
+<span class="sd">    it: a ``**Run it:**`` section naming ``ol runbook-issue`` (its field line, command</span>
+<span class="sd">    block and fallback line) or the marker alone on its line, outside fenced code</span>
+<span class="sd">    (nothing else: the owner's own text always survives)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_sections</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">marker_lines</span>
 
     <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">mask</span><span class="p">,</span> <span class="n">markers</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="nb">set</span><span class="p">(</span><span class="n">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="n">markers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">marker_lines</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])}</span>  <span class="c1"># fmt: skip</span>
     <span class="n">out</span><span class="p">,</span> <span class="n">free</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="k">continue</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-        <span class="n">free</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span> <span class="ow">in</span> <span class="n">markers</span> <span class="ow">or</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_REPLACED_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">ln</span><span class="p">))))</span>
+        <span class="n">free</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span> <span class="ow">in</span> <span class="n">markers</span> <span class="ow">or</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">free</span>
-
-
-<span class="n">_REPLACED_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"^\s*\*\*Run it:\*\*.*\bol\s+runbook-issue\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
-<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_additive</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">new</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1951,9 +1963,10 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">marker_lines</span>
 
     <span class="n">old_lines</span><span class="p">,</span> <span class="n">old_free</span> <span class="o">=</span> <span class="n">_kept_lines</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
-    <span class="n">new_lines</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_kept_lines</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
+    <span class="n">new_lines</span><span class="p">,</span> <span class="n">new_free</span> <span class="o">=</span> <span class="n">_kept_lines</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
     <span class="n">need</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span><span class="p">,</span> <span class="n">free</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">old_lines</span><span class="p">,</span> <span class="n">old_free</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">free</span><span class="p">)</span>
-    <span class="n">lost</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">((</span><span class="n">need</span> <span class="o">-</span> <span class="n">Counter</span><span class="p">(</span><span class="n">new_lines</span><span class="p">))</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span><span class="p">,</span> <span class="n">free</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">new_lines</span><span class="p">,</span> <span class="n">new_free</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">free</span><span class="p">)</span>
+    <span class="n">lost</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">((</span><span class="n">need</span> <span class="o">-</span> <span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">lost</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"the repair would drop </span><span class="si">{</span><span class="n">lost</span><span class="si">}</span><span class="s2"> line(s) of the body"</span>
     <span class="n">had_marker</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">marker_lines</span><span class="p">(</span><span class="n">old</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)))</span>
@@ -2011,13 +2024,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    changes under :func:`openloops.egress.scrub`. Every condition of :func:`refusal` holds.</span>
 <span class="sd">    The body is read again just before the write; if it changed meanwhile, nothing is written.</span>
 
-<span class="sd">    Returns ``{ref, action, reason, applied, left}``: ``action`` is ``repaired``,</span>
+<span class="sd">    Then the task labels (:data:`openloops.task_body.LABELS`) the (repaired) body gives</span>
+<span class="sd">    (:func:`openloops.task_body.labels_of`) and the issue lacks are added, a missing one</span>
+<span class="sd">    made in the repository first, so GitHub, ``ge`` and a label search see the same kind</span>
+<span class="sd">    of task as the board. Add-only: a task label the body does not give is left and</span>
+<span class="sd">    named in ``labels_extra``.</span>
+
+<span class="sd">    Returns ``{ref, action, reason, applied, left, labels_added, labels_extra}`` (and</span>
+<span class="sd">    ``labels_error`` when a label could not be added): ``action`` is ``repaired``,</span>
 <span class="sd">    ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">repair_task</span>
 
     <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"refused"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"applied"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"left"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"labels_added"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"labels_extra"</span><span class="p">:</span> <span class="p">[],</span>
     <span class="p">}</span>  <span class="c1"># fmt: skip</span>
     <span class="n">deliver</span> <span class="o">=</span> <span class="n">deliver</span> <span class="ow">or</span> <span class="n">GhDeliver</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2044,7 +2065,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">applied</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">fixed</span><span class="o">.</span><span class="n">applied</span><span class="p">),</span> <span class="n">left</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">fixed</span><span class="o">.</span><span class="n">left</span><span class="p">))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">fixed</span><span class="o">.</span><span class="n">applied</span> <span class="ow">or</span> <span class="n">fixed</span><span class="o">.</span><span class="n">body</span> <span class="o">==</span> <span class="n">old</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"unchanged"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"nothing to repair on its own"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">result</span>
+        <span class="k">return</span> <span class="n">_sync_task_labels</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">issue</span><span class="p">,</span> <span class="n">old</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">_additive</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="n">fixed</span><span class="o">.</span><span class="n">body</span><span class="p">):</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"refused"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">why</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
@@ -2067,7 +2088,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-repair"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">result</span>
+        <span class="k">return</span> <span class="n">_sync_task_labels</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">issue</span><span class="p">,</span> <span class="n">fixed</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
         <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">2</span><span class="p">]),</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)[:</span><span class="mi">2</span><span class="p">])]</span>
         <span class="o">+</span> <span class="p">[</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".body"</span><span class="p">]</span>
@@ -2084,15 +2105,65 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"repaired"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"repaired: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">fixed</span><span class="o">.</span><span class="n">applied</span><span class="p">))</span>
     <span class="n">_receipt</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">before</span><span class="o">=</span><span class="n">old</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="n">fixed</span><span class="o">.</span><span class="n">body</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">result</span></div>
+    <span class="k">return</span> <span class="n">_sync_task_labels</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">issue</span><span class="p">,</span> <span class="n">fixed</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sync_task_labels</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">deliver</span><span class="p">:</span> <span class="n">Deliver</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>  <span class="c1"># fmt: skip</span>
+<span class="w">    </span><span class="sd">"""Add the task labels *body* gives that *issue* lacks; record them in *result*.</span>
+
+<span class="sd">    Add-only (ADR-024 §2 as amended): a task label the body does not give stays, since</span>
+<span class="sd">    a person may have put it there on purpose; it is reported in ``labels_extra``. A</span>
+<span class="sd">    failure is ``labels_error``, never a change of ``action``: the body step's outcome</span>
+<span class="sd">    stands.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">LABEL_COLORS</span><span class="p">,</span> <span class="n">LABEL_DESCRIPTIONS</span><span class="p">,</span> <span class="n">LABELS</span><span class="p">,</span> <span class="n">labels_of</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_task_body</span>
+
+    <span class="n">want</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)))</span>
+    <span class="n">have</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">)}</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">LABELS</span><span class="p">)</span>
+    <span class="n">add</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">want</span> <span class="o">-</span> <span class="n">have</span><span class="p">)</span>
+    <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">labels_added</span><span class="o">=</span><span class="n">add</span><span class="p">,</span> <span class="n">labels_extra</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">have</span> <span class="o">-</span> <span class="n">want</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">add</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"unchanged"</span><span class="p">:</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-repair"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run: labels"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="n">ensure</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">deliver</span><span class="p">,</span> <span class="s2">"ensure_label"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">add</span><span class="p">:</span>
+        <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">name</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span> <span class="ow">and</span> <span class="n">ensure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">ensure</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">name</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">LABEL_COLORS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"ededed"</span><span class="p">),</span>
+                   <span class="n">description</span><span class="o">=</span><span class="n">LABEL_DESCRIPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+            <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">name</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">:</span>
+            <span class="n">failed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"+</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"labels_error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">failed</span><span class="p">)[:</span><span class="mi">300</span><span class="p">]</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"labels_added"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">add</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">"+</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">:"</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">failed</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">"labels_added"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">result</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"unchanged"</span><span class="p">:</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"repaired"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"labels: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"+</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">result</span><span class="p">[</span><span class="s2">"labels_added"</span><span class="p">]))</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="n">result</span>
 
 
 <span class="c1"># ------------------------------------------------------------------ the icebox (ADR-027)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_icebox_comment</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">until</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">thawed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">shown</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">until</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">thawed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">shown</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The comment that puts an issue in the icebox (or takes it out), marker last.</span>
 
@@ -2193,18 +2264,36 @@ window.runMermaid = runMermaid;</script>
         <span class="n">settings</span> <span class="o">=</span> <span class="n">close_settings</span><span class="p">()</span>
         <span class="n">owners</span> <span class="o">=</span> <span class="n">trusted_owners</span><span class="p">(</span><span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">owners</span>
         <span class="n">shared_repos</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">shared_repos</span> <span class="k">if</span> <span class="n">shared_repos</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shared_repos</span>
-    <span class="k">if</span> <span class="n">why_not</span> <span class="o">:=</span> <span class="n">decision_refusal</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="n">shared_repos</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">shared_repos</span><span class="p">)):</span>
+    <span class="k">if</span> <span class="n">why_not</span> <span class="o">:=</span> <span class="n">decision_refusal</span><span class="p">(</span>
+        <span class="n">issue</span><span class="p">,</span> <span class="n">owners</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="n">shared_repos</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">shared_repos</span><span class="p">)</span>
+    <span class="p">):</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">why_not</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">labelled</span> <span class="o">=</span> <span class="n">is_iceboxed</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
-    <span class="n">last</span> <span class="o">=</span> <span class="n">newest</span><span class="p">([</span><span class="n">m</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comment_last_lines"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">parse_marker</span><span class="p">(</span><span class="n">line</span><span class="p">))])</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">newest</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">m</span>
+            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comment_last_lines"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">parse_marker</span><span class="p">(</span><span class="n">line</span><span class="p">))</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">last</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="p">[</span><span class="s2">"thawed"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"was_until"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="s2">"until"</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">thaw</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">labelled</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"already"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"not in the icebox"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">thaw</span> <span class="ow">and</span> <span class="n">labelled</span> <span class="ow">and</span> <span class="n">last</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="p">[</span><span class="s2">"thawed"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">==</span> <span class="n">until_date</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"already"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"already iceboxed until </span><span class="si">{</span><span class="n">until_date</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">until_date</span><span class="p">))</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">thaw</span>
+        <span class="ow">and</span> <span class="n">labelled</span>
+        <span class="ow">and</span> <span class="n">last</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="p">[</span><span class="s2">"thawed"</span><span class="p">]</span>
+        <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">==</span> <span class="n">until_date</span>
+    <span class="p">):</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">action</span><span class="o">=</span><span class="s2">"already"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"already iceboxed until </span><span class="si">{</span><span class="n">until_date</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">until</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">until_date</span><span class="p">),</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">until_date</span><span class="p">)</span> <span class="k">if</span> <span class="n">until_date</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
@@ -2215,14 +2304,29 @@ window.runMermaid = runMermaid;</script>
         <span class="n">shown</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-thaw"</span> <span class="k">if</span> <span class="n">thaw</span> <span class="k">else</span> <span class="s2">"would-icebox"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">action</span><span class="o">=</span><span class="s2">"would-thaw"</span> <span class="k">if</span> <span class="n">thaw</span> <span class="k">else</span> <span class="s2">"would-icebox"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span>
+            <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">if</span> <span class="n">thaw</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">labelled</span><span class="p">:</span>
         <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">ICEBOX_LABEL</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="ow">not</span> <span class="n">thaw</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">thaw</span><span class="p">:</span>  <span class="c1"># the repository may not have the label yet</span>
             <span class="n">repo</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">gh</span><span class="p">([</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"create"</span><span class="p">,</span> <span class="n">ICEBOX_LABEL</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--color"</span><span class="p">,</span> <span class="n">LABEL_COLOR</span><span class="p">,</span>
-                <span class="s2">"--description"</span><span class="p">,</span> <span class="n">LABEL_DESCRIPTION</span><span class="p">])</span>  <span class="c1"># fmt: skip (fails harmlessly if it exists)</span>
+            <span class="n">gh</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="s2">"label"</span><span class="p">,</span>
+                    <span class="s2">"create"</span><span class="p">,</span>
+                    <span class="n">ICEBOX_LABEL</span><span class="p">,</span>
+                    <span class="s2">"-R"</span><span class="p">,</span>
+                    <span class="n">repo</span><span class="p">,</span>
+                    <span class="s2">"--color"</span><span class="p">,</span>
+                    <span class="n">LABEL_COLOR</span><span class="p">,</span>
+                    <span class="s2">"--description"</span><span class="p">,</span>
+                    <span class="n">LABEL_DESCRIPTION</span><span class="p">,</span>
+                <span class="p">]</span>
+            <span class="p">)</span>  <span class="c1"># fmt: skip (fails harmlessly if it exists)</span>
             <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">ICEBOX_LABEL</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">:</span>
             <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the label failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -2236,7 +2340,6 @@ window.runMermaid = runMermaid;</script>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"iceboxed"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"iceboxed until </span><span class="si">{</span><span class="n">until_date</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
-
 
 </pre></div>
 

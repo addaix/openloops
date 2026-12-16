@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -731,6 +731,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol</span>
 <span class="sd">  owed`` refuse to read such a check at either level (#400).</span>
 <span class="sd">- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.</span>
+<span class="sd">- ``run-line-inline``: the runbook command sits inline on the Run it line (the older form),</span>
+<span class="sd">  not alone in a fenced block the owner can copy in one tap; the repair moves it.</span>
 <span class="sd">- ``command-inline``: the step says "run this" but the command is not in a shell block.</span>
 <span class="sd">  Not reported on a decision's own fields and Options list, in a quoted, struck or</span>
 <span class="sd">  history section (a heading opening with a word of ``HISTORY_WORDS``), on a run that is</span>
@@ -745,10 +747,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  escape hatch is ``**Browser prompt:** none: &lt;reason&gt;``. Blocking (an error) only when a</span>
 <span class="sd">  step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision</span>
 <span class="sd">  text that says "button" is not browser work.</span>
-<span class="sd">- ``marker-not-last``, ``labels-differ``.</span>
+<span class="sd">- ``run-line-inline``: the runbook command sits inline on the Run it line (the older</span>
+<span class="sd">  form), not alone in a ``text`` block the owner can copy in one tap.</span>
+<span class="sd">- ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue</span>
+<span class="sd">  lacks: ``closer.repair_body`` adds it; a task label the body does not give is the</span>
+<span class="sd">  owner's to keep or remove).</span>
 
-<span class="sd">Repairs are additive (every old line survives except a stale ``**Run it:**`` line) and</span>
-<span class="sd">idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude</span>
+<span class="sd">Repairs are additive (every old line survives except a stale ``**Run it:**`` section:</span>
+<span class="sd">its field line, its ``text`` block holding only the runbook command, its fallback line)</span>
+<span class="sd">and idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude</span>
 <span class="sd">in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are</span>
 <span class="sd">module data (``CONSOLE_HOSTS``, ``UI_VERBS`` ...): a miss is one entry and one test row.</span>
 
@@ -1013,7 +1020,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">Who</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
 <span class="c1">#: What :func:`repair_task` may do with no judgement and no words from anyone.</span>
 <span class="n">AUTO_REPAIRS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"run-line-missing"</span><span class="p">,</span> <span class="s2">"marker-not-last"</span><span class="p">,</span> <span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"browser-prompt-missing"</span><span class="p">}</span>
+    <span class="p">{</span><span class="s2">"run-line-missing"</span><span class="p">,</span> <span class="s2">"run-line-inline"</span><span class="p">,</span> <span class="s2">"marker-not-last"</span><span class="p">,</span> <span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span>
+     <span class="s2">"browser-prompt-missing"</span><span class="p">,</span> <span class="s2">"labels-differ"</span><span class="p">}</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
 
 
@@ -1284,7 +1292,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_line_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_line_missing</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_line_inline</span><span class="p">,</span> <span class="n">run_line_missing</span>
 
     <span class="k">if</span> <span class="n">ref</span> <span class="ow">and</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[</span>
@@ -1292,6 +1300,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"run-line-missing"</span><span class="p">,</span>
                 <span class="s2">"error"</span><span class="p">,</span>
                 <span class="sa">f</span><span class="s2">"a command but no **Run it:** line (ol task-lint </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> --fix, or ol run-line-fix </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+                <span class="s2">"auto"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">]</span>
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">and</span> <span class="n">run_line_inline</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"run-line-inline"</span><span class="p">,</span>
+                <span class="s2">"warning"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"the Run it command is inline, not alone in a block to copy (ol task-lint </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> --fix)"</span><span class="p">,</span>
                 <span class="s2">"auto"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">]</span>
@@ -1508,7 +1525,7 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">LABELS</span><span class="p">,</span> <span class="n">labels_of</span><span class="p">,</span> <span class="n">parse_task_body</span>
 
     <span class="n">expected</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">parse_task_body</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">))))</span>
-    <span class="n">actual</span> <span class="o">=</span> <span class="p">{</span><span class="n">lab</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">LABELS</span><span class="p">}</span>
+    <span class="n">actual</span> <span class="o">=</span> <span class="p">{</span><span class="n">lab</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">LABELS</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">expected</span> <span class="o">==</span> <span class="n">actual</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="p">[</span>
@@ -1518,6 +1535,8 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"labels the body gives that it lacks: "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">expected</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">actual</span><span class="p">))</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">; labels it has that the "</span>
             <span class="sa">f</span><span class="s2">"body does not give: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">actual</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">expected</span><span class="p">))</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="c1"># closer.repair_body adds the missing ones; an extra one may be the owner's</span>
+            <span class="s2">"auto"</span> <span class="k">if</span> <span class="n">expected</span> <span class="o">-</span> <span class="n">actual</span> <span class="k">else</span> <span class="s2">"author"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="p">]</span>
 
@@ -1774,6 +1793,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">done</span><span class="p">(</span><span class="s2">"browser-prompt-missing"</span><span class="p">,</span> <span class="n">_insert_field</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">field</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"run-line-missing"</span><span class="p">):</span>
         <span class="n">done</span><span class="p">(</span><span class="s2">"run-line-missing"</span><span class="p">,</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"run-line-inline"</span><span class="p">):</span>
+        <span class="n">done</span><span class="p">(</span><span class="s2">"run-line-inline"</span><span class="p">,</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">reformat</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">has</span><span class="p">(</span><span class="s2">"marker-not-last"</span><span class="p">):</span>
         <span class="n">done</span><span class="p">(</span><span class="s2">"marker-not-last"</span><span class="p">,</span> <span class="n">_marker_last</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
     <span class="n">left</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">code</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">check_task</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">)))</span>

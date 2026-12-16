@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1093,14 +1093,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`;</span>
 <span class="sd">    ``not_runnable`` says why a command that would refuse gets no line (#347).</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">not_runnable</span><span class="p">,</span> <span class="n">run_line_missing</span><span class="p">,</span> <span class="n">with_run_line</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">not_runnable</span><span class="p">,</span>
+        <span class="n">run_line_inline</span><span class="p">,</span>
+        <span class="n">run_line_missing</span><span class="p">,</span>
+        <span class="n">with_run_line</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span>
 
     <span class="n">ref</span> <span class="o">=</span> <span class="n">normal_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
     <span class="n">issue</span> <span class="o">=</span> <span class="p">(</span><span class="n">issue_source</span> <span class="ow">or</span> <span class="n">_view_issue</span><span class="p">)(</span><span class="n">ref</span><span class="p">)</span>
     <span class="n">body</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-    <span class="n">missing</span> <span class="o">=</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
-    <span class="n">fixed</span> <span class="o">=</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">missing</span> <span class="k">else</span> <span class="n">body</span>
+    <span class="c1"># an older inline command counts as missing its block: the fix moves it there</span>
+    <span class="n">missing</span> <span class="o">=</span> <span class="n">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="ow">or</span> <span class="n">run_line_inline</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">fixed</span> <span class="o">=</span> <span class="n">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">reformat</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">missing</span> <span class="k">else</span> <span class="n">body</span>
     <span class="n">state</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span> <span class="s2">"missing"</span><span class="p">:</span> <span class="n">missing</span><span class="p">,</span> <span class="s2">"changed"</span><span class="p">:</span> <span class="n">fixed</span> <span class="o">!=</span> <span class="n">body</span><span class="p">,</span>
             <span class="s2">"body"</span><span class="p">:</span> <span class="n">fixed</span><span class="p">,</span> <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="n">not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span>
@@ -3518,14 +3524,18 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_follow</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">when</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">move</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">follow_issue</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">move</span><span class="o">=</span><span class="n">move</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the GitHub write stands; say the reminders were not moved</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="ne">Exception</span>
+    <span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the GitHub write stands; say the reminders were not moved</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">"moved"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"kept"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"*"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">200</span><span class="p">]},</span>
                 <span class="s2">"warnings"</span><span class="p">:</span> <span class="p">[]}</span>  <span class="c1"># fmt: skip</span>
 
 
 <div class="viewcode-block" id="iceboxed">
 <a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.iceboxed">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">iceboxed</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">due_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">iceboxed</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">due_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The open issues in the icebox (ADR-027) across the configured owners, each with its</span>
 <span class="sd">    revisit date and whether it is due, soonest first, the board's excluded repositories</span>
 <span class="sd">    left out. ``due_only``: only those whose date has come (the weekly review's list:</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2169,24 +2169,111 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-issue </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">"</span>
 
 
-<span class="c1">#: The ``**Run it:**`` line's text after the command (the needs-human skill's filing block</span>
-<span class="c1">#: writes the same words): what the runbook line does, then the plain fallback.</span>
-<span class="n">RUN_LINE_TAIL</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"(checks it is still needed, has the command reviewed, asks your yes, runs it at "</span>
-    <span class="s2">"your terminal, then checks and closes this issue). Or paste the command below."</span>
+<span class="c1">#: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the</span>
+<span class="c1">#: same): what the runbook command does, before it; the plain fallback, after it.</span>
+<span class="n">RUN_LINE_LEAD</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"**Run it:** this one command checks it is still needed, has the command reviewed, "</span>
+    <span class="s2">"asks your yes, runs it at your terminal, then checks and closes this issue:"</span>
 <span class="p">)</span>
+<span class="n">RUN_LINE_TAIL</span> <span class="o">=</span> <span class="s2">"Or paste the command below."</span>
+<span class="c1">#: The fence the command sits in, on its own line, for a copy button: not a shell, so</span>
+<span class="c1">#: ``ol runbook-issue`` never runs it as a step (:data:`_SHELL_LANGS`).</span>
+<span class="n">RUN_FENCE_LANG</span> <span class="o">=</span> <span class="s2">"text"</span>
 <span class="n">_RUN_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-<span class="c1">#: A ``**Run it:**`` line: one that opens with the field, wherever its text goes on.</span>
-<span class="n">_RUN_FIELD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*\*\*Run it:\*\*.*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="c1">#: A ``**Run it:**`` field: a line that opens with it.</span>
+<span class="n">_RUN_FIELD_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*\*\*Run it:\*\*"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_FENCE_OPEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?P&lt;fence&gt;`{3,}|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)[ \t]*$"</span><span class="p">)</span>
+<span class="c1">#: The one line a Run it block may hold: the runbook command, with its flags.</span>
+<span class="n">_RUN_BLOCK_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t]*(?:cd ~ &amp;&amp; )?ol\s+runbook-issue\s+[\w.-]+/[\w.-]+#\d+(?:\s+--?[\w-]+)*[ \t]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The ``**Run it:**`` line an issue body opens with (#299).</span>
+<span class="w">    </span><span class="sd">"""The ``**Run it:**`` section an issue body opens with (#299): the field and what the</span>
+<span class="sd">    command does, the command alone in a fenced block (one tap to copy), the fallback.</span>
 
-<span class="sd">    &gt;&gt;&gt; run_line_text("acme/widget#7").startswith("**Run it:** `cd ~ &amp;&amp; ol runbook-issue acme/widget#7`")</span>
-<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; print(run_line_text("acme/widget#7"))  # doctest: +ELLIPSIS</span>
+<span class="sd">    **Run it:** this one command checks ... closes this issue:</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    ```text</span>
+<span class="sd">    cd ~ &amp;&amp; ol runbook-issue acme/widget#7</span>
+<span class="sd">    ```</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    Or paste the command below.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"**Run it:** `</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="s2">` </span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RUN_LINE_LEAD</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">```</span><span class="si">{</span><span class="n">RUN_FENCE_LANG</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n\n</span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_details_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">fenced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""For each line, whether it is inside a closed ``&lt;details&gt;...&lt;/details&gt;`` section</span>
+<span class="sd">    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="n">tag</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;(/?)details\b[^&gt;]*&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+    <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">tag</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`[^`\n]*`"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">line</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">):</span>
+                <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">stack</span><span class="p">:</span>
+                <span class="n">start</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">stack</span><span class="p">:</span>
+                    <span class="n">out</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_sections</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The ``**Run it:**`` sections of *body*, outside fenced code and ``&lt;details&gt;``: each</span>
+<span class="sd">    ``{start, end, refs}`` (line indexes, end exclusive; the issues its runbook command</span>
+<span class="sd">    names). A section is the field line, then, after blank lines, a ``text`` (or</span>
+<span class="sd">    unlabelled) fenced block holding only the runbook command, then the fallback line;</span>
+<span class="sd">    any other block after the field is the owner's and is not part of it. The one-line</span>
+<span class="sd">    form of before (the command inline on the field line) reads the same.</span>
+
+<span class="sd">    &gt;&gt;&gt; [s["refs"] for s in run_sections(run_line_text("a/b#3") + "\\n\\n**Ask:** x")]</span>
+<span class="sd">    [{'a/b#3'}]</span>
+<span class="sd">    &gt;&gt;&gt; run_sections("**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3` (...)")[0]["refs"]</span>
+<span class="sd">    {'a/b#3'}</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_mask</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">fenced</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="n">folded</span> <span class="o">=</span> <span class="n">_details_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">fenced</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">skip_blank</span><span class="p">(</span><span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="n">k</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">k</span>
+
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">folded</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_RUN_FIELD_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">]):</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+        <span class="n">start</span><span class="p">,</span> <span class="n">texts</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">i</span><span class="p">,</span> <span class="p">[</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">]],</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">skip_blank</span><span class="p">(</span><span class="n">end</span><span class="p">)</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE_OPEN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="c1"># only a text (or unlabelled) block holding the runbook command alone is the</span>
+        <span class="c1"># section's: any other block after the field is the owner's, and stays theirs</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"lang"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">RUN_FENCE_LANG</span><span class="p">):</span>
+            <span class="n">fence</span><span class="p">,</span> <span class="n">e</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">),</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">2</span>
+            <span class="n">closes</span> <span class="o">=</span> <span class="n">e</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">fence</span>
+            <span class="k">if</span> <span class="n">closes</span> <span class="ow">and</span> <span class="n">_RUN_BLOCK_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]):</span>
+                <span class="n">texts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="n">e</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">k</span> <span class="o">=</span> <span class="n">skip_blank</span><span class="p">(</span><span class="n">end</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">RUN_LINE_TAIL</span><span class="p">:</span>
+                    <span class="n">end</span> <span class="o">=</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">refs</span> <span class="o">=</span> <span class="p">{</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span> <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">t</span><span class="p">)}</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"start"</span><span class="p">:</span> <span class="n">start</span><span class="p">,</span> <span class="s2">"end"</span><span class="p">:</span> <span class="n">end</span><span class="p">,</span> <span class="s2">"refs"</span><span class="p">:</span> <span class="n">refs</span><span class="p">})</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">end</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -2201,18 +2288,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; has_run_line("Do not use ol runbook-issue a/b#3 here.", "a/b#3")</span>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">_run_fields</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">repo</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-    <span class="p">}</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)))</span>
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ref</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">refs</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_run_fields</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The ``**Run it:**`` lines of *body* outside fenced code and ``&lt;details&gt;``."""</span>
-    <span class="n">visible</span> <span class="o">=</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">_DETAILS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)))</span>
-    <span class="k">return</span> <span class="n">_RUN_FIELD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">visible</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_line_inline</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *body*'s runbook command is still inline on the ``**Run it:**`` line (the</span>
+<span class="sd">    form before the command got its own block): a repair moves it into one.</span>
+
+<span class="sd">    &gt;&gt;&gt; run_line_inline("**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3` (...)")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; run_line_inline(run_line_text("a/b#3"))</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">]])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -2298,27 +2390,29 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">with_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">reformat</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""*body* with its ``**Run it:**`` line put back at the top; unchanged when it has</span>
 <span class="sd">    one for *ref* already (idempotent). Pure: the caller writes it back (``gh``,</span>
 <span class="sd">    ``--body-file``).</span>
 
+<span class="sd">    ``reformat`` also rewrites a section in the old one-line form into the current one.</span>
+
 <span class="sd">    &gt;&gt;&gt; b = with_run_line("**Ask:** run it", "a/b#3")</span>
 <span class="sd">    &gt;&gt;&gt; b.splitlines()[0].startswith("**Run it:**") and with_run_line(b, "a/b#3") == b</span>
 <span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; old = "**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3` (...)\\n\\n**Ask:** x"</span>
+<span class="sd">    &gt;&gt;&gt; with_run_line(old, "a/b#3", reformat=True) == with_run_line("**Ask:** x", "a/b#3")</span>
+<span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">reformat</span> <span class="ow">and</span> <span class="n">run_line_inline</span><span class="p">(</span><span class="n">body</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">body</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-    <span class="c1"># a Run it line for another issue (a copied body, a moved repo) would run and close</span>
-    <span class="c1"># that one: it is replaced, never kept under the right one</span>
-    <span class="c1"># (only a line that names ``ol runbook-issue``: the owner's own Run it prose stays)</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_mask</span>
-
-    <span class="n">stale</span> <span class="o">=</span> <span class="p">{</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">_run_fields</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">x</span><span class="p">)}</span>
+    <span class="c1"># a Run it section for another issue (a copied body, a moved repo) would run and</span>
+    <span class="c1"># close that one: it is replaced, never kept under the right one (only a section</span>
+    <span class="c1"># that names ``ol runbook-issue``: the owner's own Run it prose stays)</span>
+    <span class="n">drop</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])}</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
-    <span class="n">kept</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">)</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">)</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">kept</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
 
 

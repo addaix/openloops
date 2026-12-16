@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a4ff289a"></script>
+    <script src="../_static/documentation_options.js?v=0087ac83"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.248" />
+  <meta name="docsearch:version" content="0.1.249" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -461,6 +461,8 @@ the issue’s own text), a warning when it is likely (<code class="docutils lite
 <code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>; a device listing that shows simulators). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span>
 <span class="pre">owed</span></code> refuse to read such a check at either level (#400).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-missing</span></code>: a shell block, so <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> should be the first line.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run-line-inline</span></code>: the runbook command sits inline on the Run it line (the older form),
+not alone in a fenced block the owner can copy in one tap; the repair moves it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">command-inline</span></code>: the step says “run this” but the command is not in a shell block.
 Not reported on a decision’s own fields and Options list, in a quoted, struck or
 history section (a heading opening with a word of <code class="docutils literal notranslate"><span class="pre">HISTORY_WORDS</span></code>), on a run that is
@@ -475,10 +477,15 @@ the Ask line need a <code class="docutils literal notranslate"><span class="pre"
 escape hatch is <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span> <span class="pre">none:</span> <span class="pre">&lt;reason&gt;</span></code>. Blocking (an error) only when a
 step holds a <em>console</em> URL; otherwise a warning, because a phone, a webcam or a decision
 text that says “button” is not browser work.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">marker-not-last</span></code>, <code class="docutils literal notranslate"><span class="pre">labels-differ</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run-line-inline</span></code>: the runbook command sits inline on the Run it line (the older
+form), not alone in a <code class="docutils literal notranslate"><span class="pre">text</span></code> block the owner can copy in one tap.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">marker-not-last</span></code>, <code class="docutils literal notranslate"><span class="pre">labels-differ</span></code> (auto when the body gives a label the issue
+lacks: <code class="docutils literal notranslate"><span class="pre">closer.repair_body</span></code> adds it; a task label the body does not give is the
+owner’s to keep or remove).</p></li>
 </ul>
-<p>Repairs are additive (every old line survives except a stale <code class="docutils literal notranslate"><span class="pre">**Run</span> <span class="pre">it:**</span></code> line) and
-idempotent. The drafted Browser prompt hands the issue’s own step lines verbatim to Claude
+<p>Repairs are additive (every old line survives except a stale <code class="docutils literal notranslate"><span class="pre">**Run</span> <span class="pre">it:**</span></code> section:
+its field line, its <code class="docutils literal notranslate"><span class="pre">text</span></code> block holding only the runbook command, its fallback line)
+and idempotent. The drafted Browser prompt hands the issue’s own step lines verbatim to Claude
 in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
 module data (<code class="docutils literal notranslate"><span class="pre">CONSOLE_HOSTS</span></code>, <code class="docutils literal notranslate"><span class="pre">UI_VERBS</span></code> …): a miss is one entry and one test row.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">body</span> <span class="o">=</span> <span class="s2">"**Ask:** x</span><span class="se">\n</span><span class="s2">**Verify:** `echo 3` prints `3`"</span>
@@ -532,7 +539,7 @@ module data (<code class="docutils literal notranslate"><span class="pre">CONSOL
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="openloops.task_lint.AUTO_REPAIRS">
-<span class="sig-prename descclassname"><span class="pre">openloops.task_lint.</span></span><span class="sig-name descname"><span class="pre">AUTO_REPAIRS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'browser-prompt-missing',</span> <span class="pre">'browser-prompt-unsafe',</span> <span class="pre">'marker-not-last',</span> <span class="pre">'run-line-missing'})</span></span><a class="headerlink" href="#openloops.task_lint.AUTO_REPAIRS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.task_lint.</span></span><span class="sig-name descname"><span class="pre">AUTO_REPAIRS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'browser-prompt-missing',</span> <span class="pre">'browser-prompt-unsafe',</span> <span class="pre">'labels-differ',</span> <span class="pre">'marker-not-last',</span> <span class="pre">'run-line-inline',</span> <span class="pre">'run-line-missing'})</span></span><a class="headerlink" href="#openloops.task_lint.AUTO_REPAIRS" title="Link to this definition">#</a></dt>
 <dd><p>What <a class="reference internal" href="#openloops.task_lint.repair_task" title="openloops.task_lint.repair_task"><code class="xref py py-func docutils literal notranslate"><span class="pre">repair_task()</span></code></a> may do with no judgement and no words from anyone.</p>
 </dd></dl>
 
@@ -639,7 +646,7 @@ the label check.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.task_lint.repair_task">
-<span class="sig-prename descclassname"><span class="pre">openloops.task_lint.</span></span><span class="sig-name descname"><span class="pre">repair_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">codes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'browser-prompt-missing',</span> <span class="pre">'browser-prompt-unsafe',</span> <span class="pre">'marker-not-last',</span> <span class="pre">'run-line-missing'})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_lint.html#repair_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_lint.repair_task" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.task_lint.</span></span><span class="sig-name descname"><span class="pre">repair_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">codes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'browser-prompt-missing',</span> <span class="pre">'browser-prompt-unsafe',</span> <span class="pre">'labels-differ',</span> <span class="pre">'marker-not-last',</span> <span class="pre">'run-line-inline',</span> <span class="pre">'run-line-missing'})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_lint.html#repair_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_lint.repair_task" title="Link to this definition">#</a></dt>
 <dd><p><em>body</em> with every <code class="docutils literal notranslate"><span class="pre">auto</span></code> repair applied: the Run line put back, a drafted Browser
 prompt, stop rules appended to one that lacks them, the marker moved last. Additive
 and idempotent (a second run changes nothing); never touches the Verify, the Ask, a

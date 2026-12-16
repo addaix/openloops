@@ -19,6 +19,8 @@ What is checked, by code:
   `"allowed": false`; a device listing that shows simulators). `ol done` and `ol
   owed` refuse to read such a check at either level (#400).
 - `run-line-missing`: a shell block, so `ol runbook-issue` should be the first line.
+- `run-line-inline`: the runbook command sits inline on the Run it line (the older form),
+  not alone in a fenced block the owner can copy in one tap; the repair moves it.
 - `command-inline`: the step says “run this” but the command is not in a shell block.
   Not reported on a decision’s own fields and Options list, in a quoted, struck or
   history section (a heading opening with a word of `HISTORY_WORDS`), on a run that is
@@ -33,10 +35,15 @@ What is checked, by code:
   escape hatch is `**Browser prompt:** none: <reason>`. Blocking (an error) only when a
   step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision
   text that says “button” is not browser work.
-- `marker-not-last`, `labels-differ`.
+- `run-line-inline`: the runbook command sits inline on the Run it line (the older
+  form), not alone in a `text` block the owner can copy in one tap.
+- `marker-not-last`, `labels-differ` (auto when the body gives a label the issue
+  lacks: `closer.repair_body` adds it; a task label the body does not give is the
+  owner’s to keep or remove).
 
-Repairs are additive (every old line survives except a stale `**Run it:**` line) and
-idempotent. The drafted Browser prompt hands the issue’s own step lines verbatim to Claude
+Repairs are additive (every old line survives except a stale `**Run it:**` section:
+its field line, its `text` block holding only the runbook command, its fallback line)
+and idempotent. The drafted Browser prompt hands the issue’s own step lines verbatim to Claude
 in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
 module data (`CONSOLE_HOSTS`, `UI_VERBS` …): a miss is one entry and one test row.
 
@@ -68,7 +75,7 @@ module data (`CONSOLE_HOSTS`, `UI_VERBS` …): a miss is one entry and one test 
 | [`Finding`](#openloops.task_lint.Finding)(code, level, message[, repair, evidence]) | One thing wrong with a body.                                                                                                                                        |
 | [`Repair`](#openloops.task_lint.Repair)(body[, applied, left])                     | The outcome of [`repair_task()`](#openloops.task_lint.repair_task): the new `body`, the codes `applied` and the error/warning codes `left` for a writer. |
 
-### openloops.task_lint.AUTO_REPAIRS *= frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'})*
+### openloops.task_lint.AUTO_REPAIRS *= frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'})*
 
 What [`repair_task()`](#openloops.task_lint.repair_task) may do with no judgement and no words from anyone.
 
@@ -152,7 +159,7 @@ the label check.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Finding`](#openloops.task_lint.Finding), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.task_lint.repair_task(body, ref, `*`, codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'marker-not-last', 'run-line-missing'}), title='')
+### openloops.task_lint.repair_task(body, ref, `*`, codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'}), title='')
 
 *body* with every `auto` repair applied: the Run line put back, a drafted Browser
 prompt, stop rules appended to one that lacks them, the marker moved last. Additive

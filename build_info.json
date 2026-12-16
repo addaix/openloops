@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-16T09:32:17Z",
+  "built_at": "2026-12-16T10:10:22Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.248",
+    "version": "0.1.249",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8c9593e2fa7a02157dfa4634cd3bedc73af70613",
-    "short_commit": "8c9593e",
+    "commit": "189fdcd341a3f15d12b1374dbce5567d6ddbad38",
+    "short_commit": "189fdcd",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/8c9593e2fa7a02157dfa4634cd3bedc73af70613",
+    "commit_url": "https://github.com/addaix/openloops/commit/189fdcd341a3f15d12b1374dbce5567d6ddbad38",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "8c9593e2fa7a02157dfa4634cd3bedc73af70613",
+    "sha": "189fdcd341a3f15d12b1374dbce5567d6ddbad38",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49764256306",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/49764256306",
+    "run_id": "49771159490",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/49771159490",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,18 @@
   },
   "site": {
     "modules_documented": 58,
-    "objects_documented": 762
+    "objects_documented": 763
   },
   "pypi": {
     "checked": true,
     "latest": "0.1.249",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 8c9593e2fa7a02157dfa4634cd3bedc73af70613\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 189fdcd341a3f15d12b1374dbce5567d6ddbad38\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.248) is behind the latest release on PyPI (0.1.249): `pip install openloops` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
