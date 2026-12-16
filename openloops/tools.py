@@ -364,14 +364,20 @@ def run_line_fix(ref: str, *, issue_source: Any = None) -> dict[str, Any]:
     caller writes); idempotent. ``missing`` is :func:`openloops.obligations.run_line_missing`;
     ``not_runnable`` says why a command that would refuse gets no line (#347).
     """
-    from openloops.obligations import not_runnable, run_line_missing, with_run_line
+    from openloops.obligations import (
+        not_runnable,
+        run_line_inline,
+        run_line_missing,
+        with_run_line,
+    )
     from openloops.runbook import normal_ref
 
     ref = normal_ref(ref)
     issue = (issue_source or _view_issue)(ref)
     body = str(issue.get("body") or "")
-    missing = run_line_missing(body, ref)
-    fixed = with_run_line(body, ref) if missing else body
+    # an older inline command counts as missing its block: the fix moves it there
+    missing = run_line_missing(body, ref) or run_line_inline(body)
+    fixed = with_run_line(body, ref, reformat=True) if missing else body
     state = str(issue.get("state") or "").lower()
     return {"ref": ref, "state": state, "missing": missing, "changed": fixed != body,
             "body": fixed, "not_runnable": not_runnable(body)}  # fmt: skip

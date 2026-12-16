@@ -17,6 +17,8 @@ What is checked, by code:
   ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol
   owed`` refuse to read such a check at either level (#400).
 - ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
+- ``run-line-inline``: the runbook command sits inline on the Run it line (the older form),
+  not alone in a fenced block the owner can copy in one tap; the repair moves it.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
   Not reported on a decision's own fields and Options list, in a quoted, struck or
   history section (a heading opening with a word of ``HISTORY_WORDS``), on a run that is
@@ -31,10 +33,15 @@ What is checked, by code:
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
   step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision
   text that says "button" is not browser work.
-- ``marker-not-last``, ``labels-differ``.
+- ``run-line-inline``: the runbook command sits inline on the Run it line (the older
+  form), not alone in a ``text`` block the owner can copy in one tap.
+- ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
+  lacks: ``closer.repair_body`` adds it; a task label the body does not give is the
+  owner's to keep or remove).
 
-Repairs are additive (every old line survives except a stale ``**Run it:**`` line) and
-idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude
+Repairs are additive (every old line survives except a stale ``**Run it:**`` section:
+its field line, its ``text`` block holding only the runbook command, its fallback line)
+and idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude
 in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
 module data (``CONSOLE_HOSTS``, ``UI_VERBS`` ...): a miss is one entry and one test row.
 
@@ -299,7 +306,8 @@ Level = Literal["error", "warning"]
 Who = Literal["auto", "author", ""]
 #: What :func:`repair_task` may do with no judgement and no words from anyone.
 AUTO_REPAIRS = frozenset(
-    {"run-line-missing", "marker-not-last", "browser-prompt-unsafe", "browser-prompt-missing"}
+    {"run-line-missing", "run-line-inline", "marker-not-last", "browser-prompt-unsafe",
+     "browser-prompt-missing", "labels-differ"}
 )  # fmt: skip
 
 
@@ -555,7 +563,7 @@ def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
 
 
 def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
-    from openloops.obligations import run_line_missing
+    from openloops.obligations import run_line_inline, run_line_missing
 
     if ref and run_line_missing(body, ref):
         return [
@@ -563,6 +571,15 @@ def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
                 "run-line-missing",
                 "error",
                 f"a command but no **Run it:** line (ol task-lint {ref} --fix, or ol run-line-fix {ref})",
+                "auto",
+            )
+        ]
+    if ref and run_line_inline(body):
+        return [
+            Finding(
+                "run-line-inline",
+                "warning",
+                f"the Run it command is inline, not alone in a block to copy (ol task-lint {ref} --fix)",
                 "auto",
             )
         ]
@@ -779,7 +796,7 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
     from openloops.task_body import LABELS, labels_of, parse_task_body
 
     expected = set(labels_of(parse_task_body(_lf(body))))
-    actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
+    actual = {lab for lab in (str(x).casefold() for x in labels) if lab in LABELS}
     if expected == actual:
         return []
     return [
@@ -789,6 +806,8 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
             "labels the body gives that it lacks: "
             f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
             f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
+            # closer.repair_body adds the missing ones; an extra one may be the owner's
+            "auto" if expected - actual else "author",
         )
     ]
 
@@ -1037,6 +1056,8 @@ def repair_task(
             done("browser-prompt-missing", _insert_field(text, field))
     if has("run-line-missing"):
         done("run-line-missing", with_run_line(text, ref))
+    if has("run-line-inline"):
+        done("run-line-inline", with_run_line(text, ref, reformat=True))
     if has("marker-not-last"):
         done("marker-not-last", _marker_last(text))
     left = tuple(dict.fromkeys(f.code for f in check_task(text, ref=ref)))

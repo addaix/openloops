@@ -45,6 +45,21 @@ LABELS = (
     "irreversible",
 )
 
+#: Each label's description on GitHub, in the owner's words (``closer.repair_body`` makes a
+#: missing label with it). ``do/run`` and ``do/hands`` are the board's "You needed" facet
+#: (``unattended``, ``attended``): both read from the same body, through the same rule.
+LABEL_DESCRIPTIONS = {
+    "do/decide": "Asks you to choose between options",
+    "do/hands": "One command finishes it, but you must be at the terminal (login, 2FA, a prompt)",
+    "do/run": "One command finishes it, without you (ol runbook-issue)",
+    "do/browse": "Needs you in a browser (a Browser prompt is given)",
+    "needs/secret": "Reads, sets or creates a credential",
+    "needs/money": "Spends money or changes a paid plan",
+    "irreversible": "Cannot be undone",
+}
+#: Their colours on GitHub.
+LABEL_COLORS = {"do": "0e8a16", "needs": "d93f0b", "irreversible": "b60205"}
+
 #: Field name (as written, case-insensitive) to the attribute it fills.
 _FIELDS = {
     "ask": "ask",

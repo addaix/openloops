@@ -179,6 +179,16 @@ class GhDeliver:
         status, out = self.gh(["issue", "edit", number, "-R", repo, flag, name])
         return status == 0, out.strip()[:200]
 
+    def ensure_label(
+        self, ref: str, name: str, *, color: str, description: str
+    ) -> tuple[bool, str]:
+        """Make the label ``name`` in ``ref``'s repository (an existing one is left as is)."""
+        repo, _ = self._repo(ref)
+        status, out = self.gh(
+            ["label", "create", name, "-R", repo, "--color", color, "--description", description]
+        )
+        return status == 0, out.strip()[:200]
+
     def edit_body(self, ref: str, body: str) -> tuple[bool, str]:
         """Replace the body of the issue ``ref`` through ``gh issue edit --body-file -``."""
         repo, number = self._repo(ref)
@@ -1145,24 +1155,23 @@ def record_decisions(
 
 def _kept_lines(text: str) -> tuple[list[str], list[bool]]:
     """The stripped, non-empty lines of *text* and, for each, whether a repair may replace
-    it: a ``**Run it:**`` line naming ``ol runbook-issue`` or the marker alone on its line,
-    outside fenced code (nothing else: the owner's own text always survives)."""
-    from openloops.task_lint import fence_mask, marker_lines
+    it: a ``**Run it:**`` section naming ``ol runbook-issue`` (its field line, command
+    block and fallback line) or the marker alone on its line, outside fenced code
+    (nothing else: the owner's own text always survives)."""
+    from openloops.obligations import run_sections
+    from openloops.task_lint import marker_lines
 
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    mask, markers = fence_mask(lines), set(marker_lines(lines))
+    markers = set(marker_lines(lines))
+    runs = {i for s in run_sections("\n".join(lines)) if s["refs"]
+            for i in range(s["start"], s["end"])}  # fmt: skip
     out, free = [], []
     for i, ln in enumerate(lines):
         if not ln.strip():
             continue
         out.append(ln.strip())
-        free.append(i in markers or (not mask[i] and bool(_REPLACED_RUN.search(ln))))
+        free.append(i in markers or i in runs)
     return out, free
-
-
-_REPLACED_RUN = re.compile(
-    r"^\s*\*\*Run it:\*\*.*\bol\s+runbook-issue\b", re.IGNORECASE
-)
 
 
 def _additive(old: str, new: str) -> str:
@@ -1174,9 +1183,10 @@ def _additive(old: str, new: str) -> str:
     from openloops.task_lint import marker_lines
 
     old_lines, old_free = _kept_lines(old)
-    new_lines, _ = _kept_lines(new)
+    new_lines, new_free = _kept_lines(new)
     need = Counter(ln for ln, free in zip(old_lines, old_free) if not free)
-    lost = sum((need - Counter(new_lines)).values())
+    kept = Counter(ln for ln, free in zip(new_lines, new_free) if not free)
+    lost = sum((need - kept).values())
     if lost:
         return f"the repair would drop {lost} line(s) of the body"
     had_marker = bool(marker_lines(old.replace("\r\n", "\n").split("\n")))
@@ -1232,13 +1242,21 @@ def repair_body(
     changes under :func:`openloops.egress.scrub`. Every condition of :func:`refusal` holds.
     The body is read again just before the write; if it changed meanwhile, nothing is written.
 
-    Returns ``{ref, action, reason, applied, left}``: ``action`` is ``repaired``,
+    Then the task labels (:data:`openloops.task_body.LABELS`) the (repaired) body gives
+    (:func:`openloops.task_body.labels_of`) and the issue lacks are added, a missing one
+    made in the repository first, so GitHub, ``ge`` and a label search see the same kind
+    of task as the board. Add-only: a task label the body does not give is left and
+    named in ``labels_extra``.
+
+    Returns ``{ref, action, reason, applied, left, labels_added, labels_extra}`` (and
+    ``labels_error`` when a label could not be added): ``action`` is ``repaired``,
     ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
     """
     from openloops.task_lint import repair_task
 
     result: dict[str, Any] = {
         "ref": ref, "action": "refused", "reason": "", "applied": [], "left": [],
+        "labels_added": [], "labels_extra": [],
     }  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     if owners is None or login is None or shared_repos is None:
@@ -1265,7 +1283,7 @@ def repair_body(
     result.update(applied=list(fixed.applied), left=list(fixed.left))
     if not fixed.applied or fixed.body == old:
         result.update(action="unchanged", reason="nothing to repair on its own")
-        return result
+        return _sync_task_labels(result, issue, old, deliver=deliver, dry_run=dry_run)
     if why := _additive(old, fixed.body):
         result.update(action="refused", reason=why)
         return result
@@ -1288,7 +1306,7 @@ def repair_body(
         return result
     if dry_run:
         result.update(action="would-repair", reason="dry run")
-        return result
+        return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=True)
     status, out = gh(
         ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
         + ["--json", "body", "--jq", ".body"]
@@ -1305,6 +1323,49 @@ def repair_body(
         return result
     result.update(action="repaired", reason="repaired: " + ", ".join(fixed.applied))
     _receipt(result, before=old, after=fixed.body)
+    return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=dry_run)
+
+
+def _sync_task_labels(
+    result: dict[str, Any], issue: Mapping[str, Any], body: str, *, deliver: Deliver,
+    dry_run: bool,
+) -> dict[str, Any]:  # fmt: skip
+    """Add the task labels *body* gives that *issue* lacks; record them in *result*.
+
+    Add-only (ADR-024 §2 as amended): a task label the body does not give stays, since
+    a person may have put it there on purpose; it is reported in ``labels_extra``. A
+    failure is ``labels_error``, never a change of ``action``: the body step's outcome
+    stands.
+    """
+    from openloops.task_body import LABEL_COLORS, LABEL_DESCRIPTIONS, LABELS, labels_of
+    from openloops.task_body import parse_task_body
+
+    want = set(labels_of(parse_task_body(body)))
+    have = {n.casefold() for n in _label_names(issue)} & set(LABELS)
+    add = sorted(want - have)
+    result.update(labels_added=add, labels_extra=sorted(have - want))
+    if not add:
+        return result
+    if dry_run:
+        if result["action"] == "unchanged":
+            result.update(action="would-repair", reason="dry run: labels")
+        return result
+    ensure = getattr(deliver, "ensure_label", None)
+    failed = []
+    for name in add:
+        ok, detail = deliver.label(issue["ref"], name, add=True)
+        if not ok and ensure is not None:
+            ensure(issue["ref"], name, color=LABEL_COLORS.get(name.split("/")[0], "ededed"),
+                   description=LABEL_DESCRIPTIONS.get(name, ""))  # fmt: skip
+            ok, detail = deliver.label(issue["ref"], name, add=True)
+        if not ok:
+            failed.append(f"+{name}: {detail}")
+    if failed:
+        result["labels_error"] = "; ".join(failed)[:300]
+        result["labels_added"] = [n for n in add if not any(f.startswith(f"+{n}:") for f in failed)]
+    if result["labels_added"] and result["action"] == "unchanged":
+        result.update(action="repaired", reason="labels: " + ", ".join(
+            f"+{n}" for n in result["labels_added"]))  # fmt: skip
     return result
 
 

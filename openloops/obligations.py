@@ -1422,24 +1422,111 @@ def runbook_line(ref: str) -> str:
     return f"cd ~ && ol runbook-issue {ref}"
 
 
-#: The ``**Run it:**`` line's text after the command (the needs-human skill's filing block
-#: writes the same words): what the runbook line does, then the plain fallback.
-RUN_LINE_TAIL = (
-    "(checks it is still needed, has the command reviewed, asks your yes, runs it at "
-    "your terminal, then checks and closes this issue). Or paste the command below."
+#: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the
+#: same): what the runbook command does, before it; the plain fallback, after it.
+RUN_LINE_LEAD = (
+    "**Run it:** this one command checks it is still needed, has the command reviewed, "
+    "asks your yes, runs it at your terminal, then checks and closes this issue:"
 )
+RUN_LINE_TAIL = "Or paste the command below."
+#: The fence the command sits in, on its own line, for a copy button: not a shell, so
+#: ``ol runbook-issue`` never runs it as a step (:data:`_SHELL_LANGS`).
+RUN_FENCE_LANG = "text"
 _RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
-#: A ``**Run it:**`` line: one that opens with the field, wherever its text goes on.
-_RUN_FIELD = re.compile(r"^[ \t]*\*\*Run it:\*\*.*$", re.MULTILINE | re.IGNORECASE)
+#: A ``**Run it:**`` field: a line that opens with it.
+_RUN_FIELD_LINE = re.compile(r"^[ \t]*\*\*Run it:\*\*", re.IGNORECASE)
+_FENCE_OPEN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[ \t]*$")
+#: The one line a Run it block may hold: the runbook command, with its flags.
+_RUN_BLOCK_LINE = re.compile(
+    r"^[ \t]*(?:cd ~ && )?ol\s+runbook-issue\s+[\w.-]+/[\w.-]+#\d+(?:\s+--?[\w-]+)*[ \t]*$",
+    re.IGNORECASE,
+)
 
 
 def run_line_text(ref: str) -> str:
-    """The ``**Run it:**`` line an issue body opens with (#299).
+    """The ``**Run it:**`` section an issue body opens with (#299): the field and what the
+    command does, the command alone in a fenced block (one tap to copy), the fallback.
 
-    >>> run_line_text("acme/widget#7").startswith("**Run it:** `cd ~ && ol runbook-issue acme/widget#7`")
-    True
+    >>> print(run_line_text("acme/widget#7"))  # doctest: +ELLIPSIS
+    **Run it:** this one command checks ... closes this issue:
+    <BLANKLINE>
+    ```text
+    cd ~ && ol runbook-issue acme/widget#7
+    ```
+    <BLANKLINE>
+    Or paste the command below.
     """
-    return f"**Run it:** `{runbook_line(ref)}` {RUN_LINE_TAIL}"
+    return (
+        f"{RUN_LINE_LEAD}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)}\n```\n\n{RUN_LINE_TAIL}"
+    )
+
+
+def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
+    """For each line, whether it is inside a closed ``<details>...</details>`` section
+    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""
+    out = [False] * len(lines)
+    tag = re.compile(r"<(/?)details\b[^>]*>", re.IGNORECASE)
+    stack: list[int] = []
+    for i, line in enumerate(lines):
+        if fenced[i]:
+            continue
+        for m in tag.finditer(re.sub(r"`[^`\n]*`", "", line)):
+            if not m.group(1):
+                stack.append(i)
+            elif stack:
+                start = stack.pop()
+                if not stack:
+                    out[start : i + 1] = [True] * (i + 1 - start)
+    return out
+
+
+def run_sections(body: str) -> list[dict[str, Any]]:
+    """The ``**Run it:**`` sections of *body*, outside fenced code and ``<details>``: each
+    ``{start, end, refs}`` (line indexes, end exclusive; the issues its runbook command
+    names). A section is the field line, then, after blank lines, a ``text`` (or
+    unlabelled) fenced block holding only the runbook command, then the fallback line;
+    any other block after the field is the owner's and is not part of it. The one-line
+    form of before (the command inline on the field line) reads the same.
+
+    >>> [s["refs"] for s in run_sections(run_line_text("a/b#3") + "\\n\\n**Ask:** x")]
+    [{'a/b#3'}]
+    >>> run_sections("**Run it:** `cd ~ && ol runbook-issue a/b#3` (...)")[0]["refs"]
+    {'a/b#3'}
+    """
+    from openloops.task_lint import fence_mask
+
+    lines = _lf(body).split("\n")
+    fenced = fence_mask(lines)
+    folded = _details_mask(lines, fenced)
+    out, i = [], 0
+
+    def skip_blank(k: int) -> int:
+        while k < len(lines) and not lines[k].strip():
+            k += 1
+        return k
+
+    while i < len(lines):
+        if fenced[i] or folded[i] or not _RUN_FIELD_LINE.match(lines[i]):
+            i += 1
+            continue
+        start, texts, end = i, [lines[i]], i + 1
+        k = skip_blank(end)
+        m = _FENCE_OPEN.match(lines[k]) if k < len(lines) else None
+        # only a text (or unlabelled) block holding the runbook command alone is the
+        # section's: any other block after the field is the owner's, and stays theirs
+        if m and m.group("lang").lower() in ("", RUN_FENCE_LANG):
+            fence, e = m.group("fence"), k + 2
+            closes = e < len(lines) and lines[e].strip() == fence
+            if closes and _RUN_BLOCK_LINE.match(lines[k + 1]):
+                texts.append(lines[k + 1])
+                end = e + 1
+                k = skip_blank(end)
+                if k < len(lines) and lines[k].strip() == RUN_LINE_TAIL:
+                    end = k + 1
+        refs = {f"{r}#{n}".lower() for t in texts for r, n in _RUN_LINE.findall(t)}
+        out.append({"start": start, "end": end, "refs": refs})
+        i = end
+    return out
 
 
 def has_run_line(body: str, ref: str | None = None) -> bool:
@@ -1454,18 +1541,23 @@ def has_run_line(body: str, ref: str | None = None) -> bool:
     >>> has_run_line("Do not use ol runbook-issue a/b#3 here.", "a/b#3")
     False
     """
-    refs = {
-        f"{repo}#{n}".lower()
-        for line in _run_fields(body)
-        for repo, n in _RUN_LINE.findall(line)
-    }
+    refs = set().union(*(s["refs"] for s in run_sections(body or "")))
     return bool(refs) if ref is None else ref.lower() in refs
 
 
-def _run_fields(body: str) -> list[str]:
-    """The ``**Run it:**`` lines of *body* outside fenced code and ``<details>``."""
-    visible = _FENCE.sub("", _DETAILS.sub("", _lf(body)))
-    return _RUN_FIELD.findall(visible)
+def run_line_inline(body: str) -> bool:
+    """Whether *body*'s runbook command is still inline on the ``**Run it:**`` line (the
+    form before the command got its own block): a repair moves it into one.
+
+    >>> run_line_inline("**Run it:** `cd ~ && ol runbook-issue a/b#3` (...)")
+    True
+    >>> run_line_inline(run_line_text("a/b#3"))
+    False
+    """
+    lines = _lf(body).split("\n")
+    return any(
+        s["refs"] and _RUN_LINE.search(lines[s["start"]]) for s in run_sections(body or "")
+    )
 
 
 def run_line_missing(body: str, ref: str | None = None) -> bool:
@@ -1548,27 +1640,29 @@ def not_runnable(body: str) -> list[str]:
     return problems
 
 
-def with_run_line(body: str, ref: str) -> str:
+def with_run_line(body: str, ref: str, *, reformat: bool = False) -> str:
     """*body* with its ``**Run it:**`` line put back at the top; unchanged when it has
     one for *ref* already (idempotent). Pure: the caller writes it back (``gh``,
     ``--body-file``).
 
+    ``reformat`` also rewrites a section in the old one-line form into the current one.
+
     >>> b = with_run_line("**Ask:** run it", "a/b#3")
     >>> b.splitlines()[0].startswith("**Run it:**") and with_run_line(b, "a/b#3") == b
     True
+    >>> old = "**Run it:** `cd ~ && ol runbook-issue a/b#3` (...)\\n\\n**Ask:** x"
+    >>> with_run_line(old, "a/b#3", reformat=True) == with_run_line("**Ask:** x", "a/b#3")
+    True
     """
-    if has_run_line(body, ref):
+    if has_run_line(body, ref) and not (reformat and run_line_inline(body)):
         return body
     text = _lf(body)
-    # a Run it line for another issue (a copied body, a moved repo) would run and close
-    # that one: it is replaced, never kept under the right one
-    # (only a line that names ``ol runbook-issue``: the owner's own Run it prose stays)
-    from openloops.task_lint import fence_mask
-
-    stale = {x for x in _run_fields(text) if _RUN_LINE.search(x)}
+    # a Run it section for another issue (a copied body, a moved repo) would run and
+    # close that one: it is replaced, never kept under the right one (only a section
+    # that names ``ol runbook-issue``: the owner's own Run it prose stays)
+    drop = {i for s in run_sections(text) if s["refs"] for i in range(s["start"], s["end"])}
     lines = text.split("\n")
-    mask = fence_mask(lines)
-    kept = "\n".join(x for i, x in enumerate(lines) if mask[i] or x not in stale)
+    kept = "\n".join(x for i, x in enumerate(lines) if i not in drop)
     return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"
 
 
