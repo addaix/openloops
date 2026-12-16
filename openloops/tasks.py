@@ -57,6 +57,7 @@ from typing import Any, NamedTuple
 
 # The one `gh` shell-out and the owner rule live in `obligations` (see the note in
 # `blockers`); this module reuses them rather than growing a second copy.
+from openloops.icebox import is_iceboxed
 from openloops.obligations import (
     SKIP_ARCHIVED,
     DFLT_LABEL,
@@ -755,6 +756,8 @@ def gather(
         for row in rows:
             candidate = _candidate(row, src=name)
             if not candidate["url"] or candidate["url"] in seen:
+                continue
+            if is_iceboxed(row.get("labels") or ()):  # put off on purpose (ADR-027)
                 continue
             if name == "needs-human-marker" and (
                 NEEDS_HUMAN_MARKER not in candidate["body"]

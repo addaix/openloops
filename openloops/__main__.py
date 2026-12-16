@@ -2927,6 +2927,84 @@ def check_record(
     return text
 
 
+def icebox(
+    ref: str,
+    *,
+    until: str = "",
+    why: str = "",
+    dry_run: bool = False,
+    json_out: bool = False,
+) -> str:
+    """Put the open issue REF in the icebox (ADR-027): kept open, left out of open loops,
+    the board, Needs me and the desk until --until (YYYY-MM-DD or a span: 90d, 6w, 3m,
+    1y; default 90 days), when the weekly review brings it back to thaw or close. Adds the
+    `icebox` label and one comment with the revisit date (--why shown only on a private
+    repository); the reminders tied to the issue wait until that date too. Trusted,
+    unshared repositories only. Exit 1 if refused, 3 if gh failed (retry)."""
+    from openloops.closer import icebox_issue
+
+    row = icebox_issue(ref, until=until or None, why=why, dry_run=dry_run)
+    if row["action"] == "iceboxed":
+        row["loops"] = _snooze_loops(row["ref"], row["until"])
+    return _icebox_out(row, json_out)
+
+
+def thaw(ref: str, *, dry_run: bool = False, json_out: bool = False) -> str:
+    """Take issue REF out of the icebox (ADR-027): the `icebox` label goes, one comment
+    says so, and it is back in open loops, the board, Needs me and the desk; its
+    reminders come back the next morning. To end it
+    instead, close the issue (`gh issue close`). Exit 1 if refused, 3 if gh failed."""
+    from datetime import date, timedelta
+
+    from openloops.closer import icebox_issue
+
+    row = icebox_issue(ref, thaw=True, dry_run=dry_run)
+    if row["action"] == "thawed":  # its reminders come back the next morning
+        row["loops"] = _snooze_loops(row["ref"], str(date.today() + timedelta(days=1)))
+    return _icebox_out(row, json_out)
+
+
+def iceboxed(*, due: bool = False, json_out: bool = False) -> str:
+    """The issues in the icebox, soonest revisit first; --due: only those whose date has
+    come (thaw each with `ol thaw REF`, or close it)."""
+    out = tools.iceboxed(due_only=due)
+    if json_out:
+        return json.dumps(out, indent=1)
+    lines = [
+        f"{'DUE ' if r['due'] else '    '}{r['until'] or '(no date)':<10}  {r['ref']}  {r['title']}"
+        for r in out["rows"]
+    ]
+    lines += [f"(not read: {e})" for e in out["errors"]]
+    return "\n".join(lines) or "(nothing in the icebox)"
+
+
+def _snooze_loops(issue: str, until: str | None) -> list[str]:
+    """The open loops tied to ``issue`` wait until ``until`` (09:00 local), as the issue does."""
+    if not until:
+        return []
+    moved = []
+    for row in tools.loops_for_issue(issue):
+        try:
+            tools.snooze(row["id"], when=f"{until}T09:00")
+            moved.append(row["id"])
+        except (KeyError, ValueError) as exc:
+            print(f"{row['id']}: not snoozed ({exc})", file=sys.stderr)
+    return moved
+
+
+def _icebox_out(row: dict, json_out: bool) -> str:
+    text = (
+        json.dumps(row, indent=1)
+        if json_out
+        else f"{row['action']}: {row['ref']} {row['title']} ({row['reason']})"
+        + (f"\n  reminders tied to it moved with it: {', '.join(row['loops'])}" if row.get("loops") else "")
+    )
+    if row["action"] in ("refused", "error"):
+        print(text)
+        sys.exit(1 if row["action"] == "refused" else 3)
+    return text
+
+
 def decide_record(
     items_file: str,
     *,
@@ -3082,6 +3160,9 @@ _commands = [
     close_issue,
     check_brief,
     check_record,
+    icebox,
+    thaw,
+    iceboxed,
     decide_record,
     last_check,
     voice_log,

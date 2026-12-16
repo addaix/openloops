@@ -45,6 +45,7 @@ from openloops import loops as _loops
 
 __all__ = [
     "coming_rows",
+    "icebox_rows",
     "TIERS",
     "SEVERITIES",
     "TIER_LABELS",
@@ -563,6 +564,44 @@ def _asks_source() -> Source:
     return read
 
 
+def icebox_rows(found: Iterable[Mapping[str, Any]]) -> list[Row]:
+    """The iceboxed issues whose revisit date has come (ADR-027), as rows to decide: thaw
+    it back into the lists, or close it. Pure.
+
+    >>> [r["why"] for r in icebox_rows([{"ref": "o/r#1", "title": "t", "until": "2026-12-01", "due": True}])]
+    ['iceboxed until 2026-12-01: thaw it or close it']
+    """
+    rows = []
+    for item in found:
+        if not item.get("due"):
+            continue
+        until = item.get("until")
+        why = f"iceboxed until {until}: thaw it or close it" if until else "iceboxed with no revisit date: thaw it or close it"
+        rows.append(_row("icebox", item["ref"], kind="icebox", tier="decide", severity="low",
+                         title=item.get("title") or "", why=why, url=item.get("url"),
+                         issue=item["ref"], at=until, act=f"ol thaw {item['ref']}"))  # fmt: skip
+    return rows
+
+
+def _icebox_source(owners: Iterable[str] | None = None) -> Source:
+    """The icebox's due revisits, read from GitHub: only the weekly review asks it (one
+    search per owner, then each iceboxed issue's comments), never the hourly board job."""
+
+    def read(now: datetime) -> list[Row]:
+        from openloops.closer import _gh_cli, _login
+        from openloops.icebox import iceboxed
+        from openloops.tasks import configured_owners
+
+        got = iceboxed(owners or configured_owners(), login=_login(_gh_cli),
+                       today=now.date(), due_only=True)  # fmt: skip
+        rows = icebox_rows(got["rows"])
+        if got["errors"]:
+            return {"rows": rows, "partial": "; ".join(got["errors"])[:300]}
+        return rows
+
+    return read
+
+
 def default_sources(
     *, work_dir: str | Path | None = None, board_only: bool = False
 ) -> dict[str, Source]:
@@ -752,8 +791,9 @@ def review_packet(
     reminders (:func:`openloops.remind.review`: In to clarify, Waiting For to chase,
     Someday to keep or drop), in one record. ``needs`` and ``review`` are the seams."""
     now = _loops.to_utc(now or datetime.now(timezone.utc))
-    if needs is None:
-        needs = needs_me(sources=default_sources(board_only=True), now=now, limit=limit)
+    if needs is None:  # the weekly pass also brings back the icebox's due revisits
+        sources = {**default_sources(board_only=True), "icebox": _icebox_source()}
+        needs = needs_me(sources=sources, now=now, limit=limit)
     if review is None:
         from openloops import remind as _remind
 

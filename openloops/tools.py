@@ -2674,3 +2674,27 @@ if __name__ == "__main__":
     import cw
 
     raise SystemExit(cw.dispatch(_dispatch_funcs))
+
+
+def iceboxed(*, due_only: bool = False, owners: Sequence[str] | None = None) -> dict[str, Any]:
+    """The open issues in the icebox (ADR-027) across the configured owners, each with its
+    revisit date and whether it is due, soonest first. ``due_only``: only those whose date
+    has come (the weekly review's list: thaw or close each). Reads only."""
+    from openloops.closer import _gh_cli, _login
+    from openloops.icebox import iceboxed as _iceboxed
+    from openloops.tasks import configured_owners
+
+    return _iceboxed(
+        owners or configured_owners(), login=_login(_gh_cli), due_only=due_only
+    )
+
+
+def loops_for_issue(issue: str) -> list[dict[str, Any]]:
+    """The open loops whose ``done_when`` names ``issue`` (``owner/repo#N``, any case)."""
+    want = issue.strip().lower()
+    return [
+        r
+        for r in _remind_module().list_loops(state="open")
+        if str((r.get("done_when") or {}).get("issue") or "").lower() == want
+    ]
+

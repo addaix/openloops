@@ -1307,8 +1307,12 @@ def owed(
     truncated = len(raw) > limit or bool(getattr(raw, "saturated", ()))
     from openloops.unblocks import blocks_line_refs
 
+    from openloops.icebox import is_iceboxed
+
     rows = []
     for issue in raw[:limit]:
+        if is_iceboxed(issue.get("labels") or ()):  # put off on purpose (ADR-027)
+            continue
         repo = _repo_of(issue)
         owner = repo.partition("/")[0]
         refused = not_runnable(issue.get("body") or "")
