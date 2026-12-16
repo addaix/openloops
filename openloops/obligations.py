@@ -1435,7 +1435,12 @@ RUN_FENCE_LANG = "text"
 _RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
 #: A ``**Run it:**`` field: a line that opens with it.
 _RUN_FIELD_LINE = re.compile(r"^[ \t]*\*\*Run it:\*\*", re.IGNORECASE)
-_FENCE_OPEN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+_FENCE_OPEN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[ \t]*$")
+#: The one line a Run it block may hold: the runbook command, with its flags.
+_RUN_BLOCK_LINE = re.compile(
+    r"^[ \t]*(?:cd ~ && )?ol\s+runbook-issue\s+[\w.-]+/[\w.-]+#\d+(?:\s+--?[\w-]+)*[ \t]*$",
+    re.IGNORECASE,
+)
 
 
 def run_line_text(ref: str) -> str:
@@ -1456,22 +1461,31 @@ def run_line_text(ref: str) -> str:
     )
 
 
-def _details_mask(lines: list[str]) -> list[bool]:
-    """For each line, whether it is inside a ``<details>`` section."""
-    out, depth = [], 0
-    for line in lines:
-        low = line.lower()
-        depth += low.count("<details")
-        out.append(depth > 0)
-        depth = max(0, depth - low.count("</details>"))
+def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
+    """For each line, whether it is inside a closed ``<details>...</details>`` section
+    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""
+    out = [False] * len(lines)
+    tag = re.compile(r"<(/?)details\b[^>]*>", re.IGNORECASE)
+    stack: list[int] = []
+    for i, line in enumerate(lines):
+        if fenced[i]:
+            continue
+        for m in tag.finditer(re.sub(r"`[^`\n]*`", "", line)):
+            if not m.group(1):
+                stack.append(i)
+            elif stack:
+                start = stack.pop()
+                if not stack:
+                    out[start : i + 1] = [True] * (i + 1 - start)
     return out
 
 
 def run_sections(body: str) -> list[dict[str, Any]]:
     """The ``**Run it:**`` sections of *body*, outside fenced code and ``<details>``: each
     ``{start, end, refs}`` (line indexes, end exclusive; the issues its runbook command
-    names). A section is the field line, then, after blank lines, a fenced block that is
-    not a shell (the command on its own line), then the fallback line. The one-line
+    names). A section is the field line, then, after blank lines, a ``text`` (or
+    unlabelled) fenced block holding only the runbook command, then the fallback line;
+    any other block after the field is the owner's and is not part of it. The one-line
     form of before (the command inline on the field line) reads the same.
 
     >>> [s["refs"] for s in run_sections(run_line_text("a/b#3") + "\\n\\n**Ask:** x")]
@@ -1482,7 +1496,8 @@ def run_sections(body: str) -> list[dict[str, Any]]:
     from openloops.task_lint import fence_mask
 
     lines = _lf(body).split("\n")
-    fenced, folded = fence_mask(lines), _details_mask(lines)
+    fenced = fence_mask(lines)
+    folded = _details_mask(lines, fenced)
     out, i = [], 0
 
     def skip_blank(k: int) -> int:
@@ -1497,14 +1512,13 @@ def run_sections(body: str) -> list[dict[str, Any]]:
         start, texts, end = i, [lines[i]], i + 1
         k = skip_blank(end)
         m = _FENCE_OPEN.match(lines[k]) if k < len(lines) else None
-        if m and m.group("lang").lower() not in _SHELL_LANGS:
-            fence, e = m.group("fence"), k + 1
-            while e < len(lines) and not (
-                lines[e].strip().startswith(fence) and lines[e].strip().strip(fence[0]) == ""
-            ):
-                e += 1
-            if e < len(lines):
-                texts += lines[k + 1 : e]
+        # only a text (or unlabelled) block holding the runbook command alone is the
+        # section's: any other block after the field is the owner's, and stays theirs
+        if m and m.group("lang").lower() in ("", RUN_FENCE_LANG):
+            fence, e = m.group("fence"), k + 2
+            closes = e < len(lines) and lines[e].strip() == fence
+            if closes and _RUN_BLOCK_LINE.match(lines[k + 1]):
+                texts.append(lines[k + 1])
                 end = e + 1
                 k = skip_blank(end)
                 if k < len(lines) and lines[k].strip() == RUN_LINE_TAIL:

@@ -462,16 +462,34 @@ def test_repair_body_writes_the_repaired_body_once_and_posts_no_comment(
     assert again["action"] == "unchanged" and len(gh.writes) == 2
 
 
-def test_repair_body_makes_the_task_labels_mirror_the_body(monkeypatch, tmp_path):
-    """The body is the record: a label it does not give goes, one it gives is added,
-    and labels that are not task labels are never touched (#4xx)."""
+def test_repair_body_adds_the_task_labels_and_leaves_the_owners(monkeypatch, tmp_path):
+    """The body gives the labels; one the owner put on by hand stays, named as extra;
+    labels that are not task labels are never touched."""
     monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
     gh, row = _repair(SHELL + VERIFY)
     issue = gh.issues[REF]
-    issue["labels"] += [{"name": "do/browse"}, {"name": "enhancement"}]
+    issue["labels"] += [{"name": "Irreversible"}, {"name": "enhancement"}]
     _, again = _repair("", gh=gh)
-    assert again["labels_removed"] == ["do/browse"] and again["action"] == "repaired"
-    assert {lab["name"] for lab in issue["labels"]} == {"manual-task", "do/run", "enhancement"}
+    assert again["labels_extra"] == ["irreversible"] and again["action"] == "unchanged"
+    names = {lab["name"] for lab in issue["labels"]}
+    assert names == {"manual-task", "do/run", "Irreversible", "enhancement"}
+
+
+def test_a_labels_failure_does_not_hide_a_written_body(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+
+    class NoLabels(closer.GhDeliver):
+        def label(self, ref, name, *, add):
+            return False, "HTTP 403: secondary rate limit"
+
+        def ensure_label(self, ref, name, *, color, description):
+            return False, "HTTP 403: secondary rate limit"
+
+    gh = EditGh({REF: _issue(SHELL + VERIFY)})
+    row = closer.repair_body(REF, gh=gh, deliver=NoLabels(gh), owners=("me",), login="me",
+                             shared_repos=())  # fmt: skip
+    assert row["action"] == "repaired" and "rate limit" in row["labels_error"]
+    assert row["labels_added"] == []
 
 
 def test_a_dry_run_names_the_label_moves_and_writes_nothing(monkeypatch, tmp_path):
@@ -1001,3 +1019,24 @@ def test_a_dot_inside_the_object_word_does_not_end_the_agents_sentence(word):
 def test_a_dot_before_a_space_still_ends_the_agents_sentence(body):
     """A new sentence after the agent's is the owner's to run (#364)."""
     assert "command-inline" in codes(body), body
+
+
+def test_an_owners_block_after_an_old_run_line_is_never_taken():
+    """Only a text block holding the runbook command alone is the section's (review #1)."""
+    from openloops.obligations import run_sections, with_run_line
+
+    for lang in ("python", "json", "", "text"):
+        owner = f"```{lang}\nprint('mine')\n```"
+        old = f"**Run it:** `cd ~ && ol runbook-issue {REF}` (...)\n\n{owner}\n\n" + SHELL + VERIFY
+        assert run_sections(old)[0]["end"] == 1
+        new = with_run_line(old, REF, reformat=True)
+        assert owner in new and closer._additive(old, new) == ""
+        assert repair_task(old, REF).body.count("print('mine')") == 1
+
+
+def test_a_quoted_details_tag_hides_no_run_section():
+    """A prose mention of `<details>` is not a section (review #7)."""
+    from openloops.obligations import has_run_line
+
+    body = "Notes on `<details>` use.\n\n" + run_line_text(REF) + "\n\n" + SHELL + VERIFY
+    assert has_run_line(body, REF) and repair_task(body, REF).body == body

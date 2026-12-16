@@ -1546,8 +1546,10 @@ def task_lint(
     `ol task-lint OWNER/REPO#N` reads the issue; `--body-file FILE|-` checks a draft (add
     `--ref REF` to check its Run line too). `--json` prints the findings as data.
     `--body-out FILE` writes the repaired body (nothing is written to GitHub). `--fix`
-    writes the repairs to the issue (the Run line, the marker last, stop rules, a drafted
-    Browser prompt): additive, idempotent, under the closer's five conditions, no comment.
+    writes the repairs to the issue (the Run it section, an inline Run it command moved into
+    its block, the marker last, stop rules, a drafted Browser prompt), then adds the task
+    labels the body gives (`do/run`, `do/hands`, ...; add-only): additive, idempotent,
+    under the closer's five conditions, no comment.
     `--dry-run` (with `--fix`) says what would be repaired and writes nothing. `--all` checks every open manual task across your owners (`--owners a,b`); with `--fix`
     it repairs each one it may. Exit 0: no error-level finding; 1: errors; 2: could not read.
     `--exit-zero-on-findings` makes a scheduled sweep tell the two apart: error-level findings
@@ -1572,10 +1574,16 @@ def task_lint(
             print(f"could not list: {report['error']}", file=sys.stderr)
             raise SystemExit(2)
         if fix:
-            report["fixed"] = [
-                closer.repair_body(row["ref"], dry_run=dry_run) for row in report["rows"]
-                if any(f["repair"] == "auto" for f in row["findings"])
-            ]  # fmt: skip
+            report["fixed"] = []
+            for row in report["rows"]:
+                if not any(f["repair"] == "auto" for f in row["findings"]):
+                    continue
+                done = closer.repair_body(row["ref"], dry_run=dry_run)
+                report["fixed"].append(done)
+                said = f"{done.get('reason', '')} {done.get('labels_error', '')}".lower()
+                if "rate limit" in said:  # GitHub's secondary limit: stop, run again later
+                    report["stopped"] = "GitHub rate limit: run it again later"
+                    break
             if not dry_run and any(r["action"] == "repaired" for r in report["fixed"]):
                 again = tools.task_lint_all(
                     owners=owner_list

@@ -33,10 +33,15 @@ What is checked, by code:
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
   step holds a *console* URL; otherwise a warning, because a phone, a webcam or a decision
   text that says "button" is not browser work.
-- ``marker-not-last``, ``labels-differ``.
+- ``run-line-inline``: the runbook command sits inline on the Run it line (the older
+  form), not alone in a ``text`` block the owner can copy in one tap.
+- ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
+  lacks: ``closer.repair_body`` adds it; a task label the body does not give is the
+  owner's to keep or remove).
 
-Repairs are additive (every old line survives except a stale ``**Run it:**`` line) and
-idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude
+Repairs are additive (every old line survives except a stale ``**Run it:**`` section:
+its field line, its ``text`` block holding only the runbook command, its fallback line)
+and idempotent. The drafted Browser prompt hands the issue's own step lines verbatim to Claude
 in Chrome inside fixed guard rails; no model writes it. The lists that drive detection are
 module data (``CONSOLE_HOSTS``, ``UI_VERBS`` ...): a miss is one entry and one test row.
 
@@ -791,7 +796,7 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
     from openloops.task_body import LABELS, labels_of, parse_task_body
 
     expected = set(labels_of(parse_task_body(_lf(body))))
-    actual = {lab for lab in (str(x).lower() for x in labels) if lab in LABELS}
+    actual = {lab for lab in (str(x).casefold() for x in labels) if lab in LABELS}
     if expected == actual:
         return []
     return [
@@ -801,7 +806,8 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
             "labels the body gives that it lacks: "
             f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
             f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
-            "auto",  # closer.repair_body makes the labels mirror the body
+            # closer.repair_body adds the missing ones; an extra one may be the owner's
+            "auto" if expected - actual else "author",
         )
     ]
 

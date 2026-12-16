@@ -179,6 +179,16 @@ class GhDeliver:
         status, out = self.gh(["issue", "edit", number, "-R", repo, flag, name])
         return status == 0, out.strip()[:200]
 
+    def ensure_label(
+        self, ref: str, name: str, *, color: str, description: str
+    ) -> tuple[bool, str]:
+        """Make the label ``name`` in ``ref``'s repository (an existing one is left as is)."""
+        repo, _ = self._repo(ref)
+        status, out = self.gh(
+            ["label", "create", name, "-R", repo, "--color", color, "--description", description]
+        )
+        return status == 0, out.strip()[:200]
+
     def edit_body(self, ref: str, body: str) -> tuple[bool, str]:
         """Replace the body of the issue ``ref`` through ``gh issue edit --body-file -``."""
         repo, number = self._repo(ref)
@@ -1173,9 +1183,10 @@ def _additive(old: str, new: str) -> str:
     from openloops.task_lint import marker_lines
 
     old_lines, old_free = _kept_lines(old)
-    new_lines, _ = _kept_lines(new)
+    new_lines, new_free = _kept_lines(new)
     need = Counter(ln for ln, free in zip(old_lines, old_free) if not free)
-    lost = sum((need - Counter(new_lines)).values())
+    kept = Counter(ln for ln, free in zip(new_lines, new_free) if not free)
+    lost = sum((need - kept).values())
     if lost:
         return f"the repair would drop {lost} line(s) of the body"
     had_marker = bool(marker_lines(old.replace("\r\n", "\n").split("\n")))
@@ -1231,21 +1242,21 @@ def repair_body(
     changes under :func:`openloops.egress.scrub`. Every condition of :func:`refusal` holds.
     The body is read again just before the write; if it changed meanwhile, nothing is written.
 
-    Then the issue's task labels (:data:`openloops.task_body.LABELS`) are made to match
-    what the (repaired) body gives (:func:`openloops.task_body.labels_of`): the body is
-    the record, the labels mirror it, so GitHub, ``ge`` and a label search see the same
-    kind of task as the board. Only those labels are added or removed; a missing one is
-    made in the repository first.
+    Then the task labels (:data:`openloops.task_body.LABELS`) the (repaired) body gives
+    (:func:`openloops.task_body.labels_of`) and the issue lacks are added, a missing one
+    made in the repository first, so GitHub, ``ge`` and a label search see the same kind
+    of task as the board. Add-only: a task label the body does not give is left and
+    named in ``labels_extra``.
 
-    Returns ``{ref, action, reason, applied, left, labels_added, labels_removed}``:
-    ``action`` is ``repaired``, ``would-repair`` (dry run), ``unchanged``, ``refused`` or
-    ``error``.
+    Returns ``{ref, action, reason, applied, left, labels_added, labels_extra}`` (and
+    ``labels_error`` when a label could not be added): ``action`` is ``repaired``,
+    ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
     """
     from openloops.task_lint import repair_task
 
     result: dict[str, Any] = {
         "ref": ref, "action": "refused", "reason": "", "applied": [], "left": [],
-        "labels_added": [], "labels_removed": [],
+        "labels_added": [], "labels_extra": [],
     }  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     if owners is None or login is None or shared_repos is None:
@@ -1272,7 +1283,7 @@ def repair_body(
     result.update(applied=list(fixed.applied), left=list(fixed.left))
     if not fixed.applied or fixed.body == old:
         result.update(action="unchanged", reason="nothing to repair on its own")
-        return _sync_task_labels(result, issue, old, deliver=deliver, gh=gh, dry_run=dry_run)
+        return _sync_task_labels(result, issue, old, deliver=deliver, dry_run=dry_run)
     if why := _additive(old, fixed.body):
         result.update(action="refused", reason=why)
         return result
@@ -1295,7 +1306,7 @@ def repair_body(
         return result
     if dry_run:
         result.update(action="would-repair", reason="dry run")
-        return result
+        return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=True)
     status, out = gh(
         ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
         + ["--json", "body", "--jq", ".body"]
@@ -1312,50 +1323,49 @@ def repair_body(
         return result
     result.update(action="repaired", reason="repaired: " + ", ".join(fixed.applied))
     _receipt(result, before=old, after=fixed.body)
-    return _sync_task_labels(result, issue, fixed.body, deliver=deliver, gh=gh, dry_run=dry_run)
+    return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=dry_run)
 
 
 def _sync_task_labels(
     result: dict[str, Any], issue: Mapping[str, Any], body: str, *, deliver: Deliver,
-    gh: Gh, dry_run: bool,
+    dry_run: bool,
 ) -> dict[str, Any]:  # fmt: skip
-    """Make *issue*'s task labels what *body* gives; record the moves in *result*."""
-    from openloops.task_body import (
-        LABEL_COLORS,
-        LABEL_DESCRIPTIONS,
-        LABELS,
-        labels_of,
-        parse_task_body,
-    )
+    """Add the task labels *body* gives that *issue* lacks; record them in *result*.
+
+    Add-only (ADR-024 §2 as amended): a task label the body does not give stays, since
+    a person may have put it there on purpose; it is reported in ``labels_extra``. A
+    failure is ``labels_error``, never a change of ``action``: the body step's outcome
+    stands.
+    """
+    from openloops.task_body import LABEL_COLORS, LABEL_DESCRIPTIONS, LABELS, labels_of
+    from openloops.task_body import parse_task_body
 
     want = set(labels_of(parse_task_body(body)))
-    have = {n for n in _label_names(issue) if n in LABELS}
-    add, drop = sorted(want - have), sorted(have - want)
-    result.update(labels_added=add, labels_removed=drop)
-    if not (add or drop) or dry_run:
-        if (add or drop) and result["action"] == "unchanged":
+    have = {n.casefold() for n in _label_names(issue)} & set(LABELS)
+    add = sorted(want - have)
+    result.update(labels_added=add, labels_extra=sorted(have - want))
+    if not add:
+        return result
+    if dry_run:
+        if result["action"] == "unchanged":
             result.update(action="would-repair", reason="dry run: labels")
         return result
-    repo = issue["ref"].split("#")[0]
+    ensure = getattr(deliver, "ensure_label", None)
     failed = []
     for name in add:
         ok, detail = deliver.label(issue["ref"], name, add=True)
-        if not ok:
-            color = LABEL_COLORS.get(name.split("/")[0], "ededed")
-            gh(["label", "create", name, "-R", repo, "--color", color,
-                "--description", LABEL_DESCRIPTIONS.get(name, "")])  # fmt: skip
+        if not ok and ensure is not None:
+            ensure(issue["ref"], name, color=LABEL_COLORS.get(name.split("/")[0], "ededed"),
+                   description=LABEL_DESCRIPTIONS.get(name, ""))  # fmt: skip
             ok, detail = deliver.label(issue["ref"], name, add=True)
         if not ok:
             failed.append(f"+{name}: {detail}")
-    for name in drop:
-        ok, detail = deliver.label(issue["ref"], name, add=False)
-        if not ok:
-            failed.append(f"-{name}: {detail}")
     if failed:
-        result.update(action="error", reason="labels: " + "; ".join(failed)[:300])
-    elif result["action"] == "unchanged":
+        result["labels_error"] = "; ".join(failed)[:300]
+        result["labels_added"] = [n for n in add if not any(f.startswith(f"+{n}:") for f in failed)]
+    if result["labels_added"] and result["action"] == "unchanged":
         result.update(action="repaired", reason="labels: " + ", ".join(
-            [f"+{n}" for n in add] + [f"-{n}" for n in drop]))  # fmt: skip
+            f"+{n}" for n in result["labels_added"]))  # fmt: skip
     return result
 
 
