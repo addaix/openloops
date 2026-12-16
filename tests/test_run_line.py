@@ -26,9 +26,7 @@ def test_a_body_with_a_command_and_a_check_but_no_run_line_is_flagged():
 
 def test_the_repair_puts_the_line_first_and_is_idempotent():
     fixed = with_run_line(LOST, REF)
-    assert fixed.splitlines()[0].startswith(
-        f"**Run it:** `cd ~ && ol runbook-issue {REF}`"
-    )
+    assert fixed.startswith(obligations.run_line_text(REF))
     assert fixed.endswith(LOST) and with_run_line(fixed, REF) == fixed
     assert has_run_line(
         fixed.upper().replace("OL RUNBOOK-ISSUE", "ol runbook-issue"), REF
@@ -145,3 +143,32 @@ def test_the_cli_says_a_closed_issue_has_nothing_to_fix(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exit_:
         cli.run_line_fix(REF)
     assert exit_.value.code == 1 and "closed" in capsys.readouterr().err
+
+
+def test_the_command_is_alone_in_a_block_that_is_never_a_step():
+    """The owner copies the command in one tap; `ol runbook-issue` never runs it as a step."""
+    fixed = with_run_line(LOST, REF)
+    assert f"```text\ncd ~ && ol runbook-issue {REF}\n```" in fixed
+    assert all("runbook-issue" not in block for block in obligations.command_blocks(fixed))
+    assert obligations.command_blocks(fixed) == obligations.command_blocks(LOST)
+
+
+def test_the_old_inline_line_still_counts_and_the_lint_offers_to_move_it():
+    from openloops.task_lint import check_task, repair_task
+
+    old = f"**Run it:** `cd ~ && ol runbook-issue {REF}` (checks...). Or paste the command below.\n\n" + LOST
+    assert has_run_line(old, REF) and obligations.run_line_inline(old)
+    assert "run-line-inline" in {f.code for f in check_task(old, ref=REF)}
+    r = repair_task(old, REF)
+    assert r.applied == ("run-line-inline",) and r.body == with_run_line(LOST, REF)
+    assert not obligations.run_line_inline(r.body)
+    from openloops import closer
+
+    assert closer._additive(old, r.body) == ""
+
+
+def test_a_run_section_inside_details_or_a_shell_fence_is_not_the_line():
+    folded = "<details>\n" + obligations.run_line_text(REF) + "\n</details>\n" + LOST
+    assert not has_run_line(folded, REF)
+    fenced = "```bash\n**Run it:** x\n```\n"
+    assert obligations.run_sections(fenced) == []

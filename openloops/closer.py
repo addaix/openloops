@@ -1145,24 +1145,23 @@ def record_decisions(
 
 def _kept_lines(text: str) -> tuple[list[str], list[bool]]:
     """The stripped, non-empty lines of *text* and, for each, whether a repair may replace
-    it: a ``**Run it:**`` line naming ``ol runbook-issue`` or the marker alone on its line,
-    outside fenced code (nothing else: the owner's own text always survives)."""
-    from openloops.task_lint import fence_mask, marker_lines
+    it: a ``**Run it:**`` section naming ``ol runbook-issue`` (its field line, command
+    block and fallback line) or the marker alone on its line, outside fenced code
+    (nothing else: the owner's own text always survives)."""
+    from openloops.obligations import run_sections
+    from openloops.task_lint import marker_lines
 
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    mask, markers = fence_mask(lines), set(marker_lines(lines))
+    markers = set(marker_lines(lines))
+    runs = {i for s in run_sections("\n".join(lines)) if s["refs"]
+            for i in range(s["start"], s["end"])}  # fmt: skip
     out, free = [], []
     for i, ln in enumerate(lines):
         if not ln.strip():
             continue
         out.append(ln.strip())
-        free.append(i in markers or (not mask[i] and bool(_REPLACED_RUN.search(ln))))
+        free.append(i in markers or i in runs)
     return out, free
-
-
-_REPLACED_RUN = re.compile(
-    r"^\s*\*\*Run it:\*\*.*\bol\s+runbook-issue\b", re.IGNORECASE
-)
 
 
 def _additive(old: str, new: str) -> str:
@@ -1232,13 +1231,21 @@ def repair_body(
     changes under :func:`openloops.egress.scrub`. Every condition of :func:`refusal` holds.
     The body is read again just before the write; if it changed meanwhile, nothing is written.
 
-    Returns ``{ref, action, reason, applied, left}``: ``action`` is ``repaired``,
-    ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
+    Then the issue's task labels (:data:`openloops.task_body.LABELS`) are made to match
+    what the (repaired) body gives (:func:`openloops.task_body.labels_of`): the body is
+    the record, the labels mirror it, so GitHub, ``ge`` and a label search see the same
+    kind of task as the board. Only those labels are added or removed; a missing one is
+    made in the repository first.
+
+    Returns ``{ref, action, reason, applied, left, labels_added, labels_removed}``:
+    ``action`` is ``repaired``, ``would-repair`` (dry run), ``unchanged``, ``refused`` or
+    ``error``.
     """
     from openloops.task_lint import repair_task
 
     result: dict[str, Any] = {
         "ref": ref, "action": "refused", "reason": "", "applied": [], "left": [],
+        "labels_added": [], "labels_removed": [],
     }  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     if owners is None or login is None or shared_repos is None:
@@ -1265,7 +1272,7 @@ def repair_body(
     result.update(applied=list(fixed.applied), left=list(fixed.left))
     if not fixed.applied or fixed.body == old:
         result.update(action="unchanged", reason="nothing to repair on its own")
-        return result
+        return _sync_task_labels(result, issue, old, deliver=deliver, gh=gh, dry_run=dry_run)
     if why := _additive(old, fixed.body):
         result.update(action="refused", reason=why)
         return result
@@ -1305,6 +1312,50 @@ def repair_body(
         return result
     result.update(action="repaired", reason="repaired: " + ", ".join(fixed.applied))
     _receipt(result, before=old, after=fixed.body)
+    return _sync_task_labels(result, issue, fixed.body, deliver=deliver, gh=gh, dry_run=dry_run)
+
+
+def _sync_task_labels(
+    result: dict[str, Any], issue: Mapping[str, Any], body: str, *, deliver: Deliver,
+    gh: Gh, dry_run: bool,
+) -> dict[str, Any]:  # fmt: skip
+    """Make *issue*'s task labels what *body* gives; record the moves in *result*."""
+    from openloops.task_body import (
+        LABEL_COLORS,
+        LABEL_DESCRIPTIONS,
+        LABELS,
+        labels_of,
+        parse_task_body,
+    )
+
+    want = set(labels_of(parse_task_body(body)))
+    have = {n for n in _label_names(issue) if n in LABELS}
+    add, drop = sorted(want - have), sorted(have - want)
+    result.update(labels_added=add, labels_removed=drop)
+    if not (add or drop) or dry_run:
+        if (add or drop) and result["action"] == "unchanged":
+            result.update(action="would-repair", reason="dry run: labels")
+        return result
+    repo = issue["ref"].split("#")[0]
+    failed = []
+    for name in add:
+        ok, detail = deliver.label(issue["ref"], name, add=True)
+        if not ok:
+            color = LABEL_COLORS.get(name.split("/")[0], "ededed")
+            gh(["label", "create", name, "-R", repo, "--color", color,
+                "--description", LABEL_DESCRIPTIONS.get(name, "")])  # fmt: skip
+            ok, detail = deliver.label(issue["ref"], name, add=True)
+        if not ok:
+            failed.append(f"+{name}: {detail}")
+    for name in drop:
+        ok, detail = deliver.label(issue["ref"], name, add=False)
+        if not ok:
+            failed.append(f"-{name}: {detail}")
+    if failed:
+        result.update(action="error", reason="labels: " + "; ".join(failed)[:300])
+    elif result["action"] == "unchanged":
+        result.update(action="repaired", reason="labels: " + ", ".join(
+            [f"+{n}" for n in add] + [f"-{n}" for n in drop]))  # fmt: skip
     return result
 
 
