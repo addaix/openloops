@@ -1456,9 +1456,7 @@ def run_line_text(ref: str) -> str:
     <BLANKLINE>
     Or paste the command below.
     """
-    return (
-        f"{RUN_LINE_LEAD}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)}\n```\n\n{RUN_LINE_TAIL}"
-    )
+    return f"{RUN_LINE_LEAD}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)}\n```\n\n{RUN_LINE_TAIL}"
 
 
 def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
@@ -1556,7 +1554,8 @@ def run_line_inline(body: str) -> bool:
     """
     lines = _lf(body).split("\n")
     return any(
-        s["refs"] and _RUN_LINE.search(lines[s["start"]]) for s in run_sections(body or "")
+        s["refs"] and _RUN_LINE.search(lines[s["start"]])
+        for s in run_sections(body or "")
     )
 
 
@@ -1660,7 +1659,9 @@ def with_run_line(body: str, ref: str, *, reformat: bool = False) -> str:
     # a Run it section for another issue (a copied body, a moved repo) would run and
     # close that one: it is replaced, never kept under the right one (only a section
     # that names ``ol runbook-issue``: the owner's own Run it prose stays)
-    drop = {i for s in run_sections(text) if s["refs"] for i in range(s["start"], s["end"])}
+    drop = {
+        i for s in run_sections(text) if s["refs"] for i in range(s["start"], s["end"])
+    }
     lines = text.split("\n")
     kept = "\n".join(x for i, x in enumerate(lines) if i not in drop)
     return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"

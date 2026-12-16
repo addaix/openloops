@@ -185,7 +185,17 @@ class GhDeliver:
         """Make the label ``name`` in ``ref``'s repository (an existing one is left as is)."""
         repo, _ = self._repo(ref)
         status, out = self.gh(
-            ["label", "create", name, "-R", repo, "--color", color, "--description", description]
+            [
+                "label",
+                "create",
+                name,
+                "-R",
+                repo,
+                "--color",
+                color,
+                "--description",
+                description,
+            ]
         )
         return status == 0, out.strip()[:200]
 
@@ -1306,7 +1316,9 @@ def repair_body(
         return result
     if dry_run:
         result.update(action="would-repair", reason="dry run")
-        return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=True)
+        return _sync_task_labels(
+            result, issue, fixed.body, deliver=deliver, dry_run=True
+        )
     status, out = gh(
         ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
         + ["--json", "body", "--jq", ".body"]
@@ -1323,7 +1335,9 @@ def repair_body(
         return result
     result.update(action="repaired", reason="repaired: " + ", ".join(fixed.applied))
     _receipt(result, before=old, after=fixed.body)
-    return _sync_task_labels(result, issue, fixed.body, deliver=deliver, dry_run=dry_run)
+    return _sync_task_labels(
+        result, issue, fixed.body, deliver=deliver, dry_run=dry_run
+    )
 
 
 def _sync_task_labels(
@@ -1362,7 +1376,9 @@ def _sync_task_labels(
             failed.append(f"+{name}: {detail}")
     if failed:
         result["labels_error"] = "; ".join(failed)[:300]
-        result["labels_added"] = [n for n in add if not any(f.startswith(f"+{n}:") for f in failed)]
+        result["labels_added"] = [
+            n for n in add if not any(f.startswith(f"+{n}:") for f in failed)
+        ]
     if result["labels_added"] and result["action"] == "unchanged":
         result.update(action="repaired", reason="labels: " + ", ".join(
             f"+{n}" for n in result["labels_added"]))  # fmt: skip

@@ -1580,8 +1580,12 @@ def task_lint(
                     continue
                 done = closer.repair_body(row["ref"], dry_run=dry_run)
                 report["fixed"].append(done)
-                said = f"{done.get('reason', '')} {done.get('labels_error', '')}".lower()
-                if "rate limit" in said:  # GitHub's secondary limit: stop, run again later
+                said = (
+                    f"{done.get('reason', '')} {done.get('labels_error', '')}".lower()
+                )
+                if (
+                    "rate limit" in said
+                ):  # GitHub's secondary limit: stop, run again later
                     report["stopped"] = "GitHub rate limit: run it again later"
                     break
             if not dry_run and any(r["action"] == "repaired" for r in report["fixed"]):

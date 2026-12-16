@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.250] - 2026-12-16
+
+- Run it: the command alone in a block to copy; task labels mirror the body ([#450](https://github.com/addaix/openloops/pull/450))
+
 ## [0.1.249] - 2026-12-16
 
 - The icebox: put an issue off, kept open and out of the lists until a revisit date (ADR-027) ([#449](https://github.com/addaix/openloops/pull/449))
