@@ -2936,32 +2936,20 @@ def icebox(
     json_out: bool = False,
 ) -> str:
     """Put the open issue REF in the icebox (ADR-027): kept open, left out of open loops,
-    the board, Needs me and the desk until --until (YYYY-MM-DD or a span: 90d, 6w, 3m,
-    1y; default 90 days), when the weekly review brings it back to thaw or close. Adds the
-    `icebox` label and one comment with the revisit date (--why shown only on a private
-    repository); the reminders tied to the issue wait until that date too. Trusted,
-    unshared repositories only. Exit 1 if refused, 3 if gh failed (retry)."""
-    from openloops.closer import icebox_issue
-
-    row = icebox_issue(ref, until=until or None, why=why, dry_run=dry_run)
-    if row["action"] == "iceboxed":
-        row["loops"] = _snooze_loops(row["ref"], row["until"])
-    return _icebox_out(row, json_out)
+    the board and Needs me until --until (YYYY-MM-DD or a span: 90d, 6w, 3m, 1y; default
+    90 days), when the weekly review brings it back to thaw or close. Adds the `icebox`
+    label and one comment with the revisit date (--why is written only on a private
+    repository nobody else reads); the reminders tied to the issue wait until that date
+    too. Trusted, unshared repositories only. Exit 1 if refused, 3 if gh failed (retry)."""
+    return _icebox_out(tools.icebox(ref, until=until or None, why=why, dry_run=dry_run), json_out)
 
 
 def thaw(ref: str, *, dry_run: bool = False, json_out: bool = False) -> str:
     """Take issue REF out of the icebox (ADR-027): the `icebox` label goes, one comment
-    says so, and it is back in open loops, the board, Needs me and the desk; its
-    reminders come back the next morning. To end it
-    instead, close it on GitHub. Exit 1 if refused, 3 if gh failed."""
-    from datetime import date, timedelta
-
-    from openloops.closer import icebox_issue
-
-    row = icebox_issue(ref, thaw=True, dry_run=dry_run)
-    if row["action"] == "thawed":  # its reminders come back the next morning
-        row["loops"] = _snooze_loops(row["ref"], str(date.today() + timedelta(days=1)))
-    return _icebox_out(row, json_out)
+    says so, and it is back in open loops, the board and Needs me; its reminders come
+    back the next morning. To end it instead, close it on GitHub. Exit 1 if refused, 3
+    if gh failed."""
+    return _icebox_out(tools.thaw(ref, dry_run=dry_run), json_out)
 
 
 def iceboxed(*, due: bool = False, json_out: bool = False) -> str:
@@ -2978,27 +2966,17 @@ def iceboxed(*, due: bool = False, json_out: bool = False) -> str:
     return "\n".join(lines) or "(nothing in the icebox)"
 
 
-def _snooze_loops(issue: str, until: str | None) -> list[str]:
-    """The open loops tied to ``issue`` wait until ``until`` (09:00 local), as the issue does."""
-    if not until:
-        return []
-    moved = []
-    for row in tools.loops_for_issue(issue):
-        try:
-            tools.snooze(row["id"], when=f"{until}T09:00")
-            moved.append(row["id"])
-        except (KeyError, ValueError) as exc:
-            print(f"{row['id']}: not snoozed ({exc})", file=sys.stderr)
-    return moved
-
-
 def _icebox_out(row: dict, json_out: bool) -> str:
-    text = (
-        json.dumps(row, indent=1)
-        if json_out
-        else f"{row['action']}: {row['ref']} {row['title']} ({row['reason']})"
-        + (f"\n  reminders tied to it moved with it: {', '.join(row['loops'])}" if row.get("loops") else "")
-    )
+    if json_out:
+        text = json.dumps(row, indent=1)
+    else:
+        lines = [f"{row['action']}: {row['ref']} {row['title']} ({row['reason']})"]
+        loops = row.get("loops") or {}
+        if loops.get("moved"):
+            lines.append(f"  reminders tied to it moved with it: {', '.join(loops['moved'])}")
+        lines += [f"  ! {w}" for w in loops.get("warnings") or []]
+        lines += [f"  ! reminder {k} not moved: {v}" for k, v in (loops.get("failed") or {}).items()]
+        text = "\n".join(lines)
     if row["action"] in ("refused", "error"):
         print(text)
         sys.exit(1 if row["action"] == "refused" else 3)

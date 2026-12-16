@@ -28,8 +28,21 @@ def _box(gh, **kw):
     return closer.icebox_issue(REF, gh=gh, **kw)
 
 
-def _gh(**kw):
-    return FakeGh({REF: _issue(**kw)})
+class SoleReader(FakeGh):
+    """A private repository only the person reads (``readers``: how many can)."""
+
+    def __init__(self, *a, readers=1, **kw):
+        super().__init__(*a, **kw)
+        self.readers = readers
+
+    def __call__(self, args, *, input=None):
+        if args[0] == "api" and "affiliation=all" in args[1]:
+            return 0, f"{self.readers}\n"
+        return super().__call__(args, input=input)
+
+
+def _gh(readers=1, **kw):
+    return SoleReader({REF: _issue(**kw)}, readers=readers)
 
 
 # --------------------------------------------------------------------- the date grammar
@@ -120,14 +133,41 @@ def test_iceboxing_adds_the_label_and_one_dated_comment_and_nothing_else():
     assert [w[0] for w in gh.writes] == ["edit", "comment"]
     comment = issue["comments"][-1]
     assert comment.startswith("**Iceboxed** until 2027-03-01")
-    assert "after the demo" in comment  # a private repository shows the reason
+    assert "after the demo" in comment and row["why_shown"]  # only the person reads it
     assert icebox.parse_marker(comment.rstrip().split("\n")[-1])["until"] == date(2027, 3, 1)
 
 
-def test_the_reason_is_withheld_on_a_public_repository():
-    gh = FakeGh({REF: _issue(labels=())}, public={"me/r"})
-    _box(gh, until="90d", why="client name here")
-    assert "client name" not in gh.issues[REF]["comments"][-1]
+def test_on_a_public_repository_the_comment_is_neutral_and_keeps_the_reason_back():
+    gh = SoleReader({REF: _issue(labels=())}, public={"me/r"})
+    row = _box(gh, until="2027-03-01", why="client name here")
+    comment = gh.issues[REF]["comments"][-1]
+    assert comment.startswith("Put off until 2027-03-01; kept open.")
+    assert "client name" not in comment and "Needs me" not in comment and "ol thaw" not in comment
+    assert not row["why_shown"]
+
+
+def test_the_reason_is_kept_back_where_others_read_the_repository():
+    gh = _gh(readers=6, labels=())  # an organisation's private repository
+    row = _box(gh, until="90d", why="the client's budget")
+    assert "budget" not in gh.issues[REF]["comments"][-1] and not row["why_shown"]
+
+
+def test_a_missing_label_is_created_without_overwriting_one():
+    class NoLabel(SoleReader):
+        made = []
+
+        def __call__(self, args, *, input=None):
+            if args[:2] == ["label", "create"]:
+                self.made.append(list(args))
+                self.ok = True
+                return 0, ""
+            if args[:2] == ["issue", "edit"] and not getattr(self, "ok", False):
+                return 1, "label not found"
+            return super().__call__(args, input=input)
+
+    gh = NoLabel({REF: _issue(labels=())})
+    assert _box(gh, until="90d")["action"] == "iceboxed"
+    assert gh.made and "--force" not in gh.made[0]
 
 
 def test_iceboxing_again_until_the_same_day_writes_nothing():
@@ -166,7 +206,7 @@ def test_the_writer_keeps_closers_guards(kw, gh_kw, reason):
 
 
 def test_a_shared_repository_is_refused():
-    gh = FakeGh({REF: _issue()}, shared={"me/r": 2})
+    gh = SoleReader({REF: _issue()}, shared={"me/r": 2})
     assert _box(gh, until="90d")["action"] == "refused" and gh.writes == []
 
 
@@ -225,6 +265,20 @@ def test_the_boards_gather_leaves_an_iceboxed_issue_out(monkeypatch):
     assert [c["id"] for c in out["candidates"]] == ["u1"]
 
 
+def test_a_pull_request_with_the_label_stays_on_the_board():
+    from openloops import tasks
+
+    pr = {"number": 3, "title": "a PR", "url": "https://github.com/me/r/pull/3",
+          "repository": {"nameWithOwner": "me/r"}, "body": "",
+          "labels": [{"name": "icebox"}], "createdAt": "2026-12-01T00:00:00Z"}  # fmt: skip
+
+    def run(args, *, timeout=None):
+        return json.dumps([pr] if "prs" in args else [])
+
+    out = tasks.gather(owners=["me"], run_gh=run, exclude_repos=(), review_prs=True)
+    assert [c["title"] for c in out["candidates"]] == ["a PR"]
+
+
 def test_the_weekly_review_names_only_due_revisits():
     found = [
         {"ref": "me/r#1", "title": "due", "url": "u", "until": "2026-12-10", "due": True},
@@ -247,4 +301,56 @@ def test_iceboxed_lists_dates_from_the_markers():
         return FakeGh({REF: issue})(args, input=input)
 
     out = icebox.iceboxed(["me"], login="me", gh=gh, today=TODAY)
-    assert out["rows"] == [{"ref": REF, "url": "u", "title": "t", "until": "2026-12-01", "due": True}]
+    assert out["rows"] == [{"ref": REF, "url": "u", "title": "t", "until": "2026-12-01",
+                            "due": True, "marked": True}]  # fmt: skip
+    assert icebox.iceboxed(["me"], login="me", gh=gh, today=TODAY, exclude_repos=["ME/*"])["rows"] == []
+
+
+def test_a_cut_short_search_is_said():
+    def gh(args, *, input=None):
+        return 0, json.dumps([])
+
+    def full(args, *, input=None):
+        if args[0] != "search":
+            return 0, ""
+        n = int(args[args.index("--limit") + 1])
+        rows = [{"number": i, "title": "t", "url": "u", "repository": {"nameWithOwner": "o/r"}}
+                for i in range(n)]  # fmt: skip
+        return 0, json.dumps(rows)
+
+    assert icebox.iceboxed(["o"], login="me", gh=gh)["errors"] == []
+    assert "cut short" in icebox.iceboxed(["o"], login="me", gh=full, limit=3)["errors"][0]
+
+
+def test_the_newest_marker_is_the_last_comment_not_the_latest_claimed_time():
+    issue = _issue()
+    issue["comments"] = [
+        "a\n\n" + icebox.marker(until=date(2027, 6, 1), at=NOW.replace(year=2030)),  # a fast clock
+        "b\n\n" + icebox.marker(until=date(2027, 2, 1), at=NOW),
+    ]
+    marks = icebox.read_marks(REF, login="me", gh=FakeGh({REF: issue}))
+    assert icebox.newest(marks)["until"] == date(2027, 2, 1)
+
+
+# ---------------------------------------------------------------- reminders follow it
+
+
+def _kit():
+    from openloops import remind
+    from test_remind import FakeDelivery
+
+    return dict(store={}, deliver=FakeDelivery(), settings=remind.RemindSettings(tz="UTC"), now=NOW)
+
+
+def test_iceboxing_moves_only_the_reminders_that_would_come_back_sooner():
+    from openloops import remind
+
+    kit = _kit()
+    for title, at in (("soon", "2026-12-20T09:00"), ("late", "2027-06-01T09:00")):
+        remind.remind(title, at=at, issue=REF, is_closed=lambda ref: False, **kit)
+    out = remind.follow_issue(REF, "2027-03-01T09:00", move="later", **kit)
+    by_title = {r["title"]: r for r in remind.list_loops(store=kit["store"])}
+    assert out["moved"] == [by_title["soon"]["id"]] and out["kept"] == [by_title["late"]["id"]]
+    assert by_title["soon"]["remind_at"].startswith("2027-03-01T09:00")
+    back = remind.follow_issue(REF, "2026-12-17T09:00", move="earlier", **kit)
+    assert sorted(back["moved"]) == sorted(r["id"] for r in by_title.values())

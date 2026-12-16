@@ -235,7 +235,7 @@ When the owner says to put something off, "later", "someday", "not now but don't
 it", the issue goes in the **icebox** (ADR-027), never closed as not planned:
 `ol icebox OWNER/REPO#N --until 3m --why "..."` (a date or `90d`/`6w`/`3m`/`1y`; default 90
 days). It stays open with the `icebox` label and a dated comment, drops out of `ol owed`,
-the board and Needs me, and its reminders wait with it. The weekly review lists those
+the board and Needs me, and its reminders wait with it (from code: `tools.icebox`). The weekly review lists those
 whose date has come (`ol iceboxed --due`): thaw each (`ol thaw OWNER/REPO#N`) or close it.
 Like a close, this is a write: do it on the owner's word, not on your own reading. Any
 tool of yours that lists issues should search with `-label:icebox`.

@@ -576,7 +576,12 @@ def icebox_rows(found: Iterable[Mapping[str, Any]]) -> list[Row]:
         if not item.get("due"):
             continue
         until = item.get("until")
-        why = f"iceboxed until {until}: thaw it or close it" if until else "iceboxed with no revisit date: thaw it or close it"
+        if until:
+            why = f"iceboxed until {until}: thaw it or close it"
+        elif item.get("marked") is False:
+            why = "labelled icebox with no dated comment of yours (someone else may have): thaw it or close it"
+        else:
+            why = "iceboxed with no revisit date: thaw it or close it"
         rows.append(_row("icebox", item["ref"], kind="icebox", tier="decide", severity="low",
                          title=item.get("title") or "", why=why, url=item.get("url"),
                          issue=item["ref"], at=until, act=f"ol thaw {item['ref']}"))  # fmt: skip
@@ -589,11 +594,12 @@ def _icebox_source(owners: Iterable[str] | None = None) -> Source:
 
     def read(now: datetime) -> list[Row]:
         from openloops.closer import _gh_cli, _login
-        from openloops.icebox import iceboxed
-        from openloops.tasks import configured_owners
+        from openloops.icebox import iceboxed, local_today
+        from openloops.tasks import configured_owners, excluded_repos
 
         got = iceboxed(owners or configured_owners(), login=_login(_gh_cli),
-                       today=now.date(), due_only=True)  # fmt: skip
+                       today=local_today(), due_only=True,
+                       exclude_repos=excluded_repos())  # fmt: skip
         rows = icebox_rows(got["rows"])
         if got["errors"]:
             return {"rows": rows, "partial": "; ".join(got["errors"])[:300]}

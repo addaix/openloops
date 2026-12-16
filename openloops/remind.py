@@ -1349,6 +1349,46 @@ def _task_loops(store: Mapping[str, Loop], issue: str) -> list[Loop]:
     ]
 
 
+def follow_issue(
+    issue: str,
+    until: str | datetime,
+    *,
+    move: str,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Move the open loops tied to ``issue`` (their ``done_when``) to ``until``, as the
+    issue moves in or out of the icebox (ADR-027). ``move="later"`` moves only the loops
+    due before ``until`` (iceboxing: none comes back before the issue does);
+    ``move="earlier"`` only those due after it (a thaw: none waits past the issue). A loop
+    that fails is reported and the rest still move.
+
+    Returns ``{moved: [id], kept: [id], failed: {id: why}, warnings: [text]}``."""
+    if move not in ("later", "earlier"):
+        raise ValueError(f"move is 'later' or 'earlier', not {move!r}")
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    when = _loops.to_utc(_as_time(until, now=now, zone=settings.zone))
+    out: dict[str, Any] = {"moved": [], "kept": [], "failed": {}, "warnings": []}
+    for loop in _task_loops(store, issue):
+        at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
+        if at is not None and (at >= when if move == "later" else at <= when):
+            out["kept"].append(loop.id)
+            continue
+        try:
+            row = snooze(loop.id, until=when, by="icebox", store=store, deliver=deliver,
+                         settings=settings, now=now)  # fmt: skip
+        except Exception as exc:  # one bad loop must not strand the others
+            out["failed"][loop.id] = f"{type(exc).__name__}: {exc}"[:200]
+            continue
+        out["moved"].append(loop.id)
+        if row.get("warning"):
+            out["warnings"].append(row["warning"])
+    return out
+
+
 def snooze_task(
     issue: str,
     *,

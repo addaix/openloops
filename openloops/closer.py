@@ -1312,26 +1312,40 @@ def repair_body(
 
 
 def _icebox_comment(
-    *, until: Any, at: datetime, why: str, thawed: bool, shown: bool, ref: str
+    *, until: Any, at: datetime, why: str, thawed: bool, private: bool, shown: bool, ref: str
 ) -> str:
     """The comment that puts an issue in the icebox (or takes it out), marker last.
 
-    The reason is shown only on a private repository; a public one gets a neutral line."""
+    On a repository that is not private the text is neutral (a date, nothing about the
+    person's tools); the reason is shown only when ``shown`` (nobody else reads it)."""
     from openloops.icebox import marker
 
-    if thawed:
-        head = "**Thawed:** back in the lists (open loops, the board, Needs me, the desk)."
+    if not private:
+        head = "Thawed." if thawed else f"Put off until {until.isoformat()}; kept open."
+    elif thawed:
+        head = "**Thawed:** back in the lists (open loops, the board, Needs me)."
     else:
         head = (
             f"**Iceboxed** until {until.isoformat()}: kept open, and left out of open "
-            "loops, the board, Needs me and the desk until then. The weekly review brings "
-            f"it back on that date. `ol thaw {ref}` brings it back sooner."
+            "loops, the board and Needs me until then. The weekly review brings it back "
+            f"on that date. `ol thaw {ref}` brings it back sooner."
         )
     lines = [head]
     note = _said(why, MAX_NOTE) if why and shown else ""
     if note:
         lines += ["", f"Why: {_code(note)}"]
     return "\n".join(lines) + "\n\n" + marker(until=until, at=at, thawed=thawed)
+
+
+def _readers(gh: Gh, ref: str) -> int | None:
+    """How many people can read the repository of ``ref`` (collaborators of every kind,
+    org members included); ``None`` when it cannot be read."""
+    status, out = gh(["api", f"repos/{ref.split('#')[0]}/collaborators?affiliation=all",
+                      "--paginate", "--jq", "length"])  # fmt: skip
+    try:
+        return sum(int(n) for n in out.split()) if status == 0 else None
+    except ValueError:
+        return None
 
 
 def icebox_issue(
@@ -1358,9 +1372,12 @@ def icebox_issue(
     repository that is not shared. Iceboxing again until the same date, or thawing an
     issue that is not iceboxed, writes nothing.
 
-    Returns ``{ref, action, reason, title, until}``: ``action`` is ``iceboxed``,
-    ``thawed``, ``already``, ``would-icebox``/``would-thaw`` (dry run), ``refused`` or
-    ``error``."""
+    The reason (``why``) is written only on a private repository nobody but the person
+    can read (no other collaborator or member); elsewhere it stays in the result row.
+
+    Returns ``{ref, action, reason, title, until, was_until, why_shown}``: ``action`` is
+    ``iceboxed``, ``thawed``, ``already``, ``would-icebox``/``would-thaw`` (dry run),
+    ``refused`` or ``error``; ``was_until`` is the date the newest marker held."""
     from openloops.icebox import (
         ICEBOX_LABEL,
         LABEL_COLOR,
@@ -1372,11 +1389,12 @@ def icebox_issue(
     )
 
     at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    result: dict[str, Any] = {"ref": ref, "action": "refused", "reason": "", "title": "", "until": None}
+    result: dict[str, Any] = {"ref": ref, "action": "refused", "reason": "", "title": "",
+                              "until": None, "was_until": None, "why_shown": False}  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     login = _login(gh) if login is None else login
-    try:
-        until_date = None if thaw else parse_until(until, today=at.date())
+    try:  # "today" is the person's own day, not UTC's
+        until_date = None if thaw else parse_until(until, today=at.astimezone().date())
     except ValueError as exc:
         result["reason"] = str(exc)
         return result
@@ -1398,6 +1416,8 @@ def icebox_issue(
         return result
     labelled = is_iceboxed(issue.get("labels") or [])
     last = newest([m for line in issue.get("comment_last_lines") or [] if (m := parse_marker(line))])
+    if last and not last["thawed"] and last["until"]:
+        result["was_until"] = str(last["until"])
     if thaw and not labelled:
         result.update(action="already", reason="not in the icebox")
         return result
@@ -1405,9 +1425,12 @@ def icebox_issue(
         result.update(action="already", reason=f"already iceboxed until {until_date}", until=str(until_date))
         return result
     result["until"] = str(until_date) if until_date else None
+    private = bool(issue.get("private"))
+    shown = bool(why) and private and _readers(gh, issue["ref"]) == 1
+    result["why_shown"] = shown
     body = _icebox_comment(
-        until=until_date, at=at, why=why, thawed=thaw,
-        shown=bool(issue.get("private")), ref=issue["ref"],
+        until=until_date, at=at, why=why, thawed=thaw, private=private,
+        shown=shown, ref=issue["ref"],
     )  # fmt: skip
     if dry_run:
         result.update(action="would-thaw" if thaw else "would-icebox", reason="dry run", comment=body)
@@ -1417,7 +1440,7 @@ def icebox_issue(
         if not ok and not thaw:  # the repository may not have the label yet
             repo = issue["ref"].split("#")[0]
             gh(["label", "create", ICEBOX_LABEL, "-R", repo, "--color", LABEL_COLOR,
-                "--description", LABEL_DESCRIPTION, "--force"])  # fmt: skip
+                "--description", LABEL_DESCRIPTION])  # fmt: skip (fails harmlessly if it exists)
             ok, detail = deliver.label(issue["ref"], ICEBOX_LABEL, add=True)
         if not ok:
             result.update(action="error", reason=f"the label failed: {detail}")

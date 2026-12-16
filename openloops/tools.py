@@ -61,6 +61,9 @@ from openloops.vacuous import cannot_fail
 
 __all__ = [
     "ROW_FIELDS",
+    "icebox",
+    "thaw",
+    "iceboxed",
     "sync",
     "ls",
     "show",
@@ -2670,31 +2673,60 @@ def asks_drop(
     return a.drop(store, ask_id, now=now).as_dict()
 
 
-if __name__ == "__main__":
-    import cw
+# The icebox (ADR-027). `icebox`/`thaw` write to GitHub (through `openloops.closer`), so
+# they are NOT in `_dispatch_funcs`, as `task_done`; `iceboxed` only reads.
 
-    raise SystemExit(cw.dispatch(_dispatch_funcs))
+
+def icebox(
+    ref: str, *, until: str | None = None, why: str = "", dry_run: bool = False
+) -> dict[str, Any]:
+    """Put the open issue ``ref`` in the icebox until ``until`` (a date or ``90d``, ``3m``;
+    none: 90 days): the ``icebox`` label and one dated comment, and the reminders tied
+    to it that would come back sooner wait until that date (09:00). Returns the writer's
+    row (:func:`openloops.closer.icebox_issue`) plus ``loops`` (:func:`openloops.remind.follow_issue`)."""
+    from openloops.closer import icebox_issue
+
+    row = icebox_issue(ref, until=until, why=why, dry_run=dry_run)
+    if row["action"] in ("iceboxed", "already") and row.get("until"):
+        row["loops"] = _follow(row["ref"], f"{row['until']}T09:00", move="later")
+    return row
+
+
+def thaw(ref: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Take issue ``ref`` out of the icebox: the label goes, one comment says so, and the
+    reminders tied to it that wait past tomorrow 09:00 come back then."""
+    from openloops.closer import icebox_issue
+    from openloops.icebox import local_today
+
+    row = icebox_issue(ref, thaw=True, dry_run=dry_run)
+    if row["action"] == "thawed":
+        tomorrow = local_today() + timedelta(days=1)
+        row["loops"] = _follow(row["ref"], f"{tomorrow}T09:00", move="earlier")
+    return row
+
+
+def _follow(issue: str, when: str, *, move: str) -> dict[str, Any]:
+    try:
+        return _remind_module().follow_issue(issue, when, move=move)
+    except Exception as exc:  # the GitHub write stands; say the reminders were not moved
+        return {"moved": [], "kept": [], "failed": {"*": f"{type(exc).__name__}: {exc}"[:200]},
+                "warnings": []}  # fmt: skip
 
 
 def iceboxed(*, due_only: bool = False, owners: Sequence[str] | None = None) -> dict[str, Any]:
     """The open issues in the icebox (ADR-027) across the configured owners, each with its
-    revisit date and whether it is due, soonest first. ``due_only``: only those whose date
-    has come (the weekly review's list: thaw or close each). Reads only."""
+    revisit date and whether it is due, soonest first, the board's excluded repositories
+    left out. ``due_only``: only those whose date has come (the weekly review's list:
+    thaw or close each). Reads only."""
     from openloops.closer import _gh_cli, _login
     from openloops.icebox import iceboxed as _iceboxed
-    from openloops.tasks import configured_owners
+    from openloops.tasks import configured_owners, excluded_repos
 
-    return _iceboxed(
-        owners or configured_owners(), login=_login(_gh_cli), due_only=due_only
-    )
+    return _iceboxed(owners or configured_owners(), login=_login(_gh_cli),
+                     due_only=due_only, exclude_repos=excluded_repos())  # fmt: skip
 
 
-def loops_for_issue(issue: str) -> list[dict[str, Any]]:
-    """The open loops whose ``done_when`` names ``issue`` (``owner/repo#N``, any case)."""
-    want = issue.strip().lower()
-    return [
-        r
-        for r in _remind_module().list_loops(state="open")
-        if str((r.get("done_when") or {}).get("issue") or "").lower() == want
-    ]
+if __name__ == "__main__":
+    import cw
 
+    raise SystemExit(cw.dispatch(_dispatch_funcs))

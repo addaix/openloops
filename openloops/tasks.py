@@ -600,6 +600,17 @@ def _retrying(
     return run_with_retry
 
 
+def excluded_repos(globs: Sequence[str] | None = None) -> tuple[str, ...]:
+    """The owner/name globs the board leaves out, lower-cased: ``globs``, else
+    ``OPENLOOPS_EXCLUDE_REPOS``.
+
+    >>> excluded_repos(["Acme/*"])
+    ('acme/*',)
+    """
+    raw = globs if globs is not None else _split(os.environ.get(EXCLUDE_ENV_VAR))
+    return tuple(g.lower() for g in raw)
+
+
 def gather(
     *,
     owners: Sequence[str] | None = None,
@@ -654,14 +665,7 @@ def gather(
     # GitHub names are case-insensitive, so every comparison here is too: an exclusion
     # that misses `Acme/w` because it was written `acme/*` leaks that repo onto a board.
     excluded = {o.lower() for o in exclude_owners}
-    globs = tuple(
-        g.lower()
-        for g in (
-            exclude_repos
-            if exclude_repos is not None
-            else _split(os.environ.get(EXCLUDE_ENV_VAR))
-        )
-    )
+    globs = excluded_repos(exclude_repos)
     try:
         resolved = tuple(owners) if owners else configured_owners(timeout=timeout)
     except GhUnavailable as exc:
@@ -757,8 +761,8 @@ def gather(
             candidate = _candidate(row, src=name)
             if not candidate["url"] or candidate["url"] in seen:
                 continue
-            if is_iceboxed(row.get("labels") or ()):  # put off on purpose (ADR-027)
-                continue
+            if candidate["kind"] == "issue" and is_iceboxed(row.get("labels") or ()):
+                continue  # put off on purpose (ADR-027); a PR is never iceboxed
             if name == "needs-human-marker" and (
                 NEEDS_HUMAN_MARKER not in candidate["body"]
             ):
