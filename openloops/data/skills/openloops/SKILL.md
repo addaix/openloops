@@ -229,6 +229,17 @@ do). When the owner has asked for a whole pass over the list (check each item, c
 what is stale, take the recommended defaults, hand back the rest at once) and a
 `backlog-groom` skill is installed, follow it: that is a different job from reading.
 
+## Put off for later: the icebox, not a close
+
+When the owner says to put something off, "later", "someday", "not now but don't lose
+it", the issue goes in the **icebox** (ADR-027), never closed as not planned:
+`ol icebox OWNER/REPO#N --until 3m --why "..."` (a date or `90d`/`6w`/`3m`/`1y`; default 90
+days). It stays open with the `icebox` label and a dated comment, drops out of `ol owed`,
+the board and Needs me, and its reminders wait with it (from code: `tools.icebox`). The weekly review lists those
+whose date has come (`ol iceboxed --due`): thaw each (`ol thaw OWNER/REPO#N`) or close it.
+Like a close, this is a write: do it on the owner's word, not on your own reading. Any
+tool of yours that lists issues should search with `-label:icebox`.
+
 ## Setting up the fleet — a partial owner list is a partial count
 
 `ol owed` and `ol blocked` search *someone's* repositories, and they resolve whose from
