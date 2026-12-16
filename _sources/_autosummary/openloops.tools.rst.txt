@@ -14,6 +14,9 @@ openloops.tools
 
    .. autosummary::
    
+      icebox
+      thaw
+      iceboxed
       sync
       ls
       show

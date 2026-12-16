@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4ce58b58"></script>
+    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.247" />
+  <meta name="docsearch:version" content="0.1.248" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -771,6 +771,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1"># The one `gh` shell-out and the owner rule live in `obligations` (see the note in</span>
 <span class="c1"># `blockers`); this module reuses them rather than growing a second copy.</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.icebox</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_iceboxed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">SKIP_ARCHIVED</span><span class="p">,</span>
     <span class="n">DFLT_LABEL</span><span class="p">,</span>
@@ -1322,6 +1323,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">run_with_retry</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">excluded_repos</span><span class="p">(</span><span class="n">globs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The owner/name globs the board leaves out, lower-cased: ``globs``, else</span>
+<span class="sd">    ``OPENLOOPS_EXCLUDE_REPOS``.</span>
+
+<span class="sd">    &gt;&gt;&gt; excluded_repos(["Acme/*"])</span>
+<span class="sd">    ('acme/*',)</span>
+<span class="sd">    """</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">globs</span> <span class="k">if</span> <span class="n">globs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EXCLUDE_ENV_VAR</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">g</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="gather">
 <a class="viewcode-back" href="../../_autosummary/openloops.tasks.html#openloops.tasks.gather">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gather</span><span class="p">(</span>
@@ -1378,14 +1390,7 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># GitHub names are case-insensitive, so every comparison here is too: an exclusion</span>
     <span class="c1"># that misses `Acme/w` because it was written `acme/*` leaks that repo onto a board.</span>
     <span class="n">excluded</span> <span class="o">=</span> <span class="p">{</span><span class="n">o</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">exclude_owners</span><span class="p">}</span>
-    <span class="n">globs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="n">g</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="n">exclude_repos</span>
-            <span class="k">if</span> <span class="n">exclude_repos</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EXCLUDE_ENV_VAR</span><span class="p">))</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">globs</span> <span class="o">=</span> <span class="n">excluded_repos</span><span class="p">(</span><span class="n">exclude_repos</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">resolved</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="k">else</span> <span class="n">configured_owners</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -1481,6 +1486,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">candidate</span> <span class="o">=</span> <span class="n">_candidate</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
                 <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="ow">and</span> <span class="n">is_iceboxed</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
+                <span class="k">continue</span>  <span class="c1"># put off on purpose (ADR-027); a PR is never iceboxed</span>
             <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"needs-human-marker"</span> <span class="ow">and</span> <span class="p">(</span>
                 <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span>
             <span class="p">):</span>

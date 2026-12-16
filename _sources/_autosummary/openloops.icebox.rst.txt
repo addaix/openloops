@@ -1,0 +1,26 @@
+openloops.icebox
+================
+
+.. automodule:: openloops.icebox
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ICEBOX_LABEL
+      DFLT_FOR
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      is_iceboxed
+      parse_until
+      marker
+      parse_marker
+      newest
+      read_marks
+      iceboxed
+      local_today
+   

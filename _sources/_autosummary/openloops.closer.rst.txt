@@ -15,6 +15,7 @@ openloops.closer
       record_decisions
       repair_body
       decision_refusal
+      icebox_issue
       refusal
       report
       task_done

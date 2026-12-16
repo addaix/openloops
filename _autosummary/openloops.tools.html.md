@@ -18,8 +18,11 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 ### Functions
 
-| [`sync`](#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                                                                                                                                                                       |
+| [`icebox`](#openloops.tools.icebox)(ref, \*[, until, why, dry_run])             | Put the open issue `ref` in the icebox until `until` (a date or `90d`, `3m`; none: 90 days): the `icebox` label and one dated comment, and the reminders tied to it that would come back sooner wait until that date (09:00).                                                                  |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`thaw`](#openloops.tools.thaw)(ref, \*[, dry_run])                           | Take issue `ref` out of the icebox: the label goes, one comment says so, and the reminders tied to it that wait past tomorrow 09:00 come back then.                                                                                                                                            |
+| [`iceboxed`](#openloops.tools.iceboxed)(\*[, due_only, owners])                   | The open issues in the icebox (ADR-027) across the configured owners, each with its revisit date and whether it is due, soonest first, the board's excluded repositories left out.                                                                                                             |
+| [`sync`](#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                                                                                                                                                                       |
 | [`ls`](#openloops.tools.ls)(\*[, state, source, project, confidence, ...])  | The digests in the store, newest last-turn first.                                                                                                                                                                                                                                              |
 | [`show`](#openloops.tools.show)(session, \*[, source, digests_store])         | One digest in full, found by session id or by a unique prefix of one.                                                                                                                                                                                                                          |
 | [`status`](#openloops.tools.status)(\*[, source, since_days, ...])              | Where everything is, how much of it there is, and how stale the cache is.                                                                                                                                                                                                                      |
@@ -213,6 +216,26 @@ A manual task is reported with `task_done()`, which no surface reaches but `ol`.
 ### openloops.tools.engage(`*`, context=None, minutes=None, energy=None, limit=None)
 
 What to do now: the method’s best candidates (GTD: for this context, time and energy).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.icebox(ref, `*`, until=None, why='', dry_run=False)
+
+Put the open issue `ref` in the icebox until `until` (a date or `90d`, `3m`;
+none: 90 days): the `icebox` label and one dated comment, and the reminders tied
+to it that would come back sooner wait until that date (09:00). Returns the writer’s
+row ([`openloops.closer.icebox_issue()`](openloops.closer.html.md#openloops.closer.icebox_issue)) plus `loops` (`openloops.remind.follow_issue()`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.iceboxed(`*`, due_only=False, owners=None)
+
+The open issues in the icebox (ADR-027) across the configured owners, each with its
+revisit date and whether it is due, soonest first, the board’s excluded repositories
+left out. `due_only`: only those whose date has come (the weekly review’s list:
+thaw or close each). Reads only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -453,6 +476,14 @@ re-derives everything, which must produce an identical store.
 `state_dir` scopes the change-detection cache. It matters because the seams do
 not isolate on their own: swapping `transcript_source` for a fixture and leaving
 the cache alone writes the fixture’s revisions into the caller’s real one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.thaw(ref, `*`, dry_run=False)
+
+Take issue `ref` out of the icebox: the label goes, one comment says so, and the
+reminders tied to it that wait past tomorrow 09:00 come back then.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

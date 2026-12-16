@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4ce58b58"></script>
+    <script src="../../_static/documentation_options.js?v=a4ff289a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.247" />
+  <meta name="docsearch:version" content="0.1.248" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -775,6 +775,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ROW_FIELDS"</span><span class="p">,</span>
+    <span class="s2">"icebox"</span><span class="p">,</span>
+    <span class="s2">"thaw"</span><span class="p">,</span>
+    <span class="s2">"iceboxed"</span><span class="p">,</span>
     <span class="s2">"sync"</span><span class="p">,</span>
     <span class="s2">"ls"</span><span class="p">,</span>
     <span class="s2">"show"</span><span class="p">,</span>
@@ -3472,6 +3475,68 @@ window.runMermaid = runMermaid;</script>
     <span class="n">store</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">asks_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">a</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">ask_id</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
+
+
+<span class="c1"># The icebox (ADR-027). `icebox`/`thaw` write to GitHub (through `openloops.closer`), so</span>
+<span class="c1"># they are NOT in `_dispatch_funcs`, as `task_done`; `iceboxed` only reads.</span>
+
+
+<div class="viewcode-block" id="icebox">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.icebox">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">icebox</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Put the open issue ``ref`` in the icebox until ``until`` (a date or ``90d``, ``3m``;</span>
+<span class="sd">    none: 90 days): the ``icebox`` label and one dated comment, and the reminders tied</span>
+<span class="sd">    to it that would come back sooner wait until that date (09:00). Returns the writer's</span>
+<span class="sd">    row (:func:`openloops.closer.icebox_issue`) plus ``loops`` (:func:`openloops.remind.follow_issue`)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">icebox_issue</span>
+
+    <span class="n">row</span> <span class="o">=</span> <span class="n">icebox_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"iceboxed"</span><span class="p">,</span> <span class="s2">"already"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"until"</span><span class="p">):</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_follow</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'until'</span><span class="p">]</span><span class="si">}</span><span class="s2">T09:00"</span><span class="p">,</span> <span class="n">move</span><span class="o">=</span><span class="s2">"later"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span></div>
+
+
+
+<div class="viewcode-block" id="thaw">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.thaw">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">thaw</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Take issue ``ref`` out of the icebox: the label goes, one comment says so, and the</span>
+<span class="sd">    reminders tied to it that wait past tomorrow 09:00 come back then."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">icebox_issue</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.icebox</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_today</span>
+
+    <span class="n">row</span> <span class="o">=</span> <span class="n">icebox_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">thaw</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"thawed"</span><span class="p">:</span>
+        <span class="n">tomorrow</span> <span class="o">=</span> <span class="n">local_today</span><span class="p">()</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_follow</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tomorrow</span><span class="si">}</span><span class="s2">T09:00"</span><span class="p">,</span> <span class="n">move</span><span class="o">=</span><span class="s2">"earlier"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_follow</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">when</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">move</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">follow_issue</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">move</span><span class="o">=</span><span class="n">move</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the GitHub write stands; say the reminders were not moved</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"moved"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"kept"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"*"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">200</span><span class="p">]},</span>
+                <span class="s2">"warnings"</span><span class="p">:</span> <span class="p">[]}</span>  <span class="c1"># fmt: skip</span>
+
+
+<div class="viewcode-block" id="iceboxed">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.iceboxed">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">iceboxed</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">due_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The open issues in the icebox (ADR-027) across the configured owners, each with its</span>
+<span class="sd">    revisit date and whether it is due, soonest first, the board's excluded repositories</span>
+<span class="sd">    left out. ``due_only``: only those whose date has come (the weekly review's list:</span>
+<span class="sd">    thaw or close each). Reads only."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.closer</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh_cli</span><span class="p">,</span> <span class="n">_login</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.icebox</span><span class="w"> </span><span class="kn">import</span> <span class="n">iceboxed</span> <span class="k">as</span> <span class="n">_iceboxed</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">configured_owners</span><span class="p">,</span> <span class="n">excluded_repos</span>
+
+    <span class="k">return</span> <span class="n">_iceboxed</span><span class="p">(</span><span class="n">owners</span> <span class="ow">or</span> <span class="n">configured_owners</span><span class="p">(),</span> <span class="n">login</span><span class="o">=</span><span class="n">_login</span><span class="p">(</span><span class="n">_gh_cli</span><span class="p">),</span>
+                     <span class="n">due_only</span><span class="o">=</span><span class="n">due_only</span><span class="p">,</span> <span class="n">exclude_repos</span><span class="o">=</span><span class="n">excluded_repos</span><span class="p">())</span>  <span class="c1"># fmt: skip</span></div>
+
 
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>

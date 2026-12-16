@@ -19,6 +19,7 @@ openloops.needs\_me
    .. autosummary::
    
       coming_rows
+      icebox_rows
       rank
       loop_rows
       task_rows

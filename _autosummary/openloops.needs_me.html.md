@@ -47,6 +47,7 @@ captures not yet sorted.
 
 | [`coming_rows`](#openloops.needs_me.coming_rows)(loops, now, \*[, ahead, listed])   | Open reminders set to push within `ahead` (or pushed and not yet answered), not already in `listed` (loop ids with a row of their own).                                                                                                                                                                                                                           |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`icebox_rows`](#openloops.needs_me.icebox_rows)(found)                             | The iceboxed issues whose revisit date has come (ADR-027), as rows to decide: thaw it back into the lists, or close it.                                                                                                                                                                                                                                           |
 | [`rank`](#openloops.needs_me.rank)(rows, \*[, tiers])                        | The rows in order, an issue named by two rows kept once (in its higher tier), each numbered `rank` from 1.                                                                                                                                                                                                                                                        |
 | [`loop_rows`](#openloops.needs_me.loop_rows)(loops, now, \*[, rearm])             | Reminders that need you: past their deadline, came back unanswered, or still on the In list (a capture or an agent's proposal).                                                                                                                                                                                                                                   |
 | [`task_rows`](#openloops.needs_me.task_rows)(tasks, now, \*[, stale_after])       | The board's task records (`tasks.json`, [`openloops.tasks.Task`](openloops.tasks.html.md#openloops.tasks.Task)) as rows.                                                                                                                                                                                                                      |
@@ -142,6 +143,19 @@ only from `pile.json`, so a pile kept off the board stays off it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
+
+### openloops.needs_me.icebox_rows(found)
+
+The iceboxed issues whose revisit date has come (ADR-027), as rows to decide: thaw
+it back into the lists, or close it. Pure.
+
+```pycon
+>>> [r["why"] for r in icebox_rows([{"ref": "o/r#1", "title": "t", "until": "2026-12-01", "due": True}])]
+['iceboxed until 2026-12-01: thaw it or close it']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### openloops.needs_me.loop_rows(loops, now, `*`, rearm=Rearm(cap=2, daily_budget=3, morning='09:00', zone=None, fresh_for=datetime.timedelta(days=2), min_gap=datetime.timedelta(seconds=21600)))
 

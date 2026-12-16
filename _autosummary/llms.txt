@@ -24,6 +24,7 @@
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
+- [openloops.icebox](openloops.icebox.html.md): The icebox (ADR-027): an issue put off on purpose, kept open, out of every list until
 - [openloops.inline_code](openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.isolation](openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs ol sync, writes, and exits. No daemon.
