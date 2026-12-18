@@ -296,7 +296,9 @@ _SPOKEN_END = re.compile(r"\n[ \t]*\n|<details\b", re.IGNORECASE)
 #: A link in the ask or recommendation: answering means reading a page first.
 _LINK = re.compile(r"https?://", re.IGNORECASE)
 #: An ask that starts by sending the owner to look at something is not answered by ear.
-_LOOK_FIRST = re.compile(r"^\W*(?:read|open|check|watch|look|listen|try|test|review)\b", re.IGNORECASE)
+_LOOK_FIRST = re.compile(
+    r"^\W*(?:read|open|check|watch|look|listen|try|test|review)\b", re.IGNORECASE
+)
 
 
 def _spoken(text: str) -> str:
