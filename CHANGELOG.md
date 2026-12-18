@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.253] - 2026-12-18
+
+- Voice fields: with no Ask line, the title stands for the ask in the by_ear checks ([#453](https://github.com/addaix/openloops/pull/453))
+
 ## [0.1.252] - 2026-12-18
 
 - Voice fields: only the spoken part, and a link in the ask is not by ear ([#452](https://github.com/addaix/openloops/pull/452))

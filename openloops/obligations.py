@@ -310,7 +310,9 @@ def _spoken(text: str) -> str:
     return _SPOKEN_END.split(text or "", maxsplit=1)[0].replace("**", "").strip()
 
 
-def voice_fields(body: str, *, labels: Iterable[str] = (), title: str = "") -> dict[str, Any]:
+def voice_fields(
+    body: str, *, labels: Iterable[str] = (), title: str = ""
+) -> dict[str, Any]:
     """What a spoken answer to a manual task needs, from its body.
 
     ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the
