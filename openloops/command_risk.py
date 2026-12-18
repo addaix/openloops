@@ -263,7 +263,24 @@ HANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "a cloud login",
         _rx(r"\baws\s+sso\s+login\b|\bgcloud\s+auth\s+login\b|\bgh\s+auth\s+login\b"),
     ),
+    (
+        "a sign-in (prints a link, waits for a code)",
+        _rx(
+            r"(?<!gh\s)(?<!gcloud\s)\bauth\s+login\b|\bsetup-token\b"
+            r"|\b(claude|docker|az|firebase|vercel|wrangler|heroku|flyctl|fly|netlify"
+            r"|supabase|huggingface-cli|hf|wandb|codex|gemini|railway|doctl|op)\s+login\b"
+        ),
+    ),
     ("reads from the terminal", _rx(r"\bread\s+-|</dev/tty")),
+    (
+        # sign-here writes ``ssh -t host '...'`` exactly when the step reads from the
+        # terminal: the flag is the filer's own mark. Only ssh's flag letters may share
+        # the word, so ``-oPort=22`` is not read as ``-t``.
+        "asks for a terminal (ssh -t)",
+        _rx(
+            r"\bssh\s(?:[^\n|;&]*\s)?-[46AaCfGgKkMNnqsTVvXxYy]*t[46AaCfGgKkMNnqsTVvXxYy]*(?=\s)"
+        ),
+    ),
     (
         "credentials: reads a key or token",
         _rx(
