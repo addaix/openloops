@@ -1169,3 +1169,15 @@ def test_a_task_with_a_command_or_no_recommendation_is_not_by_ear():
     bare = only([issue(body="**Ask:** Which one?\n**Options:**\n- a\n- b\n")])
     assert run["by_ear"] is False and bare["by_ear"] is False
     assert bare["recommendation"] == "" and bare["default"] == ""
+
+
+def test_spoken_fields_stop_before_the_folded_detail_and_a_link_is_not_by_ear():
+    body = (
+        "**Ask:** Say yes to all three; the plan page https://pages.example/plan has the detail.\n"
+        "**Recommendation:** yes to all three\n"
+        "**Default if no answer:** nothing is published\n"
+        "<details><summary>What I found</summary>\nlong notes\n</details>\n"
+    )
+    row = only([issue(body=body)])
+    assert row["default"] == "nothing is published" and "<details" not in row["default"]
+    assert row["recommendation"] == "yes to all three" and row["by_ear"] is False
