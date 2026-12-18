@@ -1146,3 +1146,26 @@ def test_lint_lists_a_task_with_no_verify_a_refused_verify_or_labels_that_disagr
         raise GhUnavailable("no gh")
 
     assert lint_issues(owners=["a"], issues_source=broken)["listed"] is False
+
+
+def test_a_row_carries_what_a_spoken_answer_needs():
+    body = (
+        "**Ask:** Keep the old name or switch to quill?\n"
+        "**Recommendation:** switch to quill\n"
+        "**Default if no answer:** keep the old name\n"
+        "**Verify:** `true`\n"
+    )
+    row = only([issue(body=body)])
+    assert (row["ask"], row["recommendation"], row["default"]) == (
+        "Keep the old name or switch to quill?",
+        "switch to quill",
+        "keep the old name",
+    )
+    assert "do/decide" in row["task_labels"] and row["by_ear"] is True
+
+
+def test_a_task_with_a_command_or_no_recommendation_is_not_by_ear():
+    run = only([issue(body="**Ask:** Run it.\n**Recommendation:** yes\n\n```bash\nls\n```\n")])
+    bare = only([issue(body="**Ask:** Which one?\n**Options:**\n- a\n- b\n")])
+    assert run["by_ear"] is False and bare["by_ear"] is False
+    assert bare["recommendation"] == "" and bare["default"] == ""

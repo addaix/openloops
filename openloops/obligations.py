@@ -274,10 +274,51 @@ class Obligation:
     #: line. ``run`` is ``""`` whenever the command would refuse: a line that refuses is
     #: not offered.
     not_runnable: str = ""
+    #: What a spoken answer needs, read from the body's fields
+    #: (:func:`voice_fields`): its ``**Ask:**``, ``**Recommendation:**`` and
+    #: ``**Default if no answer:**`` lines (``""`` when absent), its task labels, and
+    #: whether it can be answered by ear.
+    ask: str = ""
+    recommendation: str = ""
+    default: str = ""
+    task_labels: tuple[str, ...] = ()
+    by_ear: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
         return asdict(self)
+
+
+#: Labels that mean the owner must read, click, run or type something: not by ear.
+NOT_BY_EAR = frozenset({"do/run", "do/hands", "do/browse", "needs/secret"})
+
+
+def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
+    """What a spoken answer to a manual task needs, from its body.
+
+    ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the
+    same labels the issue carries. ``by_ear``: a decision (``do/decide``) with a
+    recommendation and nothing to read, click, run or type (no :data:`NOT_BY_EAR` label),
+    so "yes" or "no" by voice settles it.
+
+    >>> v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")
+    >>> v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]
+    ('Pick a name.', '`quill`', 'quill', ('do/decide',), True)
+    >>> voice_fields("**Ask:** Set the token.\\n**Recommendation:** do it")["by_ear"]
+    False
+    """
+    from openloops.task_body import LABELS, labels_of, parse_task_body
+
+    record = parse_task_body(body or "")
+    found = set(labels_of(record)) | {str(x) for x in labels if str(x) in LABELS}
+    task_labels = tuple(x for x in LABELS if x in found)
+    return {
+        "ask": record.ask,
+        "recommendation": record.recommendation,
+        "default": record.default,
+        "task_labels": task_labels,
+        "by_ear": "do/decide" in found and bool(record.recommendation) and not found & NOT_BY_EAR,
+    }
 
 
 #: Every key on every row, whatever the issue happened to say. A row shape that varies
@@ -1356,6 +1397,7 @@ def owed(
                 not_runnable="; ".join(refused)
                 if has_run_line(issue.get("body") or "")
                 else "",
+                **voice_fields(issue.get("body") or "", labels=_label_names(issue)),
             )
         )
 
