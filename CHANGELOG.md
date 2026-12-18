@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.254] - 2026-12-18
+
+- remind-tick says once when the channel finds itself blocked ([#455](https://github.com/addaix/openloops/pull/455))
+
 ## [0.1.253] - 2026-12-18
 
 - Voice fields: with no Ask line, the title stands for the ask in the by_ear checks ([#453](https://github.com/addaix/openloops/pull/453))
