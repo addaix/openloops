@@ -2022,6 +2022,8 @@ def remind_tick() -> str:
     line = f"{report['at']} remind-tick: {report['open']} open of {report['loops']}; {acted}"
     if report.get("skipped"):
         line += f"; unreadable: {', '.join(report['skipped'])}"
+    if report.get("channel"):
+        line += f"; channel: {'; '.join(report['channel'])}"
     if report["failed"]:
         print(line + f"; FAILED: {', '.join(report['failed'])}", file=sys.stderr)
         sys.exit(1)
