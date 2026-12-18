@@ -1188,3 +1188,8 @@ def test_an_ask_that_sends_you_to_look_first_is_not_by_ear():
     plain = only([issue(body="**Ask:** **Keep** the old name?\n**Recommendation:** **keep** it\n")])
     assert look["by_ear"] is False
     assert plain["by_ear"] is True and plain["recommendation"] == "keep it"
+
+
+def test_with_no_ask_line_the_title_decides_whether_it_is_by_ear():
+    row = only([issue(title="Check on an iPhone that sign-in holds", body="**Recommendation:** yes\n")])
+    assert row["ask"] == "" and row["by_ear"] is False
