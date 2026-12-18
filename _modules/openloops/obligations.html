@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=47db4fc8"></script>
+    <script src="../../_static/documentation_options.js?v=7023c5a2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.251" />
+  <meta name="docsearch:version" content="0.1.252" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1025,7 +1025,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: A link in the ask or recommendation: answering means reading a page first.</span>
 <span class="n">_LINK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
 <span class="c1">#: An ask that starts by sending the owner to look at something is not answered by ear.</span>
-<span class="n">_LOOK_FIRST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\W*(?:read|open|check|watch|look|listen|try|test|review)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_LOOK_FIRST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\W*(?:read|open|check|watch|look|listen|try|test|review)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_spoken</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1037,7 +1039,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_SPOKEN_END</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"**"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">voice_fields</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">voice_fields</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What a spoken answer to a manual task needs, from its body.</span>
 
 <span class="sd">    ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the</span>
@@ -1045,7 +1047,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    recommendation and nothing to read, click, run or type (no :data:`NOT_BY_EAR` label,</span>
 <span class="sd">    no link in its ask or recommendation, an ask not starting with read, open, check,</span>
 <span class="sd">    watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only</span>
-<span class="sd">    (:func:`_spoken`): the detail folded below it and bold marks are left out.</span>
+<span class="sd">    (:func:`_spoken`): the detail folded below it and bold marks are left out. With no</span>
+<span class="sd">    ``**Ask:**`` line, ``title`` stands for the ask in these checks (it is what a reader shows).</span>
 
 <span class="sd">    &gt;&gt;&gt; v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")</span>
 <span class="sd">    &gt;&gt;&gt; v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]</span>
@@ -1069,8 +1072,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"by_ear"</span><span class="p">:</span> <span class="s2">"do/decide"</span> <span class="ow">in</span> <span class="n">found</span>
         <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">recommendation</span><span class="p">)</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">found</span> <span class="o">&amp;</span> <span class="n">NOT_BY_EAR</span>
-        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LINK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ask</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">recommendation</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LOOK_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ask</span><span class="p">),</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LINK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ask</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">recommendation</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LOOK_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ask</span> <span class="ow">or</span> <span class="n">title</span><span class="p">),</span>
     <span class="p">}</span>
 
 
@@ -2167,7 +2170,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">not_runnable</span><span class="o">=</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refused</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
                 <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-                <span class="o">**</span><span class="n">voice_fields</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">)),</span>
+                <span class="o">**</span><span class="n">voice_fields</span><span class="p">(</span>
+                    <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="n">labels</span><span class="o">=</span><span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span>
+                    <span class="n">title</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+                <span class="p">),</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
