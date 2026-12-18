@@ -1181,3 +1181,10 @@ def test_spoken_fields_stop_before_the_folded_detail_and_a_link_is_not_by_ear():
     row = only([issue(body=body)])
     assert row["default"] == "nothing is published" and "<details" not in row["default"]
     assert row["recommendation"] == "yes to all three" and row["by_ear"] is False
+
+
+def test_an_ask_that_sends_you_to_look_first_is_not_by_ear():
+    look = only([issue(body="**Ask:** Check on an iPhone that it plays.\n**Recommendation:** yes\n")])
+    plain = only([issue(body="**Ask:** **Keep** the old name?\n**Recommendation:** **keep** it\n")])
+    assert look["by_ear"] is False
+    assert plain["by_ear"] is True and plain["recommendation"] == "keep it"

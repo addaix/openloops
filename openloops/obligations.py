@@ -295,6 +295,8 @@ NOT_BY_EAR = frozenset({"do/run", "do/hands", "do/browse", "needs/secret"})
 _SPOKEN_END = re.compile(r"\n[ \t]*\n|<details\b", re.IGNORECASE)
 #: A link in the ask or recommendation: answering means reading a page first.
 _LINK = re.compile(r"https?://", re.IGNORECASE)
+#: An ask that starts by sending the owner to look at something is not answered by ear.
+_LOOK_FIRST = re.compile(r"^\W*(?:read|open|check|watch|look|listen|try|test|review)\b", re.IGNORECASE)
 
 
 def _spoken(text: str) -> str:
@@ -303,7 +305,7 @@ def _spoken(text: str) -> str:
     >>> _spoken("keep it\\n<details><summary>Why</summary>long</details>"), _spoken("a\\nb\\n\\nmore")
     ('keep it', 'a\\nb')
     """
-    return _SPOKEN_END.split(text or "", maxsplit=1)[0].strip()
+    return _SPOKEN_END.split(text or "", maxsplit=1)[0].replace("**", "").strip()
 
 
 def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
@@ -312,8 +314,9 @@ def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
     ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the
     same labels the issue carries. ``by_ear``: a decision (``do/decide``) with a
     recommendation and nothing to read, click, run or type (no :data:`NOT_BY_EAR` label,
-    no link in its ask or recommendation), so "yes" or "no" by voice settles it. Each text
-    field is its spoken part only (:func:`_spoken`): the detail folded below it is left out.
+    no link in its ask or recommendation, an ask not starting with read, open, check,
+    watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only
+    (:func:`_spoken`): the detail folded below it and bold marks are left out.
 
     >>> v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")
     >>> v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]
@@ -337,7 +340,8 @@ def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
         "by_ear": "do/decide" in found
         and bool(recommendation)
         and not found & NOT_BY_EAR
-        and not _LINK.search(f"{ask}\n{recommendation}"),
+        and not _LINK.search(f"{ask}\n{recommendation}")
+        and not _LOOK_FIRST.match(ask),
     }
 
 
