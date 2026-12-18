@@ -310,7 +310,7 @@ def _spoken(text: str) -> str:
     return _SPOKEN_END.split(text or "", maxsplit=1)[0].replace("**", "").strip()
 
 
-def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
+def voice_fields(body: str, *, labels: Iterable[str] = (), title: str = "") -> dict[str, Any]:
     """What a spoken answer to a manual task needs, from its body.
 
     ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the
@@ -318,7 +318,8 @@ def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
     recommendation and nothing to read, click, run or type (no :data:`NOT_BY_EAR` label,
     no link in its ask or recommendation, an ask not starting with read, open, check,
     watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only
-    (:func:`_spoken`): the detail folded below it and bold marks are left out.
+    (:func:`_spoken`): the detail folded below it and bold marks are left out. With no
+    ``**Ask:**`` line, ``title`` stands for the ask in these checks (it is what a reader shows).
 
     >>> v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")
     >>> v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]
@@ -342,8 +343,8 @@ def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
         "by_ear": "do/decide" in found
         and bool(recommendation)
         and not found & NOT_BY_EAR
-        and not _LINK.search(f"{ask}\n{recommendation}")
-        and not _LOOK_FIRST.match(ask),
+        and not _LINK.search(f"{ask or title}\n{recommendation}")
+        and not _LOOK_FIRST.match(ask or title),
     }
 
 
@@ -1423,7 +1424,11 @@ def owed(
                 not_runnable="; ".join(refused)
                 if has_run_line(issue.get("body") or "")
                 else "",
-                **voice_fields(issue.get("body") or "", labels=_label_names(issue)),
+                **voice_fields(
+                    issue.get("body") or "",
+                    labels=_label_names(issue),
+                    title=str(issue.get("title") or ""),
+                ),
             )
         )
 
