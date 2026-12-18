@@ -1727,7 +1727,21 @@ def tick(
         "failed": failed,
         "skipped": skipped,
         **({"replies": replies} if replies is not None else {}),
+        **({"channel": problems} if (problems := _channel_problems(deliver)) else {}),
     }
+
+
+def _channel_problems(deliver: Any) -> list[str]:
+    """What the channel newly found wrong with itself this tick (``deliver.problems()``,
+    when it has one), e.g. an app the OS refuses, which the channel then leaves alone for a
+    while: said once, never on every tick. A channel without the method says nothing."""
+    problems = getattr(deliver, "problems", None)
+    if not callable(problems):
+        return []
+    try:
+        return [str(p) for p in problems() or ()]
+    except Exception as exc:  # the report never fails the tick
+        return [f"the channel could not say ({type(exc).__name__}: {exc})"]
 
 
 # --------------------------------------------------------------------------------

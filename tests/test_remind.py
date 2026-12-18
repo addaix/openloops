@@ -473,3 +473,20 @@ def test_a_retry_through_tools_with_a_duration_is_replayed(monkeypatch):
     assert again["replayed"] is True and again["id"] == first["id"]
     with pytest.raises(ValueError, match="already used"):
         tools.remind("Call back", when="4h", idempotency_key="k1")
+
+
+def test_a_channel_problem_is_reported_by_the_tick_that_finds_it_only():
+    class Saying(FakeDelivery):
+        def __init__(self):
+            super().__init__()
+            self.said = ["todo: no answer: a permission prompt is probably waiting on screen"]
+
+        def problems(self):
+            said, self.said = self.said, []
+            return said
+
+    kit = dict(store={}, deliver=Saying(), settings=SETTINGS)
+    first = R.tick(now=NOW, **kit)
+    later = R.tick(now=NOW + timedelta(hours=1), **kit)
+    assert first["channel"] == ["todo: no answer: a permission prompt is probably waiting on screen"]
+    assert "channel" not in later and "channel" not in R.tick(now=NOW, **_kit())
