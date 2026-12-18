@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0087ac83"></script>
+    <script src="../../_static/documentation_options.js?v=e3a3cbd1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.249" />
+  <meta name="docsearch:version" content="0.1.250" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -999,6 +999,15 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: line. ``run`` is ``""`` whenever the command would refuse: a line that refuses is</span>
     <span class="c1">#: not offered.</span>
     <span class="n">not_runnable</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="c1">#: What a spoken answer needs, read from the body's fields</span>
+    <span class="c1">#: (:func:`voice_fields`): its ``**Ask:**``, ``**Recommendation:**`` and</span>
+    <span class="c1">#: ``**Default if no answer:**`` lines (``""`` when absent), its task labels, and</span>
+    <span class="c1">#: whether it can be answered by ear.</span>
+    <span class="n">ask</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">recommendation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">task_labels</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">by_ear</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="Obligation.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.Obligation.as_dict">[docs]</a>
@@ -1007,6 +1016,38 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="c1">#: Labels that mean the owner must read, click, run or type something: not by ear.</span>
+<span class="n">NOT_BY_EAR</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"do/run"</span><span class="p">,</span> <span class="s2">"do/hands"</span><span class="p">,</span> <span class="s2">"do/browse"</span><span class="p">,</span> <span class="s2">"needs/secret"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">voice_fields</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What a spoken answer to a manual task needs, from its body.</span>
+
+<span class="sd">    ``task_labels`` are the body's (:func:`openloops.task_body.labels_of`) plus any of the</span>
+<span class="sd">    same labels the issue carries. ``by_ear``: a decision (``do/decide``) with a</span>
+<span class="sd">    recommendation and nothing to read, click, run or type (no :data:`NOT_BY_EAR` label),</span>
+<span class="sd">    so "yes" or "no" by voice settles it.</span>
+
+<span class="sd">    &gt;&gt;&gt; v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")</span>
+<span class="sd">    &gt;&gt;&gt; v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]</span>
+<span class="sd">    ('Pick a name.', '`quill`', 'quill', ('do/decide',), True)</span>
+<span class="sd">    &gt;&gt;&gt; voice_fields("**Ask:** Set the token.\\n**Recommendation:** do it")["by_ear"]</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">LABELS</span><span class="p">,</span> <span class="n">labels_of</span><span class="p">,</span> <span class="n">parse_task_body</span>
+
+    <span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="o">|</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="ow">in</span> <span class="n">LABELS</span><span class="p">}</span>
+    <span class="n">task_labels</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">LABELS</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">found</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ask"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">ask</span><span class="p">,</span>
+        <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">recommendation</span><span class="p">,</span>
+        <span class="s2">"default"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">default</span><span class="p">,</span>
+        <span class="s2">"task_labels"</span><span class="p">:</span> <span class="n">task_labels</span><span class="p">,</span>
+        <span class="s2">"by_ear"</span><span class="p">:</span> <span class="s2">"do/decide"</span> <span class="ow">in</span> <span class="n">found</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">recommendation</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">found</span> <span class="o">&amp;</span> <span class="n">NOT_BY_EAR</span><span class="p">,</span>
+    <span class="p">}</span>
 
 
 <span class="c1">#: Every key on every row, whatever the issue happened to say. A row shape that varies</span>
@@ -2102,6 +2143,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">not_runnable</span><span class="o">=</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refused</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
                 <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">voice_fields</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">)),</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
@@ -2203,9 +2245,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &lt;BLANKLINE&gt;</span>
 <span class="sd">    Or paste the command below.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RUN_LINE_LEAD</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">```</span><span class="si">{</span><span class="n">RUN_FENCE_LANG</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n\n</span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
-    <span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RUN_LINE_LEAD</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">```</span><span class="si">{</span><span class="n">RUN_FENCE_LANG</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n\n</span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_details_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">fenced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
@@ -2303,7 +2343,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
-        <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">]])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_RUN_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">]])</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
     <span class="p">)</span>
 
 
@@ -2410,7 +2451,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># a Run it section for another issue (a copied body, a moved repo) would run and</span>
     <span class="c1"># close that one: it is replaced, never kept under the right one (only a section</span>
     <span class="c1"># that names ``ol runbook-issue``: the owner's own Run it prose stays)</span>
-    <span class="n">drop</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])}</span>
+    <span class="n">drop</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span>
+    <span class="p">}</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">kept</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">)</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">kept</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>

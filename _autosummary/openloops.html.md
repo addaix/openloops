@@ -374,7 +374,7 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='')
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='', ask='', recommendation='', default='', task_labels=(), by_ear=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -398,6 +398,13 @@ JSON-ready form.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### ask *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What a spoken answer needs, read from the body’s fields
+(`voice_fields()`): its `**Ask:**`, `**Recommendation:**` and
+`**Default if no answer:**` lines (`""` when absent), its task labels, and
+whether it can be answered by ear.
 
 #### attempted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 

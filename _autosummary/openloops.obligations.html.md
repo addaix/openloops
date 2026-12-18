@@ -185,7 +185,7 @@ Raised only by the listing path, and never propagated to a caller of [`owed()`](
 it becomes `listed: False` plus an `error`, which every surface must render as
 `?`. Turning it into an empty list would be the one unrecoverable bug here.
 
-### openloops.obligations.OBLIGATION_FIELDS *= ('repo', 'number', 'title', 'url', 'created', 'age_days', 'state', 'verify', 'predicate', 'evidence', 'documents', 'session', 'run', 'attempted', 'blocks', 'run_line_missing', 'not_runnable')*
+### openloops.obligations.OBLIGATION_FIELDS *= ('repo', 'number', 'title', 'url', 'created', 'age_days', 'state', 'verify', 'predicate', 'evidence', 'documents', 'session', 'run', 'attempted', 'blocks', 'run_line_missing', 'not_runnable', 'ask', 'recommendation', 'default', 'task_labels', 'by_ear')*
 
 Every key on every row, whatever the issue happened to say. A row shape that varies
 by issue makes `row["predicate"]` a coin flip and makes a JSON schema a lie.
@@ -195,7 +195,7 @@ by issue makes `row["predicate"]` a coin flip and makes a JSON schema a lie.
 The three states, in the order a reader cares about them. `open` is
 [`openloops.base.OPEN`](openloops.base.html.md#openloops.base.OPEN): a loop that is still open is the same idea either way.
 
-### *class* openloops.obligations.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='')
+### *class* openloops.obligations.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='', ask='', recommendation='', default='', task_labels=(), by_ear=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -219,6 +219,13 @@ JSON-ready form.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### ask *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What a spoken answer needs, read from the body’s fields
+(`voice_fields()`): its `**Ask:**`, `**Recommendation:**` and
+`**Default if no answer:**` lines (`""` when absent), its task labels, and
+whether it can be answered by ear.
 
 #### attempted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
