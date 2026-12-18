@@ -977,7 +977,24 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"a cloud login"</span><span class="p">,</span>
         <span class="n">_rx</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\baws\s+sso\s+login\b|\bgcloud\s+auth\s+login\b|\bgh\s+auth\s+login\b"</span><span class="p">),</span>
     <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"a sign-in (prints a link, waits for a code)"</span><span class="p">,</span>
+        <span class="n">_rx</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"(?&lt;!gh\s)(?&lt;!gcloud\s)\bauth\s+login\b|\bsetup-token\b"</span>
+            <span class="sa">r</span><span class="s2">"|\b(claude|docker|az|firebase|vercel|wrangler|heroku|flyctl|fly|netlify"</span>
+            <span class="sa">r</span><span class="s2">"|supabase|huggingface-cli|hf|wandb|codex|gemini|railway|doctl|op)\s+login\b"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="p">(</span><span class="s2">"reads from the terminal"</span><span class="p">,</span> <span class="n">_rx</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bread\s+-|&lt;/dev/tty"</span><span class="p">)),</span>
+    <span class="p">(</span>
+        <span class="c1"># sign-here writes ``ssh -t host '...'`` exactly when the step reads from the</span>
+        <span class="c1"># terminal: the flag is the filer's own mark. Only ssh's flag letters may share</span>
+        <span class="c1"># the word, so ``-oPort=22`` is not read as ``-t``.</span>
+        <span class="s2">"asks for a terminal (ssh -t)"</span><span class="p">,</span>
+        <span class="n">_rx</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\bssh\s(?:[^\n|;&amp;]*\s)?-[46AaCfGgKkMNnqsTVvXxYy]*t[46AaCfGgKkMNnqsTVvXxYy]*(?=\s)"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="p">(</span>
         <span class="s2">"credentials: reads a key or token"</span><span class="p">,</span>
         <span class="n">_rx</span><span class="p">(</span>
