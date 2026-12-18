@@ -317,7 +317,9 @@ def voice_fields(body: str, *, labels: Iterable[str] = ()) -> dict[str, Any]:
         "recommendation": record.recommendation,
         "default": record.default,
         "task_labels": task_labels,
-        "by_ear": "do/decide" in found and bool(record.recommendation) and not found & NOT_BY_EAR,
+        "by_ear": "do/decide" in found
+        and bool(record.recommendation)
+        and not found & NOT_BY_EAR,
     }
 
 
