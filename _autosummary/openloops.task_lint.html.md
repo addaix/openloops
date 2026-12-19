@@ -18,7 +18,13 @@ What is checked, by code:
   the issue’s own text), a warning when it is likely (`grep -q allowed` also matches
   `"allowed": false`; a device listing that shows simulators). `ol done` and `ol
   owed` refuse to read such a check at either level (#400).
-- `run-line-missing`: a shell block, so `ol runbook-issue` should be the first line.
+- `run-line-missing`: a shell block, or a task done by hand with a Verify command
+  (`openloops.obligations.done_by_hand()`), so `ol runbook-issue` should be the
+  first line. A task with neither (a decision, a step nobody can check) gets no line:
+  the runbook would have nothing to run and nothing to close it by.
+- `fence-untagged`: a command in a fence that names no language, so the runbook never
+  sees it (`openloops.obligations.untagged_command_fences()`); the repair tags it
+  `bash`, and the Run it line follows.
 - `run-line-inline`: the runbook command sits inline on the Run it line (the older form),
   not alone in a fenced block the owner can copy in one tap; the repair moves it.
 - `command-inline`: the step says “run this” but the command is not in a shell block.
@@ -75,7 +81,7 @@ module data (`CONSOLE_HOSTS`, `UI_VERBS` …): a miss is one entry and one test 
 | [`Finding`](#openloops.task_lint.Finding)(code, level, message[, repair, evidence]) | One thing wrong with a body.                                                                                                                                        |
 | [`Repair`](#openloops.task_lint.Repair)(body[, applied, left])                     | The outcome of [`repair_task()`](#openloops.task_lint.repair_task): the new `body`, the codes `applied` and the error/warning codes `left` for a writer. |
 
-### openloops.task_lint.AUTO_REPAIRS *= frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'})*
+### openloops.task_lint.AUTO_REPAIRS *= frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'fence-untagged', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'})*
 
 What [`repair_task()`](#openloops.task_lint.repair_task) may do with no judgement and no words from anyone.
 
@@ -159,7 +165,7 @@ the label check.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Finding`](#openloops.task_lint.Finding), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### openloops.task_lint.repair_task(body, ref, `*`, codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'}), title='')
+### openloops.task_lint.repair_task(body, ref, `*`, codes=frozenset({'browser-prompt-missing', 'browser-prompt-unsafe', 'fence-untagged', 'labels-differ', 'marker-not-last', 'run-line-inline', 'run-line-missing'}), title='')
 
 *body* with every `auto` repair applied: the Run line put back, a drafted Browser
 prompt, stop rules appended to one that lacks them, the marker moved last. Additive

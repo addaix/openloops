@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1fd2d176"></script>
+    <script src="../../_static/documentation_options.js?v=bbaa556f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.254" />
+  <meta name="docsearch:version" content="0.1.255" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -753,7 +753,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span><span class="p">,</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span><span class="p">,</span> <span class="n">parse_verify</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">HAND_STEP</span><span class="p">,</span> <span class="n">command_blocks</span><span class="p">,</span> <span class="n">done_by_hand</span><span class="p">,</span> <span class="n">parse_verify</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">normal_ref</span><span class="p">,</span> <span class="n">parse_ref</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1274,8 +1274,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span>
     <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">by_hand</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">blocks</span> <span class="ow">and</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">by_hand</span><span class="p">:</span>
+        <span class="c1"># a task done by hand (#178): one step that waits for his Enter, then the check</span>
+        <span class="n">blocks</span> <span class="o">=</span> <span class="p">[</span><span class="n">HAND_STEP</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">blocks</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: its body carries no shell code block to run"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: its body carries no shell code block to run, and no **Verify:** "</span>
+            <span class="s2">"command to check it by"</span>
+        <span class="p">)</span>
     <span class="n">verify</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">verify</span><span class="p">:</span>
         <span class="n">keep_open</span> <span class="o">=</span> <span class="n">keep_open</span> <span class="ow">or</span> <span class="p">(</span>
@@ -1296,11 +1303,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">interactive</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">interactive_reasons</span><span class="p">(</span><span class="n">block</span><span class="p">)),</span>
                 <span class="n">level</span><span class="o">=</span><span class="n">floor</span><span class="p">,</span>
                 <span class="n">reasons</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">reasons</span><span class="p">),</span>
+                <span class="n">note</span><span class="o">=</span><span class="s2">"nothing to run: do the steps in the issue, then press Enter"</span>
+                <span class="k">if</span> <span class="n">by_hand</span>
+                <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="n">last</span> <span class="o">=</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">last</span><span class="o">.</span><span class="n">close</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">keep_open</span>
-    <span class="n">last</span><span class="o">.</span><span class="n">note</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the issue stays open: </span><span class="si">{</span><span class="n">keep_open</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">keep_open</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">keep_open</span><span class="p">:</span>
+        <span class="n">last</span><span class="o">.</span><span class="n">note</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the issue stays open: </span><span class="si">{</span><span class="n">keep_open</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">stamp</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span>
         <span class="nb">id</span><span class="o">=</span><span class="n">plan_id</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>

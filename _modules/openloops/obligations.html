@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1fd2d176"></script>
+    <script src="../../_static/documentation_options.js?v=bbaa556f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.254" />
+  <meta name="docsearch:version" content="0.1.255" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1943,7 +1943,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    &gt;&gt;&gt; lint_task("**Ask:** x", ["do/run"])</span>
 <span class="sd">    ['no **Verify:** field', 'labels the body gives that it lacks: none; labels it has that the body does not give: do/run']</span>
-<span class="sd">    &gt;&gt;&gt; lint_task("**Verify:** `test -f x`", [])</span>
+<span class="sd">    &gt;&gt;&gt; lint_task("**Verify:** `test -f x`", [])  # done by hand: it gets the line too</span>
+<span class="sd">    ['no **Run it:** line (ol run-line-fix OWNER/REPO#N)']</span>
+<span class="sd">    &gt;&gt;&gt; lint_task("**Verify:** none possible: a judgement call", [])</span>
 <span class="sd">    []</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_task</span>
@@ -1956,7 +1958,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">run_line_missing</span><span class="p">(</span>
         <span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="p">):</span>  <span class="c1"># a body with no number yet: any line</span>
-        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"a command but no **Run it:** line (ol run-line-fix OWNER/REPO#N)"</span><span class="p">)</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no **Run it:** line (ol run-line-fix OWNER/REPO#N)"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">found</span>
 
 
@@ -2230,6 +2232,117 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
 
 
+<span class="c1">#: A fence's first word that is a program, when its line shows no other shell sign.</span>
+<span class="n">SHELL_FIRST_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"git"</span><span class="p">,</span> <span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"open"</span><span class="p">,</span> <span class="s2">"security"</span><span class="p">,</span> <span class="s2">"brew"</span><span class="p">,</span> <span class="s2">"python"</span><span class="p">,</span>
+     <span class="s2">"python3"</span><span class="p">,</span> <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"uv"</span><span class="p">,</span> <span class="s2">"npm"</span><span class="p">,</span> <span class="s2">"npx"</span><span class="p">,</span> <span class="s2">"node"</span><span class="p">,</span> <span class="s2">"curl"</span><span class="p">,</span> <span class="s2">"ol"</span><span class="p">,</span> <span class="s2">"priv"</span><span class="p">,</span> <span class="s2">"crowsnest"</span><span class="p">,</span>
+     <span class="s2">"correspond"</span><span class="p">,</span> <span class="s2">"sudo"</span><span class="p">,</span> <span class="s2">"launchctl"</span><span class="p">,</span> <span class="s2">"defaults"</span><span class="p">,</span> <span class="s2">"systemctl"</span><span class="p">,</span> <span class="s2">"docker"</span><span class="p">,</span> <span class="s2">"make"</span><span class="p">,</span> <span class="s2">"wads"</span><span class="p">,</span>
+     <span class="s2">"export"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">,</span> <span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"cclaude"</span><span class="p">}</span>
+<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="n">_SHELL_SIGN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&amp;&amp;|\|\||[|;$~]|\s--?\w|\s/|\s\.{1,2}/"</span><span class="p">)</span>
+<span class="n">_FIRST_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[a-z][a-z0-9._+-]*(?=\s|$)"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">untagged_command_fences</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The line numbers of the fences that open a shell command but name no language,</span>
+<span class="sd">    outside ``&lt;details&gt;`` (#178): ``ol runbook-issue`` runs only a block whose fence names a</span>
+<span class="sd">    shell, so such a command is never run, checked or closed by it.</span>
+
+<span class="sd">    A block counts when its first line opens with a lowercase program word and either</span>
+<span class="sd">    the word is a known program (:data:`SHELL_FIRST_WORDS`) or the line shows a shell</span>
+<span class="sd">    sign (``&amp;&amp;``, a pipe, a flag, a path, a variable). Prose for a browser (``Go to</span>
+<span class="sd">    https://...``) and a bare assignment (``KEY=``) do not.</span>
+
+<span class="sd">    &gt;&gt;&gt; untagged_command_fences("x\\n```\\ncd ~ &amp;&amp; make\\n```\\n```\\nGo to https://a.b\\n```")</span>
+<span class="sd">    [1]</span>
+<span class="sd">    &gt;&gt;&gt; untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_mask</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">folded</span> <span class="o">=</span> <span class="n">_details_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE_OPEN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+        <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
+        <span class="n">close</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span> <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">fence</span><span class="p">),</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">close</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="n">_FIRST_WORD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">first</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"lang"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">folded</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="ow">and</span> <span class="n">word</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">word</span><span class="o">.</span><span class="n">group</span><span class="p">()</span> <span class="ow">in</span> <span class="n">SHELL_FIRST_WORDS</span> <span class="ow">or</span> <span class="n">_SHELL_SIGN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">first</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">close</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_shell_fences</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*body* with each :func:`untagged_command_fences` fence tagged ``bash``. Pure and</span>
+<span class="sd">    idempotent; nothing else changes.</span>
+
+<span class="sd">    &gt;&gt;&gt; with_shell_fences("```\\nssh h ls\\n```")</span>
+<span class="sd">    '```bash\\nssh h ls\\n```'</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">untagged_command_fences</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"bash"</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+
+
+<span class="c1">#: The one step of a task done by hand (no shell block, a Verify command): it waits for</span>
+<span class="c1">#: the owner's Enter at his terminal, then the Verify line runs and closes the issue.</span>
+<span class="c1">#: Fixed text: nothing from the issue reaches the shell.</span>
+<span class="n">HAND_STEP</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"read -r -p 'Do the steps in the issue yourself, then press Enter here "</span>
+    <span class="s2">"(Ctrl-C stops): ' _"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *body* is a task with no shell block whose **Verify:** names a command:</span>
+<span class="sd">    ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.</span>
+
+<span class="sd">    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),</span>
+<span class="sd">    and not when the body asks to run inline code (``command-inline``: that command</span>
+<span class="sd">    belongs in a ``bash`` block, and the task is then a command task).</span>
+
+<span class="sd">    &gt;&gt;&gt; done_by_hand("Click Save.\\n**Verify:** `test -f x`")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; done_by_hand("```bash\\nls\\n```\\n**Verify:** `test -f x`"), done_by_hand("Click Save.")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    &gt;&gt;&gt; done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks_inline_command</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
+
+    <span class="n">check</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">check</span> <span class="ow">or</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">check</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">vacuous</span> <span class="o">=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">check</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">vacuous</span> <span class="ow">and</span> <span class="n">vacuous</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"error"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span>
+    <span class="p">}</span>
+    <span class="c1"># the Run it line's own inline command (the older form) is not the owner's to run</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">asks_inline_command</span><span class="p">(</span>
+        <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">own</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The one line that runs an issue's command through a run plan (ADR-018).</span>
 
@@ -2251,6 +2364,11 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"asks your yes, runs it at your terminal, then checks and closes this issue:"</span>
 <span class="p">)</span>
 <span class="n">RUN_LINE_TAIL</span> <span class="o">=</span> <span class="s2">"Or paste the command below."</span>
+<span class="c1">#: The lead of a task done by hand (:func:`done_by_hand`): nothing to paste after it.</span>
+<span class="n">RUN_LINE_LEAD_HANDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"**Run it:** this one command checks it is still needed, waits while you do the "</span>
+    <span class="s2">"steps below, then checks and closes this issue:"</span>
+<span class="p">)</span>
 <span class="c1">#: The fence the command sits in, on its own line, for a copy button: not a shell, so</span>
 <span class="c1">#: ``ol runbook-issue`` never runs it as a step (:data:`_SHELL_LANGS`).</span>
 <span class="n">RUN_FENCE_LANG</span> <span class="o">=</span> <span class="s2">"text"</span>
@@ -2265,7 +2383,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">by_hand</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The ``**Run it:**`` section an issue body opens with (#299): the field and what the</span>
 <span class="sd">    command does, the command alone in a fenced block (one tap to copy), the fallback.</span>
 
@@ -2273,12 +2391,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **Run it:** this one command checks ... closes this issue:</span>
 <span class="sd">    &lt;BLANKLINE&gt;</span>
 <span class="sd">    ```text</span>
-<span class="sd">    cd ~ &amp;&amp; ol runbook-issue acme/widget#7</span>
+<span class="sd">    cd ~ &amp;&amp; ol runbook-issue acme/widget#7 --page</span>
 <span class="sd">    ```</span>
 <span class="sd">    &lt;BLANKLINE&gt;</span>
 <span class="sd">    Or paste the command below.</span>
+
+<span class="sd">    ``by_hand`` (no command to paste: :func:`done_by_hand`) words the lead for it and</span>
+<span class="sd">    drops the fallback line.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RUN_LINE_LEAD</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">```</span><span class="si">{</span><span class="n">RUN_FENCE_LANG</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n\n</span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">lead</span><span class="p">,</span> <span class="n">tail</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">RUN_LINE_LEAD_HANDS</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">by_hand</span>
+        <span class="k">else</span> <span class="p">(</span><span class="n">RUN_LINE_LEAD</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="si">{</span><span class="n">RUN_LINE_TAIL</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lead</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">```</span><span class="si">{</span><span class="n">RUN_FENCE_LANG</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">runbook_line</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="s2"> --page</span><span class="se">\n</span><span class="s2">```</span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_details_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">fenced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
@@ -2390,8 +2516,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")</span>
 <span class="sd">    True</span>
 <span class="sd">    &gt;&gt;&gt; run_line_missing("Click Save.\\n**Verify:** `test -f x`", "a/b#3")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; run_line_missing("Pick one.\\n**Verify:** none: a decision", "a/b#3")</span>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>  <span class="c1"># #178: planned as one step for his hands</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="nb">bool</span><span class="p">(</span><span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
         <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
@@ -2442,7 +2572,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"no fenced shell block (```bash): ol runbook-issue runs only a block, "</span>
                 <span class="s2">"never inline code"</span>
             <span class="p">]</span>
-            <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
             <span class="k">else</span> <span class="p">[]</span>
         <span class="p">)</span>
     <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
@@ -2489,7 +2619,8 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">kept</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">)</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">kept</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">by_hand</span> <span class="o">=</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_line_text</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span><span class="w"> </span><span class="n">by_hand</span><span class="o">=</span><span class="n">by_hand</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">kept</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">is_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

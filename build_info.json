@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-18T22:14:21Z",
+  "built_at": "2026-12-19T15:41:37Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.254",
+    "version": "0.1.255",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "9fb8b48ce291d5144c1e194dbdb34ee391bfc2ae",
-    "short_commit": "9fb8b48",
+    "commit": "66bd68df8e21eb00e9ce068a19cafcd8140b95b4",
+    "short_commit": "66bd68d",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/9fb8b48ce291d5144c1e194dbdb34ee391bfc2ae",
+    "commit_url": "https://github.com/addaix/openloops/commit/66bd68df8e21eb00e9ce068a19cafcd8140b95b4",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "9fb8b48ce291d5144c1e194dbdb34ee391bfc2ae",
+    "sha": "66bd68df8e21eb00e9ce068a19cafcd8140b95b4",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50398914982",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/50398914982",
+    "run_id": "50505910223",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/50505910223",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.254",
+    "latest": "0.1.255",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 9fb8b48ce291d5144c1e194dbdb34ee391bfc2ae\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 66bd68df8e21eb00e9ce068a19cafcd8140b95b4\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
