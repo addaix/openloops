@@ -17,8 +17,11 @@ from test_runbook import FakeGh, _issue
 REF = "me/r#1"
 SHELL = "```bash\nls -l\n```\n"
 VERIFY = "**Verify:** `test -f /nonexistent`\n"
+#: A browser task done by hand: it carries its Run it line, so these tests see only the
+#: browser codes (a task done by hand with a Verify command gets one, #178).
 CONSOLE = (
-    "**Ask:** Create an access key for the widget service.\n\n"
+    run_line_text(REF, by_hand=True)
+    + "\n\n**Ask:** Create an access key for the widget service.\n\n"
     "1. Go to https://dash.cloudflare.com/profile/api-tokens and click Create Token.\n"
     "2. Choose the Edit template and click Continue.\n"
     "3. Comment done here.\n\n"
@@ -45,6 +48,11 @@ def codes(body, **kw):
         ("**Verify:** `rm x`\n", None, ["verify-refused"]),
         ("**Verify:** none possible: a judgement call.\n", None, []),
         (VERIFY, None, []),
+        (
+            VERIFY,
+            REF,
+            ["run-line-missing"],
+        ),  # done by hand: the runbook waits, then checks
         # the answer is in prose: `cmd` prints `3` exits 0 whatever it prints
         ("**Verify:** `echo 3` prints `3`\n", None, ["verify-prose-condition"]),
         ("**Verify:** `ls | wc -l` returns 0\n", None, ["verify-prose-condition"]),
@@ -72,7 +80,8 @@ def test_levels_and_repair_owner_of_the_console_tier():
 
 def test_maybe_tier_warns_and_does_not_block():
     body = (
-        "**Ask:** Pick one.\n\n- Click the Approve button on the review page.\n"
+        run_line_text(REF, by_hand=True)
+        + "\n\n**Ask:** Pick one.\n\n- Click the Approve button on the review page.\n"
         + VERIFY
     )
     (f,) = check_task(body, ref=REF)
@@ -241,7 +250,7 @@ def test_repair_is_additive_idempotent_and_leaves_no_auto_finding(body):
 def test_an_empty_field_is_filled_not_duplicated():
     r = repair_task(CONSOLE + "**Browser prompt:** TODO\n", REF)
     assert r.body.count("**Browser prompt:**") == 1 and "TODO" in r.body
-    assert r.body.count("```text") == 1
+    assert r.body.count("```text") == 2  # the Run it block and the drafted prompt
 
 
 def test_nothing_is_inserted_inside_a_fence():
@@ -260,7 +269,7 @@ def test_a_marker_in_a_fence_or_inline_code_is_not_the_marker():
         VERIFY + "Write `<!-- needs-human -->` last.\nmore\n",
     ):
         assert codes(body) == []
-        assert repair_task(body, REF).body == body
+        assert repair_task(body, REF, codes={"marker-not-last"}).body == body
     r = repair_task(VERIFY + "<!-- needs-human -->\nmore\n", REF)
     assert (
         r.body.rstrip().endswith("<!-- needs-human -->")
@@ -415,8 +424,9 @@ def test_task_lint_all_counts_by_code_over_the_listing():
     assert out["checked"] == 3 and [r["ref"] for r in out["rows"]] == [
         "me/r#1",
         "me/r#2",
+        "me/r#3",  # done by hand: it lacks its Run it line too (#178)
     ]
-    assert out["counts"] == {"run-line-missing": 1, "verify-missing": 1} | {
+    assert out["counts"] == {"run-line-missing": 2, "verify-missing": 1} | {
         k: v for k, v in out["counts"].items() if k == "labels-differ"
     }
 
@@ -453,7 +463,10 @@ def test_repair_body_writes_the_repaired_body_once_and_posts_no_comment(
     monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
     gh, row = _repair(SHELL + VERIFY)
     assert (row["action"], row["applied"]) == ("repaired", ["run-line-missing"])
-    assert gh.writes == [("body", REF), ("edit", REF)]  # the body, then its do/run label
+    assert gh.writes == [
+        ("body", REF),
+        ("edit", REF),
+    ]  # the body, then its do/run label
     assert row["labels_added"] == ["do/run"]
     assert gh.issues[REF]["comments"] == []
     assert gh.issues[REF]["body"].startswith("**Run it:**")
@@ -1027,7 +1040,11 @@ def test_an_owners_block_after_an_old_run_line_is_never_taken():
 
     for lang in ("python", "json", "", "text"):
         owner = f"```{lang}\nprint('mine')\n```"
-        old = f"**Run it:** `cd ~ && ol runbook-issue {REF}` (...)\n\n{owner}\n\n" + SHELL + VERIFY
+        old = (
+            f"**Run it:** `cd ~ && ol runbook-issue {REF}` (...)\n\n{owner}\n\n"
+            + SHELL
+            + VERIFY
+        )
         assert run_sections(old)[0]["end"] == 1
         new = with_run_line(old, REF, reformat=True)
         assert owner in new and closer._additive(old, new) == ""
@@ -1038,5 +1055,7 @@ def test_a_quoted_details_tag_hides_no_run_section():
     """A prose mention of `<details>` is not a section (review #7)."""
     from openloops.obligations import has_run_line
 
-    body = "Notes on `<details>` use.\n\n" + run_line_text(REF) + "\n\n" + SHELL + VERIFY
+    body = (
+        "Notes on `<details>` use.\n\n" + run_line_text(REF) + "\n\n" + SHELL + VERIFY
+    )
     assert has_run_line(body, REF) and repair_task(body, REF).body == body

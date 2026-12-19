@@ -39,7 +39,7 @@ from importlib import resources
 from typing import Any
 
 from openloops.command_risk import combine, interactive_reasons, risk_floor
-from openloops.obligations import command_blocks, parse_verify
+from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
 
 __all__ = [
@@ -519,8 +519,15 @@ def plan_from_issue(
     """
     ref = issue["ref"]
     blocks = command_blocks(issue.get("body") or "")
+    by_hand = not blocks and done_by_hand(issue.get("body") or "")
+    if by_hand:
+        # a task done by hand (#178): one step that waits for his Enter, then the check
+        blocks = [HAND_STEP]
     if not blocks:
-        raise ValueError(f"{ref}: its body carries no shell code block to run")
+        raise ValueError(
+            f"{ref}: its body carries no shell code block to run, and no **Verify:** "
+            "command to check it by"
+        )
     verify = parse_verify(issue.get("body") or "")[0]
     if not verify:
         keep_open = keep_open or (
@@ -541,11 +548,15 @@ def plan_from_issue(
                 interactive=bool(interactive_reasons(block)),
                 level=floor,
                 reasons=list(reasons),
+                note="nothing to run: do the steps in the issue, then press Enter"
+                if by_hand
+                else "",
             )
         )
     last = steps[-1]
     last.close = not keep_open
-    last.note = f"the issue stays open: {keep_open}" if keep_open else ""
+    if keep_open:
+        last.note = f"the issue stays open: {keep_open}"
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
     return Plan(
         id=plan_id(ref),

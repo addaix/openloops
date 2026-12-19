@@ -1199,7 +1199,9 @@ def lint_task(
 
     >>> lint_task("**Ask:** x", ["do/run"])
     ['no **Verify:** field', 'labels the body gives that it lacks: none; labels it has that the body does not give: do/run']
-    >>> lint_task("**Verify:** `test -f x`", [])
+    >>> lint_task("**Verify:** `test -f x`", [])  # done by hand: it gets the line too
+    ['no **Run it:** line (ol run-line-fix OWNER/REPO#N)']
+    >>> lint_task("**Verify:** none possible: a judgement call", [])
     []
     """
     from openloops.task_lint import check_task
@@ -1212,7 +1214,7 @@ def lint_task(
     if ref is None and run_line_missing(
         body or ""
     ):  # a body with no number yet: any line
-        found.append("a command but no **Run it:** line (ol run-line-fix OWNER/REPO#N)")
+        found.append("no **Run it:** line (ol run-line-fix OWNER/REPO#N)")
     return found
 
 
@@ -1483,6 +1485,117 @@ def command_blocks(body: str) -> list[str]:
     ]
 
 
+#: A fence's first word that is a program, when its line shows no other shell sign.
+SHELL_FIRST_WORDS = frozenset(
+    {"cd", "ssh", "gh", "git", "bash", "sh", "zsh", "open", "security", "brew", "python",
+     "python3", "pip", "uv", "npm", "npx", "node", "curl", "ol", "priv", "crowsnest",
+     "correspond", "sudo", "launchctl", "defaults", "systemctl", "docker", "make", "wads",
+     "export", "source", "claude", "cclaude"}
+)  # fmt: skip
+_SHELL_SIGN = re.compile(r"&&|\|\||[|;$~]|\s--?\w|\s/|\s\.{1,2}/")
+_FIRST_WORD = re.compile(r"^[a-z][a-z0-9._+-]*(?=\s|$)")
+
+
+def untagged_command_fences(body: str) -> list[int]:
+    """The line numbers of the fences that open a shell command but name no language,
+    outside ``<details>`` (#178): ``ol runbook-issue`` runs only a block whose fence names a
+    shell, so such a command is never run, checked or closed by it.
+
+    A block counts when its first line opens with a lowercase program word and either
+    the word is a known program (:data:`SHELL_FIRST_WORDS`) or the line shows a shell
+    sign (``&&``, a pipe, a flag, a path, a variable). Prose for a browser (``Go to
+    https://...``) and a bare assignment (``KEY=``) do not.
+
+    >>> untagged_command_fences("x\\n```\\ncd ~ && make\\n```\\n```\\nGo to https://a.b\\n```")
+    [1]
+    >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
+    []
+    """
+    from openloops.task_lint import fence_mask
+
+    lines = _lf(body).split("\n")
+    folded = _details_mask(lines, fence_mask(lines))
+    out, i = [], 0
+    while i < len(lines):
+        m = _FENCE_OPEN.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        fence = m.group("fence")
+        close = next(
+            (k for k in range(i + 1, len(lines)) if lines[k].strip() == fence), None
+        )
+        if close is None:
+            break
+        first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
+        word = _FIRST_WORD.match(first)
+        if (
+            not m.group("lang")
+            and not folded[i]
+            and word
+            and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first))
+        ):
+            out.append(i)
+        i = close + 1
+    return out
+
+
+def with_shell_fences(body: str) -> str:
+    """*body* with each :func:`untagged_command_fences` fence tagged ``bash``. Pure and
+    idempotent; nothing else changes.
+
+    >>> with_shell_fences("```\\nssh h ls\\n```")
+    '```bash\\nssh h ls\\n```'
+    """
+    lines = _lf(body).split("\n")
+    for i in untagged_command_fences(body):
+        lines[i] = lines[i].rstrip() + "bash"
+    return "\n".join(lines)
+
+
+#: The one step of a task done by hand (no shell block, a Verify command): it waits for
+#: the owner's Enter at his terminal, then the Verify line runs and closes the issue.
+#: Fixed text: nothing from the issue reaches the shell.
+HAND_STEP = (
+    "read -r -p 'Do the steps in the issue yourself, then press Enter here "
+    "(Ctrl-C stops): ' _"
+)
+
+
+def done_by_hand(body: str) -> bool:
+    """Whether *body* is a task with no shell block whose **Verify:** names a command:
+    ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.
+
+    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),
+    and not when the body asks to run inline code (``command-inline``: that command
+    belongs in a ``bash`` block, and the task is then a command task).
+
+    >>> done_by_hand("Click Save.\\n**Verify:** `test -f x`")
+    True
+    >>> done_by_hand("```bash\\nls\\n```\\n**Verify:** `test -f x`"), done_by_hand("Click Save.")
+    (False, False)
+    >>> done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")
+    False
+    """
+    from openloops.task_lint import asks_inline_command
+    from openloops.vacuous import cannot_fail
+
+    check = parse_verify(body or "")[0]
+    if command_blocks(body) or not check or write_effect(check):
+        return False
+    vacuous = cannot_fail(check)
+    if vacuous and vacuous.level == "error":
+        return False
+    lines = _lf(body).split("\n")
+    own = {
+        i for s in run_sections(body) if s["refs"] for i in range(s["start"], s["end"])
+    }
+    # the Run it line's own inline command (the older form) is not the owner's to run
+    return not asks_inline_command(
+        "\n".join(x for i, x in enumerate(lines) if i not in own)
+    )
+
+
 def runbook_line(ref: str) -> str:
     """The one line that runs an issue's command through a run plan (ADR-018).
 
@@ -1504,6 +1617,11 @@ RUN_LINE_LEAD = (
     "asks your yes, runs it at your terminal, then checks and closes this issue:"
 )
 RUN_LINE_TAIL = "Or paste the command below."
+#: The lead of a task done by hand (:func:`done_by_hand`): nothing to paste after it.
+RUN_LINE_LEAD_HANDS = (
+    "**Run it:** this one command checks it is still needed, waits while you do the "
+    "steps below, then checks and closes this issue:"
+)
 #: The fence the command sits in, on its own line, for a copy button: not a shell, so
 #: ``ol runbook-issue`` never runs it as a step (:data:`_SHELL_LANGS`).
 RUN_FENCE_LANG = "text"
@@ -1518,7 +1636,7 @@ _RUN_BLOCK_LINE = re.compile(
 )
 
 
-def run_line_text(ref: str) -> str:
+def run_line_text(ref: str, *, by_hand: bool = False) -> str:
     """The ``**Run it:**`` section an issue body opens with (#299): the field and what the
     command does, the command alone in a fenced block (one tap to copy), the fallback.
 
@@ -1526,12 +1644,20 @@ def run_line_text(ref: str) -> str:
     **Run it:** this one command checks ... closes this issue:
     <BLANKLINE>
     ```text
-    cd ~ && ol runbook-issue acme/widget#7
+    cd ~ && ol runbook-issue acme/widget#7 --page
     ```
     <BLANKLINE>
     Or paste the command below.
+
+    ``by_hand`` (no command to paste: :func:`done_by_hand`) words the lead for it and
+    drops the fallback line.
     """
-    return f"{RUN_LINE_LEAD}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)}\n```\n\n{RUN_LINE_TAIL}"
+    lead, tail = (
+        (RUN_LINE_LEAD_HANDS, "")
+        if by_hand
+        else (RUN_LINE_LEAD, f"\n\n{RUN_LINE_TAIL}")
+    )
+    return f"{lead}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)} --page\n```{tail}"
 
 
 def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
@@ -1643,8 +1769,12 @@ def run_line_missing(body: str, ref: str | None = None) -> bool:
     >>> run_line_missing("```bash\\nls\\n```\\n**Verify:** `test -f x`", "a/b#3")
     True
     >>> run_line_missing("Click Save.\\n**Verify:** `test -f x`", "a/b#3")
+    True
+    >>> run_line_missing("Pick one.\\n**Verify:** none: a decision", "a/b#3")
     False
     """
+    if done_by_hand(body):  # #178: planned as one step for his hands
+        return not has_run_line(body, ref)
     return (
         bool(command_blocks(body))
         and bool(parse_verify(body or "")[1])
@@ -1693,7 +1823,7 @@ def not_runnable(body: str) -> list[str]:
                 "no fenced shell block (```bash): ol runbook-issue runs only a block, "
                 "never inline code"
             ]
-            if has_run_line(body)
+            if has_run_line(body) and not done_by_hand(body)
             else []
         )
     problems = []
@@ -1739,7 +1869,8 @@ def with_run_line(body: str, ref: str, *, reformat: bool = False) -> str:
     }
     lines = text.split("\n")
     kept = "\n".join(x for i, x in enumerate(lines) if i not in drop)
-    return f"{run_line_text(ref)}\n\n{kept.lstrip(chr(10))}"
+    by_hand = done_by_hand(kept)
+    return f"{run_line_text(ref, by_hand=by_hand)}\n\n{kept.lstrip(chr(10))}"
 
 
 def is_runnable(body: str) -> bool:

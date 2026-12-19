@@ -148,15 +148,20 @@ def test_the_cli_says_a_closed_issue_has_nothing_to_fix(monkeypatch, capsys):
 def test_the_command_is_alone_in_a_block_that_is_never_a_step():
     """The owner copies the command in one tap; `ol runbook-issue` never runs it as a step."""
     fixed = with_run_line(LOST, REF)
-    assert f"```text\ncd ~ && ol runbook-issue {REF}\n```" in fixed
-    assert all("runbook-issue" not in block for block in obligations.command_blocks(fixed))
+    assert f"```text\ncd ~ && ol runbook-issue {REF} --page\n```" in fixed
+    assert all(
+        "runbook-issue" not in block for block in obligations.command_blocks(fixed)
+    )
     assert obligations.command_blocks(fixed) == obligations.command_blocks(LOST)
 
 
 def test_the_old_inline_line_still_counts_and_the_lint_offers_to_move_it():
     from openloops.task_lint import check_task, repair_task
 
-    old = f"**Run it:** `cd ~ && ol runbook-issue {REF}` (checks...). Or paste the command below.\n\n" + LOST
+    old = (
+        f"**Run it:** `cd ~ && ol runbook-issue {REF}` (checks...). Or paste the command below.\n\n"
+        + LOST
+    )
     assert has_run_line(old, REF) and obligations.run_line_inline(old)
     assert "run-line-inline" in {f.code for f in check_task(old, ref=REF)}
     r = repair_task(old, REF)

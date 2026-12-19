@@ -1125,12 +1125,14 @@ def test_the_owed_text_shows_attempted_and_blocks(monkeypatch, capsys):
 
 def test_lint_lists_a_task_with_no_verify_a_refused_verify_or_labels_that_disagree():
     ok = {"number": 1, "repository": {"nameWithOwner": "a/b"}, "url": "u",
-          "body": "**Ask:** x\n**Verify:** `test -f x`", "labels": [{"name": "manual-task"}]}  # fmt: skip
+          "body": "**Run it:** `cd ~ && ol runbook-issue a/b#1`\n**Ask:** x\n**Verify:** `test -f x`",
+          "labels": [{"name": "manual-task"}]}  # fmt: skip
     no_verify = {**ok, "number": 2, "body": "**Ask:** x"}
     refused = {**ok, "number": 3, "body": "**Ask:** x\n**Verify:** `rm x`"}
     wrong = {
         **ok,
         "number": 4,
+        "body": ok["body"].replace("a/b#1", "a/b#4"),
         "labels": [{"name": "manual-task"}, {"name": "irreversible"}],
     }
     from openloops.obligations import lint_issues
@@ -1165,7 +1167,9 @@ def test_a_row_carries_what_a_spoken_answer_needs():
 
 
 def test_a_task_with_a_command_or_no_recommendation_is_not_by_ear():
-    run = only([issue(body="**Ask:** Run it.\n**Recommendation:** yes\n\n```bash\nls\n```\n")])
+    run = only(
+        [issue(body="**Ask:** Run it.\n**Recommendation:** yes\n\n```bash\nls\n```\n")]
+    )
     bare = only([issue(body="**Ask:** Which one?\n**Options:**\n- a\n- b\n")])
     assert run["by_ear"] is False and bare["by_ear"] is False
     assert bare["recommendation"] == "" and bare["default"] == ""
@@ -1184,12 +1188,31 @@ def test_spoken_fields_stop_before_the_folded_detail_and_a_link_is_not_by_ear():
 
 
 def test_an_ask_that_sends_you_to_look_first_is_not_by_ear():
-    look = only([issue(body="**Ask:** Check on an iPhone that it plays.\n**Recommendation:** yes\n")])
-    plain = only([issue(body="**Ask:** **Keep** the old name?\n**Recommendation:** **keep** it\n")])
+    look = only(
+        [
+            issue(
+                body="**Ask:** Check on an iPhone that it plays.\n**Recommendation:** yes\n"
+            )
+        ]
+    )
+    plain = only(
+        [
+            issue(
+                body="**Ask:** **Keep** the old name?\n**Recommendation:** **keep** it\n"
+            )
+        ]
+    )
     assert look["by_ear"] is False
     assert plain["by_ear"] is True and plain["recommendation"] == "keep it"
 
 
 def test_with_no_ask_line_the_title_decides_whether_it_is_by_ear():
-    row = only([issue(title="Check on an iPhone that sign-in holds", body="**Recommendation:** yes\n")])
+    row = only(
+        [
+            issue(
+                title="Check on an iPhone that sign-in holds",
+                body="**Recommendation:** yes\n",
+            )
+        ]
+    )
     assert row["ask"] == "" and row["by_ear"] is False
