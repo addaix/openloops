@@ -1166,15 +1166,17 @@ def record_decisions(
 def _kept_lines(text: str) -> tuple[list[str], list[bool]]:
     """The stripped, non-empty lines of *text* and, for each, whether a repair may replace
     it: a ``**Run it:**`` section naming ``ol runbook-issue`` (its field line, command
-    block and fallback line) or the marker alone on its line, outside fenced code
-    (nothing else: the owner's own text always survives)."""
-    from openloops.obligations import run_sections
+    block and fallback line), the marker alone on its line, outside fenced code, or the
+    opening fence of a command block that names no language (the repair tags it ``bash``;
+    nothing else: the owner's own text always survives)."""
+    from openloops.obligations import run_sections, untagged_command_fences
     from openloops.task_lint import marker_lines
 
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     markers = set(marker_lines(lines))
     runs = {i for s in run_sections("\n".join(lines)) if s["refs"]
             for i in range(s["start"], s["end"])}  # fmt: skip
+    runs |= set(untagged_command_fences(text))
     out, free = [], []
     for i, ln in enumerate(lines):
         if not ln.strip():

@@ -225,7 +225,9 @@ def test_a_prose_answer_is_said_once():
 
 
 def test_a_real_check_has_no_vacuous_finding():
-    assert not check_task(_body("test -f ~/.ssh/id_ed25519.pub"), ref=REF)
+    found = check_task(_body("test -f ~/.ssh/id_ed25519.pub"), ref=REF)
+    # done by hand, it still lacks its Run it line (#178); nothing says the check is vacuous
+    assert [f.code for f in found] == ["run-line-missing"]
 
 
 # ----------------------------------------------------------------------- ol done

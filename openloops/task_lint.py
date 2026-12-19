@@ -16,7 +16,13 @@ What is checked, by code:
   the issue's own text), a warning when it is likely (``grep -q allowed`` also matches
   ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol
   owed`` refuse to read such a check at either level (#400).
-- ``run-line-missing``: a shell block, so ``ol runbook-issue`` should be the first line.
+- ``run-line-missing``: a shell block, or a task done by hand with a Verify command
+  (:func:`openloops.obligations.done_by_hand`), so ``ol runbook-issue`` should be the
+  first line. A task with neither (a decision, a step nobody can check) gets no line:
+  the runbook would have nothing to run and nothing to close it by.
+- ``fence-untagged``: a command in a fence that names no language, so the runbook never
+  sees it (:func:`openloops.obligations.untagged_command_fences`); the repair tags it
+  ``bash``, and the Run it line follows.
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older form),
   not alone in a fenced block the owner can copy in one tap; the repair moves it.
 - ``command-inline``: the step says "run this" but the command is not in a shell block.
@@ -307,7 +313,7 @@ Who = Literal["auto", "author", ""]
 #: What :func:`repair_task` may do with no judgement and no words from anyone.
 AUTO_REPAIRS = frozenset(
     {"run-line-missing", "run-line-inline", "marker-not-last", "browser-prompt-unsafe",
-     "browser-prompt-missing", "labels-differ"}
+     "browser-prompt-missing", "labels-differ", "fence-untagged"}
 )  # fmt: skip
 
 
@@ -563,14 +569,28 @@ def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
 
 
 def _run_line_findings(body: str, ref: str | None) -> list[Finding]:
-    from openloops.obligations import run_line_inline, run_line_missing
+    from openloops.obligations import (
+        run_line_inline,
+        run_line_missing,
+        untagged_command_fences,
+    )
 
+    if untagged_command_fences(body):
+        return [
+            Finding(
+                "fence-untagged",
+                "error",
+                "a command in a fence with no language: ol runbook-issue only runs a "
+                "```bash block" + (f" (ol task-lint {ref} --fix)" if ref else ""),
+                "auto",
+            )
+        ]
     if ref and run_line_missing(body, ref):
         return [
             Finding(
                 "run-line-missing",
                 "error",
-                f"a command but no **Run it:** line (ol task-lint {ref} --fix, or ol run-line-fix {ref})",
+                f"no **Run it:** line (ol task-lint {ref} --fix, or ol run-line-fix {ref})",
                 "auto",
             )
         ]
@@ -708,6 +728,16 @@ def _owner_runs(line: str) -> bool:
             continue
         return True
     return False
+
+
+def asks_inline_command(body: str) -> bool:
+    """Whether *body* asks its reader to run a command that is not in a shell block
+    (the ``command-inline`` finding).
+
+    >>> asks_inline_command("Run `x set --to 3` on the server."), asks_inline_command("Click Save.")
+    (True, False)
+    """
+    return bool(_inline_findings(body))
 
 
 def _inline_findings(body: str) -> list[Finding]:
@@ -1028,7 +1058,7 @@ def repair_task(
     >>> repair_task(r.body, "a/b#1").body == r.body
     True
     """
-    from openloops.obligations import with_run_line
+    from openloops.obligations import with_run_line, with_shell_fences
 
     text = _lf(body)
     applied: list[str] = []
@@ -1054,6 +1084,8 @@ def repair_task(
                 done("browser-prompt-missing", _fill_empty_field(text, block, at))
         elif field := browser_prompt_draft(text, title=title):
             done("browser-prompt-missing", _insert_field(text, field))
+    if has("fence-untagged"):
+        done("fence-untagged", with_shell_fences(text))
     if has("run-line-missing"):
         done("run-line-missing", with_run_line(text, ref))
     if has("run-line-inline"):
