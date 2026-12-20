@@ -102,6 +102,7 @@ def mk_app(
     max_bytes: int = DFLT_MAX_BYTES,
     title: str = "openloops board",
     files: Iterable[str] = (*BOARD_FILES, *OPTIONAL_FILES),
+    pile_page: bool = True,
 ) -> "FastAPI":
     """The board's FastAPI app. ``role_of`` is the only authorisation it has.
 
@@ -109,6 +110,10 @@ def mk_app(
     ``ol board-build`` writes). Another page that wants the same store rules over its own
     published files (a desk serving ``snapshot.json``) passes its own names; ``index.html``
     is always one of them, since ``GET /board/`` serves it.
+
+    ``pile_page`` serves the Pile app (:mod:`openloops.pile_page`) at ``GET /pile/``:
+    the owner's captures over this board's ``pile.json`` and store, on its own address.
+    A server that has no pile (a desk) passes ``False``.
     """
     from fastapi import FastAPI, HTTPException, Request, Response
     from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -203,6 +208,26 @@ def mk_app(
         if name not in served or not path.is_file():
             raise HTTPException(404, "no such file")
         return FileResponse(path, headers=NO_STORE)
+
+    if pile_page:
+        from fastapi.responses import HTMLResponse
+
+        @app.get("/pile")
+        def pile_redirect(request: Request):
+            require_role(request)
+            query = (
+                request.url.query
+            )  # keeps `?back=` (the way back to the page it came from)
+            return RedirectResponse(
+                "pile/" + ("?" + query if query else ""), status_code=307
+            )
+
+        @app.get("/pile/")
+        def pile_index(request: Request):
+            require_role(request)
+            from openloops.pile_page import PAGE_HEADERS, render
+
+            return HTMLResponse(render(), headers=PAGE_HEADERS)
 
     @app.get("/board-store/{collection}")
     def store_list(collection: str, request: Request):

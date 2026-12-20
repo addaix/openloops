@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pile</title>
+<!-- The Pile app: the owner's captures, read from the board's pile.json and written as the
+     board's own Pile-tab events (ADR-023). Built by `openloops.pile_page.render`; the board
+     server hands it out at `pile/`, beside the board, so every request it makes is to its
+     own origin. Nothing here is fetched from anywhere else. -->
+<style>__DASHBOARD_CSS__</style>
+<style>__UNDO_CSS__</style>
+<style>__PILE_CSS__</style>
+</head>
+<body>
+<header class="top" id="top"><div class="top-in">
+  <a class="back" id="back" target="_top" hidden></a>
+  <span class="top-end" id="top-end"></span>
+</div></header>
+<main class="pile" id="pile" aria-label="Pile"></main>
+<script type="application/json" id="pile-config">__CONFIG__</script>
+<script>var olPileKit = (function () { "use strict"; __KIT__
+return { __KIT_NAMES__ }; })();</script>
+<script>__UNDO_JS__</script>
+<script>__PILE_JS__</script>
+</body>
+</html>

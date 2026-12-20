@@ -1,0 +1,96 @@
+/* The Pile app's own look, over openloops.dashboard's tokens (the same palette as the board
+   and the crow's nest, so moving between them reads as one place). DESIGN.md beside this
+   file holds the decisions. */
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.45}
+svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top{position:sticky;top:0;z-index:3;padding-top:env(safe-area-inset-top);background:var(--ground);border-bottom:1px solid var(--rule)}
+.top-in{display:flex;align-items:center;gap:.75rem;max-width:52rem;min-height:2.75rem;margin:0 auto;padding:0 1rem}
+.top-end{margin-left:auto}
+.top-end .pl-select{margin:0}
+.top .back{display:inline-flex;align-items:center;gap:.15rem;min-height:2.75rem;margin-left:-.35rem;padding:0 .35rem 0 .1rem;color:var(--ink);font-weight:600;text-decoration:none}
+.top .back svg.i{width:1.15rem;height:1.15rem}
+body:not(.has-back) .top{display:none} /* standalone: the page's heading is the title; a bar holds a way back only */
+.pile{max-width:52rem;margin:0 auto;padding:.25rem 1rem 6rem}
+.btn{display:inline-flex;align-items:center;gap:.35rem;min-height:2.75rem;padding:0 .9rem;border:1px solid var(--ink);border-radius:.5rem;background:var(--surface);color:var(--ink);text-decoration:none;font:inherit;font-size:.875rem;cursor:pointer}
+.btn svg.i{width:1rem;height:1rem}
+.btn.solid{background:var(--ink);color:var(--ground)}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn[data-pressed]{transform:scale(.97)}
+.btn:focus-visible,.pl-head:focus-visible,.pl-mark:focus-visible,.pl-select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.reg-note{margin:0 0 .15rem;font-size:.75rem;color:var(--ink-soft)}
+.row-meta{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin-top:.15rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+.more>summary{cursor:pointer;font-size:.875rem;color:var(--ink);font-weight:600;min-height:2.75rem;display:flex;align-items:center;list-style:none}
+.more>summary::-webkit-details-marker{display:none}
+.calm{color:var(--ink-soft);padding:1rem 0}
+.ap-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5rem;margin:.9rem 0 0}
+.ap-head .count,.ap-head .ap-checked{white-space:nowrap}
+.ap-head h1{margin:0;font-family:var(--serif);font-weight:500;font-size:1.35rem}
+.count{font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+.head-end{margin-left:auto}
+.ap-warn{margin:.6rem 0;padding:.6rem .7rem;border:1px solid var(--unsure);border-radius:.5rem;background:var(--surface);font-size:.875rem}
+.ap-warn p{margin:0 0 .5rem}
+/* ---- the pile: one card per capture, oldest first; a card opens in place to its actions ---- */
+.pl-select{margin-left:.5rem;min-height:2.75rem;padding:0 .25rem;border:0;background:none;font:inherit;font-size:.875rem;color:var(--ink);text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.pl-capture{display:flex;gap:.5rem;align-items:flex-end;margin:.6rem 0 0}
+.pl-capture .btn{min-width:5rem;justify-content:center;font-weight:600}
+.pile textarea{display:block;box-sizing:border-box;width:100%;min-height:2.75rem;max-height:14rem;padding:.6rem .65rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--ground);color:var(--ink);font:inherit;font-size:1rem;line-height:1.4;resize:none;field-sizing:content}
+.pl-capture textarea,.pl-line textarea{flex:1 1 auto}
+.pl-said{margin:.3rem 0;font-size:.875rem;color:var(--unsure)}
+.pl-said:empty{display:none}
+.pl-pending{display:flex;align-items:center;gap:.35rem;margin:.4rem 0 0;font-size:.8125rem;color:var(--ink-soft)}
+.pl-pending svg.i{width:1rem;height:1rem;color:var(--waits)}
+.pl-pending.down{color:var(--unsure)}
+.pl-pending.down svg.i{color:var(--unsure)}
+.pl-card{border:1px solid var(--rule);border-radius:.5rem;background:var(--surface);margin:.5rem 0;scroll-margin-top:calc(var(--top-h,0px) + 1rem)}
+.pl-card.new{border-style:dashed;padding:.6rem .75rem}
+.pl-card.new .pl-acts{padding:.5rem 0 0}
+.pl-card.new .pl-top{align-items:flex-start}
+.pl-card.picked{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pl-top{display:flex;align-items:flex-start}
+.pl-head{display:flex;align-items:flex-start;gap:.4rem;flex:1 1 auto;min-width:0;text-align:left;border:0;background:none;padding:.6rem .75rem;min-height:2.75rem;cursor:pointer;color:var(--ink);font:inherit;border-radius:.5rem}
+.pl-head .turn{flex:none;display:inline-flex;margin-top:.15rem;color:var(--ink-soft);transition:transform .12s}
+.pl-head .turn svg.i{width:1rem;height:1rem}
+.pl-card.open .pl-head .turn{transform:rotate(90deg)}
+.pl-tick{flex:none;width:1.1rem;height:1.1rem;margin-top:.15rem;border:1.5px solid var(--ink-soft);border-radius:.25rem}
+.pl-head[aria-checked="true"] .pl-tick{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 2.5px var(--surface)}
+.pl-text{display:block;min-width:0;flex:1 1 auto}
+.pl-first{display:block;margin:0;font-size:1rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;flex:1 1 auto}
+.pl-card:not(.open) .pl-first{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pl-card .row-meta.bad{color:var(--unsure)}
+.pl-rest{display:block;margin:.3rem 0 .1rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;line-height:1.45;color:var(--ink)}
+/* A tap that waits for the Mac: a small mark at the end of the first line, in the colour of
+   its state; tapped, it says what it means under the line. */
+.pl-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin:.2rem .2rem 0 0;border:0;border-radius:.5rem;background:none;cursor:pointer;color:var(--waits)}
+.pl-mark svg.i{width:1.05rem;height:1.05rem}
+.pl-mark.done{color:var(--free)}
+.pl-mark.failed{color:var(--unsure)}
+.pl-mark[aria-expanded="true"]{background:var(--sunk)}
+.pl-whynote{margin:0 .75rem .6rem 2.15rem;padding:.5rem .65rem;border-left:3px solid var(--waits);background:var(--sunk);border-radius:0 .4rem .4rem 0;font-size:.875rem;line-height:1.45}
+.pl-whynote.done{border-left-color:var(--free)}
+.pl-whynote.failed{border-left-color:var(--unsure)}
+.pl-whynote p{margin:0 0 .3rem}
+.pl-whynote a{color:var(--accent);font-weight:600}
+.pl-card.new .pl-whynote,.pl-removed .pl-whynote{margin-left:0;margin-right:0}
+.pl-form{padding:0 .75rem .5rem 2.15rem} /* under the words, past the disclosure mark */
+.pl-selbar .pl-form{padding:.3rem 0 0}
+.pl-why{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.pl-lead{font-size:.875rem;color:var(--ink-soft);margin-right:.15rem}
+.pl-line{display:flex;gap:.5rem;align-items:flex-end}
+.pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:0 .75rem .7rem 2.15rem}
+.pl-acts .pl-del,.pl-selrow .pl-del{margin-left:auto} /* Delete sits apart from the rest; its Undo is the toast and Removed */
+.pl-selbar{position:sticky;top:var(--top-h,0px);z-index:2;margin:.6rem 0;padding:.5rem .6rem;border:1px solid var(--ink);border-radius:.5rem;background:var(--surface)}
+body:not(.has-back) .pl-selbar{top:0}
+.pl-selrow{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.pl-selrow+.pl-selrow{margin-top:.4rem}
+.pl-selrow .pl-k{margin-right:auto}
+.pl-removed{margin-top:1rem}
+.pl-removed>summary .turn{display:inline-flex;margin-right:.3rem;color:var(--ink-soft);transition:transform .12s}
+.pl-removed>summary .turn svg.i{width:1rem;height:1rem}
+.pl-removed[open]>summary .turn{transform:rotate(90deg)}
+.pl-was{display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--rule-soft);font-size:.875rem;overflow-wrap:anywhere}
+.pl-was-text{flex:1 1 auto;min-width:0}
+.pl-was .btn,.pl-was .pl-mark{flex:none;white-space:nowrap;margin:0}
+.pl-was .row-meta{margin-top:.1rem}
+.pl-route{margin-top:1rem}
+.pl-route a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.pl-head .turn,.pl-removed>summary .turn{transition:none}.btn[data-pressed]{transform:none}}

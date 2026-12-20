@@ -2149,7 +2149,7 @@ function viewRuns(m) {
    the page reads, so the batch is listed once under Removed and one Undo writes one undo per item. ---------- */
 let PILE = [], PILE_HELD = 0, PILE_ON = false;
 /* ---------- pile state: pure, no DOM and no store. `openloops.board.pile_kit()` hands this block to other pages
-   (crowsnest's Pile place), so a page that shows the pile reads it and writes its events by these rules, never a copy.
+   (the Pile app, `openloops.pile_page`; crowsnest's count), so a page that shows the pile reads it and writes its events by these rules, never a copy.
    It may use nothing defined outside it. ---------- */
 const PILE_DROPS = ["Done already", "Not needed", "Duplicate"];
 const PILE_REMOVED_H = 24;   // a drop or delete stays listed under "Removed" (with Undo) this long
