@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=bbaa556f"></script>
+    <script src="../../_static/documentation_options.js?v=8c52df05"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.255" />
+  <meta name="docsearch:version" content="0.1.256" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -768,6 +768,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"OPTIONAL_FILES"</span><span class="p">,</span>
     <span class="s2">"pile_records"</span><span class="p">,</span>
     <span class="s2">"write_pile"</span><span class="p">,</span>
+    <span class="s2">"pile_kit"</span><span class="p">,</span>
+    <span class="s2">"PILE_KIT_NAMES"</span><span class="p">,</span>
     <span class="s2">"DFLT_TITLE"</span><span class="p">,</span>
     <span class="s2">"as_document"</span><span class="p">,</span>
     <span class="s2">"board_dir"</span><span class="p">,</span>
@@ -1215,6 +1217,63 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="n">records</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">}</span></div>
+
+
+
+<span class="c1">#: What :func:`pile_kit`'s script defines, for a page that embeds it.</span>
+<span class="n">PILE_KIT_NAMES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"PILE_DROPS"</span><span class="p">,</span>
+    <span class="s2">"PILE_REMOVED_H"</span><span class="p">,</span>
+    <span class="s2">"PILE_SAID"</span><span class="p">,</span>
+    <span class="s2">"pileData"</span><span class="p">,</span>
+    <span class="s2">"pileAge"</span><span class="p">,</span>
+    <span class="s2">"pileStatus"</span><span class="p">,</span>
+    <span class="s2">"pileRows"</span><span class="p">,</span>
+    <span class="s2">"pileGroups"</span><span class="p">,</span>
+    <span class="s2">"pileEvent"</span><span class="p">,</span>
+    <span class="s2">"eventIdOf"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_KIT_START</span> <span class="o">=</span> <span class="s2">"/* ---------- pile state"</span>
+<span class="n">_KIT_END</span> <span class="o">=</span> <span class="s2">"/* ---------- end pile state ---------- */"</span>
+
+
+<div class="viewcode-block" id="pile_kit">
+<a class="viewcode-back" href="../../_autosummary/openloops.board.html#openloops.board.pile_kit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pile_kit</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The phone board's pile state, for another page that shows the pile and writes its</span>
+<span class="sd">    Pile-tab events (ADR-023): ``{"script", "names", "schema", "actions"}``.</span>
+
+<span class="sd">    ``script`` is the block of the packaged board page that turns ``pile.json``, this</span>
+<span class="sd">    board's outbox events and their receipts into rows, captures and removed items</span>
+<span class="sd">    (``pileRows``, with ``{oldestFirst: true}`` for the order ``ol pile`` uses), and</span>
+<span class="sd">    builds an event exactly as the board does (``pileEvent``, ``eventIdOf``). It is</span>
+<span class="sd">    pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a</span>
+<span class="sd">    function and take the ``names``. ``schema`` is the board's event schema, which every</span>
+<span class="sd">    event carries. It is the board's own code, cut from the page that runs it, so two</span>
+<span class="sd">    pages never disagree about an item's state; the rules the receiver checks stay in</span>
+<span class="sd">    :mod:`openloops.pile_events`.</span>
+
+<span class="sd">    &gt;&gt;&gt; kit = pile_kit()</span>
+<span class="sd">    &gt;&gt;&gt; kit["script"].startswith("/* ---------- pile state"), kit["schema"] &gt;= 3</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; all(("function " + n) in kit["script"] or ("const " + n) in kit["script"] for n in kit["names"])</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.pile_events</span><span class="w"> </span><span class="kn">import</span> <span class="n">PILE_ACTIONS</span>
+
+    <span class="n">page</span> <span class="o">=</span> <span class="p">(</span><span class="n">board_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"index.html"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">_KIT_START</span><span class="p">),</span> <span class="n">page</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">_KIT_END</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">_KIT_END</span><span class="p">)</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^const SCHEMA = (\d+);"</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the page lost its schema line: an embedder must not guess one</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the board page declares no `const SCHEMA = N;`"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"script"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">],</span>
+        <span class="s2">"names"</span><span class="p">:</span> <span class="n">PILE_KIT_NAMES</span><span class="p">,</span>
+        <span class="s2">"schema"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span>
+        <span class="s2">"actions"</span><span class="p">:</span> <span class="p">[</span><span class="o">*</span><span class="n">PILE_ACTIONS</span><span class="p">,</span> <span class="s2">"undo"</span><span class="p">],</span>
+    <span class="p">}</span></div>
 
 
 

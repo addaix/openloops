@@ -31,12 +31,14 @@ data anywhere near the repository: where the board lives is the caller’s choic
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`NEEDS_ME_FILE`](#openloops.board.NEEDS_ME_FILE)  | written beside the board by `ol needs-me --write-board` and the weekly review; the page's Needs me view reads it.                                                                                                   |
 | [`OPTIONAL_FILES`](#openloops.board.OPTIONAL_FILES) | Files published with the board when they exist (the refresh and the server read this).                                                                                                                              |
+| [`PILE_KIT_NAMES`](#openloops.board.PILE_KIT_NAMES) | What [`pile_kit()`](#openloops.board.pile_kit)'s script defines, for a page that embeds it.                                                                                                       |
 
 ### Functions
 
 | [`pile_records`](#openloops.board.pile_records)(items, \*, repo)            | `{repo, items, held}` for `pile.json`: per open capture (`pile.items(...)` as dicts) its number, title, words (without the hidden key), hint, source, created and `copy` ([`openloops.capture.dispatch_text()`](openloops.capture.html.md#openloops.capture.dispatch_text)), plus `key` (`openloops.pile_events.shown_key()` of the scrubbed words, which an edit made on the board sends back as its `base_key`), every text through [`openloops.egress.scrub()`](openloops.egress.html.md#openloops.egress.scrub).   |
 |-------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`write_pile`](#openloops.board.write_pile)(board_dir, data)              | Write `pile.json` into *board_dir* (atomically) if it differs; True if it did.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [`pile_kit`](#openloops.board.pile_kit)()                               | The phone board's pile state, for another page that shows the pile and writes its Pile-tab events (ADR-023): `{"script", "names", "schema", "actions"}`.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`as_document`](#openloops.board.as_document)(fragment)                    | The page as a full HTML document, for hosting outside a claude.ai Artifact.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [`board_dir`](#openloops.board.board_dir)()                              | Where the page template and the default run specs ship, inside the package.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [`build_board`](#openloops.board.build_board)(records, out_dir, \*[, ...]) | Write the board's five files into `out_dir` and say what went in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -62,6 +64,10 @@ Files published with the board when they exist (the refresh and the server read 
 
 The open captures (#268), written beside the board only when the refresh scope asks
 for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.
+
+### openloops.board.PILE_KIT_NAMES *= ('PILE_DROPS', 'PILE_REMOVED_H', 'PILE_SAID', 'pileData', 'pileAge', 'pileStatus', 'pileRows', 'pileGroups', 'pileEvent', 'eventIdOf')*
+
+What [`pile_kit()`](#openloops.board.pile_kit)’s script defines, for a page that embeds it.
 
 ### openloops.board.as_document(fragment)
 
@@ -137,6 +143,32 @@ Fill each record’s missing `created` from the gathered candidate with its URL.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.board.pile_kit()
+
+The phone board’s pile state, for another page that shows the pile and writes its
+Pile-tab events (ADR-023): `{"script", "names", "schema", "actions"}`.
+
+`script` is the block of the packaged board page that turns `pile.json`, this
+board’s outbox events and their receipts into rows, captures and removed items
+(`pileRows`, with `{oldestFirst: true}` for the order `ol pile` uses), and
+builds an event exactly as the board does (`pileEvent`, `eventIdOf`). It is
+pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a
+function and take the `names`. `schema` is the board’s event schema, which every
+event carries. It is the board’s own code, cut from the page that runs it, so two
+pages never disagree about an item’s state; the rules the receiver checks stay in
+[`openloops.pile_events`](openloops.pile_events.html.md#module-openloops.pile_events).
+
+```pycon
+>>> kit = pile_kit()
+>>> kit["script"].startswith("/* ---------- pile state"), kit["schema"] >= 3
+(True, True)
+>>> all(("function " + n) in kit["script"] or ("const " + n) in kit["script"] for n in kit["names"])
+True
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### openloops.board.pile_records(items, `*`, repo)
 
