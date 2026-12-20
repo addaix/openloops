@@ -57,7 +57,7 @@ lock is process-local only, which is right for a single-process server.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### openloops.board_server.mk_app(`*`, board_dir, store_root, role_of, max_bytes=65536, title='openloops board', files=('tasks.json', 'runs.json', 'board.json', 'index.html', 'kit.html', 'pile.json', 'needs-me.json'))
+### openloops.board_server.mk_app(`*`, board_dir, store_root, role_of, max_bytes=65536, title='openloops board', files=('tasks.json', 'runs.json', 'board.json', 'index.html', 'kit.html', 'pile.json', 'needs-me.json'), pile_page=True)
 
 The board’s FastAPI app. `role_of` is the only authorisation it has.
 
@@ -65,6 +65,10 @@ The board’s FastAPI app. `role_of` is the only authorisation it has.
 `ol board-build` writes). Another page that wants the same store rules over its own
 published files (a desk serving `snapshot.json`) passes its own names; `index.html`
 is always one of them, since `GET /board/` serves it.
+
+`pile_page` serves the Pile app ([`openloops.pile_page`](openloops.pile_page.html.md#module-openloops.pile_page)) at `GET /pile/`:
+the owner’s captures over this board’s `pile.json` and store, on its own address.
+A server that has no pile (a desk) passes `False`.
 
 * **Return type:**
   `FastAPI`

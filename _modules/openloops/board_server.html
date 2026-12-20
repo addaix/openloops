@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=8c52df05"></script>
+    <script src="../../_static/documentation_options.js?v=282a5b1c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.256" />
+  <meta name="docsearch:version" content="0.1.257" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -821,6 +821,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">max_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_MAX_BYTES</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"openloops board"</span><span class="p">,</span>
     <span class="n">files</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">BOARD_FILES</span><span class="p">,</span> <span class="o">*</span><span class="n">OPTIONAL_FILES</span><span class="p">),</span>
+    <span class="n">pile_page</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"FastAPI"</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The board's FastAPI app. ``role_of`` is the only authorisation it has.</span>
 
@@ -828,6 +829,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``ol board-build`` writes). Another page that wants the same store rules over its own</span>
 <span class="sd">    published files (a desk serving ``snapshot.json``) passes its own names; ``index.html``</span>
 <span class="sd">    is always one of them, since ``GET /board/`` serves it.</span>
+
+<span class="sd">    ``pile_page`` serves the Pile app (:mod:`openloops.pile_page`) at ``GET /pile/``:</span>
+<span class="sd">    the owner's captures over this board's ``pile.json`` and store, on its own address.</span>
+<span class="sd">    A server that has no pile (a desk) passes ``False``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span><span class="p">,</span> <span class="n">HTTPException</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">Response</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileResponse</span><span class="p">,</span> <span class="n">JSONResponse</span><span class="p">,</span> <span class="n">RedirectResponse</span>
@@ -922,6 +927,26 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">served</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"no such file"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">FileResponse</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">NO_STORE</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">pile_page</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLResponse</span>
+
+        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/pile"</span><span class="p">)</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">pile_redirect</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
+            <span class="n">require_role</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+            <span class="n">query</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="o">.</span><span class="n">query</span>
+            <span class="p">)</span>  <span class="c1"># keeps `?back=` (the way back to the page it came from)</span>
+            <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span>
+                <span class="s2">"pile/"</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"?"</span> <span class="o">+</span> <span class="n">query</span> <span class="k">if</span> <span class="n">query</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">307</span>
+            <span class="p">)</span>
+
+        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/pile/"</span><span class="p">)</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">pile_index</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
+            <span class="n">require_role</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.pile_page</span><span class="w"> </span><span class="kn">import</span> <span class="n">PAGE_HEADERS</span><span class="p">,</span> <span class="n">render</span>
+
+            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">render</span><span class="p">(),</span> <span class="n">headers</span><span class="o">=</span><span class="n">PAGE_HEADERS</span><span class="p">)</span>
 
     <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/board-store/</span><span class="si">{collection}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">store_list</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>

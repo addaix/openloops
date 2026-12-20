@@ -98,6 +98,7 @@
    obligations
    pile
    pile_events
+   pile_page
    plan_approval
    plan_page
    predicate_safety

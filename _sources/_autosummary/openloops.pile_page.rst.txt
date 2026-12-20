@@ -1,0 +1,18 @@
+openloops.pile\_page
+====================
+
+.. automodule:: openloops.pile_page
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PAGE_HEADERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      render
+   

@@ -36,6 +36,7 @@
 - [openloops.obligations](_autosummary/openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
 - [openloops.pile](_autosummary/openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.pile_events](_autosummary/openloops.pile_events.html.md): Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
+- [openloops.pile_page](_autosummary/openloops.pile_page.html.md): The Pile app: one page for the owner’s captures, served beside the phone board.
 - [openloops.plan_approval](_autosummary/openloops.plan_approval.html.md): Approve or decline a run plan from its page (#254, option C): a one-shot loopback server.
 - [openloops.plan_page](_autosummary/openloops.plan_page.html.md): A run plan as a readable page: ol runbook-issue --page (#254).
 - [openloops.predicate_safety](_autosummary/openloops.predicate_safety.html.md): Is a manual-task verify predicate a pure read?
@@ -65,7 +66,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 11:18 UTC from commit c95ce43 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 12:59 UTC from commit 263f242 on branch main, for openloo...
 
 ## Optional
 
