@@ -702,8 +702,8 @@ addEventListener("online", flush);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") flush() });
 
 function newEvent(t, kind, extra = {}) {
-  const id = now().replace(/[-:.TZ]/g, "") + "-" + DEVICE + "-" + rid().slice(0, 6);
-  const body = { id, schema: SCHEMA, task_id: t.id, url: t.url || null, kind: t.kind || "issue", org: t.org || null, action: kind, ...extra, createdAt: now(), device: DEVICE };
+  const at = now(), id = eventIdOf(at, DEVICE, rid());
+  const body = { id, schema: SCHEMA, task_id: t.id, url: t.url || null, kind: t.kind || "issue", org: t.org || null, action: kind, ...extra, createdAt: at, device: DEVICE };
   put("outbox/" + id, body);
   return body;
 }
@@ -2148,6 +2148,9 @@ function viewRuns(m) {
    picks several rows for one Copy, Drop (one reason for all) or Delete: one event per item, sharing a `batch` id that only
    the page reads, so the batch is listed once under Removed and one Undo writes one undo per item. ---------- */
 let PILE = [], PILE_HELD = 0, PILE_ON = false;
+/* ---------- pile state: pure, no DOM and no store. `openloops.board.pile_kit()` hands this block to other pages
+   (crowsnest's Pile place), so a page that shows the pile reads it and writes its events by these rules, never a copy.
+   It may use nothing defined outside it. ---------- */
 const PILE_DROPS = ["Done already", "Not needed", "Duplicate"];
 const PILE_REMOVED_H = 24;   // a drop or delete stays listed under "Removed" (with Undo) this long
 /* pile.json as {items, held, on}: plain objects only, anything else is an empty pile. `on`: the refresh writes the pile
@@ -2174,8 +2177,9 @@ function pileStatus(e, receipts) {
 }
 const PILE_SAID = { local: "on this phone", waiting: "waiting for the Mac", working: "the Mac is on it", failed: "failed", already: "already done", cancelled: "cancelled" };
 /* The view's state, pure: the pending captures, the rows (pile.json's items with this board's edits laid over them, drops
-   and deletes taken out) and the removed ones (with the event to undo). `evs` are this board's events, any order. */
-function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
+   and deletes taken out) and the removed ones (with the event to undo). `evs` are this board's events, any order.
+   `oldestFirst`: the rows as `ol pile` lists them, oldest first (this tab lists the newest first). */
+function pileRows(items, now = Date.now(), evs = [], receipts = {}, { oldestFirst = false } = {}) {
   const sorted = [...evs].filter(e => String(e.task_id || "").startsWith("pile:")).sort((a, b) => a.id < b.id ? -1 : 1);
   // An Undo the receiver refused undoes nothing: its target stays removed, and the refusal shows on it.
   const undone = new Set(sorted.filter(e => e.action === "undo" && e.undoes && pileStatus(e, receipts).st !== "failed").map(e => e.undoes));
@@ -2203,7 +2207,7 @@ function pileRows(items, now = Date.now(), evs = [], receipts = {}) {
     else if ((e.action === "pile_drop" || e.action === "pile_delete") && s.st !== "already") live[n] = { e, ...s };
   }
   const rows = [], removed = [];
-  for (const x of [...items].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))) {
+  for (const x of [...items].sort((a, b) => (oldestFirst ? -1 : 1) * (Date.parse(b.created || 0) - Date.parse(a.created || 0)))) {
     if (taken.has(x.number)) continue;
     const gone = live[x.number];
     if (gone) { removed.push({ number: x.number, first: String(x.words || x.title || "").split("\n")[0], action: gone.e.action, ev: gone.e, status: PILE_SAID[gone.st] || "" }); continue }
@@ -2239,6 +2243,14 @@ function pileGroups(removed) {
   }
   return groups;
 }
+/* One Pile-tab event as `newEvent` writes it for a pile item (`task`: "pile:<N>" or "pile:new"), for a page that keeps
+   its own clock, device and store: `id`, `at` (ISO time), `device` and `schema` are the host's. Pure. */
+function pileEvent(task, action, extra, { id, at, device, schema }) {
+  return { id, schema, task_id: task, url: null, kind: "pile", org: null, action, ...extra, createdAt: at, device };
+}
+/* An event id, as `newEvent` makes every one: the time's digits, the device, six characters of a random id. */
+function eventIdOf(at, device, random) { return String(at).replace(/[-:.TZ]/g, "") + "-" + device + "-" + String(random).slice(0, 6) }
+/* ---------- end pile state ---------- */
 const pileSel = new Set();      // rows picked in selection mode (#300)
 const PILE_ARM_MS = 60000;  // how long a batch action waits for its second tap
 let pileSelecting = false, pileSelDrop = false, pileArmed = null;  // {verb, key}: the batch action waiting for its second tap

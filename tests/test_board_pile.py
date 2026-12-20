@@ -557,3 +557,78 @@ def test_batch_actions_write_one_event_per_item_with_a_shared_batch():
     ]
     assert "batch }]" in block and "pileWriteMany(each(" in block
     assert "pile_edit" not in block  # Edit stays a single-item action
+
+
+# ---------------------------------------------------------------------- the kit
+
+
+def _node():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    return node
+
+
+def test_the_pile_kit_runs_alone_and_names_what_it_defines():
+    """Another page (crowsnest's Pile place) embeds the block wrapped in a function:
+    it must need nothing from the board page, and define every name it promises."""
+    kit = board.pile_kit()
+    names = ", ".join(f"{n}: {n}" for n in kit["names"])
+    script = (
+        '"use strict";\nconst K = (function () {\n'
+        + kit["script"]
+        + f"\nreturn {{ {names} }};\n}})();\n"
+        + """
+const now = Date.parse("2026-12-07T10:00:00Z");
+const items = [
+  {number: 2, words: "new", created: "2026-12-07T07:00:00Z"},
+  {number: 1, words: "old", created: "2026-12-01T10:00:00Z"},
+];
+console.log(JSON.stringify({
+  missing: Object.entries(K).filter(([, v]) => v === undefined).map(([k]) => k),
+  oldest: K.pileRows(items, now, [], {}, {oldestFirst: true}).map(r => r.number),
+  newest: K.pileRows(items, now, [], {}).map(r => r.number),
+  id: K.eventIdOf("2026-12-07T10:00:00.123Z", "abcd1234", "ffeeddccbbaa"),
+}));
+"""
+    )
+    out = json.loads(
+        subprocess.run(
+            [_node(), "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+    )
+    assert out == {
+        "missing": [],
+        "oldest": [1, 2],
+        "newest": [2, 1],
+        "id": "20261207100000123-abcd1234-ffeedd",
+    }
+    assert kit["schema"] == int(re.search(r"const SCHEMA = (\d+);", _page()).group(1))
+
+
+def test_a_kit_event_is_the_event_the_board_writes():
+    """``pileEvent`` must build what ``newEvent`` puts in the outbox for a pile item,
+    so the receiver cannot tell which page a tap came from."""
+    page = _page()
+    new_event = page[page.index("function newEvent(") :]
+    new_event = new_event[: new_event.index("\n}\n") + 3]
+    kit = board.pile_kit()
+    script = (
+        kit["script"]
+        + "\nconst SCHEMA = 3, DEVICE = 'abcd1234'; let written = null;\n"
+        + "const now = () => '2026-12-07T10:00:00.000Z', rid = () => 'ffeeddccbbaa';\n"
+        + "const put = (path, body) => { written = [path, body] };\n"
+        + new_event
+        + """
+newEvent({ id: "pile:4", kind: "pile", org: null }, "pile_drop", { reason: "Not needed", words: "w" });
+const mine = pileEvent("pile:4", "pile_drop", { reason: "Not needed", words: "w" },
+  { id: eventIdOf(now(), DEVICE, rid()), at: now(), device: DEVICE, schema: SCHEMA });
+console.log(JSON.stringify([written[0], written[1], mine]));
+"""
+    )
+    path, board_event, kit_event = json.loads(
+        subprocess.run(
+            [_node(), "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+    )
+    assert board_event == kit_event and path == "outbox/" + kit_event["id"]

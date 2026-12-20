@@ -54,6 +54,8 @@ __all__ = [
     "OPTIONAL_FILES",
     "pile_records",
     "write_pile",
+    "pile_kit",
+    "PILE_KIT_NAMES",
     "DFLT_TITLE",
     "as_document",
     "board_dir",
@@ -475,6 +477,60 @@ def pile_records(items: Iterable[Mapping[str, Any]], *, repo: str) -> dict[str, 
             continue
         records.append(record)
     return {"repo": repo, "items": records, "held": held}
+
+
+#: What :func:`pile_kit`'s script defines, for a page that embeds it.
+PILE_KIT_NAMES = (
+    "PILE_DROPS",
+    "PILE_REMOVED_H",
+    "PILE_SAID",
+    "pileData",
+    "pileAge",
+    "pileStatus",
+    "pileRows",
+    "pileGroups",
+    "pileEvent",
+    "eventIdOf",
+)
+_KIT_START = "/* ---------- pile state"
+_KIT_END = "/* ---------- end pile state ---------- */"
+
+
+def pile_kit() -> dict[str, Any]:
+    """The phone board's pile state, for another page that shows the pile and writes its
+    Pile-tab events (ADR-023): ``{"script", "names", "schema", "actions"}``.
+
+    ``script`` is the block of the packaged board page that turns ``pile.json``, this
+    board's outbox events and their receipts into rows, captures and removed items
+    (``pileRows``, with ``{oldestFirst: true}`` for the order ``ol pile`` uses), and
+    builds an event exactly as the board does (``pileEvent``, ``eventIdOf``). It is
+    pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a
+    function and take the ``names``. ``schema`` is the board's event schema, which every
+    event carries. It is the board's own code, cut from the page that runs it, so two
+    pages never disagree about an item's state; the rules the receiver checks stay in
+    :mod:`openloops.pile_events`.
+
+    >>> kit = pile_kit()
+    >>> kit["script"].startswith("/* ---------- pile state"), kit["schema"] >= 3
+    (True, True)
+    >>> all(("function " + n) in kit["script"] or ("const " + n) in kit["script"] for n in kit["names"])
+    True
+    """
+    import re
+
+    from openloops.pile_events import PILE_ACTIONS
+
+    page = (board_dir() / "index.html").read_text(encoding="utf-8")
+    start, end = page.index(_KIT_START), page.index(_KIT_END) + len(_KIT_END)
+    schema = re.search(r"^const SCHEMA = (\d+);", page, re.M)
+    if schema is None:  # the page lost its schema line: an embedder must not guess one
+        raise ValueError("the board page declares no `const SCHEMA = N;`")
+    return {
+        "script": page[start:end],
+        "names": PILE_KIT_NAMES,
+        "schema": int(schema.group(1)),
+        "actions": [*PILE_ACTIONS, "undo"],
+    }
 
 
 def write_pile(board_dir: str | Path, data: Mapping[str, Any]) -> bool:
