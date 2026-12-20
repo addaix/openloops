@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.258] - 2026-12-20
+
+- The Pile app: the pile's own page, served beside the board ([#462](https://github.com/addaix/openloops/pull/462))
+
 ## [0.1.257] - 2026-12-20
 
 - board: pile_kit() hands the page's pure pile state to another page ([#460](https://github.com/addaix/openloops/pull/460))
