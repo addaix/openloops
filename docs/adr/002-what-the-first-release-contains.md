@@ -62,7 +62,7 @@ run and reported before this surface was merged, so the number existed before th
 anything to rationalise.
 
 A framing this release should be read through: Claude Code garbage-collects transcripts
-after about a month, so **a digest outlives the thing it was derived from.** That makes
+(`cleanupPeriodDays`, 30 by default), so **a digest outlives the thing it was derived from.** That makes
 this a retention device rather than a dashboard, and it is the honest answer to "why not
 just look at your sessions".
 
