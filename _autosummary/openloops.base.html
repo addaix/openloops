@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=282a5b1c"></script>
+    <script src="../_static/documentation_options.js?v=c030f8de"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.257" />
+  <meta name="docsearch:version" content="0.1.258" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -336,6 +336,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.command_syntax.html">openloops.command_syntax</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.draft.html">openloops.draft</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
@@ -526,7 +527,8 @@ no generation timestamp, which is what lets the regeneration test in
 <p>A typed, human-readable pointer to something outside the digest.</p>
 <p>The exportable half of ADR-015’s evidence split: a short typed reference that
 another tool (or a person) can resolve, never a content hash and never a byte
-offset into a file that is garbage-collected after thirty days.</p>
+offset into a file that is garbage-collected (Claude Code keeps a transcript for
+<code class="docutils literal notranslate"><span class="pre">cleanupPeriodDays</span></code>, 30 by default).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">Locator</span><span class="p">(</span><span class="s2">"pr"</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="s2">"https://github.com/o/r/pull/1"</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()[</span><span class="s2">"type"</span><span class="p">]</span>
 <span class="go">'pr'</span>
 </pre></div>

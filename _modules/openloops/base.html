@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=282a5b1c"></script>
+    <script src="../../_static/documentation_options.js?v=c030f8de"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.257" />
+  <meta name="docsearch:version" content="0.1.258" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -744,7 +744,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    The exportable half of ADR-015's evidence split: a short typed reference that</span>
 <span class="sd">    another tool (or a person) can resolve, never a content hash and never a byte</span>
-<span class="sd">    offset into a file that is garbage-collected after thirty days.</span>
+<span class="sd">    offset into a file that is garbage-collected (Claude Code keeps a transcript for</span>
+<span class="sd">    ``cleanupPeriodDays``, 30 by default).</span>
 
 <span class="sd">    &gt;&gt;&gt; Locator("pr", url="https://github.com/o/r/pull/1").as_dict()["type"]</span>
 <span class="sd">    'pr'</span>

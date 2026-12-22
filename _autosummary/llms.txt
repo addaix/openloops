@@ -21,6 +21,7 @@
 - [openloops.command_syntax](openloops.command_syntax.html.md): Does each command of a run plan use only flags its program knows? (ADR-018)
 - [openloops.dashboard](openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
+- [openloops.draft](openloops.draft.html.md): A draft on its way to a public tracker: cleaned, or refused with the reason.
 - [openloops.egress](openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.

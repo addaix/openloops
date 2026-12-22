@@ -57,7 +57,8 @@ A typed, human-readable pointer to something outside the digest.
 
 The exportable half of ADR-015’s evidence split: a short typed reference that
 another tool (or a person) can resolve, never a content hash and never a byte
-offset into a file that is garbage-collected after thirty days.
+offset into a file that is garbage-collected (Claude Code keeps a transcript for
+`cleanupPeriodDays`, 30 by default).
 
 ```pycon
 >>> Locator("pr", url="https://github.com/o/r/pull/1").as_dict()["type"]

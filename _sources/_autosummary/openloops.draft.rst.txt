@@ -1,0 +1,20 @@
+openloops.draft
+===============
+
+.. automodule:: openloops.draft
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      clean_draft
+      clean_files
+      folder_names
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      DraftRefused
+   

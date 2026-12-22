@@ -23,6 +23,7 @@
 - [openloops.command_syntax](_autosummary/openloops.command_syntax.html.md): Does each command of a run plan use only flags its program knows? (ADR-018)
 - [openloops.dashboard](_autosummary/openloops.dashboard.html.md): One page you can look at instead of reading three command outputs.
 - [openloops.digest](_autosummary/openloops.digest.html.md): Rendering one session into one dated markdown digest. No model, no network.
+- [openloops.draft](_autosummary/openloops.draft.html.md): A draft on its way to a public tracker: cleaned, or refused with the reason.
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](_autosummary/openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
@@ -66,7 +67,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 12:59 UTC from commit 263f242 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:57 UTC from commit 0ceb230 on branch main, for openloo...
 
 ## Optional
 
