@@ -1,13 +1,13 @@
 ---
 name: openloops-needs-human
-description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; or a RECORDED decision (an ADR, a convention) now in your way. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', any honest hand-back. File it BEFORE the hand-back message. Not for LISTING what the owner owes or is blocked on: that is `ol owed` / `ol blocked` (the `openloops` skill). Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
+description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; a RECORDED decision (an ADR, a convention) now in your way; a report you publish that asks them to choose. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', any honest hand-back. File it BEFORE the hand-back message. Not for LISTING what the owner owes or is blocked on: that is `ol owed` / `ol blocked` (the `openloops` skill). Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
 metadata:
   audience: users
 ---
 
 # needs-human: file the blocker before you hand the work back
 
-**Before filing, run `ol task-lint --body-file BODY`; after filing, `ol task-lint OWNER/REPO#N --fix` adds the Run line. A hook (`task_lint_guard`) enforces both: a manual-task body with no Verify line, or a console step with no Browser prompt, is refused.** The shared filing rules (body fields, Browser prompt, lint) have one SSOT: openloops-lab's `needs-human` skill (`gate/instrument/skills/needs-human/SKILL.md`). This copy ships in the openloops wheel; when the two differ on those rules, the lab copy wins and this one is brought into line.
+**Before filing, run `ol task-lint --body-file BODY`; after filing, `ol task-lint OWNER/REPO#N --fix` adds the Run line. The lint refuses a body with no Verify line, or a console step it recognises with no Browser prompt; where the `task_lint_guard` hook is installed, so does the hook.** **This file is the one copy of the filing rules.** An owner's own choices (which owners' repos you may file in, the fallback repo, their tools) belong in a short skill of their own that points here, usually named `needs-human`: a line of it opens with "Read the `openloops-needs-human` skill first", which is how `ol install-skills` tells it from a stale copy. When one is installed, read it too, and its choices fill the places below that say "the human nominates".
 
 When you stop and say "I need you to do X", that obligation exists only in a transcript
 the human may never re-read, in a session that is about to end. Nothing tracks it. It is
@@ -29,12 +29,27 @@ and it is the field that stops the issue from becoming a lie.
 
 So: **the ask goes in an issue first, and in your closing message second.**
 
-Two things are not optional and both are easy to skip:
+Three things are not optional and all are easy to skip:
 
+- **the marker line** — `<!-- needs-human -->`, last in every `manual-task` body and comment (next section);
 - **the verify predicate** — step 5. Without it the obligation can never be observed as
   finished, only as still filed;
 - **the egress check** — step 6. Everything you write here lands in a repo that may be
   public and outlives the context that made it safe.
+
+**Leave the issue's native status alone** (it starts in Backlog). The `manual-task` label is what says "waiting on the owner"; a GitHub status has no value for that, and openloops reads the label, not the status.
+
+## The marker line: `<!-- needs-human -->`
+
+The last line of every `manual-task` body you file, and of every comment you add under step 3, is exactly:
+
+```
+<!-- needs-human -->
+```
+
+Nothing else on the line. It renders as nothing, and it is a fixed string: it says nothing about you, the machine or the session.
+
+`gh issue create` runs under the human's own credentials, so an issue you file and one they typed carry the same author and cannot otherwise be told apart. `ol sweep-close` closes a finished ask only when its body ends with the marker, so that it never closes one the human wrote: without it, a finished ask stays open until somebody closes it by hand. An `agent-decided` record (below) does not carry it: on any issue without the `manual-task` label, the board reads the marker as a question to the owner.
 
 ## When to file
 
@@ -57,6 +72,8 @@ looks wrong", not "I can prove it". File, then comply or stop: **never work arou
 recorded decision without saying so**, because that leaves the record and the reality
 disagreeing, which is worse than either being wrong. Reopening takes five extra fields —
 step 4.
+
+**A published proposal that asks the human to choose is a `manual-task` too, even when you are not blocked.** If a page or report you publish holds numbered decisions, "which do you prefer", or "reply with A or B", file one issue that links the page and lists the decisions, each with your recommendation and the default you will act on. If the session ends with no issue, the question is lost, and the human may believe it was settled.
 
 **Do not file when you could do it yourself.** A `manual-task` issue that turns out to be
 work you were allowed to do teaches the human to stop reading the label, and an ignored
@@ -108,7 +125,7 @@ A decision is **yours to make** only when **all five** hold:
    recorded decision (an ADR, a convention, a default — whoever recorded it) stays what it
    was: you may reopen it, you may not decide it.
 5. **You can record it** where the owner will find it: the affected repo is one the
-   owner owns or you have `TRIAGE` or better on (the first row of step 2's table, and
+   owner owns or you have `TRIAGE` or better on (the row of step 2's table that says so, and
    only that row). Anything else, including a client's or another team's repo: file a
    `manual-task` as step 2 says, or decide nothing.
 
@@ -124,8 +141,8 @@ answers, **Keep** and **Veto**, and it is queryable with
 
 Use steps 1–3 and 6–7 as written (in step 3, search both `--label agent-decided` and
 `--label manual-task` for a duplicate; an open `manual-task` for the same decision
-means an agent already handed it to the human on purpose, so it is **not eligible**), with two changes to step 7's block: `--label
-agent-decided`, and this body (the block's `**Verify:**` check still applies, and this
+means an agent already handed it to the human on purpose, so it is **not eligible**), with three changes to step 7's block: `--label
+agent-decided`, no marker line (drop the line that checks for it), and this body (the block's `**Verify:**` check still applies, and this
 is the documented answer):
 
 ```markdown
@@ -178,6 +195,18 @@ board shows them.
 - Record it the way the delegation says. When it names a decision log, append one row per decision (the date, the source issue, what was decided, the option followed, how to reverse it, the session). Then comment on the source issue, and close it when nothing else is open. In that case you file no `agent-decided` issue per decision.
 - Applied to a whole owed list at once, this is a grooming pass: when a `backlog-groom` skill is installed, follow it (one fresh worker per batch of related repos, one result line per issue, one grouped list and one `ol runbook-issue` command back to the owner).
 
+## Before you file: remove the step, or make it one click
+
+Many open asks turn out to be done already, or to be something an agent could have done. Each check takes a minute; run them first.
+
+- **The human's time is the scarcest input.** Before asking for a recording, a test or a check, say what a program can do instead and what only they can give, then shrink the ask to that. Give its real time cost, restarts included, and what it unblocks.
+- **The secret may already be on the machine.** An agent's shell often skips the interactive startup files, so a variable that looks unset may be set for the human. Look for names and lengths only, never values. File only when no machine has it.
+- **Prefer a design without a credential**: trusted publishing (OIDC) over a registry token, for example.
+- **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
+- **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
+- **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
+
 ## The procedure
 
 Steps 1–3 decide *where*. Steps 4–6 decide *what goes in it*. Step 7 is one shell call
@@ -187,7 +216,7 @@ that writes, scrubs and files. Read to the end of 6 before you run 7.
 
 The affected repo is the one **whose state changes when the ask is discharged** — not
 whichever repo you happen to be sitting in. If you are working in `A` and the blocker is
-a missing secret on `B`, it is filed on `B`.
+a missing secret on `B`, `B` is the affected repo.
 
 ```bash
 gh repo view --json nameWithOwner -q .nameWithOwner   # from inside a checkout
@@ -195,18 +224,20 @@ gh repo view --json nameWithOwner -q .nameWithOwner   # from inside a checkout
 
 ### 2. Decide where you are allowed to file it
 
-Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE` cannot. Ask GitHub, not a guess: `gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission` must be ADMIN, MAINTAIN, WRITE or TRIAGE. The rule: **record the obligation where the human will query it, and never in somebody else's tracker.** The human's own repo, or one you can label: file it there. A repo you can only read, or one with no GitHub remote: file in the fallback repo the human nominated (an `**Affected repo:**` line in the body, the repo in the title). A client's, a customer's or another team's repo: post nothing there; file in the fallback and show the human the draft. Never file in the fallback when you can label the affected repo. Create the label (exactly `manual-task`) only where you may label. The table, the fallback's rules and the label command are in [references/where-and-duplicates.md](references/where-and-duplicates.md): read it before your first filing of a session.
+**First: a chore for the owner never goes in a public tracker.** An ask aimed at the owner as the project's operator (a token, an account, billing, a machine, a personal setup step) is filed in the fallback repo when the affected repo is public, with the repo named in the title and body. `gh repo view OWNER/REPO --json visibility -q .visibility` tells you. A design decision that public contributors should weigh in on is not a chore.
+
+Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE` cannot. Ask GitHub, not a guess: `gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission` must be ADMIN, MAINTAIN, WRITE or TRIAGE. The rule: **record the obligation where the human will query it, and never in somebody else's tracker.** The human's own repo, or one you can label: file it there, unless it is a chore and the repo is public. A repo you can only read, or one with no GitHub remote: file in the fallback repo the human nominated (an `**Affected repo:**` line in the body, the repo in the title). A client's, a customer's or another team's repo: post nothing there; file in the fallback and show the human the draft. Apart from such a chore, never file in the fallback when you can label the affected repo. Create the label (exactly `manual-task`) only where you may label. The table, the fallback's rules and the label command are in [references/where-and-duplicates.md](references/where-and-duplicates.md): read it before your first filing of a session.
 
 ### 3. Check you are not filing a duplicate
 
-List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing; if the ask has grown, say so and give the new predicate. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
+List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing. For an ask that goes to the fallback, look there too, for the affected repo's name in the titles. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md). A chore that is already open on a public repo gets nothing more there: file it in the fallback, and tell the human about the old one.
 
-**When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but `gh issue edit N --repo OWNER/REPO --body-file FILE` puts the current command in the body.
+**When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but the body holds the current command, and the title the current ask: put both through `ol task-scrub`, and the body through `ol task-lint --body-file`, as in step 7, then `gh issue edit N --repo OWNER/REPO --title "$(cat "$D/title.txt")" --body-file "$D/body.md"`.
 
 
 ### 4. What goes in the body
 
-Four fields are required, and a fifth is optional (`**Session:**`). Put them at the top, unfolded, in this order.
+Four fields are required, and a fifth is optional (`**Session:**`). Put them at the top, unfolded, in this order, and end the body with the marker line.
 
 ```markdown
 **Ask:** <one line, imperative, the action the human takes>
@@ -226,6 +257,8 @@ Four fields are required, and a fifth is optional (`**Session:**`). Put them at 
 
 The failure output, the reasoning, the alternatives you ruled out.
 </details>
+
+<!-- needs-human -->
 ```
 
 **When the ask is a command, put it in a fenced `bash` block and give a real `**Verify:**`: the filing block (step 7) then puts the runbook line first in the body.** That section is the `**Run it:**` field, then the command alone in a fenced `text` block (one tap to copy on a phone; `text`, never `bash`, so the runbook does not run it as a step), then "Or paste the command below.": `cd ~ && ol runbook-issue OWNER/REPO#N` is one command that refuses the issue if it is closed or waits on an open one, has a second agent review the command's risk, shows the plan and asks the owner's yes, runs it at his terminal (logins and 2FA work), runs the Verify line, and closes the issue when it passes. The plain block stays below it as the fallback. The same `--fix` gives the issue its task labels from the body (`do/run`: one command, without you; `do/hands`: one command, at your terminal; `do/browse`; `do/decide`; `needs/secret`, `needs/money`, `irreversible`): the body is the record and the labels mirror it, matching the board's "You needed" facet, so do not hand-apply them. `ol runbook-issue` runs each `bash` block as one step, in order, with the Verify line as the check before and after: a block holds only what the owner should run, guarded where it touches a shared checkout (a clean tree and the expected branch before any `git checkout` or `pull`), and without a Verify line the run cannot close the issue.
@@ -243,6 +276,8 @@ human act on that line alone, without reading further?
 | The publish job fails because the secret is unset. | Set `PYPI_PASSWORD` on `OWNER/REPO` so the publish job can authenticate. |
 | We are unsure whether to publish this to PyPI. | Decide: publish `PACKAGE` to PyPI, or keep it GitHub-only. |
 | I do not have access to the deployment host. | Add my key to the deploy user on the host, or run `<command>` yourself. |
+
+**When the ask is a click in a web console, the deepest direct URL comes first**, then the click path in case the link fails, then the steps on that page: [references/console-asks.md](references/console-asks.md).
 
 **Evidence is a plain URL or a sha.** A PR, an issue, a failing run, a commit. **Never a
 transcript path, never a session id, never a local file path.** Those rot — session
@@ -392,7 +427,11 @@ cat > "$D/body.md" <<'BODY'
 
 <the failure output, the reasoning, the alternatives you ruled out>
 </details>
+
+<!-- needs-human -->
 BODY
+
+[ "$(tail -n 1 "$D/body.md")" = "<!-- needs-human -->" ] || { echo "REFUSED: the marker is not the last line."; exit 1; }
 
 # Egress check. Rewrites home paths in both files; on a credential, another absolute path
 # or an unfilled placeholder it changes nothing and the `||` stops the filing.
@@ -409,13 +448,15 @@ URL=$(gh issue create --repo OWNER/REPO --label manual-task \
 ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
 
+**A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step.
+
 **Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 
 ```bash
 gh issue comment N --repo OWNER/REPO --body-file "$D/body.md"
 ```
 
-Four things the block will not let you do: publish after a credential match, publish an
+Five things the block will not let you do: publish a body whose last line is not the marker, publish after a credential match, publish an
 absolute path that was not rewritten, publish an unfilled `<...>` placeholder, and publish a
 body whose `**Verify:**` field is missing or refused. Each stops before `gh` runs.
 
@@ -430,7 +471,9 @@ retrying, so you do not file the same ask twice.
 
 ## Refreshing an issue that is already filed
 
-**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body with `gh issue edit N -R OWNER/REPO --body-file <file>`: the runbook section first (the `**Run it:**` field and `cd ~ && ol runbook-issue OWNER/REPO#N` alone in a fenced `text` block; `ol task-lint OWNER/REPO#N --fix` writes it, and moves an older inline one into its block), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
+**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body, and the title when the ask changed, with step 3's command (both scrubbed, the body linted): the runbook section first (the `**Run it:**` field and `cd ~ && ol runbook-issue OWNER/REPO#N` alone in a fenced `text` block; `ol task-lint OWNER/REPO#N --fix` writes it, and moves an older inline one into its block), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
+
+**A sweep owns every issue it finds wanting.** "Left for the author" is not an outcome: the session that filed it has usually ended. Rewrite it by the method above (a second agent reviews any command that changes state), and put only the issues whose meaning you cannot tell from body and comments into one question for the human.
 
 ## After filing
 
@@ -439,11 +482,3 @@ where the obligation lives; the message is how the human learns today that it ex
 
 Do not also write a handoff file, a TODO comment, or a roadmap note about the same ask.
 One record, one place.
-
-**Optional, if the human wants to count agent-filed asks separately** from ones they
-opened by hand: agree on a fixed marker — an HTML comment such as `<!-- needs-human -->`
-as the body's last line — and put it in every body and every comment. It renders as
-nothing, carries no information about the machine or the session, and is the only thing
-that distinguishes the two, since `gh issue create` runs under the human's own
-credentials either way. Nothing in `openloops` reads it; the label and the `**Verify:**`
-field are what it keys on.

@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from openloops import skills
+from openloops.task_lint import _MARKER
 from openloops.obligations import DFLT_LABEL
 
 #: The Agent Skills spec: lowercase, hyphen-separated, no leading/trailing/double hyphen.
@@ -164,6 +165,10 @@ def test_the_capture_skill_still_names_what_owed_keys_on():
     assert DFLT_LABEL in text
     assert "**Verify:**" in text
     assert "none possible" in text, "the documented wording for an unverifiable ask"
+    assert f"\n{_MARKER}\nBODY\n" in text, "step 7 files a body that sweep-close skips"
+    where = skills.skills_dir() / "openloops-needs-human" / "references"
+    for rule in (text, (where / "where-and-duplicates.md").read_text(encoding="utf-8")):
+        assert "goes in a public tracker" in rule
 
 
 # --------------------------------------------------------------------------------
@@ -405,6 +410,16 @@ def _bare(host, text="old rule"):
         f"---\nname: needs-human\n---\n{text}\n", encoding="utf-8"
     )
     return bare
+
+
+def test_an_owners_own_choices_that_defer_to_the_shipped_skill_are_not_drift(tmp_path):
+    host = tmp_path / "a"
+    _bare(host, "**Read the `openloops-needs-human` skill first, whole.** File here.")
+    assert skills.install_skills(target=host, copy=True)["shadowed"] == []
+    # a stale copy of the shipped skill quotes that sentence, inside a line
+    host = tmp_path / "b"
+    _bare(host, _skill_text("openloops-needs-human", "SKILL.md") + "\nan older rule")
+    assert len(skills.install_skills(target=host, copy=True)["shadowed"]) == 1
 
 
 def test_a_bare_needs_human_elsewhere_is_reported_and_left_alone(tmp_path):

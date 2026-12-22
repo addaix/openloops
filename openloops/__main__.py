@@ -555,7 +555,8 @@ def install_skills(
 
     A bare `needs-human` skill that resolves somewhere other than the shipped
     `openloops-needs-human` is reported with whether its text matches; it is never
-    changed. Point your instructions at the shipped name, or replace that link yourself.
+    changed. One with a line that opens "Read the `openloops-needs-human` skill first" holds an
+    owner's own choices and is not reported. Point your instructions at the shipped name, or replace that link yourself.
     """
     return _install_report(
         _skills.install_skills(
