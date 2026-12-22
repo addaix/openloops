@@ -77,7 +77,9 @@ DFLT_HOST = "~/.claude"
 #: should answer to them. Nothing else installs these, so an older copy of the same rule
 #: (a research checkout predating this package) silently wins when a session loads
 #: ``needs-human`` -- :func:`install_skills` reports that. It does not install the alias:
-#: a second folder over one SKILL.md would give two skills the same triggers.
+#: a second folder over one SKILL.md would give two skills the same triggers. A skill of
+#: the bare name that sends its reader to the shipped one first (:func:`_defers_to`) holds
+#: an owner's own choices, as the shipped skill recommends, and is not reported.
 ALIASES = {"openloops-needs-human": "needs-human"}
 
 #: Where each kind of asset lands under the host directory. A skill is a *directory*
@@ -234,6 +236,17 @@ def _body(skill_dir: Path) -> str:
     return "\n".join(l for l in text.splitlines() if not l.startswith("name:"))
 
 
+def _defers_to(skill_dir: Path, name: str) -> bool:
+    """Whether a line of the skill opens by telling its reader to read ``name`` first.
+
+    A mention is not enough: a stale copy of the rules names the shipped skill too, and
+    quotes this very sentence.
+    """
+    opening = f"Read the `{name}` skill first"
+    lines = _body(skill_dir).splitlines()
+    return any(line.lstrip("*").startswith(opening) for line in lines)
+
+
 def _shadows(assets: Sequence[Asset], host: Path) -> list[dict[str, Any]]:
     """Report each bare alias name that exists in the host and is not our shipped copy.
 
@@ -253,6 +266,8 @@ def _shadows(assets: Sequence[Asset], host: Path) -> list[dict[str, Any]]:
         except OSError:
             resolved = found
         if resolved == asset.source.resolve() or _identical(asset.source, found):
+            continue
+        if _defers_to(resolved, asset.name):
             continue
         rows.append(
             {

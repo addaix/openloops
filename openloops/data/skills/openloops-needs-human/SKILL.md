@@ -1,13 +1,13 @@
 ---
 name: openloops-needs-human
-description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; a RECORDED decision now in your way; a report you publish that asks them to choose. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', any honest hand-back. File it BEFORE the hand-back message. Not for LISTING what the owner owes or is blocked on: that is `ol owed` / `ol blocked` (the `openloops` skill). Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
+description: "Use the moment you are blocked on the human and cannot finish on your own: a secret or API key only they can set; a command only they can run (a deploy, a `sudo`, a step your permissions refuse); access you do not have; a purchase, an approval, a decision only they can make; a RECORDED decision (an ADR, a convention) now in your way; a report you publish that asks them to choose. Files the blocker as a `manual-task` GitHub issue in the affected repo, with a shell predicate, so the obligation outlives the session and `ol owed` can re-check it. Triggers: 'I can't do this without you', 'you'll need to run this', 'this needs your credentials', 'blocked on', 'someone has to decide', 'I don't have access to', any honest hand-back. File it BEFORE the hand-back message. Not for LISTING what the owner owes or is blocked on: that is `ol owed` / `ol blocked` (the `openloops` skill). Before handing back a decision, load this to check whether you may decide it yourself and record it as an `agent-decided` issue."
 metadata:
   audience: users
 ---
 
 # needs-human: file the blocker before you hand the work back
 
-**Before filing, run `ol task-lint --body-file BODY`; after filing, `ol task-lint OWNER/REPO#N --fix` adds the Run line. A hook (`task_lint_guard`) enforces both: a manual-task body with no Verify line, or a console step with no Browser prompt, is refused.** **This file is the one copy of the filing rules.** An owner's own choices (which owners' repos you may file in, the fallback repo, their tools) belong in a short skill of their own that points here, usually named `needs-human`: when one is installed, read it too, and its choices fill the places below that say "the human nominates".
+**Before filing, run `ol task-lint --body-file BODY`; after filing, `ol task-lint OWNER/REPO#N --fix` adds the Run line. The lint refuses a body with no Verify line, or a console step it recognises with no Browser prompt; where the `task_lint_guard` hook is installed, so does the hook.** **This file is the one copy of the filing rules.** An owner's own choices (which owners' repos you may file in, the fallback repo, their tools) belong in a short skill of their own that points here, usually named `needs-human`: a line of it opens with "Read the `openloops-needs-human` skill first", which is how `ol install-skills` tells it from a stale copy. When one is installed, read it too, and its choices fill the places below that say "the human nominates".
 
 When you stop and say "I need you to do X", that obligation exists only in a transcript
 the human may never re-read, in a session that is about to end. Nothing tracks it. It is
@@ -49,7 +49,7 @@ The last line of every `manual-task` body you file, and of every comment you add
 
 Nothing else on the line. It renders as nothing, and it is a fixed string: it says nothing about you, the machine or the session.
 
-`gh issue create` runs under the human's own credentials, so an issue you file and one they typed carry the same author and cannot otherwise be told apart. Openloops reads the marker: `ol sweep-close` closes a finished ask only when an agent filed it, and the board tells an agent's question from the owner's own note by it. Without the marker the filing still helps the human, but every count and sweep misses it. An `agent-decided` record (below) does not carry it: on any issue without the `manual-task` label, the board reads the marker as a question to the owner.
+`gh issue create` runs under the human's own credentials, so an issue you file and one they typed carry the same author and cannot otherwise be told apart. `ol sweep-close` closes a finished ask only when its body ends with the marker, so that it never closes one the human wrote: without it, a finished ask stays open until somebody closes it by hand. An `agent-decided` record (below) does not carry it: on any issue without the `manual-task` label, the board reads the marker as a question to the owner.
 
 ## When to file
 
@@ -205,7 +205,6 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
-- **A console click carries a direct URL and a `**Browser prompt:**`**: [references/console-asks.md](references/console-asks.md).
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
 ## The procedure
@@ -227,13 +226,13 @@ gh repo view --json nameWithOwner -q .nameWithOwner   # from inside a checkout
 
 **First: a chore for the owner never goes in a public tracker.** An ask aimed at the owner as the project's operator (a token, an account, billing, a machine, a personal setup step) is filed in the fallback repo when the affected repo is public, with the repo named in the title and body. `gh repo view OWNER/REPO --json visibility -q .visibility` tells you. A design decision that public contributors should weigh in on is not a chore.
 
-Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE` cannot. Ask GitHub, not a guess: `gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission` must be ADMIN, MAINTAIN, WRITE or TRIAGE. The rule: **record the obligation where the human will query it, and never in somebody else's tracker.** The human's own repo, or one you can label: file it there. A repo you can only read, or one with no GitHub remote: file in the fallback repo the human nominated (an `**Affected repo:**` line in the body, the repo in the title). A client's, a customer's or another team's repo: post nothing there; file in the fallback and show the human the draft. Never file in the fallback when you can label the affected repo. Create the label (exactly `manual-task`) only where you may label. The table, the fallback's rules and the label command are in [references/where-and-duplicates.md](references/where-and-duplicates.md): read it before your first filing of a session.
+Filing a `manual-task` issue means **applying a label**, and anything below `TRIAGE` cannot. Ask GitHub, not a guess: `gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission` must be ADMIN, MAINTAIN, WRITE or TRIAGE. The rule: **record the obligation where the human will query it, and never in somebody else's tracker.** The human's own repo, or one you can label: file it there, unless it is a chore and the repo is public. A repo you can only read, or one with no GitHub remote: file in the fallback repo the human nominated (an `**Affected repo:**` line in the body, the repo in the title). A client's, a customer's or another team's repo: post nothing there; file in the fallback and show the human the draft. Apart from such a chore, never file in the fallback when you can label the affected repo. Create the label (exactly `manual-task`) only where you may label. The table, the fallback's rules and the label command are in [references/where-and-duplicates.md](references/where-and-duplicates.md): read it before your first filing of a session.
 
 ### 3. Check you are not filing a duplicate
 
-List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
+List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing. For an ask that goes to the fallback, look there too, for the affected repo's name in the titles. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
 
-**When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but `gh issue edit N --repo OWNER/REPO --body-file FILE` puts the current command in the body.
+**When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but the body holds the current command, and the title the current ask: put both through `ol task-scrub`, and the body through `ol task-lint --body-file`, as in step 7, then `gh issue edit N --repo OWNER/REPO --title "$(cat "$D/title.txt")" --body-file "$D/body.md"`.
 
 
 ### 4. What goes in the body
@@ -448,6 +447,8 @@ URL=$(gh issue create --repo OWNER/REPO --label manual-task \
 # the marker last, and a drafted Browser prompt, under the closer's own trust rules.
 ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
+
+**A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step.
 
 **Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 

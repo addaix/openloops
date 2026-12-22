@@ -166,7 +166,9 @@ def test_the_capture_skill_still_names_what_owed_keys_on():
     assert "**Verify:**" in text
     assert "none possible" in text, "the documented wording for an unverifiable ask"
     assert f"\n{_MARKER}\nBODY\n" in text, "step 7 files a body that sweep-close skips"
-    assert "chore for the owner never goes in a public tracker" in text
+    where = skills.skills_dir() / "openloops-needs-human" / "references"
+    for rule in (text, (where / "where-and-duplicates.md").read_text(encoding="utf-8")):
+        assert "goes in a public tracker" in rule
 
 
 # --------------------------------------------------------------------------------
@@ -408,6 +410,16 @@ def _bare(host, text="old rule"):
         f"---\nname: needs-human\n---\n{text}\n", encoding="utf-8"
     )
     return bare
+
+
+def test_an_owners_own_choices_that_defer_to_the_shipped_skill_are_not_drift(tmp_path):
+    host = tmp_path / "a"
+    _bare(host, "**Read the `openloops-needs-human` skill first, whole.** File here.")
+    assert skills.install_skills(target=host, copy=True)["shadowed"] == []
+    # a stale copy of the rules names the shipped skill too
+    host = tmp_path / "b"
+    _bare(host, "The `openloops-needs-human` copy differs.")
+    assert len(skills.install_skills(target=host, copy=True)["shadowed"]) == 1
 
 
 def test_a_bare_needs_human_elsewhere_is_reported_and_left_alone(tmp_path):
