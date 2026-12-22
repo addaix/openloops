@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.260] - 2026-12-22
+
+- needs-human skill: the one copy of the filing rules, with the marker line in every body ([#465](https://github.com/addaix/openloops/pull/465))
+
 ## [0.1.259] - 2026-12-22
 
 - needs-human skill, step 7: a literal repository, and ol task-scrub to clean a draft before it is published ([#464](https://github.com/addaix/openloops/pull/464))
