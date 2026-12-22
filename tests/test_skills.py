@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from openloops import skills
+from openloops.task_lint import _MARKER
 from openloops.obligations import DFLT_LABEL
 
 #: The Agent Skills spec: lowercase, hyphen-separated, no leading/trailing/double hyphen.
@@ -164,6 +165,8 @@ def test_the_capture_skill_still_names_what_owed_keys_on():
     assert DFLT_LABEL in text
     assert "**Verify:**" in text
     assert "none possible" in text, "the documented wording for an unverifiable ask"
+    assert f"\n{_MARKER}\nBODY\n" in text, "step 7 files a body that sweep-close skips"
+    assert "chore for the owner never goes in a public tracker" in text
 
 
 # --------------------------------------------------------------------------------

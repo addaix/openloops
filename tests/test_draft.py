@@ -195,8 +195,9 @@ def filed(tmp_path):
         if "gh issue create" in b
     ]
 
-    def run(**fill):
-        script = block
+    def run(*, without="", **fill):
+        assert without in block
+        script = block.replace(without, "", 1)
         for start, value in fill.items():
             script, n = re.subn(rf"<{start}[^<>]*>", lambda m: value, script)
             assert n, start
@@ -246,3 +247,8 @@ def test_the_block_files_a_clean_draft(filed):
 def test_the_block_files_nothing_when_the_draft_is_refused(filed, bad):
     done, asked = filed(**{**FILLED, **bad})
     assert done.returncode != 0 and "issue create" not in asked
+
+
+def test_the_block_files_nothing_when_the_marker_is_not_the_last_line(filed):
+    done, asked = filed(without="\n<!-- needs-human -->", **FILLED)
+    assert done.returncode != 0 and "the marker" in done.stdout and asked == ""

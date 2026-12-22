@@ -64,24 +64,28 @@ gh issue list --repo OWNER/REPO --label manual-task --state open --json number,t
 Two asks are the same when **one action discharges both**. A near-miss in the same area is
 not a duplicate — file a new issue.
 
-**If one matches, you comment on it instead of opening a second issue. Nothing else
-changes.** A comment is published in the same place as a body, so it takes the same fields
+**If one matches, you comment on it instead of opening a second issue.** A comment is
+published in the same place as a body, so it takes the same fields, the same marker line
 and the same egress check. Keep going through steps 4–6, then swap the last command in
 step 7 for the comment form shown there. Say what is *newly* blocked rather than
 restating the issue:
 
 ```markdown
-**Ask:** <unchanged, or the new action if the ask has grown>
+**Ask:** <unchanged; if it changed, say so here in a line: the body now holds the new one>
 
-**Blocks:** now also blocks <name what it now blocks>.
+**Blocks:** <now also blocks X, or: unchanged>.
 
 <details>
 <summary>What I found</summary>
 
 <what changed since the issue was filed>
 </details>
+
+<!-- needs-human -->
 ```
 
-If the ask has grown and the old predicate no longer covers it, say so and give the new
-one — a predicate that passes while half the ask is outstanding is worse than none.
+**If the ask itself changed** (a new command, a new target), first edit the issue's title and
+body to the current ask and `**Verify:**` line ("Refreshing an issue that is already filed"
+in the skill), then comment. `ol runbook-issue`, `ol owed` and the board read the body, and a
+predicate that passes while half the ask is outstanding is worse than none.
 
