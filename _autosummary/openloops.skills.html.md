@@ -70,7 +70,9 @@ Bare names that standing instructions point at, mapped from the shipped skill th
 should answer to them. Nothing else installs these, so an older copy of the same rule
 (a research checkout predating this package) silently wins when a session loads
 `needs-human` – [`install_skills()`](#openloops.skills.install_skills) reports that. It does not install the alias:
-a second folder over one SKILL.md would give two skills the same triggers.
+a second folder over one SKILL.md would give two skills the same triggers. A skill of
+the bare name that sends its reader to the shipped one first (`_defers_to()`) holds
+an owner’s own choices, as the shipped skill recommends, and is not reported.
 
 ### *class* openloops.skills.Asset(kind, name, source)
 

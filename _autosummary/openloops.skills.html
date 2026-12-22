@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c030f8de"></script>
+    <script src="../_static/documentation_options.js?v=64487cc7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.258" />
+  <meta name="docsearch:version" content="0.1.259" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -545,7 +545,9 @@ directly.</p>
 should answer to them. Nothing else installs these, so an older copy of the same rule
 (a research checkout predating this package) silently wins when a session loads
 <code class="docutils literal notranslate"><span class="pre">needs-human</span></code> – <a class="reference internal" href="#openloops.skills.install_skills" title="openloops.skills.install_skills"><code class="xref py py-func docutils literal notranslate"><span class="pre">install_skills()</span></code></a> reports that. It does not install the alias:
-a second folder over one SKILL.md would give two skills the same triggers.</p>
+a second folder over one SKILL.md would give two skills the same triggers. A skill of
+the bare name that sends its reader to the shipped one first (<code class="xref py py-func docutils literal notranslate"><span class="pre">_defers_to()</span></code>) holds
+an owner’s own choices, as the shipped skill recommends, and is not reported.</p>
 </dd></dl>
 
 <dl class="py class">

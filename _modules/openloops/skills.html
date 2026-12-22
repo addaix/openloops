@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c030f8de"></script>
+    <script src="../../_static/documentation_options.js?v=64487cc7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.258" />
+  <meta name="docsearch:version" content="0.1.259" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -791,7 +791,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: should answer to them. Nothing else installs these, so an older copy of the same rule</span>
 <span class="c1">#: (a research checkout predating this package) silently wins when a session loads</span>
 <span class="c1">#: ``needs-human`` -- :func:`install_skills` reports that. It does not install the alias:</span>
-<span class="c1">#: a second folder over one SKILL.md would give two skills the same triggers.</span>
+<span class="c1">#: a second folder over one SKILL.md would give two skills the same triggers. A skill of</span>
+<span class="c1">#: the bare name that sends its reader to the shipped one first (:func:`_defers_to`) holds</span>
+<span class="c1">#: an owner's own choices, as the shipped skill recommends, and is not reported.</span>
 <span class="n">ALIASES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"openloops-needs-human"</span><span class="p">:</span> <span class="s2">"needs-human"</span><span class="p">}</span>
 
 <span class="c1">#: Where each kind of asset lands under the host directory. A skill is a *directory*</span>
@@ -966,6 +968,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">l</span> <span class="k">for</span> <span class="n">l</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">l</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"name:"</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_defers_to</span><span class="p">(</span><span class="n">skill_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a line of the skill opens by telling its reader to read ``name`` first.</span>
+
+<span class="sd">    A mention is not enough: a stale copy of the rules names the shipped skill too, and</span>
+<span class="sd">    quotes this very sentence.</span>
+<span class="sd">    """</span>
+    <span class="n">opening</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Read the `</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">` skill first"</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_body</span><span class="p">(</span><span class="n">skill_dir</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">opening</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_shadows</span><span class="p">(</span><span class="n">assets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Asset</span><span class="p">],</span> <span class="n">host</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Report each bare alias name that exists in the host and is not our shipped copy.</span>
 
@@ -985,6 +998,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
             <span class="n">resolved</span> <span class="o">=</span> <span class="n">found</span>
         <span class="k">if</span> <span class="n">resolved</span> <span class="o">==</span> <span class="n">asset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_identical</span><span class="p">(</span><span class="n">asset</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">found</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">_defers_to</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">asset</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">{</span>
