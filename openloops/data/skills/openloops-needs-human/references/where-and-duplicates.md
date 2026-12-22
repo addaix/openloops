@@ -9,8 +9,8 @@ cannot. Ask GitHub rather than guessing:
 
 ```bash
 case "$(gh repo view OWNER/REPO --json viewerPermission -q .viewerPermission)" in
-  ADMIN|MAINTAIN|WRITE|TRIAGE) echo "can label — file here" ;;
-  *)                           echo "cannot label — use the fallback" ;;
+  ADMIN|MAINTAIN|WRITE|TRIAGE) echo "can label" ;;
+  *)                           echo "cannot label" ;;
 esac
 ```
 

@@ -125,7 +125,7 @@ A decision is **yours to make** only when **all five** hold:
    recorded decision (an ADR, a convention, a default — whoever recorded it) stays what it
    was: you may reopen it, you may not decide it.
 5. **You can record it** where the owner will find it: the affected repo is one the
-   owner owns or you have `TRIAGE` or better on (the first row of step 2's table, and
+   owner owns or you have `TRIAGE` or better on (the row of step 2's table that says so, and
    only that row). Anything else, including a client's or another team's repo: file a
    `manual-task` as step 2 says, or decide nothing.
 
@@ -216,7 +216,7 @@ that writes, scrubs and files. Read to the end of 6 before you run 7.
 
 The affected repo is the one **whose state changes when the ask is discharged** — not
 whichever repo you happen to be sitting in. If you are working in `A` and the blocker is
-a missing secret on `B`, it is filed on `B`.
+a missing secret on `B`, `B` is the affected repo.
 
 ```bash
 gh repo view --json nameWithOwner -q .nameWithOwner   # from inside a checkout
@@ -230,7 +230,7 @@ Filing a `manual-task` issue means **applying a label**, and anything below `TRI
 
 ### 3. Check you are not filing a duplicate
 
-List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing. For an ask that goes to the fallback, look there too, for the affected repo's name in the titles. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md).
+List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --label manual-task --state open --json number,title,url`). Two asks are the same when **one action discharges both**: then comment on the open one (step 7's comment form) instead of filing. For an ask that goes to the fallback, look there too, for the affected repo's name in the titles. The full rules are in [references/where-and-duplicates.md](references/where-and-duplicates.md). A chore that is already open on a public repo gets nothing more there: file it in the fallback, and tell the human about the old one.
 
 **When the step changes, edit the issue body, not only a comment.** The board card, `ol owed` and `ol runbook-issue` read the body's command and `**Verify:**` line; a comment alone leaves every reader on the old one (openloops shows a "body stale" flag when it finds your own newer command in a comment, and never shows one from anyone else). Comment what changed if you like, but the body holds the current command, and the title the current ask: put both through `ol task-scrub`, and the body through `ol task-lint --body-file`, as in step 7, then `gh issue edit N --repo OWNER/REPO --title "$(cat "$D/title.txt")" --body-file "$D/body.md"`.
 
@@ -471,7 +471,7 @@ retrying, so you do not file the same ask twice.
 
 ## Refreshing an issue that is already filed
 
-**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body with `gh issue edit N -R OWNER/REPO --body-file <file>`: the runbook section first (the `**Run it:**` field and `cd ~ && ol runbook-issue OWNER/REPO#N` alone in a fenced `text` block; `ol task-lint OWNER/REPO#N --fix` writes it, and moves an older inline one into its block), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
+**Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body, and the title when the ask changed, with step 3's command (both scrubbed, the body linted): the runbook section first (the `**Run it:**` field and `cd ~ && ol runbook-issue OWNER/REPO#N` alone in a fenced `text` block; `ol task-lint OWNER/REPO#N --fix` writes it, and moves an older inline one into its block), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
 
 **A sweep owns every issue it finds wanting.** "Left for the author" is not an outcome: the session that filed it has usually ended. Rewrite it by the method above (a second agent reviews any command that changes state), and put only the issues whose meaning you cannot tell from body and comments into one question for the human.
 

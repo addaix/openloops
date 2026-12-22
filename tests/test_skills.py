@@ -416,9 +416,9 @@ def test_an_owners_own_choices_that_defer_to_the_shipped_skill_are_not_drift(tmp
     host = tmp_path / "a"
     _bare(host, "**Read the `openloops-needs-human` skill first, whole.** File here.")
     assert skills.install_skills(target=host, copy=True)["shadowed"] == []
-    # a stale copy of the rules names the shipped skill too
+    # a stale copy of the shipped skill quotes that sentence, inside a line
     host = tmp_path / "b"
-    _bare(host, "The `openloops-needs-human` copy differs.")
+    _bare(host, _skill_text("openloops-needs-human", "SKILL.md") + "\nan older rule")
     assert len(skills.install_skills(target=host, copy=True)["shadowed"]) == 1
 
 
