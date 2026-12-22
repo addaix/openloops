@@ -1529,6 +1529,39 @@ def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     return out
 
 
+def task_scrub(
+    *files: str, paths_reviewed: bool = False, path_variables: str = None
+) -> str:
+    """Make the drafts in FILES (a title, a body, a comment) safe to publish, in place.
+
+    Home paths become `~`. A credential, any other absolute path, or a template
+    placeholder nobody filled in refuses them all: exit 1, nothing rewritten.
+    --paths-reviewed: you looked, and the absolute paths left are not local ones.
+    --path-variables PP,WORK: write `$PP` for the folder that variable names.
+    """
+    import os
+    from pathlib import Path
+
+    from openloops.draft import DraftRefused, clean_draft
+    from openloops.egress import default_aliases
+
+    if not files:
+        raise SystemExit("ol task-scrub: name the files to publish")
+    names = [name.strip() for name in (path_variables or "").split(",")]
+    folders = {os.environ[n].rstrip("/"): f"${n}" for n in names if os.environ.get(n)}
+    try:
+        clean = clean_draft(
+            {f: Path(f).read_text(encoding="utf-8") for f in files},
+            aliases={**default_aliases(), **folders},
+            paths_reviewed=paths_reviewed,
+        )
+    except (DraftRefused, OSError, UnicodeDecodeError) as refused:
+        raise SystemExit(f"REFUSED: {refused}") from None
+    for file, text in clean.items():
+        Path(file).write_text(text, encoding="utf-8")
+    return "ok"
+
+
 def task_lint(
     *refs: str,
     body_file: str = None,
@@ -3125,6 +3158,7 @@ _commands = [
     sweep_close,
     lint_body,
     task_lint,
+    task_scrub,
     run_line_fix,
     in_flight,
     vetoes,

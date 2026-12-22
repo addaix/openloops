@@ -246,7 +246,7 @@ human act on that line alone, without reading further?
 
 **Evidence is a plain URL or a sha.** A PR, an issue, a failing run, a commit. **Never a
 transcript path, never a session id, never a local file path.** Those rot — session
-transcripts are garbage-collected within about a month — and they leak the machine. If
+transcripts are garbage-collected (Claude Code keeps them for `cleanupPeriodDays`, 30 by default) — and they leak the machine. If
 there is no URL, quote the two or three lines of failing output instead, and say where
 they came from by repo and repo-relative path.
 
@@ -322,8 +322,8 @@ path rooted anywhere but a home directory — a system config, a log, a mount, a
 dir — reaches GitHub exactly as you typed it. So step 7 adds its own check and **refuses
 to file while one is left**, naming each. Replace them and re-run the block. The one case
 where the match is not a local path at all — a URL path, an API route, a line of quoted
-config caught by the pattern — is what `NEEDS_HUMAN_PATHS_REVIEWED=1` in front of
-`python3` is for; use it only after reading the list.
+config caught by the pattern — is what `ol task-scrub --paths-reviewed` is for; use it only after
+reading the list.
 
 What to write instead:
 
@@ -364,14 +364,14 @@ personal contact details.** Use `example.com` in illustrations.
 between calls in most agent harnesses — `D` set in one call is empty in the next, which
 scrubs nothing and files an empty body. Nothing here needs a second call; do not split it.
 
-Fill in `REPO`, the title and the body. Both heredocs are quoted (`<<'TITLE'`, `<<'BODY'`),
+Fill in `OWNER/REPO` (literally, in each line that has it: a shell variable is empty when a line is later run on its own), the title and the body. Both heredocs are quoted (`<<'TITLE'`, `<<'BODY'`),
 so `$`, backticks and `!` inside them stay literal — write your verify predicate exactly
 as it should appear. Replace every `<...>` placeholder; the block refuses to file while one
 is left. Filing in the fallback repo (step 2)? Add the `**Affected repo:**` line above the
 `**Ask:**` line.
 
 ```bash
-REPO=OWNER/REPO                # from step 2 — the repo you are allowed to file in
+# OWNER/REPO below: from step 2, the repo you are allowed to file in.
 D=$(mktemp -d)
 
 cat > "$D/title.txt" <<'TITLE'
@@ -394,99 +394,34 @@ cat > "$D/body.md" <<'BODY'
 </details>
 BODY
 
-# Egress check. Rewrites title and body IN PLACE on success; on a credential it changes
-# nothing, exits non-zero, and the `||` below stops the filing.
-python3 - "$D" <<'PY' || { echo "REFUSED — fix the draft, then re-run this whole block."; exit 1; }
-import os, re, sys
-from pathlib import Path
-import openloops.egress as e
-
-d = Path(sys.argv[1])
-aliases = e.default_aliases()
-#: What `scrub` does NOT touch: an absolute path that is not one of the home roots.
-OTHER_ABS = re.compile(r"(?<![\w~.:/-])/(?!/)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+")
-
-clean = {}
-for name in ("title.txt", "body.md"):
-    try:
-        clean[name] = e.scrub((d / name).read_text(), aliases=aliases, where=name)
-    except e.CredentialFound as exc:
-        sys.exit(f"REFUSE: {exc}\nAsk the human for safe wording; do not redact and file.")
-
-from openloops import tools as _ol_tools  # the guard `ol owed` and `ol do` apply to the check
-
-_lint = _ol_tools.lint_body(clean["body.md"])
-if _lint["problems"]:
-    sys.exit("REFUSE: " + "; ".join(_lint["problems"]) + " (step 5: a read-only check, or `none possible`).")
-if "**Verify:**" not in clean["body.md"]:
-    sys.exit("REFUSE: the body has no `**Verify:**` field. Add one — a shell command "
-             "whose exit status is 0 once the ask is done, or the literal words "
-             "`none possible` and why (step 5).")
-
-#: Angle-bracket placeholders copied out of the template and never filled in. Cheap to
-#: check and the commonest way a hurried filing goes out empty of content.
-#: A space inside the brackets is what separates a placeholder from `<details>`,
-#: `<summary>` or a type like `Dict<str, int>` (excluded by the lookbehind).
-stub = re.compile(r"(?<!\w)<[a-z][^<>=\n]*\s[^<>=\n]*>")  # no `=`: a real tag with attributes is not a placeholder
-holes = [f"  {name}: {m.group(0)}"
-         for name, text in clean.items() for m in stub.finditer(text)]
-if holes:
-    sys.exit("REFUSE: unfilled template placeholders:\n" + "\n".join(holes)
-             + "\nWrite the real text and re-run this block.")
-
-left = [f"  {name}:{n}  {m.group(0).rstrip('.,;:')}"
-        for name, text in clean.items()
-        for n, line in enumerate(text.splitlines(), 1)
-        for m in OTHER_ABS.finditer(line)]
-if left and not os.environ.get("NEEDS_HUMAN_PATHS_REVIEWED"):
-    sys.exit("REFUSE: absolute paths `scrub` does not rewrite (step 6):\n"
-             + "\n".join(left)
-             + "\nReplace each one — a repo-relative path, or the role rather than the "
-               "location — and re-run this block. If you have checked and none of them is "
-               "a local path (a URL path, an API route, a line of quoted config), re-run "
-               "with NEEDS_HUMAN_PATHS_REVIEWED=1 in front of `python3`.")
-
-for name, text in clean.items():   # nothing is overwritten until every check has passed
-    tmp = d / (name + ".tmp")
-    tmp.write_text(text)
-    tmp.replace(d / name)
-PY
+# Egress check. Rewrites home paths in both files; on a credential, another absolute path
+# or an unfilled placeholder it changes nothing and the `||` stops the filing.
+ol task-scrub "$D/title.txt" "$D/body.md" || { echo "Fix the draft, then re-run this whole block."; exit 1; }
 
 # Lint the draft first (a hook refuses a manual-task body that fails this anyway).
 ol task-lint --body-file "$D/body.md" || exit 1
 
-URL=$(gh issue create --repo "$REPO" --label manual-task \
+URL=$(gh issue create --repo OWNER/REPO --label manual-task \
   --title "$(cat "$D/title.txt")" --body-file "$D/body.md") && echo "$URL" || exit 1
 
 # The issue has a number now: task-lint --fix writes the Run line (a command in the body),
 # the marker last, and a drafted Browser prompt, under the closer's own trust rules.
-ol task-lint "$REPO#${URL##*/}" --fix
+ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
 
-**Commenting on a duplicate instead (step 3)?** Same block, one line different: put the
-comment in `$D/body.md`, put anything in `$D/title.txt` (it is not published), and end with
+**Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`), and end with
 
 ```bash
-gh issue comment N --repo "$REPO" --body-file "$D/body.md"
+gh issue comment N --repo OWNER/REPO --body-file "$D/body.md"
 ```
 
-Four things the block will not let you do: publish after a credential match, publish a
-body with no `**Verify:**` field, publish an absolute path `scrub` could not rewrite, and
-publish an unfilled `<...>` placeholder. Each exits non-zero, leaves the draft untouched,
-and stops before `gh` runs.
+Four things the block will not let you do: publish after a credential match, publish an
+absolute path that was not rewritten, publish an unfilled `<...>` placeholder, and publish a
+body whose `**Verify:**` field is missing or refused. Each stops before `gh` runs.
 
-**`python3` must be the interpreter that has `openloops` installed.** Usually it is.
-Check before you rely on it, from the directory you will run the block in — an
-interpreter resolved from a temp directory or a system path is often a different one:
-
-```bash
-python3 -c 'import openloops' && echo "the egress check will run"
-```
-
-If that fails, the block will fail on `ModuleNotFoundError: openloops` and leave your
-draft untouched. Use whichever interpreter you installed openloops with in place of
-`python3`. If you cannot get the import to work at all, apply the rules of step 6 by
-eye rather than skipping them — they are the rules, and the code is only the enforcement.
+If `ol task-scrub` is not there (`ol --help` lists it), openloops is too old: upgrade it, or
+apply the rules of step 6 by eye rather than skipping them — they are the rules, and the
+command is only the enforcement.
 
 If `gh issue create` errors on the label, check whether an issue was created anyway before
 retrying, so you do not file the same ask twice.
