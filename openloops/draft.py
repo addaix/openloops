@@ -19,7 +19,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from openloops.egress import CredentialFound, apply_aliases, scrub
+from openloops.egress import CredentialFound, default_aliases, rewrite_paths, scrub
 
 #: What :func:`openloops.egress.scrub` leaves alone: an absolute path outside a home.
 _OTHER_PATH = re.compile(r"(?<![\w~.:/-])/(?!/)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+")
@@ -44,7 +44,7 @@ def clean_draft(
     """``texts`` (``{name: text}``) safe to publish, or :class:`DraftRefused`.
 
     ``folders`` are folders to write another way, as :func:`folder_names` gives them. They
-    are applied last, to text that passed every check: they never change what is refused.
+    play no part in the checks, so they never change what is refused.
     ``paths_reviewed`` says that someone looked at the absolute paths left and that they
     are not local ones: a URL's path, an API route, a quoted line of configuration.
 
@@ -80,19 +80,23 @@ def clean_draft(
             f"absolute paths that are not rewritten for you:\n{paths}\n"
             "Write a repo-relative path, or the role instead of the place."
         )
-    return {name: apply_aliases(text, folders or {}) for name, text in clean.items()}
+    if not folders:
+        return clean
+    aliases = {**default_aliases(), **folders}
+    return {name: rewrite_paths(text, aliases) for name, text in texts.items()}
 
 
 def folder_names(
     names: Iterable[str], *, env: Mapping[str, str] | None = None
 ) -> dict[str, str]:
-    """``{"~/work": "$WORK"}`` for the environment variables ``names``; one not set is left out.
+    """``{folder: "$WORK"}`` for the environment variables ``names``; one not set is left out.
 
     The value must be a folder below the home folder. A refusal never shows it: a name
     given by mistake may hold a secret.
 
-    >>> folder_names(["WORK", "NOT_SET"], env={"WORK": str(Path.home()) + "/work/"})
-    {'~/work': '$WORK'}
+    >>> work = str(Path.home() / "work")
+    >>> folder_names(["WORK", "NOT_SET"], env={"WORK": work + "/"}) == {work: "$WORK"}
+    True
     >>> folder_names(["WORK"], env={"WORK": "/"})
     Traceback (most recent call last):
     ...
@@ -105,7 +109,7 @@ def folder_names(
         folder = os.path.normpath(env[name])
         if not folder.startswith(home):
             raise DraftRefused(f"${name} does not name a folder below your home folder")
-        found["~/" + folder[len(home) :].replace(os.sep, "/")] = f"${name}"
+        found[folder] = f"${name}"
     return found
 
 

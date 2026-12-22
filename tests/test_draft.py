@@ -114,6 +114,14 @@ def test_a_long_placeholder_is_still_one(filler):
         clean_draft({"body": f"<the failure {filler}end>"})
 
 
+def test_a_path_variable_leaves_what_the_author_wrote_with_a_tilde():
+    work = os.path.expanduser("~") + "/work"
+    text = f"scp host:~/work/x . ; ls {work}/y"
+    assert clean_draft({"body": text}, folders={work: "$WORK"}) == {
+        "body": "scp host:~/work/x . ; ls $WORK/y"
+    }
+
+
 def test_two_redirections_some_lines_apart_are_not_a_placeholder():
     text = "mysql app <dump.sql\necho done\necho more\nls >out.txt"
     assert clean_draft({"body": text}) == {"body": text}
