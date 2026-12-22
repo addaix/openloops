@@ -109,7 +109,8 @@ def folder_names(
         folder = os.path.normpath(env[name])
         if not folder.startswith(home):
             raise DraftRefused(f"${name} does not name a folder below your home folder")
-        found[folder] = f"${name}"
+        for spelling in (folder, env[name].rstrip("/\\")):  # Windows mixes `/` and `\`
+            found[spelling] = f"${name}"
     return found
 
 

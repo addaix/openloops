@@ -173,6 +173,8 @@ def test_a_file_that_is_not_text_is_named_and_the_way_out_of_a_path_is(tmp_path)
 @pytest.fixture
 def filed(tmp_path):
     """Run the skill's step 7 with a stand-in ``gh``; returns ``(run, what gh was asked)``."""
+    if os.name == "nt":
+        pytest.skip("the skill's block is for a POSIX shell")
     bin_dir, log = tmp_path / "bin", tmp_path / "gh.log"
     bin_dir.mkdir()
     scripts = {
