@@ -409,7 +409,7 @@ URL=$(gh issue create --repo OWNER/REPO --label manual-task \
 ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
 
-**Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`), and end with
+**Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 
 ```bash
 gh issue comment N --repo OWNER/REPO --body-file "$D/body.md"
@@ -418,6 +418,8 @@ gh issue comment N --repo OWNER/REPO --body-file "$D/body.md"
 Four things the block will not let you do: publish after a credential match, publish an
 absolute path that was not rewritten, publish an unfilled `<...>` placeholder, and publish a
 body whose `**Verify:**` field is missing or refused. Each stops before `gh` runs.
+
+A folder below your home that the human knows by a variable can be written that way: with `--path-variables WORK`, a path in the folder `$WORK` names reads `$WORK/…` instead of `~/…`.
 
 If `ol task-scrub` is not there (`ol --help` lists it), openloops is too old: upgrade it, or
 apply the rules of step 6 by eye rather than skipping them — they are the rules, and the

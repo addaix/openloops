@@ -12,16 +12,23 @@ absolute path or a template placeholder nobody filled in refuses the whole draft
 
 from __future__ import annotations
 
+import os
 import re
-from collections.abc import Mapping
+import uuid
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 from openloops.egress import CredentialFound, default_aliases, scrub
 
 #: What :func:`openloops.egress.scrub` leaves alone: an absolute path outside a home.
 _OTHER_PATH = re.compile(r"(?<![\w~.:/-])/(?!/)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+")
 #: ``<the ask, in one line>``. The space tells it from ``<details>`` and ``Dict<str, int>``
-#: (the lookbehind), the missing ``=`` from a real tag with attributes.
-_PLACEHOLDER = re.compile(r"(?<!\w)<[a-z][^<>=\n]*\s[^<>=\n]*>")
+#: (the lookbehind), the missing ``=`` from a real tag with attributes. It may be wrapped,
+#: but not across a blank line: then it is two stray brackets.
+#: The lengths are bounded so that a stray ``<`` in a long body stays cheap to rule out.
+_WRAP = r"\n(?![ \t]*\n)"
+_INSIDE = rf"(?:[^<>=\n]|{_WRAP}){{0,400}}"
+_PLACEHOLDER = re.compile(rf"(?<!\w)<[a-z]{_INSIDE}(?:[^\S\n]|{_WRAP}){_INSIDE}>")
 
 
 class DraftRefused(ValueError):
@@ -75,11 +82,61 @@ def clean_draft(
     return clean
 
 
+def folder_aliases(
+    names: Iterable[str], *, env: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """``{folder: "$NAME"}`` for the environment variables ``names``; one not set is left out.
+
+    Only a folder below the home folder can be written as a variable: a path there is
+    rewritten anyway, so this changes what it reads as and never lets another path through.
+
+    >>> home = str(Path.home())
+    >>> folder_aliases(["WORK", "NOT_SET"], env={"WORK": home + "/work/"}) == {home + "/work": "$WORK"}
+    True
+    >>> folder_aliases(["WORK"], env={"WORK": "/"})
+    Traceback (most recent call last):
+    ...
+    openloops.draft.DraftRefused: $WORK is not a folder below your home folder: /
+    """
+    env = os.environ if env is None else env
+    found = {}
+    for name in filter(env.get, names):
+        folder = os.path.normpath(env[name])
+        if not folder.startswith(str(Path.home()) + os.sep):
+            raise DraftRefused(
+                f"${name} is not a folder below your home folder: {env[name]}"
+            )
+        found[folder] = f"${name}"
+    return found
+
+
+def clean_files(files: Iterable[str | Path], **how) -> None:
+    """:func:`clean_draft` on the files, in place: all of them, or none."""
+    paths = {str(file): Path(file).resolve() for file in files}
+    texts = {}
+    for name, path in paths.items():
+        try:
+            texts[name] = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as odd:
+            raise DraftRefused(f"{name} is not UTF-8 text ({odd.reason})") from None
+    staged = []
+    try:
+        for name, text in clean_draft(texts, **how).items():
+            temp = paths[name].with_name(f".{paths[name].name}.{uuid.uuid4().hex}")
+            staged.append((temp, paths[name]))
+            temp.write_text(text, encoding="utf-8")
+        for temp, path in staged:
+            os.replace(temp, path)
+    finally:
+        for temp, _ in staged:
+            temp.unlink(missing_ok=True)
+
+
 def _places(texts: Mapping[str, str], pattern: re.Pattern) -> str:
     """Every match of ``pattern``, one ``name:line  match`` per line."""
     return "\n".join(
-        f"  {name}:{number}  {match.group(0).rstrip('.,;:')}"
+        f"  {name}:{number}  {' '.join(match.group(0).split()).rstrip('.,;:')}"
         for name, text in texts.items()
-        for number, line in enumerate(text.splitlines(), 1)
-        for match in pattern.finditer(line)
+        for match in pattern.finditer(text)
+        for number in [text.count("\n", 0, match.start()) + 1]
     )

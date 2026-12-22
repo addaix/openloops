@@ -1537,28 +1537,25 @@ def task_scrub(
     Home paths become `~`. A credential, any other absolute path, or a template
     placeholder nobody filled in refuses them all: exit 1, nothing rewritten.
     --paths-reviewed: you looked, and the absolute paths left are not local ones.
-    --path-variables PP,WORK: write `$PP` for the folder that variable names.
+    --path-variables PP,WORK: write `$PP` for the folder that variable names (one below
+    your home folder).
     """
-    import os
-    from pathlib import Path
-
-    from openloops.draft import DraftRefused, clean_draft
+    from openloops.draft import DraftRefused, clean_files, folder_aliases
     from openloops.egress import default_aliases
 
     if not files:
         raise SystemExit("ol task-scrub: name the files to publish")
     names = [name.strip() for name in (path_variables or "").split(",")]
-    folders = {os.environ[n].rstrip("/"): f"${n}" for n in names if os.environ.get(n)}
     try:
-        clean = clean_draft(
-            {f: Path(f).read_text(encoding="utf-8") for f in files},
-            aliases={**default_aliases(), **folders},
+        clean_files(
+            files,
+            aliases={**default_aliases(), **folder_aliases(names)},
             paths_reviewed=paths_reviewed,
         )
-    except (DraftRefused, OSError, UnicodeDecodeError) as refused:
-        raise SystemExit(f"REFUSED: {refused}") from None
-    for file, text in clean.items():
-        Path(file).write_text(text, encoding="utf-8")
+    except (DraftRefused, OSError) as refused:
+        hint = "\n(--paths-reviewed, if none of them is a local path)"
+        said = f"{refused}{hint if 'absolute paths' in str(refused) else ''}"
+        raise SystemExit(f"REFUSED: {said}") from None
     return "ok"
 
 

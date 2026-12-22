@@ -335,7 +335,7 @@ touched.
 ## `ol` — what your sessions left open
 
 Claude Code keeps a full JSONL transcript of every session, then garbage-collects it
-after about a month. Meanwhile the thing you actually wanted from that session — what
+(after 30 days, unless `cleanupPeriodDays` says otherwise). Meanwhile the thing you actually wanted from that session — what
 it did, what it left for you, how to get back to it — was one paragraph at the end.
 `ol` reads the transcripts, writes one short dated markdown digest per session, and
 keeps the digests. It is a **retention** device, not a dashboard.
