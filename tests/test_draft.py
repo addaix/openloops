@@ -82,7 +82,7 @@ def test_a_path_variable_names_a_folder_below_home_or_nothing_happens(tmp_path, 
     body = tmp_path / "body.md"
     body.write_text("Fix src and a/b. See https://example.org/srv/app")
     done = _ol("task-scrub", body, "--path-variables", "WORK", WORK=folder)
-    assert done.returncode == 1 and "$WORK is not a folder below" in done.stderr
+    assert done.returncode == 1 and "$WORK does not name a folder below" in done.stderr
     assert body.read_text() == "Fix src and a/b. See https://example.org/srv/app"
 
 
@@ -92,6 +92,31 @@ def test_a_long_body_with_a_stray_bracket_is_quick():
     start = time.perf_counter()
     clean_draft({"body": "<a " + "word " * 13000})
     assert time.perf_counter() - start < 5
+
+
+def test_a_path_variable_changes_no_refusal_and_its_value_is_never_shown(tmp_path):
+    folder = os.path.expanduser("~") + "/vault-secret"
+    body = tmp_path / "body.md"
+    body.write_text(f"{folder}=Abc123456789defghi0")
+    for options in ([], ["--path-variables", "V"]):
+        done = _ol("task-scrub", body, *options, V=folder)
+        assert done.returncode == 1 and "REFUSED" in done.stderr
+    body.write_text("fine")
+    done = _ol("task-scrub", body, "--path-variables", "V", V=KEY)
+    assert done.returncode == 1 and KEY not in done.stdout + done.stderr
+
+
+@pytest.mark.parametrize(
+    "filler", ["x" * 900, "word " * 180, "a\n" + "x" * 500 + "\nb"]
+)
+def test_a_long_placeholder_is_still_one(filler):
+    with pytest.raises(DraftRefused, match="placeholder"):
+        clean_draft({"body": f"<the failure {filler}end>"})
+
+
+def test_two_redirections_some_lines_apart_are_not_a_placeholder():
+    text = "mysql app <dump.sql\necho done\necho more\nls >out.txt"
+    assert clean_draft({"body": text}) == {"body": text}
 
 
 def test_brackets_a_blank_line_apart_are_not_a_placeholder():
@@ -104,6 +129,7 @@ def test_a_failed_write_changes_no_file_and_a_link_is_written_through(tmp_path):
     (tmp_path / "locked").mkdir()
     title, body = tmp_path / "title.txt", tmp_path / "locked" / "body.md"
     title.write_text(f"{home}/a")
+    title.chmod(0o600)
     body.write_text(f"{home}/b")
     (tmp_path / "locked").chmod(0o500)
     if os.access(tmp_path / "locked", os.W_OK):
@@ -117,6 +143,11 @@ def test_a_failed_write_changes_no_file_and_a_link_is_written_through(tmp_path):
     link.symlink_to(title)
     assert _ol("task-scrub", link).returncode == 0
     assert link.is_symlink() and title.read_text() == "~/a"
+    assert stat.S_IMODE(title.stat().st_mode) == 0o600
+    loop = tmp_path / "loop"
+    loop.symlink_to(loop)
+    done = _ol("task-scrub", loop)
+    assert done.returncode == 1 and "Traceback" not in done.stderr
 
 
 def test_a_file_that_is_not_text_is_named_and_the_way_out_of_a_path_is(tmp_path):

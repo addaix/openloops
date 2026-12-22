@@ -14,21 +14,21 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from openloops.egress import CredentialFound, default_aliases, scrub
+from openloops.egress import CredentialFound, apply_aliases, scrub
 
 #: What :func:`openloops.egress.scrub` leaves alone: an absolute path outside a home.
 _OTHER_PATH = re.compile(r"(?<![\w~.:/-])/(?!/)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+")
 #: ``<the ask, in one line>``. The space tells it from ``<details>`` and ``Dict<str, int>``
 #: (the lookbehind), the missing ``=`` from a real tag with attributes. It may be wrapped,
-#: but not across a blank line: then it is two stray brackets.
-#: The lengths are bounded so that a stray ``<`` in a long body stays cheap to rule out.
-_WRAP = r"\n(?![ \t]*\n)"
-_INSIDE = rf"(?:[^<>=\n]|{_WRAP}){{0,400}}"
-_PLACEHOLDER = re.compile(rf"(?<!\w)<[a-z]{_INSIDE}(?:[^\S\n]|{_WRAP}){_INSIDE}>")
+#: but not across a blank line or over more than :data:`MAX_WRAPS` lines: then it is two
+#: stray brackets (a redirection, a comparison).
+_PLACEHOLDER = re.compile(r"(?<!\w)<[a-z][^\s<>=]*(?=\s)(?:[^<>=\n]|\n(?![ \t]*\n))*>")
+MAX_WRAPS = 2
 
 
 class DraftRefused(ValueError):
@@ -38,12 +38,13 @@ class DraftRefused(ValueError):
 def clean_draft(
     texts: Mapping[str, str],
     *,
-    aliases: Mapping[str, str] | None = None,
+    folders: Mapping[str, str] | None = None,
     paths_reviewed: bool = False,
 ) -> dict[str, str]:
     """``texts`` (``{name: text}``) safe to publish, or :class:`DraftRefused`.
 
-    ``aliases`` are the path rewrites (default: this machine's home to ``~``).
+    ``folders`` are folders to write another way, as :func:`folder_names` gives them. They
+    are applied last, to text that passed every check: they never change what is refused.
     ``paths_reviewed`` says that someone looked at the absolute paths left and that they
     are not local ones: a URL's path, an API route, a quoted line of configuration.
 
@@ -58,20 +59,20 @@ def clean_draft(
     ...
     openloops.draft.DraftRefused: template placeholders nobody filled in:
       title:1  <the ask, imperative>
-    Write the real text.
+    Write the real text (or, for a redirection or a comparison, a space after the `<`).
     """
-    aliases = default_aliases() if aliases is None else aliases
     clean = {}
     for name, text in texts.items():
         try:
-            clean[name] = scrub(text, aliases=aliases, where=name)
+            clean[name] = scrub(text, where=name)
         except CredentialFound as found:
             raise DraftRefused(
                 f"{found}\nAsk the owner for safe wording; do not redact it and publish."
             ) from None
     if holes := _places(clean, _PLACEHOLDER):
         raise DraftRefused(
-            f"template placeholders nobody filled in:\n{holes}\nWrite the real text."
+            f"template placeholders nobody filled in:\n{holes}\nWrite the real text "
+            "(or, for a redirection or a comparison, a space after the `<`)."
         )
     paths = "" if paths_reviewed else _places(clean, _OTHER_PATH)
     if paths:
@@ -79,40 +80,45 @@ def clean_draft(
             f"absolute paths that are not rewritten for you:\n{paths}\n"
             "Write a repo-relative path, or the role instead of the place."
         )
-    return clean
+    return {name: apply_aliases(text, folders or {}) for name, text in clean.items()}
 
 
-def folder_aliases(
+def folder_names(
     names: Iterable[str], *, env: Mapping[str, str] | None = None
 ) -> dict[str, str]:
-    """``{folder: "$NAME"}`` for the environment variables ``names``; one not set is left out.
+    """``{"~/work": "$WORK"}`` for the environment variables ``names``; one not set is left out.
 
-    Only a folder below the home folder can be written as a variable: a path there is
-    rewritten anyway, so this changes what it reads as and never lets another path through.
+    The value must be a folder below the home folder. A refusal never shows it: a name
+    given by mistake may hold a secret.
 
-    >>> home = str(Path.home())
-    >>> folder_aliases(["WORK", "NOT_SET"], env={"WORK": home + "/work/"}) == {home + "/work": "$WORK"}
-    True
-    >>> folder_aliases(["WORK"], env={"WORK": "/"})
+    >>> folder_names(["WORK", "NOT_SET"], env={"WORK": str(Path.home()) + "/work/"})
+    {'~/work': '$WORK'}
+    >>> folder_names(["WORK"], env={"WORK": "/"})
     Traceback (most recent call last):
     ...
-    openloops.draft.DraftRefused: $WORK is not a folder below your home folder: /
+    openloops.draft.DraftRefused: $WORK does not name a folder below your home folder
     """
     env = os.environ if env is None else env
+    home = str(Path.home()) + os.sep
     found = {}
     for name in filter(env.get, names):
         folder = os.path.normpath(env[name])
-        if not folder.startswith(str(Path.home()) + os.sep):
-            raise DraftRefused(
-                f"${name} is not a folder below your home folder: {env[name]}"
-            )
-        found[folder] = f"${name}"
+        if not folder.startswith(home):
+            raise DraftRefused(f"${name} does not name a folder below your home folder")
+        found["~/" + folder[len(home) :].replace(os.sep, "/")] = f"${name}"
     return found
 
 
 def clean_files(files: Iterable[str | Path], **how) -> None:
-    """:func:`clean_draft` on the files, in place: all of them, or none."""
-    paths = {str(file): Path(file).resolve() for file in files}
+    """:func:`clean_draft` on the files, in place; a refused or unwritable one changes none.
+
+    (Only a disk that fails between two renames can leave the first files cleaned and the
+    rest not. Running it again is harmless.)
+    """
+    try:
+        paths = {str(file): Path(file).resolve(strict=True) for file in files}
+    except RuntimeError as loop:  # what a link to itself raises before Python 3.13
+        raise DraftRefused(str(loop)) from None
     texts = {}
     for name, path in paths.items():
         try:
@@ -125,6 +131,7 @@ def clean_files(files: Iterable[str | Path], **how) -> None:
             temp = paths[name].with_name(f".{paths[name].name}.{uuid.uuid4().hex}")
             staged.append((temp, paths[name]))
             temp.write_text(text, encoding="utf-8")
+            shutil.copymode(paths[name], temp)
         for temp, path in staged:
             os.replace(temp, path)
     finally:
@@ -138,5 +145,6 @@ def _places(texts: Mapping[str, str], pattern: re.Pattern) -> str:
         f"  {name}:{number}  {' '.join(match.group(0).split()).rstrip('.,;:')}"
         for name, text in texts.items()
         for match in pattern.finditer(text)
+        if match.group(0).count("\n") <= MAX_WRAPS
         for number in [text.count("\n", 0, match.start()) + 1]
     )

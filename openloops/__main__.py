@@ -1540,8 +1540,7 @@ def task_scrub(
     --path-variables PP,WORK: write `$PP` for the folder that variable names (one below
     your home folder).
     """
-    from openloops.draft import DraftRefused, clean_files, folder_aliases
-    from openloops.egress import default_aliases
+    from openloops.draft import DraftRefused, clean_files, folder_names
 
     if not files:
         raise SystemExit("ol task-scrub: name the files to publish")
@@ -1549,7 +1548,7 @@ def task_scrub(
     try:
         clean_files(
             files,
-            aliases={**default_aliases(), **folder_aliases(names)},
+            folders=folder_names(names),
             paths_reviewed=paths_reviewed,
         )
     except (DraftRefused, OSError) as refused:
