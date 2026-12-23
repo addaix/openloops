@@ -1487,11 +1487,13 @@ def link_loop(
     loop = find(store, ref)
     if not loop.open:
         raise ValueError(f"{loop.id} is already {loop.state}")
+    links = list(links or ())
     found, missing = _links.gather(loop.title, links, lookup=lookup)
-    # What is given now is said first and names what it is; what the loop had stays.
+    # What is given now is said first; with nothing given, what the loop had keeps its place.
     with _lock(store):  # held only now: the lookup took a while, so read it again
         loop = store[loop.id]
-        known = tuple(_links.merged(found, loop.links))
+        order = (found, loop.links) if links else (loop.links, found)
+        known = tuple(_links.merged(*order))
         if known != loop.links:
             loop = _loops.mark(loop, now, "linked", by=by, links=known)
             store[loop.id] = loop

@@ -538,3 +538,13 @@ def test_a_push_that_went_out_is_not_repeated_because_its_record_is_damaged():
             now=NOW + timedelta(minutes=minute),
         )
     assert [c[0] for c in deliver.calls] == ["now"]
+
+
+def test_a_second_pass_leaves_links_given_by_hand_first():
+    store = {"l-1": L.new_loop("Read acme/desk#8", now=NOW, id="l-1")}
+    kw = dict(store=store, deliver=Quiet(), settings=SETTINGS, now=NOW, lookup=_find)
+    R.link_loop("l-1", ["The notes=https://docs.example.org/n"], **kw)
+    first = store["l-1"]
+    assert first.links[0]["label"] == "The notes" and len(first.links) == 2
+    R.relink(**kw)
+    assert store["l-1"] == first, "nothing moved, nothing logged"
