@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from importlib import resources
 from typing import Any
 
+from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
@@ -597,12 +598,25 @@ def _dirs(step: Step) -> list[str]:
 _GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
 
+#: Programs any reviewer knows: their help would only make the review longer.
+KNOWN_PROGRAMS = frozenset(
+    "git gh ssh scp rsync curl wget docker npm npx pnpm yarn node uv pip pip3 brew make "
+    "launchctl systemctl sudo bash sh zsh".split()
+)
+#: How much of one command's help the reviewer is given.
+HELP_CHARS = 3000
+
+
 def gather_facts(
-    plan: Plan, *, run: Callable[[list[str]], tuple[int, str]] | None = None
+    plan: Plan,
+    *,
+    run: Callable[[list[str]], tuple[int, str]] | None = None,
+    help_of: Callable[..., str] = help_text,
 ) -> dict[str, list[str]]:
     """Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
-    ``ssh`` and, for each folder it works in that is a git checkout, its status and remote.
-    Reads only."""
+    ``ssh``, for each folder it works in that is a git checkout, its status and remote, and
+    the head of the help of a program it cannot know (else it judges a command by its
+    name). Reads only."""
 
     def _run(argv: list[str]) -> tuple[int, str]:
         try:
@@ -639,6 +653,11 @@ def gather_facts(
             rows.append(f"remote of {folder}: {out.strip()}")
             if m := _GITHUB.search(out.strip()):
                 rows += _github_facts(m.group(1), run=run)
+        skip = SKIP_PROGRAMS | KNOWN_PROGRAMS
+        helps = command_help(step.command, cwd=step.cwd, help_of=help_of, skip=skip)
+        for label, text in helps.items():
+            more = " [cut]" if len(text) > HELP_CHARS else ""
+            rows.append(f"`{label} --help` says: {text[:HELP_CHARS].strip()}{more}")
         facts[step.id] = rows
     return facts
 

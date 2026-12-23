@@ -23,7 +23,7 @@ import os
 import posixpath
 import re
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 from openloops.predicate_safety import simple_commands
@@ -32,6 +32,7 @@ __all__ = [
     "LAUNCHERS",
     "LEAD_OPTIONS",
     "SKIP_PROGRAMS",
+    "command_help",
     "help_text",
     "long_flags",
     "subcommand_path",
@@ -213,6 +214,51 @@ def help_text(
     return text if answered and "--" in text else ""
 
 
+def _placed_commands(
+    command: str, *, cwd: str | None, skip: frozenset[str]
+) -> Iterator[tuple[list[str], str | None]]:
+    """Each simple command worth asking for help, with the folder it would be in: *cwd*,
+    then each ``cd DIR`` met along the way (``None``: a computed path)."""
+    here = cwd
+    for words in map(unwrapped, simple_commands(command)):
+        if words and words[0] == "cd":
+            target = words[1] if len(words) > 1 else "~"
+            here = (
+                None
+                if "$" in target
+                # the commands are bash: join the POSIX way on every platform
+                else posixpath.join(
+                    os.path.expanduser(here or "~"), os.path.expanduser(target)
+                )
+            )
+            continue
+        if not words or os.path.basename(words[0]) in skip:
+            continue
+        yield words, here
+
+
+def command_help(
+    command: str,
+    *,
+    cwd: str | None = None,
+    help_of: HelpOf = help_text,
+    skip: frozenset[str] = SKIP_PROGRAMS,
+) -> dict[str, str]:
+    """What each program in *command* says of itself: ``{"<program subcommand>": help}``,
+    the ones with no help to be had left out.
+
+    >>> helps = {('ol', 'done'): 'usage: ol done REF'}
+    >>> command_help('cd ~ && ol done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
+    {'ol done': 'usage: ol done REF'}
+    """
+    out: dict[str, str] = {}
+    for words, here in _placed_commands(command, cwd=cwd, skip=skip):
+        answered, text = _deepest_help(subcommand_path(words), here, help_of)
+        if text:
+            out[" ".join(answered)] = text
+    return out
+
+
 def unknown_flags(
     command: str,
     *,
@@ -239,21 +285,7 @@ def unknown_flags(
     []
     """
     findings: list[dict[str, Any]] = []
-    here = cwd
-    for words in map(unwrapped, simple_commands(command)):
-        if words and words[0] == "cd":
-            target = words[1] if len(words) > 1 else "~"
-            here = (
-                None
-                if "$" in target
-                # the commands are bash: join the POSIX way on every platform
-                else posixpath.join(
-                    os.path.expanduser(here or "~"), os.path.expanduser(target)
-                )
-            )
-            continue
-        if not words or os.path.basename(words[0]) in skip:
-            continue
+    for words, here in _placed_commands(command, cwd=cwd, skip=skip):
         flags = long_flags(words)
         if not flags:
             continue
@@ -285,16 +317,23 @@ def unknown_flags(
     return findings
 
 
-def _help_for(path: Sequence[str], cwd: str | None, help_of: HelpOf) -> str:
-    """The help of the deepest prefix of *path* that answers (a positional value read as
+def _deepest_help(
+    path: Sequence[str], cwd: str | None, help_of: HelpOf
+) -> tuple[list[str], str]:
+    """The deepest prefix of *path* that answers, and its help (a positional value read as
     a subcommand gives nothing or an error, so fall back to the shorter ones)."""
     floor = 1
     if len(path) > 1 and _is_launcher(path[0]):
         floor = 3 if path[1] == "-m" else 2
     for n in range(len(path), floor - 1, -1):
         if text := help_of(list(path[:n]), cwd):
-            return text
-    return ""
+            return list(path[:n]), text
+    return [], ""
+
+
+def _help_for(path: Sequence[str], cwd: str | None, help_of: HelpOf) -> str:
+    """The help text :func:`_deepest_help` finds."""
+    return _deepest_help(path, cwd, help_of)[1]
 
 
 def _without_lead_options(words: Sequence[str], *, limit: int = 3) -> list[list[str]]:

@@ -194,6 +194,24 @@ def test_facts_name_hosts_and_checkouts(tmp_path):
     assert "me/r is public" in rows and "me/r has 0 outside collaborators" in rows
 
 
+def test_the_reviewer_reads_the_help_of_a_command_it_cannot_know(tmp_path):
+    """Judged by its name alone, a command is guessed at (and its check called weak)."""
+    body = "```bash\ncd ~ && fleetcli rotate --to box && git push\n```"
+    plan = ri.plan_from_issue({"ref": "me/r#1", "title": "t", "body": body})
+    asked = []
+
+    def help_of(argv, cwd=None):
+        asked.append(argv)
+        return "usage: fleetcli rotate --to HOST. Makes a new key. " + "x" * 5000
+
+    facts = ri.gather_facts(plan, run=lambda argv: (1, ""), help_of=help_of)
+    (row,) = [f for f in facts["s1"] if "--help" in f]
+    assert row.startswith("`fleetcli rotate --help` says: usage: fleetcli rotate")
+    assert len(row) < ri.HELP_CHARS + 100 and row.endswith("[cut]")
+    assert asked == [["fleetcli", "rotate"]]  # git needs no introduction
+    assert "Makes a new key" in ri.review_prompt(plan, facts)
+
+
 def test_a_command_refreshed_only_in_a_comment_is_refused_until_the_body_has_it(
     tmp_path,
 ):
