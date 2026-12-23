@@ -4,15 +4,15 @@ The egress choke point: nothing leaves openloops carrying a home path or a secre
 
 A digest is derived from a transcript, and transcripts are the highest-entropy secret
 source on a developer’s machine — pasted tokens, `.env` contents, tracebacks full of
-absolute paths. A digest store can be a git-synced private repository, so \*\*a written
-digest is an export surface\*\*, and the moment to apply that discipline is before the
+absolute paths. A digest store can be a git-synced private repository, so **a written
+digest is an export surface**, and the moment to apply that discipline is before the
 first byte is written rather than before the first push.
 
 Two rules, and they are deliberately asymmetric:
 
 - **Paths are rewritten**, never raised on. A path is an identifier, not a secret, and
-  the tail of it is the part a reader needs. This machine’s home becomes `~`; \*any
-  other\* home — a server’s root home, a colleague’s, a CI runner’s — becomes
+  the tail of it is the part a reader needs. This machine’s home becomes `~`; *any
+  other* home — a server’s root home, a colleague’s, a CI runner’s — becomes
   `~other`, keeping the tail and dropping the identity.
 - **Credentials raise.** [`scrub()`](#openloops.egress.scrub) never silently redacts a secret, because a silent
   redaction teaches nobody that a secret was there. It raises [`CredentialFound`](#openloops.egress.CredentialFound),

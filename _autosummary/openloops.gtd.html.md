@@ -16,8 +16,8 @@ owner’s commitments:
   no reminder.
 - **Review** is the Weekly Review as an exceptions packet, in GTD’s three phases:
   *get clear* (In to zero, proposals to accept), *get current* (overdue, fired and
-  unanswered, coming up, Waiting For to chase, projects with no next action), \*get
-  creative\* (a sample of Someday/Maybe). Everything else is counted, not listed, so the
+  unanswered, coming up, Waiting For to chase, projects with no next action), *get
+  creative* (a sample of Someday/Maybe). Everything else is counted, not listed, so the
   owner’s attention goes only where a decision is needed.
 - **Engage** is GTD’s four-criteria model: context, time available and energy filter
   the Next list; priority (a real deadline first, then what already fired, then the

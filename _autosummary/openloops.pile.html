@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ea8b3f04"></script>
+    <script src="../_static/documentation_options.js?v=dd73b56e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.261" />
+  <meta name="docsearch:version" content="0.1.262" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -359,6 +359,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
@@ -459,8 +460,8 @@ place that reads and changes that pile, so the agent skill (<code class="docutil
 (<code class="docutils literal notranslate"><span class="pre">proposer=</span></code> is the seam an agent’s own reading replaces);</p></li>
 <li><p><a class="reference internal" href="#openloops.pile.plan" title="openloops.pile.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a>: the steps that carry out one decision the owner said yes to (a loop, an
 idea, an issue in another repo, work handed to a session, done, dropped), ending with
-a signed comment on the pile item saying where it went. **openloops never writes to
-GitHub** (ADR-008, ADR-014): the caller runs the steps with its own tools;</p></li>
+a signed comment on the pile item saying where it went. <strong>openloops never writes to
+GitHub</strong> (ADR-008, ADR-014): the caller runs the steps with its own tools;</p></li>
 <li><p><a class="reference internal" href="#openloops.pile.signed" title="openloops.pile.signed"><code class="xref py py-func docutils literal notranslate"><span class="pre">signed()</span></code></a>: a signed progress note, for a session working on an item;</p></li>
 <li><p><a class="reference internal" href="#openloops.pile.nudge" title="openloops.pile.nudge"><code class="xref py py-func docutils literal notranslate"><span class="pre">nudge()</span></code></a>: keep one reminder loop pending while items wait too long. It never
 acts on an item.</p></li>

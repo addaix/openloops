@@ -216,7 +216,7 @@ would plan it: the card then offers no run line.
 
 #### run_line_missing *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-The issue asks for a command and names its check but its body lost the `\*\*Run
+The issue asks for a command and names its check but its body lost the `**Run
 it:**` line (#299); the card says so (`ol run-line-fix`).
 
 #### run_refused *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*

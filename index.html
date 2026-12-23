@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ea8b3f04"></script>
+    <script src="_static/documentation_options.js?v=dd73b56e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.261" />
+  <meta name="docsearch:version" content="0.1.262" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -576,7 +576,7 @@ in, and it is why the exit status is always on screen.</p>
 </section>
 </section>
 <section id="means-nothing-was-checked-read-this-once">
-<span id="-means-nothing-was-checked--read-this-once"></span><h2><code class="docutils literal notranslate"><span class="pre">?</span></code> means nothing was checked — read this once<a class="headerlink" href="#means-nothing-was-checked-read-this-once" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">?</span></code> means nothing was checked — read this once<a class="headerlink" href="#means-nothing-was-checked-read-this-once" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> each report <strong>three</strong> states, never two, and the third is
 <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, printed <code class="docutils literal notranslate"><span class="pre">?</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">?</span></code> is not a rounding error. A tool that says “nothing owed” because <code class="docutils literal notranslate"><span class="pre">gh</span></code> was missing,
@@ -677,7 +677,7 @@ touched.</p>
 </section>
 </section>
 <section id="ol-what-your-sessions-left-open">
-<span id="ol--what-your-sessions-left-open"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span></code> — what your sessions left open<a class="headerlink" href="#ol-what-your-sessions-left-open" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span></code> — what your sessions left open<a class="headerlink" href="#ol-what-your-sessions-left-open" title="Link to this heading">#</a></h2>
 <p>Claude Code keeps a full JSONL transcript of every session, then garbage-collects it
 (after 30 days, unless <code class="docutils literal notranslate"><span class="pre">cleanupPeriodDays</span></code> says otherwise). Meanwhile the thing you actually wanted from that session — what
 it did, what it left for you, how to get back to it — was one paragraph at the end.
@@ -752,7 +752,7 @@ skill is told to prefer those rows when it summarises what is in flight.</p>
 It is not one, and <code class="docutils literal notranslate"><span class="pre">claude</span></code> already has that view.</p>
 <p><strong>For the live half, there is <a class="reference external" href="https://github.com/thorwhalen/crowsnest">crowsnest</a>.</strong> It reads the session registry and the tail of the same transcripts to say which sessions are running right now and which of them is busy, idle, or stopped waiting on you — and it uses openloops’ own <code class="docutils literal notranslate"><span class="pre">parse_session</span></code> to read them, so the two agree about what a session said. The split is the one this section is about: crowsnest answers <em>what is running now</em>, openloops answers <em>what sessions left open and what you owe them</em>. A session crowsnest calls idle may still be carrying three open loops, and a loop openloops surfaces may belong to a session that exited a week ago.</p>
 <section id="what-a-digest-says-and-what-it-never-says">
-<span id="what-a-digest-says--and-what-it-never-says"></span><h3>What a digest says — and what it never says<a class="headerlink" href="#what-a-digest-says-and-what-it-never-says" title="Link to this heading">#</a></h3>
+<h3>What a digest says — and what it never says<a class="headerlink" href="#what-a-digest-says-and-what-it-never-says" title="Link to this heading">#</a></h3>
 <p>A digest is a dated record of <strong>what one session said</strong>. It carries the session’s last
 turn, the prompt that provoked it, a context-compaction summary if the session made
 one, and any pull-request links the session recorded for itself. Every heading carries
@@ -803,7 +803,7 @@ crontab line — <code class="docutils literal notranslate"><span class="pre">op
 </section>
 <hr class="docutils" />
 <section id="ol-owed-what-you-still-owe-your-agents">
-<span id="ol-owed--what-you-still-owe-your-agents"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> — what you still owe your agents<a class="headerlink" href="#ol-owed-what-you-still-owe-your-agents" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> — what you still owe your agents<a class="headerlink" href="#ol-owed-what-you-still-owe-your-agents" title="Link to this heading">#</a></h2>
 <p>When an agent gets blocked on something only you can do — a secret it cannot write, a
 permission it does not have, a decision that is yours — the ask usually dies in a final
 message nobody re-reads. The fix is not a new database: it is a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> label on
@@ -866,7 +866,7 @@ what it means that running one executes text out of an issue body.</p>
 </section>
 <hr class="docutils" />
 <section id="ol-blocked-what-is-waiting-on-another-repo-and-what-is-not-any-more">
-<span id="ol-blocked--what-is-waiting-on-another-repo-and-what-is-not-any-more"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> — what is waiting on another repo, and what is not any more<a class="headerlink" href="#ol-blocked-what-is-waiting-on-another-repo-and-what-is-not-any-more" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> — what is waiting on another repo, and what is not any more<a class="headerlink" href="#ol-blocked-what-is-waiting-on-another-repo-and-what-is-not-any-more" title="Link to this heading">#</a></h2>
 <p>The same shape, pointed at a repository instead of at a person.</p>
 <p>An agent working in repo X finds that the real fix belongs in repo Y. It files in Y,
 writes a workaround in X, and moves on. Y gets fixed. <strong>X is never told.</strong> Nobody was
@@ -958,7 +958,7 @@ that saturates its own cap comes back marked <code class="docutils literal notra
 </section>
 <hr class="docutils" />
 <section id="ol-dashboard-the-same-four-registers-as-one-page">
-<span id="ol-dashboard--the-same-four-registers-as-one-page"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">dashboard</span></code> — the same four registers as one page<a class="headerlink" href="#ol-dashboard-the-same-four-registers-as-one-page" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">dashboard</span></code> — the same four registers as one page<a class="headerlink" href="#ol-dashboard-the-same-four-registers-as-one-page" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>dashboard<span class="w"> </span>--out<span class="w"> </span>board.html
 </pre></div>
 </div>
@@ -977,7 +977,7 @@ for a host that supplies its own <code class="docutils literal notranslate"><spa
 </section>
 <hr class="docutils" />
 <section id="ol-board-a-task-board-you-can-clear-from-a-phone">
-<span id="ol-board---a-task-board-you-can-clear-from-a-phone"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-*</span></code> — a task board you can clear from a phone<a class="headerlink" href="#ol-board-a-task-board-you-can-clear-from-a-phone" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-*</span></code> — a task board you can clear from a phone<a class="headerlink" href="#ol-board-a-task-board-you-can-clear-from-a-phone" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>board-gather<span class="w"> </span>--all-kinds<span class="w"> </span>--out<span class="w"> </span>work/candidates.json
 ol<span class="w"> </span>board-classify<span class="w"> </span>work/candidates.json<span class="w"> </span>--out<span class="w"> </span>work/records.json
 ol<span class="w"> </span>board-build<span class="w"> </span>work/board<span class="w"> </span>work/records.json<span class="w"> </span>-c<span class="w"> </span>work/candidates.json<span class="w"> </span>--session<span class="w"> </span>my-desk
@@ -988,9 +988,10 @@ ol<span class="w"> </span>board-build<span class="w"> </span>work/board<span cla
 <p>The taps on the page become GitHub comments, closed issues and dispatched workers only through a Claude session following the <code class="docutils literal notranslate"><span class="pre">openloops-phone-board</span></code> skill. openloops code never does it (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/008-the-board-write-side-lives-in-a-skill.md"><span class="xref myst">ADR-008</span></a>).</p>
 <p><strong>On your own website.</strong> <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-build</span> <span class="pre">--store</span> <span class="pre">http</span> <span class="pre">--api</span> <span class="pre">/your/prefix/board-store</span></code> wires the page to a small document-store API instead of the Artifact store. <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">openloops[server]</span></code> adds <code class="docutils literal notranslate"><span class="pre">openloops.board_server.mk_app</span></code>, a FastAPI app serving the board files and that API under the store rules of <code class="docutils literal notranslate"><span class="pre">openloops.board_store</span></code> (events immutable, drafts newest-wins, receipts written only by the receiver, which never writes events outside a migration import). It authenticates nobody: put it behind your own login and map each identity to <code class="docutils literal notranslate"><span class="pre">viewer</span></code> (you) or <code class="docutils literal notranslate"><span class="pre">receiver</span></code> (the receiving session’s account) in its <code class="docutils literal notranslate"><span class="pre">role_of</span></code> (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/009-a-self-hosted-board-store.md"><span class="xref myst">ADR-009</span></a>).</p>
 <p><strong>A receiver on a timer (macOS).</strong> <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">install-receiver-job</span> <span class="pre">WORK_DIR</span></code> installs a job (a whenthen job when whenthen is installed, else a launchd agent) that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board’s heartbeat. Only when something is waiting does it start <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> with the receiver procedure, capped at <code class="docutils literal notranslate"><span class="pre">--max-budget-usd</span></code> (that tick’s session only, not the workers it dispatches). Credentials stay in <code class="docutils literal notranslate"><span class="pre">~/.config/openloops/board-receiver.env</span></code> (mode 600), never in the job. Check with <code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">-m</span> <span class="pre">openloops.receiver_tick</span> <span class="pre">--check-only</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">receiver-job-status</span></code>; remove with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">uninstall-receiver-job</span></code>. This is the one part of openloops that reaches the network or starts a model, and only once you install it (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/011-the-board-receiver-is-a-periodic-job-with-a-free-check.md"><span class="xref myst">ADR-011</span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">receiver-password</span></code> gives the receiver’s account a new password that nobody sees or types: it is set on the server, written to the settings file (and, with <code class="docutils literal notranslate"><span class="pre">--copy-to</span> <span class="pre">HOST</span></code>, to the copy another machine keeps) and checked, and the old one must be refused. Stopped halfway, the same command goes on from there; <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> changes nothing.</p>
 </section>
 <section id="ol-remind-a-reminder-that-fires-while-your-laptop-sleeps">
-<span id="ol-remind--a-reminder-that-fires-while-your-laptop-sleeps"></span><h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code> — a reminder that fires while your laptop sleeps<a class="headerlink" href="#ol-remind-a-reminder-that-fires-while-your-laptop-sleeps" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code> — a reminder that fires while your laptop sleeps<a class="headerlink" href="#ol-remind-a-reminder-that-fires-while-your-laptop-sleeps" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'openloops[remind]'</span><span class="w">            </span><span class="c1"># adds correspond, which delivers through ntfy (Python 3.11+)</span>
 ol<span class="w"> </span>remind<span class="w"> </span><span class="s2">"Stretch"</span><span class="w"> </span>--when<span class="w"> </span>20m<span class="w"> </span>--reveal<span class="w">    </span><span class="c1"># a duration: 20m, 3h, 2d, 1h30m</span>
 ol<span class="w"> </span>remind<span class="w"> </span><span class="s2">"Call back"</span><span class="w"> </span>--when<span class="w"> </span><span class="m">15</span>:30<span class="w">         </span><span class="c1"># a time today (tomorrow if passed), an ISO date (09:00) or date-time</span>
@@ -1022,7 +1023,7 @@ ol<span class="w"> </span>engage<span class="w"> </span>--context<span class="w"
 </section>
 </section>
 <section id="the-pile-capture-anywhere-clarify-later">
-<span id="the-pile--capture-anywhere-clarify-later"></span><h2>The pile — capture anywhere, clarify later<a class="headerlink" href="#the-pile-capture-anywhere-clarify-later" title="Link to this heading">#</a></h2>
+<h2>The pile — capture anywhere, clarify later<a class="headerlink" href="#the-pile-capture-anywhere-clarify-later" title="Link to this heading">#</a></h2>
 <p>The GTD <em>In</em> list, kept as one GitHub issue per capture in a private repo of yours (default <code class="docutils literal notranslate"><span class="pre">&lt;your</span> <span class="pre">login&gt;/_pile</span></code>, or <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_PILE_REPO</span></code>). Anything that can send a request to the GitHub issues API can capture: an Apple Shortcut (“Hey Siri, add to my pile”), the <code class="docutils literal notranslate"><span class="pre">gh</span></code> CLI, a script. Each capture carries the label <code class="docutils literal notranslate"><span class="pre">pile</span></code> and, optionally, a routing hint label. Nothing in openloops runs on capture: no Action, no webhook.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>pile<span class="w">                     </span><span class="c1"># what is on it, oldest first (read-only)</span>
 ol<span class="w"> </span>pile-show<span class="w"> </span><span class="m">12</span><span class="w">             </span><span class="c1"># one item with its comments: who handled it and where it went</span>
@@ -1258,7 +1259,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 11:40 UTC from <a href="https://github.com/addaix/openloops/commit/1f299f4211372f36da64f43374661735d5e674f3">1f299f4</a> (main) · openloops 0.1.261 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 18:17 UTC from <a href="https://github.com/addaix/openloops/commit/eae47123b1de3942634f9c16664c4b4f63419ff2">eae4712</a> (main) · openloops 0.1.262 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

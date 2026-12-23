@@ -108,6 +108,7 @@
    provenance
    publications
    read_allowlist
+   receiver_password
    receiver_tick
    remind
    runbook

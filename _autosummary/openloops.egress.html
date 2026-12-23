@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ea8b3f04"></script>
+    <script src="../_static/documentation_options.js?v=dd73b56e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.261" />
+  <meta name="docsearch:version" content="0.1.262" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -359,6 +359,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
@@ -451,14 +452,14 @@
 <p>The egress choke point: nothing leaves openloops carrying a home path or a secret.</p>
 <p>A digest is derived from a transcript, and transcripts are the highest-entropy secret
 source on a developer’s machine — pasted tokens, <code class="docutils literal notranslate"><span class="pre">.env</span></code> contents, tracebacks full of
-absolute paths. A digest store can be a git-synced private repository, so **a written
-digest is an export surface**, and the moment to apply that discipline is before the
+absolute paths. A digest store can be a git-synced private repository, so <strong>a written
+digest is an export surface</strong>, and the moment to apply that discipline is before the
 first byte is written rather than before the first push.</p>
 <p>Two rules, and they are deliberately asymmetric:</p>
 <ul class="simple">
 <li><p><strong>Paths are rewritten</strong>, never raised on. A path is an identifier, not a secret, and
-the tail of it is the part a reader needs. This machine’s home becomes <code class="docutils literal notranslate"><span class="pre">~</span></code>; *any
-other* home — a server’s root home, a colleague’s, a CI runner’s — becomes
+the tail of it is the part a reader needs. This machine’s home becomes <code class="docutils literal notranslate"><span class="pre">~</span></code>; <em>any
+other</em> home — a server’s root home, a colleague’s, a CI runner’s — becomes
 <code class="docutils literal notranslate"><span class="pre">~other</span></code>, keeping the tail and dropping the identity.</p></li>
 <li><p><strong>Credentials raise.</strong> <a class="reference internal" href="#openloops.egress.scrub" title="openloops.egress.scrub"><code class="xref py py-func docutils literal notranslate"><span class="pre">scrub()</span></code></a> never silently redacts a secret, because a silent
 redaction teaches nobody that a secret was there. It raises <a class="reference internal" href="#openloops.egress.CredentialFound" title="openloops.egress.CredentialFound"><code class="xref py py-class docutils literal notranslate"><span class="pre">CredentialFound</span></code></a>,

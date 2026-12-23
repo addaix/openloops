@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ea8b3f04"></script>
+    <script src="../_static/documentation_options.js?v=dd73b56e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.261" />
+  <meta name="docsearch:version" content="0.1.262" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -359,6 +359,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.remind</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
@@ -487,8 +488,8 @@ action”), a short id, and a tap that opens the loop on a page behind sign-in
 (<code class="docutils literal notranslate"><span class="pre">open_url</span></code>, e.g. the phone board’s Needs me view); never its title, project or issue.</p>
 <p><strong>Links.</strong> A loop keeps the addresses of what it is about (<code class="docutils literal notranslate"><span class="pre">links</span></code>, found when it is made:
 <a class="reference internal" href="openloops.links.html#module-openloops.links" title="openloops.links"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.links</span></code></a>) and has a page of its own, <code class="docutils literal notranslate"><span class="pre">open_url</span></code>, where it is marked done or
-snoozed. Which channel may carry which is one rule: **the page may go anywhere, a link only
-to a private channel**, and <code class="docutils literal notranslate"><span class="pre">reveal</span></code> does not change that (it is about the title; and a
+snoozed. Which channel may carry which is one rule: <strong>the page may go anywhere, a link only
+to a private channel</strong>, and <code class="docutils literal notranslate"><span class="pre">reveal</span></code> does not change that (it is about the title; and a
 title that itself names a repository or an address is not revealed to a relay at all). A
 delivery whose <code class="docutils literal notranslate"><span class="pre">schedule</span></code>/<code class="docutils literal notranslate"><span class="pre">now</span></code> take <code class="docutils literal notranslate"><span class="pre">links=</span></code> and <code class="docutils literal notranslate"><span class="pre">page=</span></code> is told both and applies
 the rule per channel (<code class="docutils literal notranslate"><span class="pre">notices</span></code> does); any other is told neither, so nothing leaks.</p>
@@ -678,8 +679,8 @@ the rule per channel (<code class="docutils literal notranslate"><span class="pr
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The default <code class="docutils literal notranslate"><span class="pre">deliver</span></code>: correspond’s ntfy channel, one sequence id per loop.</p>
 <p><code class="docutils literal notranslate"><span class="pre">send</span></code> and <code class="docutils literal notranslate"><span class="pre">get_channel</span></code> default to correspond’s, imported when first used, so
-<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">openloops.remind</span></code> costs nothing and tests inject fakes. **Under pytest the
-real ones are held** (<code class="xref py py-func docutils literal notranslate"><span class="pre">under_test()</span></code>): a test that forgot its fake gets a
+<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">openloops.remind</span></code> costs nothing and tests inject fakes. <strong>Under pytest the
+real ones are held</strong> (<code class="xref py py-func docutils literal notranslate"><span class="pre">under_test()</span></code>): a test that forgot its fake gets a
 <code class="docutils literal notranslate"><span class="pre">DeliveryError</span></code> saying nothing was sent, never a real push on the owner’s phone.</p>
 <dl class="field-list simple">
 </dl>

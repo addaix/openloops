@@ -7,14 +7,14 @@ permission it does not have, a decision that is yours — it files a `manual-tas
 in the affected repo and says so in its closing message. The closing message dies with
 the session. The issue does not, and one query lists every one of them across a fleet.
 
-That query has one failure mode, and it is the one that matters: \*\*obligations get
-discharged out of band.\*\* Someone adds a deploy key in a web UI, pays an invoice,
+That query has one failure mode, and it is the one that matters: **obligations get
+discharged out of band.** Someone adds a deploy key in a web UI, pays an invoice,
 answers in chat. None of that emits an event anyone is listening to, so the issue sits
 open for months describing something that was done in five minutes. A stale increment
 annoys; a phantom row destroys the count, and the count is the product.
 
-So each obligation carries its own answer, in its body, as a shell command whose \*\*exit
-status is the question\*\*:
+So each obligation carries its own answer, in its body, as a shell command whose **exit
+status is the question**:
 
 ```default
 **Verify:** `gh secret list --repo OWNER/REPO --json name -q '.[].name' | grep -qx NAME`
@@ -436,8 +436,8 @@ prose is kept so the row can say *why* rather than merely say nothing.
 ('', '')
 ```
 
-A field that says no predicate is possible yields no command \*\*even when its prose
-contains a code span\*\* – the documented wording mentions `gh` and `true` naturally,
+A field that says no predicate is possible yields no command **even when its prose
+contains a code span** – the documented wording mentions `gh` and `true` naturally,
 and both exit 0, which would report a live obligation as done:
 
 ```pycon

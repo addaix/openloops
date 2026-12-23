@@ -4,8 +4,8 @@ The board store’s rules, for a self-hosted phone board: who may write what, an
 
 The phone board page (`openloops/data/board/index.html`) keeps its state in a small
 document store: collections of JSON documents. On claude.ai that store is the
-Artifact `db` capability. On your own server it is whatever serves the \*\*board store
-API\*\* below, and this module is that API’s logic, written once so every server that
+Artifact `db` capability. On your own server it is whatever serves the **board store
+API** below, and this module is that API’s logic, written once so every server that
 hosts a board enforces the same rules:
 
 The rules ([`WRITERS`](#openloops.board_store.WRITERS), [`put_doc()`](#openloops.board_store.put_doc)) are the page’s persistence model, enforced

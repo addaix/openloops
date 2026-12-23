@@ -30,8 +30,8 @@ the package exists for:
 
 Everything this module prints goes through [`Sanitizer`](#openloops.dashboard.Sanitizer), which is
 [`openloops.egress.scrub()`](openloops.egress.html.md#openloops.egress.scrub) plus HTML escaping plus a scheme allowlist on every link.
-The one carve-out is the shared kit below: [`register()`](#openloops.dashboard.register) and [`rail()`](#openloops.dashboard.rail) \*\*escape
-nothing\*\*. Every argument they take is markup, interpolated as given and some of it into
+The one carve-out is the shared kit below: [`register()`](#openloops.dashboard.register) and [`rail()`](#openloops.dashboard.rail) **escape
+nothing**. Every argument they take is markup, interpolated as given and some of it into
 an unquoted attribute, because that is what a markup builder is; a caller that passes
 anything it did not write itself puts it through [`Sanitizer`](#openloops.dashboard.Sanitizer) first. This module
 passes literals. A page that carries a

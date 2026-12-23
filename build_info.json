@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T11:40:26Z",
+  "built_at": "2026-12-23T18:17:12Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.261",
+    "version": "0.1.262",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "1f299f4211372f36da64f43374661735d5e674f3",
-    "short_commit": "1f299f4",
+    "commit": "eae47123b1de3942634f9c16664c4b4f63419ff2",
+    "short_commit": "eae4712",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/1f299f4211372f36da64f43374661735d5e674f3",
+    "commit_url": "https://github.com/addaix/openloops/commit/eae47123b1de3942634f9c16664c4b4f63419ff2",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "1f299f4211372f36da64f43374661735d5e674f3",
+    "sha": "eae47123b1de3942634f9c16664c4b4f63419ff2",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51322441362",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/51322441362",
+    "run_id": "51403313747",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/51403313747",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.26",
+    "epythet": "0.2.32",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 62,
-    "objects_documented": 795
+    "modules_documented": 63,
+    "objects_documented": 804
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.261",
+    "latest": "0.1.262",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 1f299f4211372f36da64f43374661735d5e674f3\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout eae47123b1de3942634f9c16664c4b4f63419ff2\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

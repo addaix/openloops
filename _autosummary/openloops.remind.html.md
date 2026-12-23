@@ -47,8 +47,8 @@ action”), a short id, and a tap that opens the loop on a page behind sign-in
 
 **Links.** A loop keeps the addresses of what it is about (`links`, found when it is made:
 [`openloops.links`](openloops.links.html.md#module-openloops.links)) and has a page of its own, `open_url`, where it is marked done or
-snoozed. Which channel may carry which is one rule: \*\*the page may go anywhere, a link only
-to a private channel\*\*, and `reveal` does not change that (it is about the title; and a
+snoozed. Which channel may carry which is one rule: **the page may go anywhere, a link only
+to a private channel**, and `reveal` does not change that (it is about the title; and a
 title that itself names a repository or an address is not revealed to a relay at all). A
 delivery whose `schedule`/`now` take `links=` and `page=` is told both and applies
 the rule per channel (`notices` does); any other is told neither, so nothing leaks.
@@ -142,8 +142,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 The default `deliver`: correspond’s ntfy channel, one sequence id per loop.
 
 `send` and `get_channel` default to correspond’s, imported when first used, so
-`import openloops.remind` costs nothing and tests inject fakes. \*\*Under pytest the
-real ones are held\*\* (`under_test()`): a test that forgot its fake gets a
+`import openloops.remind` costs nothing and tests inject fakes. **Under pytest the
+real ones are held** (`under_test()`): a test that forgot its fake gets a
 `DeliveryError` saying nothing was sent, never a real push on the owner’s phone.
 
 #### cancel(loop)

@@ -12,8 +12,8 @@ place that reads and changes that pile, so the agent skill (`openloops-pile`), t
   (`proposer=` is the seam an agent’s own reading replaces);
 - [`plan()`](#openloops.pile.plan): the steps that carry out one decision the owner said yes to (a loop, an
   idea, an issue in another repo, work handed to a session, done, dropped), ending with
-  a signed comment on the pile item saying where it went. \*\*openloops never writes to
-  GitHub\*\* (ADR-008, ADR-014): the caller runs the steps with its own tools;
+  a signed comment on the pile item saying where it went. **openloops never writes to
+  GitHub** (ADR-008, ADR-014): the caller runs the steps with its own tools;
 - [`signed()`](#openloops.pile.signed): a signed progress note, for a session working on an item;
 - [`nudge()`](#openloops.pile.nudge): keep one reminder loop pending while items wait too long. It never
   acts on an item.

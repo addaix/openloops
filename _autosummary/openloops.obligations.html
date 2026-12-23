@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ea8b3f04"></script>
+    <script src="../_static/documentation_options.js?v=dd73b56e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.261" />
+  <meta name="docsearch:version" content="0.1.262" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -359,6 +359,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
@@ -453,13 +454,13 @@
 permission it does not have, a decision that is yours — it files a <code class="code docutils literal notranslate"><span class="pre">manual-task</span></code> issue
 in the affected repo and says so in its closing message. The closing message dies with
 the session. The issue does not, and one query lists every one of them across a fleet.</p>
-<p>That query has one failure mode, and it is the one that matters: **obligations get
-discharged out of band.** Someone adds a deploy key in a web UI, pays an invoice,
+<p>That query has one failure mode, and it is the one that matters: <strong>obligations get
+discharged out of band.</strong> Someone adds a deploy key in a web UI, pays an invoice,
 answers in chat. None of that emits an event anyone is listening to, so the issue sits
 open for months describing something that was done in five minutes. A stale increment
 annoys; a phantom row destroys the count, and the count is the product.</p>
-<p>So each obligation carries its own answer, in its body, as a shell command whose **exit
-status is the question**:</p>
+<p>So each obligation carries its own answer, in its body, as a shell command whose <strong>exit
+status is the question</strong>:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>**Verify:** `gh secret list --repo OWNER/REPO --json name -q '.[].name' | grep -qx NAME`
 </pre></div>
 </div>
@@ -943,8 +944,8 @@ prose is kept so the row can say <em>why</em> rather than merely say nothing.</p
 <span class="go">('', '')</span>
 </pre></div>
 </div>
-<p>A field that says no predicate is possible yields no command **even when its prose
-contains a code span** – the documented wording mentions <code class="code docutils literal notranslate"><span class="pre">gh</span></code> and <code class="code docutils literal notranslate"><span class="pre">true</span></code> naturally,
+<p>A field that says no predicate is possible yields no command <strong>even when its prose
+contains a code span</strong> – the documented wording mentions <code class="code docutils literal notranslate"><span class="pre">gh</span></code> and <code class="code docutils literal notranslate"><span class="pre">true</span></code> naturally,
 and both exit 0, which would report a live obligation as done:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_verify</span><span class="p">(</span><span class="s1">'**Verify:** none possible - no `gh` query observes a decision.'</span><span class="p">)</span>
 <span class="go">('', 'none possible - no `gh` query observes a decision.')</span>
