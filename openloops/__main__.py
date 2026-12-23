@@ -835,9 +835,14 @@ def receiver_password(
             dry_run=dry_run,
             say=lambda line: print(line, flush=True),
         )
-    except ChangeError as exc:
+    except (ChangeError, OSError) as exc:
         print(f"ol receiver-password: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
+    except KeyboardInterrupt:
+        print(
+            "\nol receiver-password: stopped; run it again to finish", file=sys.stderr
+        )
+        raise SystemExit(130) from None
     return ""
 
 

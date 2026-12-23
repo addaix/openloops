@@ -120,8 +120,13 @@ def read_env_file(path: str | Path) -> dict[str, str]:
     >>> read_env_file(f)
     {'A': 'x y', 'B': '2'}
     """
+    return parse_env(Path(path).expanduser().read_text(encoding="utf-8"))
+
+
+def parse_env(text: str) -> dict[str, str]:
+    """The settings in an env file's *text*, as :func:`read_env_file` reads them."""
     out: dict[str, str] = {}
-    for line in Path(path).expanduser().read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue

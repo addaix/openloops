@@ -89,7 +89,7 @@ the records.
 - `receiver_tick.py` — run by that job, nothing imports it: a no-model check of the
   board store (HTTP), then `exec` of `claude -p` only if work is pending; it also moves a board run-plan request's receipt to ready/approved/ran from this machine's plans (`plan_receipts`). The one module
   that reaches the network.
-- `receiver_password.py` — `change_password()` (`ol receiver-password [--copy-to HOST[:PATH]] [--dry-run]`): a new password for the receiver's account that nobody sees: made here, kept in a 0600 `.pending` file before the host is asked (so a stopped run resumes), set through enlace_auth's `POST /auth/me/password`, the old one checked as refused, copies written over ssh's stdin, the settings file replaced last. Network and ssh; imported by nothing in the core.
+- `receiver_password.py` — `change_password()` (`ol receiver-password [--copy-to HOST[:PATH]] [--dry-run]`): a new password for the receiver's account that nobody sees: made here, kept in a 0600 `.pending` file with the copies it is owed to before the host is asked (so a stopped run resumes; the file goes when all is written), set through enlace_auth's `POST /auth/me/password`, the old one checked as refused, the settings file replaced, then each copy over ssh's stdin; a lock lets one run in at a time. Network and ssh; imported by nothing in the core.
 - `skills.py` — the agent-facing surface: `ol install-skills` symlinks the shipped
   skills/subagent (`openloops/data/skills/`, `openloops/data/agents/`) into
   `~/.claude`.
