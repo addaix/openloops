@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=dd73b56e"></script>
+    <script src="../../_static/documentation_options.js?v=790b3177"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.262" />
+  <meta name="docsearch:version" content="0.1.263" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -737,7 +737,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">simple_commands</span>
@@ -746,6 +746,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"LAUNCHERS"</span><span class="p">,</span>
     <span class="s2">"LEAD_OPTIONS"</span><span class="p">,</span>
     <span class="s2">"SKIP_PROGRAMS"</span><span class="p">,</span>
+    <span class="s2">"command_help"</span><span class="p">,</span>
     <span class="s2">"help_text"</span><span class="p">,</span>
     <span class="s2">"long_flags"</span><span class="p">,</span>
     <span class="s2">"subcommand_path"</span><span class="p">,</span>
@@ -936,6 +937,54 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_placed_commands</span><span class="p">(</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">skip</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Each simple command worth asking for help, with the folder it would be in: *cwd*,</span>
+<span class="sd">    then each ``cd DIR`` met along the way (``None``: a computed path)."""</span>
+    <span class="n">here</span> <span class="o">=</span> <span class="n">cwd</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">unwrapped</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"~"</span>
+            <span class="n">here</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="kc">None</span>
+                <span class="k">if</span> <span class="s2">"$"</span> <span class="ow">in</span> <span class="n">target</span>
+                <span class="c1"># the commands are bash: join the POSIX way on every platform</span>
+                <span class="k">else</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">here</span> <span class="ow">or</span> <span class="s2">"~"</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">skip</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">yield</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span>
+
+
+<div class="viewcode-block" id="command_help">
+<a class="viewcode-back" href="../../_autosummary/openloops.command_syntax.html#openloops.command_syntax.command_help">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">command_help</span><span class="p">(</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">help_of</span><span class="p">:</span> <span class="n">HelpOf</span> <span class="o">=</span> <span class="n">help_text</span><span class="p">,</span>
+    <span class="n">skip</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SKIP_PROGRAMS</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What each program in *command* says of itself: ``{"&lt;program subcommand&gt;": help}``,</span>
+<span class="sd">    the ones with no help to be had left out.</span>
+
+<span class="sd">    &gt;&gt;&gt; helps = {('ol', 'done'): 'usage: ol done REF'}</span>
+<span class="sd">    &gt;&gt;&gt; command_help('cd ~ &amp;&amp; ol done x &amp;&amp; ls', help_of=lambda a, c: helps.get(tuple(a), ''))</span>
+<span class="sd">    {'ol done': 'usage: ol done REF'}</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span> <span class="ow">in</span> <span class="n">_placed_commands</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">):</span>
+        <span class="n">answered</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_deepest_help</span><span class="p">(</span><span class="n">subcommand_path</span><span class="p">(</span><span class="n">words</span><span class="p">),</span> <span class="n">here</span><span class="p">,</span> <span class="n">help_of</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">text</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">answered</span><span class="p">)]</span> <span class="o">=</span> <span class="n">text</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
 <div class="viewcode-block" id="unknown_flags">
 <a class="viewcode-back" href="../../_autosummary/openloops.command_syntax.html#openloops.command_syntax.unknown_flags">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">unknown_flags</span><span class="p">(</span>
@@ -964,21 +1013,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    []</span>
 <span class="sd">    """</span>
     <span class="n">findings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">here</span> <span class="o">=</span> <span class="n">cwd</span>
-    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">unwrapped</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
-        <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
-            <span class="n">target</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"~"</span>
-            <span class="n">here</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="kc">None</span>
-                <span class="k">if</span> <span class="s2">"$"</span> <span class="ow">in</span> <span class="n">target</span>
-                <span class="c1"># the commands are bash: join the POSIX way on every platform</span>
-                <span class="k">else</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">here</span> <span class="ow">or</span> <span class="s2">"~"</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
-                <span class="p">)</span>
-            <span class="p">)</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">skip</span><span class="p">:</span>
-            <span class="k">continue</span>
+    <span class="k">for</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span> <span class="ow">in</span> <span class="n">_placed_commands</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">):</span>
         <span class="n">flags</span> <span class="o">=</span> <span class="n">long_flags</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">flags</span><span class="p">:</span>
             <span class="k">continue</span>
@@ -1011,16 +1046,23 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_help_for</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">HelpOf</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The help of the deepest prefix of *path* that answers (a positional value read as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_deepest_help</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">HelpOf</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The deepest prefix of *path* that answers, and its help (a positional value read as</span>
 <span class="sd">    a subcommand gives nothing or an error, so fall back to the shorter ones)."""</span>
     <span class="n">floor</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_is_launcher</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="n">floor</span> <span class="o">=</span> <span class="mi">3</span> <span class="k">if</span> <span class="n">path</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-m"</span> <span class="k">else</span> <span class="mi">2</span>
     <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">floor</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">text</span> <span class="o">:=</span> <span class="n">help_of</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">path</span><span class="p">[:</span><span class="n">n</span><span class="p">]),</span> <span class="n">cwd</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">text</span>
-    <span class="k">return</span> <span class="s2">""</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">path</span><span class="p">[:</span><span class="n">n</span><span class="p">]),</span> <span class="n">text</span>
+    <span class="k">return</span> <span class="p">[],</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_help_for</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">HelpOf</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The help text :func:`_deepest_help` finds."""</span>
+    <span class="k">return</span> <span class="n">_deepest_help</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">help_of</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_without_lead_options</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>

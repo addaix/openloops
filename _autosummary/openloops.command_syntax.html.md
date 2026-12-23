@@ -27,11 +27,12 @@ One seam: `help_of=`, `(argv) -> str` (empty when no help could be had), default
 
 ### Functions
 
-| [`help_text`](#openloops.command_syntax.help_text)(argv[, cwd, timeout])                  | `argv --help`'s output (run in *cwd*), or `""` when the program gives none (missing, an error without a usage line, a timeout, no option named) or when asking could run it (`_answers_help()`).   |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`long_flags`](#openloops.command_syntax.long_flags)(words)                                | The `--long` options in *words* (values after `=` dropped), in order, once each.                                                                                                                   |
-| [`subcommand_path`](#openloops.command_syntax.subcommand_path)(words, \*[, depth])              | The program and up to *depth* subcommand-looking words after it.                                                                                                                                   |
-| [`unknown_flags`](#openloops.command_syntax.unknown_flags)(command, \*[, cwd, help_of, skip]) | Per simple command with long flags: the flags its help text never mentions.                                                                                                                        |
+| [`command_help`](#openloops.command_syntax.command_help)(command, \*[, cwd, help_of, skip])   | What each program in *command* says of itself: `{"<program subcommand>": help}`, the ones with no help to be had left out.                                                                       |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`help_text`](#openloops.command_syntax.help_text)(argv[, cwd, timeout])                   | `argv --help`'s output (run in *cwd*), or `""` when the program gives none (missing, an error without a usage line, a timeout, no option named) or when asking could run it (`_answers_help()`). |
+| [`long_flags`](#openloops.command_syntax.long_flags)(words)                                 | The `--long` options in *words* (values after `=` dropped), in order, once each.                                                                                                                 |
+| [`subcommand_path`](#openloops.command_syntax.subcommand_path)(words, \*[, depth])               | The program and up to *depth* subcommand-looking words after it.                                                                                                                                 |
+| [`unknown_flags`](#openloops.command_syntax.unknown_flags)(command, \*[, cwd, help_of, skip])  | Per simple command with long flags: the flags its help text never mentions.                                                                                                                      |
 
 ### openloops.command_syntax.LAUNCHERS *= frozenset({'bun', 'deno', 'node', 'python', 'python3'})*
 
@@ -45,6 +46,20 @@ Options a program takes before its subcommand, each with how many values follow 
 
 Shell builtins and small tools whose flags are not worth a `--help` round trip
 (and whose BSD versions answer `--help` with an error).
+
+### openloops.command_syntax.command_help(command, \*, cwd=None, help_of=<function help_text>, skip=frozenset({'.', '[', '[[', 'awk', 'basename', 'cat', 'cd', 'chmod', 'command', 'cp', 'cut', 'date', 'dirname', 'echo', 'env', 'eval', 'exec', 'exit', 'export', 'false', 'find', 'grep', 'head', 'ln', 'ls', 'mkdir', 'mv', 'printf', 'read', 'return', 'rmdir', 'sed', 'seq', 'set', 'shift', 'sleep', 'sort', 'source', 'stat', 'tail', 'tee', 'test', 'touch', 'tr', 'true', 'type', 'uniq', 'unset', 'wait', 'wc', 'xargs'}))
+
+What each program in *command* says of itself: `{"<program subcommand>": help}`,
+the ones with no help to be had left out.
+
+```pycon
+>>> helps = {('ol', 'done'): 'usage: ol done REF'}
+>>> command_help('cd ~ && ol done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
+{'ol done': 'usage: ol done REF'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.command_syntax.help_text(argv, cwd=None, `*`, timeout=20.0)
 

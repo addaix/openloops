@@ -16,6 +16,7 @@ openloops.command\_syntax
 
    .. autosummary::
    
+      command_help
       help_text
       long_flags
       subcommand_path
