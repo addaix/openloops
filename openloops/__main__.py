@@ -823,12 +823,19 @@ def receiver_password(
 ) -> str:
     """Give the board receiver's account a new password that nobody sees or types.
 
-    It is made here, set on the server, written to each copy and to the receiver's settings
-    file, and checked; the old one must be refused. Stopped halfway, the same command goes
-    on from there. `--copy-to HOST[:PATH]` names another machine that keeps a copy of the
-    settings, reached over ssh (several: 'A B'; PATH is this machine's by default).
-    `--forget-copy HOST` drops a copy that an earlier run still owes and that is gone.
-    `--dry-run` checks the files and the sign-in and changes nothing.
+    It is made here, set on the server, written to the receiver's settings file and to each
+    copy, and checked; the old one must be refused, and is kept nowhere. The files keep
+    their other lines, and nothing restarts. Stopped halfway, the same command goes on from
+    there; run again after it finished, it makes another password, everywhere again.
+
+    `<settings file>.changed` (the date and the copies' hosts, no password) is written last:
+    only once the server refuses the old password, every copy was read back with the new
+    one, and the receiver signed in with the settings file. The next change removes it first.
+
+    `--copy-to HOST[:PATH]` names another machine that keeps a copy of the settings, reached
+    over ssh (several: 'A B'; PATH is this machine's by default). `--forget-copy HOST` drops
+    a copy that an earlier run still owes and that is gone. `--dry-run` checks the files and
+    the sign-in and changes nothing.
     """
     from openloops.receiver_password import ChangeError, change_password
     from openloops.receiver_tick import DFLT_ENV_FILE
