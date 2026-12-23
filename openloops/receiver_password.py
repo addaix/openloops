@@ -4,15 +4,15 @@ The receiver (:mod:`openloops.receiver_tick`) signs in to the board's host with 
 of its own, whose password lives in its settings file and in any copy kept on another
 machine. :func:`change_password` replaces it everywhere in one go, and nobody reads or
 types it: it is generated here, set through the host's own "change my password" call, and
-written to the copies and then to the settings file. It is never printed, and never on a
+written to the settings file and then to the copies. It is never printed, and never on a
 command line (a copy is written over ``ssh``'s standard input).
 
 **It can be stopped anywhere and run again.** The new password is kept in a file beside the
 settings (``.pending``, readable by its owner only) *before* the host is asked, so there is no
 moment at which the host has a password that no file holds. That file also names the copies to
 write. A second run finds it, asks the host which password is in force, and goes on from
-there; the file is removed when the settings and every copy are written, so **no pending file
-and a new date on the settings** says the whole change is done. The settings on this machine
+there. The file is removed, and a receipt (``.changed``: when, and which copies; no secret)
+written, only when the settings, every copy and the last check are done. The settings on this machine
 come before the copies: a copy that cannot be reached must not leave the receiver signed out.
 One run at a time: a lock beside the settings turns a second one away.
 
@@ -34,6 +34,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from openloops.receiver_tick import (
@@ -61,6 +62,11 @@ _AGAIN = "Run the same command again: it goes on from where this one stopped"
 _OWED = "# ol receiver-password, copies to write: "
 #: Printed before a copy's text, so what the machine's shell says on start is left out.
 _MARK = "--- ol receiver-password ---"
+#: Said instead of the mark, and what each means.
+_NOT_A_FILE = {
+    "--- ol receiver-password: link ---": "is a link: name the file it points to",
+    "--- ol receiver-password: none ---": "does not exist",
+}
 
 #: What a change whose outcome is unknown can raise.
 _NO_ANSWER = (OSError, ValueError, KeyError, TypeError, http.client.HTTPException)
@@ -83,11 +89,12 @@ def with_password(text: str, password: str) -> str:
     ...
     openloops.receiver_password.ChangeError: expected one BOARD_PASSWORD line, found 0
     """
+    before = parse_env(text)
     text, n = _LINE.subn(lambda m: m.group(1) + password, text)
     if n != 1:
         raise ChangeError(f"expected one {_KEY} line, found {n}")
-    if parse_env(text).get(_KEY, "") != password:
-        raise ChangeError(f"the {_KEY} line is not one the receiver can read")
+    if parse_env(text) != {**before, _KEY: password}:
+        raise ChangeError(f"the {_KEY} line is not one that can be replaced alone")
     return text
 
 
@@ -122,7 +129,9 @@ def _remote_path(path: str) -> str:
 
 
 def ssh(host: str, script: str, stdin: str) -> str:
-    """Run *script* on *host*. Its output is never shown: it can be the settings file."""
+    """Run *script* on *host*, by ``sh`` whatever its login shell. Its output is never
+    shown: it can be the settings file."""
+    script = f"sh -c {shlex.quote(script)}"
     try:
         done = subprocess.run(  # noqa: S603 - fixed scripts, host checked by parse_copy
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host, script],
@@ -252,7 +261,10 @@ class _Account:
 
 def _read_settings(path: Path) -> tuple[str, dict[str, str]]:
     """The file's text and its settings, refused unless the receiver could use them."""
-    text = path.read_bytes().decode()
+    try:
+        text = path.read_bytes().decode()
+    except UnicodeDecodeError:
+        raise ChangeError(f"{path} is not a text file") from None
     env = parse_env(text)
     if missing := [k for k in _REQUIRED if not env.get(k)]:
         raise ChangeError(f"{path} lacks {', '.join(missing)}")
@@ -270,6 +282,7 @@ def change_password(
     env_file: str | Path = DFLT_ENV_FILE,
     *,
     copies: Iterable[str] = (),
+    forget: Iterable[str] = (),
     dry_run: bool = False,
     say: Callable[[str], None] = print,
     remote: Remote = ssh,
@@ -278,17 +291,20 @@ def change_password(
     check: Callable[[Path], int] = _check_receiver,
 ) -> None:
     """Give the receiver's account a new password, here and in each of *copies*
-    (``HOST[:PATH]``, over ``ssh``). Raises :class:`ChangeError` with what to do next."""
+    (``HOST[:PATH]``, over ``ssh``). *forget* names hosts whose copy an earlier run still owes
+    and that no longer matter. Raises :class:`ChangeError` with what to do next."""
     path = Path(env_file).expanduser()
     if not path.is_file():
         raise ChangeError(f"{env_file} does not exist")
     default_path = _under_home(path)
     where = [parse_copy(c, default_path=default_path) for c in copies]
+    forget = set(forget)
     if dry_run:
-        say(f"[1/5] Checking the settings file and {_count(where)}")
         _, env = _read_settings(path)
-        _read_copies(where, env, remote=remote)
         pending = _read_pending(path)
+        where = _with_owed(where, pending[1] if pending else [], forget)
+        say(f"[1/5] Checking the settings file and {_count(where)}")
+        _read_copies(where, env, remote=remote)
         _in_force(_account(account, env), env[_KEY], pending[0] if pending else "")
         say("      the account signs in")
         say("Dry run: nothing was changed.")
@@ -297,6 +313,7 @@ def change_password(
         _change(
             path,
             where,
+            forget,
             say=say,
             remote=remote,
             account=account,
@@ -308,6 +325,7 @@ def change_password(
 def _change(
     path: Path,
     where: list[tuple[str, str]],
+    forget: set[str],
     *,
     say: Callable[[str], None],
     remote: Remote,
@@ -319,17 +337,16 @@ def _change(
     text, env = _read_settings(path)
     old = env[_KEY]
     pending_file = _pending_file(path)
-    new = ""
-    if pending := _read_pending(path):
-        new, owed = pending
-        where = [*owed, *(w for w in where if w not in owed)]
+    new, owed = _read_pending(path) or ("", [])
+    where = _with_owed(where, owed, forget)
     say(f"[1/5] Checking the settings file and {_count(where)}")
     host = _account(account, env)
+    # Reached and of this account before anything changes or is promised to them.
+    _read_copies([w for w in where if w not in owed], env, remote=remote)
     if new:
         say("      an earlier run stopped halfway: going on from there")
         _write_pending(pending_file, text, new, where)  # with the copies named now
-    else:
-        _read_copies(where, env, remote=remote)  # reached and ours, before any change
+    _receipt_file(path).unlink(missing_ok=True)  # it speaks of the change before
     if new == old:
         say("[2/5] The server and the settings file have the new password")
     else:
@@ -359,6 +376,7 @@ def _change(
     say(f"[4/5] Writing it to the settings file, then to {_count(where)}")
     if new != old:
         path.with_name(COOKIES_NAME).unlink(missing_ok=True)  # the old sign-in, void
+        text, _ = _read_settings(path)  # as they are now: the run took a while
         _write_private(path.resolve(), with_password(text, new))  # a link is followed
     failed = _write_copies(where, env, new, remote=remote)
     say("[5/5] Signing in with the settings file, as the receiver does")
@@ -373,8 +391,12 @@ def _change(
     if failed:
         raise ChangeError(
             "the server and this machine's settings file have the new password, but "
-            f"{'; '.join(failed)}. {_AGAIN}"
+            f"{'; '.join(failed)}. {_AGAIN}. A copy that no longer matters is dropped "
+            "with --forget-copy HOST"
         )
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    receipt = {"changed": now, "copies": [host for host, _ in where]}
+    _write_private(_receipt_file(path), json.dumps(receipt) + "\n")
     pending_file.unlink(missing_ok=True)
     say(f"Done: a new password of {len(new)} characters, in {1 + len(where)} place(s).")
 
@@ -390,6 +412,25 @@ def _account(make: Callable[[Mapping[str, str]], _Account], env: Mapping[str, st
 
 def _pending_file(path: Path) -> Path:
     return path.with_name(path.name + ".pending")
+
+
+def _receipt_file(path: Path) -> Path:
+    return path.with_name(path.name + ".changed")
+
+
+def _with_owed(
+    named: Iterable[tuple[str, str]], owed: Iterable[tuple[str, str]], forget: set[str]
+) -> list[tuple[str, str]]:
+    """The copies to write: those an earlier run still owes, then the others named now.
+
+    >>> _with_owed([('a', '~/x'), ('b', '~/x')], [('a', '~/x'), ('gone', '~/x')], {'gone'})
+    [('a', '~/x'), ('b', '~/x')]
+    """
+    owed = list(owed)
+    if unknown := forget - {host for host, _ in owed}:
+        raise ChangeError(f"no copy is owed to {', '.join(sorted(unknown))}")
+    kept = [w for w in owed if w[0] not in forget]
+    return [*kept, *(w for w in named if w not in kept)]
 
 
 def _write_pending(
@@ -451,12 +492,17 @@ def _read_copy(host: str, path: str, env: Mapping[str, str], *, remote: Remote) 
     """A copy's text, refused unless it is of the same account on the same host. Its
     password is not compared: only one is ever in force, so another one is just old."""
     file = _remote_path(path)
+    link, none = _NOT_A_FILE
     said = remote(
-        host, f"[ ! -L {file} ] && printf '%s\\n' '{_MARK}' && cat -- {file}", ""
+        host,
+        f"if [ -L {file} ]; then echo '{link}'; elif [ ! -f {file} ]; then echo '{none}'; "
+        f"else echo '{_MARK}' && cat -- {file}; fi",
+        "",
     )
     _, mark, text = said.partition(_MARK + "\n")
     if not mark:
-        raise ChangeError(f"{host}: no answer to the reading of the copy")
+        why = next((w for m, w in _NOT_A_FILE.items() if m in said), "gave no answer")
+        raise ChangeError(f"{host}: the copy {why}")
     theirs = parse_env(text)
     if any(theirs.get(k) != env[k] for k in ("BOARD_ORIGIN", "BOARD_EMAIL")):
         raise ChangeError(

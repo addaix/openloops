@@ -53,6 +53,8 @@ class Host(BaseHTTPRequestHandler):
             return self._say(200 if ok else 401, {}, cookie=ok and s.password)
         s.changes += 1
         s.on_disk = s.look(body["new_password"])
+        if s.refuse == "silent":
+            return self.connection.close()
         if s.refuse:
             return self._say(s.refuse, {"detail": body})
         if not self._signed_in() or body["old_password"] != s.password:
@@ -141,13 +143,131 @@ def test_it_changes_the_password_everywhere_and_never_shows_it(world, host):
         env, _ = world.files(home)
         assert stat.S_IMODE(env.stat().st_mode) == 0o600
         names = {p.name for p in env.parent.iterdir()} - {f"{env.name}.lock"}
-        assert names <= {env.name, "board-receiver.cookies"}
+        assert names <= {env.name, "board-receiver.cookies", f"{env.name}.changed"}
     assert "export ONLY_THERE=1" in world.files(world.there)[0].read_text()
     assert world.env.read_text().startswith("# the receiver\n")
     assert not world.files(world.there)[1].exists()  # its saved sign-in is gone
     assert "an old sign-in" not in world.files(world.here)[1].read_text()
     shown = "\n".join(world.said + world.sent)
     assert OLD not in shown and NEW not in shown
+
+
+def test_the_receipt_is_written_only_when_all_is_done_and_says_no_secret(world, host):
+    receipt = world.env.with_name(world.env.name + ".changed")
+
+    def broken(box, script, stdin):
+        if stdin:
+            raise rp.ChangeError(f"{box}: ssh failed")
+        return world.remote(box, script, stdin)
+
+    world.run()
+    assert json.loads(receipt.read_text())["copies"] == ["box"]
+    assert NEW not in receipt.read_text()
+    with pytest.raises(rp.ChangeError):
+        world.run(remote=broken, generate=lambda: NEW + "-2")
+    assert not receipt.exists()  # the last change is not whole: its receipt is gone
+    world.run()
+    assert receipt.exists()
+
+
+def test_a_wrong_copy_named_while_resuming_is_refused_and_not_remembered(world, host):
+    def picky(box, script, stdin):
+        if box == "typo":
+            raise rp.ChangeError(f"{box}: ssh failed")
+        if stdin and world.offline:
+            raise rp.ChangeError(f"{box}: ssh failed")
+        return world.remote(box, script, stdin)
+
+    world.offline = True
+    with pytest.raises(rp.ChangeError):
+        world.run(remote=picky)
+    world.offline = False
+    with pytest.raises(rp.ChangeError, match="typo"):
+        world.run(remote=picky, copies=["typo"])
+    world.run(remote=picky, copies=[])
+    assert world.passwords() == [NEW, NEW] and not world.pending.exists()
+
+
+def test_a_copy_that_is_gone_can_be_forgotten(world, host):
+    def gone(box, script, stdin):
+        if stdin:
+            raise rp.ChangeError(f"{box}: ssh failed")
+        return world.remote(box, script, stdin)
+
+    with pytest.raises(rp.ChangeError, match="--forget-copy"):
+        world.run(remote=gone)
+    with pytest.raises(rp.ChangeError, match="no copy is owed to other"):
+        world.run(copies=[], forget=["other"])
+    world.run(copies=[], forget=["box"], remote=gone)
+    assert world.passwords() == [NEW, OLD] and not world.pending.exists()
+
+
+def test_a_setting_added_during_the_run_is_kept(world, host):
+    def edit(new):
+        world.env.write_text(world.env.read_text() + "export ADDED=1\n")
+
+    host.look = edit
+    world.run()
+    assert "ADDED=1" in world.env.read_text() and world.passwords() == [NEW, NEW]
+
+
+def test_no_answer_at_all_keeps_the_new_password(world, host):
+    """The host goes away on the change itself: nobody knows, so nothing is thrown away."""
+    host.look = lambda new: setattr(host, "login_answers", [500, 500])
+    host.refuse = 500
+    with pytest.raises(rp.ChangeError, match="refused to say"):
+        world.run()
+    assert read_env_file(world.pending)["BOARD_PASSWORD"] == NEW
+
+
+def test_a_change_that_got_no_answer_may_still_come_so_its_password_is_kept(
+    world, host
+):
+    host.refuse = "silent"
+    with pytest.raises(rp.ChangeError, match="did not take .* no file was changed"):
+        world.run()
+    assert read_env_file(world.pending)["BOARD_PASSWORD"] == NEW
+    host.password = NEW  # it came late
+    host.refuse = 0
+    world.run(generate=lambda: pytest.fail("a second password was made"))
+    assert world.passwords() == [NEW, NEW]
+
+
+def test_a_sign_in_with_no_answer_is_not_a_refusal():
+    env = {"BOARD_ORIGIN": "http://127.0.0.1:9", "BOARD_API": "/a", "BOARD_EMAIL": "me"}
+    with pytest.raises(rp.ChangeError, match="no answer from the server"):
+        rp._Account(env).signs_in("x")
+
+
+@pytest.mark.parametrize("ending", ["\r", "\x0c"])
+def test_a_line_that_cannot_be_replaced_alone_is_refused(ending):
+    with pytest.raises(rp.ChangeError, match="replaced alone"):
+        rp.with_password(f"BOARD_PASSWORD=a{ending}OTHER=1\n", "b")
+
+
+def test_a_missing_copy_says_so(world, host):
+    world.files(world.there)[0].rename(world.there / "moved")
+    with pytest.raises(rp.ChangeError, match="box: the copy does not exist. Nothing"):
+        world.run()
+
+
+def test_ssh_that_never_ends_is_a_failure(monkeypatch):
+    def run(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, 1, output=OLD.encode())
+
+    monkeypatch.setattr(rp.subprocess, "run", run)
+    with pytest.raises(rp.ChangeError, match="box: ssh failed .TimeoutExpired"):
+        rp.ssh("box", "cat", OLD)
+
+
+def test_a_copy_that_reads_back_different_is_a_failure(world, host):
+    def undone(box, script, stdin):
+        if stdin:
+            return ""  # it says yes and writes nothing
+        return world.remote(box, script, stdin)
+
+    with pytest.raises(rp.ChangeError, match="reads back different"):
+        world.run(remote=undone)
 
 
 def test_the_new_password_is_on_disk_before_the_host_is_asked(world, host):
@@ -281,7 +401,7 @@ def test_a_copy_that_is_a_link_is_refused_before_anything_changes(world, host):
     env = world.files(world.there)[0]
     env.rename(env.with_name("elsewhere"))
     env.symlink_to("elsewhere")
-    with pytest.raises(rp.ChangeError, match="Nothing was changed"):
+    with pytest.raises(rp.ChangeError, match="is a link.*Nothing was changed"):
         world.run()
     assert host.changes == 0
 

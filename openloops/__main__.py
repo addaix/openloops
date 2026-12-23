@@ -815,7 +815,11 @@ def uninstall_refresh_job() -> str:
 
 
 def receiver_password(
-    *, copy_to: str = None, env_file: str = None, dry_run: bool = False
+    *,
+    copy_to: str = None,
+    forget_copy: str = None,
+    env_file: str = None,
+    dry_run: bool = False,
 ) -> str:
     """Give the board receiver's account a new password that nobody sees or types.
 
@@ -823,6 +827,7 @@ def receiver_password(
     file, and checked; the old one must be refused. Stopped halfway, the same command goes
     on from there. `--copy-to HOST[:PATH]` names another machine that keeps a copy of the
     settings, reached over ssh (several: 'A B'; PATH is this machine's by default).
+    `--forget-copy HOST` drops a copy that an earlier run still owes and that is gone.
     `--dry-run` checks the files and the sign-in and changes nothing.
     """
     from openloops.receiver_password import ChangeError, change_password
@@ -832,6 +837,7 @@ def receiver_password(
         change_password(
             env_file or DFLT_ENV_FILE,
             copies=_words(copy_to) or (),
+            forget=_words(forget_copy) or (),
             dry_run=dry_run,
             say=lambda line: print(line, flush=True),
         )
