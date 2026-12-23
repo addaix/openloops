@@ -814,6 +814,33 @@ def uninstall_refresh_job() -> str:
     return f"{'removed' if removed else 'nothing to remove at'} {result['plist']}"
 
 
+def receiver_password(
+    *, copy_to: str = None, env_file: str = None, dry_run: bool = False
+) -> str:
+    """Give the board receiver's account a new password that nobody sees or types.
+
+    It is made here, set on the server, written to each copy and to the receiver's settings
+    file, and checked; the old one must be refused. Stopped halfway, the same command goes
+    on from there. `--copy-to HOST[:PATH]` names another machine that keeps a copy of the
+    settings, reached over ssh (several: 'A B'; PATH is this machine's by default).
+    `--dry-run` checks the files and the sign-in and changes nothing.
+    """
+    from openloops.receiver_password import ChangeError, change_password
+    from openloops.receiver_tick import DFLT_ENV_FILE
+
+    try:
+        change_password(
+            env_file or DFLT_ENV_FILE,
+            copies=_words(copy_to) or (),
+            dry_run=dry_run,
+            say=lambda line: print(line, flush=True),
+        )
+    except ChangeError as exc:
+        print(f"ol receiver-password: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    return ""
+
+
 def uninstall_receiver_job() -> str:
     """Unload and remove the phone-board receiver job."""
     result = _job.uninstall(label=_job.RECEIVER_LABEL)
@@ -3260,6 +3287,7 @@ _commands = [
     job_status,
     install_receiver_job,
     uninstall_receiver_job,
+    receiver_password,
     install_refresh_job,
     uninstall_refresh_job,
     refresh_status,
