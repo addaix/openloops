@@ -51,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.263] - 2026-12-23
+
+- ol receiver-password: a new password for the board receiver that nobody sees ([#469](https://github.com/addaix/openloops/pull/469))
+
 ## [0.1.262] - 2026-12-23
 
 - ol loop-link: a second pass leaves the links given by hand first ([#468](https://github.com/addaix/openloops/pull/468))
