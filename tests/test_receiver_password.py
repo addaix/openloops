@@ -170,6 +170,14 @@ def test_the_receipt_is_written_only_when_all_is_done_and_says_no_secret(world, 
     assert receipt.exists()
 
 
+def test_a_run_that_changes_nothing_leaves_the_last_receipt(world, host):
+    world.run()
+    host.login_answers = [429]
+    with pytest.raises(rp.ChangeError, match="five minutes"):
+        world.run()
+    assert world.env.with_name(world.env.name + ".changed").exists()
+
+
 def test_a_wrong_copy_named_while_resuming_is_refused_and_not_remembered(world, host):
     def picky(box, script, stdin):
         if box == "typo":

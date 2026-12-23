@@ -346,7 +346,6 @@ def _change(
     if new:
         say("      an earlier run stopped halfway: going on from there")
         _write_pending(pending_file, text, new, where)  # with the copies named now
-    _receipt_file(path).unlink(missing_ok=True)  # it speaks of the change before
     if new == old:
         say("[2/5] The server and the settings file have the new password")
     else:
@@ -354,6 +353,8 @@ def _change(
             say("[2/5] Setting a new password on the server (made here, not shown)")
             if not new:
                 new = generate()
+                # The receipt there is, if any, speaks of the change before.
+                _receipt_file(path).unlink(missing_ok=True)
                 _write_pending(pending_file, text, new, where)
             status = host.change(old, new)
             if not host.signs_in(new):
@@ -428,7 +429,9 @@ def _with_owed(
     """
     owed = list(owed)
     if unknown := forget - {host for host, _ in owed}:
-        raise ChangeError(f"no copy is owed to {', '.join(sorted(unknown))}")
+        raise ChangeError(
+            f"no copy is owed to {', '.join(sorted(unknown))}: run it without --forget-copy"
+        )
     kept = [w for w in owed if w[0] not in forget]
     return [*kept, *(w for w in named if w not in kept)]
 
