@@ -127,7 +127,8 @@ class Loop:
     ``repeat`` makes a reminder come back until it is closed ("remind me until I do it
     or say drop"): ``{at, every_days, after_days, then_every_days, started, asked}``,
     each push counted in ``asked`` (see :func:`repeat_gap_days`). ``done_when`` closes it
-    on a fact: ``{issue: "owner/repo#N"}`` is done when that issue is closed.
+    on a fact: ``{issue: "owner/repo#N"}`` is done when that issue is closed. ``links`` are
+    the addresses of what it is about, ``{url, label?}`` each (:mod:`openloops.links`).
     """
 
     id: str
@@ -152,6 +153,7 @@ class Loop:
     carried: int = 0
     armed: Mapping[str, Any] | None = None
     repeat: Mapping[str, Any] | None = None
+    links: tuple[Mapping[str, Any], ...] = ()
     log: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
     #: Keys a newer writer added that this version does not know: kept and written back.
     extra: Mapping[str, Any] = field(default_factory=dict)
@@ -165,6 +167,7 @@ class Loop:
         if not self.title.strip():
             raise ValueError("a loop needs a title")
         object.__setattr__(self, "contexts", tuple(self.contexts))
+        object.__setattr__(self, "links", tuple(self.links or ()))
         object.__setattr__(self, "log", tuple(self.log))
 
     @property
@@ -177,6 +180,7 @@ class Loop:
         d = asdict(self)
         extra = d.pop("extra") or {}
         d["contexts"] = list(self.contexts)
+        d["links"] = [dict(x) for x in self.links]
         d["log"] = [dict(e) for e in self.log]
         return {**{k: v for k, v in extra.items() if k not in d}, **d}
 

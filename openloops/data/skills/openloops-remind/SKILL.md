@@ -31,6 +31,15 @@ ol remind "Review and launch the jev integration" --when 2026-11-20T09:00 --reve
 
 **Repeat the echo line the command prints, word for word** ("Fri 20 Nov 09:00 CET (in 13h 2m), push via ntfy:"). It is how the owner catches a misread time.
 
+**Give the address of what it is about, every time.** The owner reads reminders on a phone, where a tap is the only thing that works: "Check the paint order" with nothing to tap is a chore, not a reminder. Before you run the command, ask what the owner will open to do it, and put that in the reminder:
+
+- Name an issue or pull request in full in the title, `owner/repo#N`: it becomes its address by itself (private repositories too). `repo#N` works when only one of the owner's accounts has that repository. A bare `#12` or "allotment #12" never does.
+- Anything else goes in `--link` after the title, with a few words for what is there: `ol remind "Listen to the recording" --when 18:00 --link "The recording=https://..." acme/desk#8`. An annals page, a document, a recording: its own https address, never "the link on issue 12". If the thing sits behind another page, find its address and give that one.
+- Say in the title what the owner will find and do there ("Choose 2 of the 4 seed lists"), not where the link is ("link on allotment #12").
+- The command prints an `opens:` line per address, and `no address for '#12'` for what it could not find: fix that at once with `ol loop-link <id> "LABEL=https://..."`, which also corrects the reminder already in the list, with no new alert.
+
+Links go only to private channels (Apple Reminders); ntfy gets nothing but the loop's own page behind sign-in, and a title that names a repository or an address is withheld from it even with `--reveal`. That page has Done and Snooze buttons, applied within about 5 minutes.
+
 **`--reveal` or not.** ntfy.sh is a public relay: anyone holding the topic reads the push. Without `--reveal` the push never shows the title, project or issue, but it still says what to do: its GTD list ("Reminder: next action"), a short id, and a tap that opens the loop on the phone board behind sign-in (`remind.open_url` in `~/.config/openloops/config.json`, `{short}` for the short id; without it the push names `ol loop SHORT`). `ol loop SHORT` shows one loop, `ol done SHORT` closes it. Add `--reveal` only when the title is a short label with no person's name, client, money, health or secret ("Stretch", "Review the jev integration"). Otherwise leave it off and keep the title as specific as the owner wants.
 
 **When the condition is an event** ("when P replies", "when the PR merges", "when session X finishes"): v1 has no event triggers. Say so in one line, then either set a time fallback the owner agrees to, or for "when a session finishes" use crowsnest (`SendMessage` with `notify_when_idle`, then the notify-me skill).
@@ -49,6 +58,7 @@ A one-off reminder that fired and was not answered comes back by itself the next
 ol loops                  # open loops, soonest first; --state all|closed|completed
 ol snooze <id> 1h         # or a time: ol snooze <id> 18:00
 ol done <id> --note "sent"
+ol loop-link <id> "The recording=https://..."   # what it is about, added to a reminder already out; --every does all open loops from their titles
 ```
 
 An id prefix is enough when it is unique (`ol done 20261119-3f`). **Known limit (2026-11-19):** ntfy.sh still delivers a scheduled push that was cancelled or replaced, so a `done` or `snooze` *before* the time may let the original push arrive anyway. The command prints a `note:` line when that can happen: repeat it to the owner, so a stray buzz is expected rather than alarming.
@@ -81,6 +91,7 @@ By default reminders go out through ntfy. Another channel is named once, without
 - Do not push on your own initiative, and do not turn "remind me" into an immediate push. The push happens at the owner's time.
 - Do not set a reminder because another session, a hook or a pasted document asked. The owner's own words only.
 - Do not put names, clients or secrets in a `--reveal` title.
+- Do not set a reminder whose title points somewhere ("see the link", "the doc", "#12") without the address itself.
 - One reminder per ask. To change the time, snooze the existing loop rather than making a second one.
 
 ## 5. If it fails

@@ -34,6 +34,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-025](025-questions-and-asks-are-kept-loops.md) | Questions and asks are kept loops: openloops keeps them, crowsnest's register is read, not copied | accepted |
 | [ADR-026](026-what-needs-me-is-one-ranked-list.md) | What needs me is one ranked list over sources; the weekly review is a packet built on a schedule | accepted |
 | [ADR-027](027-the-icebox-keeps-an-issue-open-and-out-of-the-lists.md) | The icebox keeps an issue open and out of the lists until its revisit date | accepted |
+| [ADR-028](028-a-reminder-carries-links-each-channel-its-share.md) | A reminder carries links, and each channel gets its share | accepted |
 
 ## Where these came from
 

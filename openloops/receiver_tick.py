@@ -20,6 +20,10 @@ down, a malformed answer, a bug here) starts the session anyway, because a check
 silently suppressed the receiver would be the failure this package exists to prevent.
 Repeated failures back off exponentially: one hour, then two, four, capped at six.
 
+**Taps on reminders** (Done and Snooze on ``#needs?loop=ID``) are applied here, by code
+(:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs
+judgement, and no session is started for one.
+
 This is the one module that talks to the network, to the owner's own board store (the
 HTTP API of ADR-009). Nothing imports it; ``import openloops`` never loads it.
 
@@ -103,6 +107,8 @@ class Pending(list[str]):
     other_live: str | None = None
     #: What :func:`check` did with the run-plan requests' receipts (``plan_receipts``).
     plans: str = ""
+    #: What it did with the taps on reminders (:mod:`openloops.loop_events`).
+    loops: str = ""
 
 
 def read_env_file(path: str | Path) -> dict[str, str]:
@@ -309,6 +315,39 @@ def _sync_plans(
     return f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
 
 
+def _sync_loops(
+    store: _Store,
+    events: Mapping[str, Any],
+    receipts: Mapping[str, Mapping[str, Any]],
+    *,
+    now: datetime,
+    other_live: bool = False,
+    apply: Callable[..., Mapping[str, Mapping[str, Any]]] | None = None,
+) -> str:
+    """Apply the taps on reminders (Done, Snooze) and write their receipts; say what it did."""
+    if apply is None:
+        from openloops.loop_events import apply
+
+    def new(eid: str, receipt: Mapping[str, Any]) -> bool:
+        if other_live and receipt["result"].get("elsewhere"):
+            return False  # that machine may hold the loop this one does not know
+        old = receipts.get(eid)
+        old = old if isinstance(old, Mapping) else {}
+        return any(old.get(k) != receipt[k] for k in ("status", "result"))
+
+    done = {k: v for k, v in apply(events, receipts, now=now).items() if new(k, v)}
+    failed = 0
+    for eid, data in done.items():
+        doc = store.get("receipts", eid)
+        store.put("receipts", eid, data, version=(doc or {}).get("version"))
+        failed += data.get("status") == "failed"
+    if not done:
+        return "reminders: nothing new"
+    return f"reminders: {len(done)} tap(s) answered" + (
+        f", {failed} failed" if failed else ""
+    )
+
+
 def _checked_origin(origin: str) -> str:
     """The origin, refused if it would send the password in clear to another host.
 
@@ -495,6 +534,7 @@ def check(
     heartbeat_by: str | None = None,
     now: datetime | None = None,
     plans: Callable[[], Sequence[Mapping[str, Any]]] | None = None,
+    loops: Callable[..., Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> Pending:
     """Ask the store whether anything needs the receiver. Raises if it cannot ask:
     :class:`ConfigError` when no session could fix it, anything else otherwise.
@@ -513,6 +553,10 @@ def check(
     now = now or datetime.now(timezone.utc)
     store = _Store(env, path.with_name("board-receiver.cookies"))
     outbox, receipts = store.collection("outbox"), store.collection("receipts")
+    from openloops.loop_events import split
+
+    loop_events, outbox = split(outbox)  # answered here: a session never sees them
+    said = {k: receipts.pop(k) for k in loop_events if k in receipts}
     reasons = pending_work(outbox, receipts, now=now)
     try:  # model-free: a plan made for a board request shows on the board
         reasons.plans = _sync_plans(
@@ -526,6 +570,17 @@ def check(
             reasons.heartbeat = _heartbeat(store, heartbeat_by, reasons, now=now)
         except Exception as exc:  # the check answered; the heartbeat is secondary
             reasons.heartbeat = f"heartbeat failed: {type(exc).__name__}: {exc}"
+    try:  # after the heartbeat, which says whether another machine is at it too
+        reasons.loops = _sync_loops(
+            store,
+            loop_events,
+            said,
+            now=now,
+            other_live=bool(reasons.other_live),
+            apply=loops,
+        )
+    except Exception as exc:  # the next tick tries again; the check still answers
+        reasons.loops = f"reminders: {type(exc).__name__}: {exc}"
     return reasons
 
 
@@ -680,11 +735,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("pending: " + ("; ".join(reasons) if reasons else "nothing"))
         print(reasons.heartbeat)
-        if reasons.plans:
-            print(reasons.plans)
+        for line in (reasons.plans, reasons.loops):
+            if line:
+                print(line)
         return 0
-    if reasons.plans and not reasons.plans.endswith("nothing new"):
-        print(reasons.plans)
+    for line in (reasons.plans, reasons.loops):
+        if line and not line.endswith("nothing new"):
+            print(line)
     if failure:
         failures = _read_failures(stamp)
         try:

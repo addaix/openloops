@@ -203,6 +203,14 @@ def rank(
 # -- sources (pure over their records) -----------------------------------------------
 
 
+def _addresses(loop: _loops.Loop) -> dict[str, Any]:
+    """``url`` (the first thing the loop is about) and ``links`` (all of them)."""
+    from openloops.remind import links_of
+
+    links = links_of(loop)
+    return {"url": links[0]["url"], "links": links} if links else {}
+
+
 def loop_rows(
     loops: Iterable[_loops.Loop],
     now: datetime,
@@ -224,7 +232,7 @@ def loop_rows(
         fired = _loops.fired_at(loop)
         due = _loops.to_utc(loop.due) if loop.due else None
         if due and due < now:
-            rows.append(_row("loops", loop.id, kind="loop", tier="escalated",
+            rows.append(_row("loops", loop.id, **_addresses(loop), kind="loop", tier="escalated",
                              severity="high", title=loop.title,
                              why=f"was due {_ago(_days(now, loop.due))}",
                              at=_iso(loop.due), act=act))  # fmt: skip
@@ -237,7 +245,7 @@ def loop_rows(
             else:
                 why = f"came back {_ago(_days(now, _loops.iso(fired)))} and stopped reminding ({pushes} push{'es' if pushes > 1 else ''})"
                 tier, severity = "escalated", "medium"
-            rows.append(_row("loops", loop.id, kind="loop", tier=tier, severity=severity,
+            rows.append(_row("loops", loop.id, **_addresses(loop), kind="loop", tier=tier, severity=severity,
                              title=loop.title, why=why, at=_loops.iso(fired), act=act))  # fmt: skip
         elif loop.proposed_by or loop.list == "in":
             why = (
@@ -245,7 +253,7 @@ def loop_rows(
                 if loop.proposed_by
                 else "captured, not clarified"
             )
-            rows.append(_row("loops", loop.id, kind="capture", tier="capture",
+            rows.append(_row("loops", loop.id, **_addresses(loop), kind="capture", tier="capture",
                              severity="low", title=loop.title, why=why,
                              at=_iso(loop.created),
                              act=f"ol organise {loop.id} next" + (" --accept" if loop.proposed_by else "")))  # fmt: skip
@@ -254,7 +262,8 @@ def loop_rows(
 
 #: How far ahead the board lists reminders still to come, so a tap on a hidden push
 #: finds its loop there (the board is rebuilt hourly; a push is set hours ahead).
-DFLT_COMING_AHEAD = timedelta(hours=36)
+#: As far as a reminder is handed to its channel, so one already in a list has its row.
+DFLT_COMING_AHEAD = _loops.MAX_HORIZON
 
 
 def coming_rows(
@@ -288,7 +297,7 @@ def coming_rows(
             if at > now
             else f"reminded you at {_loops.iso(at)}"
         )
-        rows.append(_row("loops", loop.id, kind="loop", tier="coming", severity="low",
+        rows.append(_row("loops", loop.id, **_addresses(loop), kind="loop", tier="coming", severity="low",
                          title=loop.title, why=why, at=_loops.iso(at),
                          act=f"ol done {loop.id}"))  # fmt: skip
     return rows
