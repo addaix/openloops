@@ -68,7 +68,7 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 |-------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
 | [`Rearm`](#openloops.loops.Rearm)([cap, daily_budget, morning, zone, ...]) | How a reminder that fired and is still open comes back (#389). |
 
-### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, repeat=None, log=tuple(), extra=dict())
+### *class* openloops.loops.Loop(id, title, created, state='submitted', list=<factory>, remind_at=None, due=None, reveal=False, source=None, proposed_by=None, project=None, area=None, contexts=(), energy=None, minutes=None, waiting=None, available_when=None, done_when=None, snoozes=0, carried=0, armed=None, repeat=None, links=(), log=tuple(), extra=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -85,7 +85,8 @@ cancelled. `log` is append-only.
 `repeat` makes a reminder come back until it is closed (“remind me until I do it
 or say drop”): `{at, every_days, after_days, then_every_days, started, asked}`,
 each push counted in `asked` (see [`repeat_gap_days()`](#openloops.loops.repeat_gap_days)). `done_when` closes it
-on a fact: `{issue: "owner/repo#N"}` is done when that issue is closed.
+on a fact: `{issue: "owner/repo#N"}` is done when that issue is closed. `links` are
+the addresses of what it is about, `{url, label?}` each ([`openloops.links`](openloops.links.html.md#module-openloops.links)).
 
 #### extra *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]*
 

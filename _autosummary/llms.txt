@@ -29,6 +29,8 @@
 - [openloops.inline_code](openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.isolation](openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
 - [openloops.job](openloops.job.html.md): The periodic job: launchd runs ol sync, writes, and exits. No daemon.
+- [openloops.links](openloops.links.html.md): Addresses for a reminder: what a loop’s words mention, as links a phone can open.
+- [openloops.loop_events](openloops.loop_events.html.md): What the owner taps on a reminder’s own page (Done, Snooze), applied without a model.
 - [openloops.loops](openloops.loops.html.md): Loops: the one record of a commitment, and the pure function that says what is due.
 - [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.needs_me](openloops.needs_me.html.md): What needs me: one ranked list of the exceptions across every source (#387).

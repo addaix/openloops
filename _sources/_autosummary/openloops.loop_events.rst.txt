@@ -1,0 +1,22 @@
+openloops.loop\_events
+======================
+
+.. automodule:: openloops.loop_events
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PREFIX
+      MAX_AGE
+      MAX_AHEAD
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      apply
+      is_loop_event
+      split
+   

@@ -93,6 +93,8 @@
    inline_code
    isolation
    job
+   links
+   loop_events
    loops
    method
    needs_me

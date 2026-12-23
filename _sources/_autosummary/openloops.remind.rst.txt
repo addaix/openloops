@@ -43,6 +43,10 @@ openloops.remind
       configured_deliver
       public_push
       show_loop
+      page_url
+      links_of
+      link_loop
+      relink
       apply_replies
    
    .. rubric:: Classes

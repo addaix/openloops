@@ -45,6 +45,14 @@ A hidden push still says what to do ([`public_push()`](#openloops.remind.public_
 action”), a short id, and a tap that opens the loop on a page behind sign-in
 (`open_url`, e.g. the phone board’s Needs me view); never its title, project or issue.
 
+**Links.** A loop keeps the addresses of what it is about (`links`, found when it is made:
+[`openloops.links`](openloops.links.html.md#module-openloops.links)) and has a page of its own, `open_url`, where it is marked done or
+snoozed. Which channel may carry which is one rule: \*\*the page may go anywhere, a link only
+to a private channel\*\*, and `reveal` does not change that (it is about the title; and a
+title that itself names a repository or an address is not revealed to a relay at all). A
+delivery whose `schedule`/`now` take `links=` and `page=` is told both and applies
+the rule per channel (`notices` does); any other is told neither, so nothing leaks.
+
 ### Module Attributes
 
 | [`DELIVER_ALIASES`](#openloops.remind.DELIVER_ALIASES)    | Short names for a `deliver` reference (`OPENLOOPS_REMIND_DELIVER=notices`).                                                                                                     |
@@ -56,40 +64,44 @@ action”), a short id, and a tap that opens the loop on a page behind sign-in
 
 ### Functions
 
-| [`loops_store`](#openloops.remind.loops_store)([rootdir])                             | The default store: `~/.local/share/openloops/loops/<id>.json`.                                                                                |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`parse_in`](#openloops.remind.parse_in)(text)                                     | A duration such as `20m`, `3h`, `2d` or `1h30m`.                                                                                              |
-| [`parse_at`](#openloops.remind.parse_at)(text, \*, now, zone)                      | An ISO date-time (naive means `zone`), an ISO date (09:00 that day) or `HH:MM` (the next one).                                                |
-| [`parse_when`](#openloops.remind.parse_when)(text, \*, now, zone)                    | A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](#openloops.remind.parse_at)): the one form a CLI flag takes. |
-| [`attach`](#openloops.remind.attach)(naive, zone)                                | `naive` read in `zone`; `None` means this machine's zone, DST rules included.                                                                 |
-| [`local`](#openloops.remind.local)(when, zone)                                  | `when` shown in `zone`, or in this machine's zone (DST-aware) when `None`.                                                                    |
-| [`remind`](#openloops.remind.remind)(title, \*[, at, in_, due, reveal, ...])     | Make a loop that comes back at `at` (or after `in_`), arm it, and say when.                                                                   |
-| [`list_loops`](#openloops.remind.list_loops)(\*[, state, sort, store])               | Loops as summaries, soonest first.                                                                                                            |
-| [`done`](#openloops.remind.done)(ref, \*[, note, by, only_source, store, ...]) | Close a loop as done and cancel its scheduled push, if any.                                                                                   |
-| [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                             |
-| [`snooze_task`](#openloops.remind.snooze_task)(issue, \*[, until, for_, title, ...])  | Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.                                                          |
-| [`task_closed`](#openloops.remind.task_closed)(issue, \*[, by, store, deliver, ...])  | Close the loops that brought back manual task *issue*, now that it is closed.                                                                 |
-| [`snoozed_tasks`](#openloops.remind.snoozed_tasks)(\*[, store, now])                    | `{owner/repo#N (lower case): until}` for each manual task snoozed into the future.                                                            |
-| [`unsnooze_task`](#openloops.remind.unsnooze_task)(issue, \*[, by, store, ...])         | Take a manual task's snooze back: close the loops that bring it back.                                                                         |
-| [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                           |
-| [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                     |
-| [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                             |
-| [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                             |
-| [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                    |
-| [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                               |
-| [`engage`](#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                              |
-| [`load_deliver`](#openloops.remind.load_deliver)(ref)                                  | The `deliver` a `module:factory` reference names: the factory, called with no arguments.                                                      |
-| [`configured_deliver`](#openloops.remind.configured_deliver)(\*[, path])                     | The `remind.deliver` reference in the openloops settings file, if any.                                                                        |
-| [`public_push`](#openloops.remind.public_push)(loop, settings, \*[, late_minutes])    | What a public relay may show for a hidden loop, so the push can still be acted on.                                                            |
-| [`show_loop`](#openloops.remind.show_loop)(ref, \*[, store])                        | One loop, by id, a unique prefix or its last part (the short id a hidden push shows): its summary and its log.                                |
-| [`apply_replies`](#openloops.remind.apply_replies)(deliver, \*, store, settings, now)   | Apply what the person tapped on a push (`deliver.replies()`), then `ack` it.                                                                  |
+| [`loops_store`](#openloops.remind.loops_store)([rootdir])                             | The default store: `~/.local/share/openloops/loops/<id>.json`.                                                                                           |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`parse_in`](#openloops.remind.parse_in)(text)                                     | A duration such as `20m`, `3h`, `2d` or `1h30m`.                                                                                                         |
+| [`parse_at`](#openloops.remind.parse_at)(text, \*, now, zone)                      | An ISO date-time (naive means `zone`), an ISO date (09:00 that day) or `HH:MM` (the next one).                                                           |
+| [`parse_when`](#openloops.remind.parse_when)(text, \*, now, zone)                    | A duration from `now` (`3h`, `1h30m`) or a time ([`parse_at()`](#openloops.remind.parse_at)): the one form a CLI flag takes.            |
+| [`attach`](#openloops.remind.attach)(naive, zone)                                | `naive` read in `zone`; `None` means this machine's zone, DST rules included.                                                                            |
+| [`local`](#openloops.remind.local)(when, zone)                                  | `when` shown in `zone`, or in this machine's zone (DST-aware) when `None`.                                                                               |
+| [`remind`](#openloops.remind.remind)(title, \*[, at, in_, due, reveal, ...])     | Make a loop that comes back at `at` (or after `in_`), arm it, and say when.                                                                              |
+| [`list_loops`](#openloops.remind.list_loops)(\*[, state, sort, store])               | Loops as summaries, soonest first.                                                                                                                       |
+| [`done`](#openloops.remind.done)(ref, \*[, note, by, only_source, store, ...]) | Close a loop as done and cancel its scheduled push, if any.                                                                                              |
+| [`snooze`](#openloops.remind.snooze)(ref, \*[, until, for_, by, ...])            | Bring a loop back later (`until` a time, or `for_` a duration); re-arms its push.                                                                        |
+| [`snooze_task`](#openloops.remind.snooze_task)(issue, \*[, until, for_, title, ...])  | Snooze a manual task (an issue, `owner/repo#N`): bring it back at a time, as a loop.                                                                     |
+| [`task_closed`](#openloops.remind.task_closed)(issue, \*[, by, store, deliver, ...])  | Close the loops that brought back manual task *issue*, now that it is closed.                                                                            |
+| [`snoozed_tasks`](#openloops.remind.snoozed_tasks)(\*[, store, now])                    | `{owner/repo#N (lower case): until}` for each manual task snoozed into the future.                                                                       |
+| [`unsnooze_task`](#openloops.remind.unsnooze_task)(issue, \*[, by, store, ...])         | Take a manual task's snooze back: close the loops that bring it back.                                                                                    |
+| [`until_done`](#openloops.remind.until_done)(ref, \*[, issue, by, only_source, ...]) | Make an open loop come back until it is done (or `issue` closes), keeping its time.                                                                      |
+| [`issue_closed`](#openloops.remind.issue_closed)(ref)                                  | Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.                                                                                |
+| [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                                        |
+| [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                                        |
+| [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                               |
+| [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                                          |
+| [`engage`](#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                                         |
+| [`load_deliver`](#openloops.remind.load_deliver)(ref)                                  | The `deliver` a `module:factory` reference names: the factory, called with no arguments.                                                                 |
+| [`configured_deliver`](#openloops.remind.configured_deliver)(\*[, path])                     | The `remind.deliver` reference in the openloops settings file, if any.                                                                                   |
+| [`public_push`](#openloops.remind.public_push)(loop, settings, \*[, late_minutes])    | What a public relay may show for a hidden loop, so the push can still be acted on.                                                                       |
+| [`show_loop`](#openloops.remind.show_loop)(ref, \*[, store])                        | One loop, by id, a unique prefix or its last part (the short id a hidden push shows): its summary and its log.                                           |
+| [`page_url`](#openloops.remind.page_url)(loop, settings)                           | The loop's own page, behind sign-in, where it is marked done or snoozed: the settings' `open_url` for this loop, or `None`.                              |
+| [`links_of`](#openloops.remind.links_of)(loop)                                     | What the loop is about, as addresses: those it keeps, its source's own, and the issue whose closing ends it.                                             |
+| [`link_loop`](#openloops.remind.link_loop)(ref[, links, by, lookup, store, ...])    | Give an open loop the addresses it lacks (`links`, and those its title mentions) and bring the reminders already out up to date **without a new alert**. |
+| [`relink`](#openloops.remind.relink)(\*[, lookup, store, deliver, ...])          | [`link_loop()`](#openloops.remind.link_loop) for every open loop; one that fails carries `error` and the rest still go.                  |
+| [`apply_replies`](#openloops.remind.apply_replies)(deliver, \*, store, settings, now)   | Apply what the person tapped on a push (`deliver.replies()`), then `ack` it.                                                                             |
 
 ### Classes
 
 | [`RemindSettings`](#openloops.remind.RemindSettings)([channel, horizon_hours, ...])   | What the owner sets once.                                                   |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
 | [`NtfyDelivery`](#openloops.remind.NtfyDelivery)([ref, send, get_channel])          | The default `deliver`: correspond's ntfy channel, one sequence id per loop. |
-| [`LoopsStore`](#openloops.remind.LoopsStore)(files)                               | `Loop` records as `<id>.json` files, each write atomic.                     |
+| [`LoopsStore`](#openloops.remind.LoopsStore)(files, \*[, lock_path])              | `Loop` records as `<id>.json` files, each write atomic.                     |
 
 ### Exceptions
 
@@ -113,11 +125,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 The channel refused or could not be reached; the loop is left to the next tick.
 
-### *class* openloops.remind.LoopsStore(files)
+### *class* openloops.remind.LoopsStore(files, `*`, lock_path=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Loop`](openloops.loops.html.md#openloops.loops.Loop)]
 
 `Loop` records as `<id>.json` files, each write atomic.
+
+#### lock()
+
+Hold every other writer off while a loop is read, acted on and written back.
 
 ### *class* openloops.remind.NtfyDelivery(ref='ntfy:', `*`, send=None, get_channel=None)
 
@@ -314,6 +330,31 @@ Whether a GitHub issue is closed (`gh`); `None` when that cannot be told.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### openloops.remind.link_loop(ref, links=(), `*`, by='owner', lookup=None, store=None, deliver=None, settings=None, now=None)
+
+Give an open loop the addresses it lacks (`links`, and those its title mentions)
+and bring the reminders already out up to date **without a new alert**.
+
+The loop’s state, times and log of pushes stay as they are. A delivery with `amend`
+changes the words of the copies it can change quietly; `copies` says what each
+channel did (empty when there is none, or the delivery has no `amend`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.links_of(loop)
+
+What the loop is about, as addresses: those it keeps, its source’s own, and the
+issue whose closing ends it. Pure: nothing is looked up.
+
+```pycon
+>>> links_of(_loops.new_loop("x", id="l", done_when={"issue": "acme/desk#5"}))
+[{'url': 'https://github.com/acme/desk/issues/5'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### openloops.remind.list_loops(`*`, state='open', sort='soonest', store=None)
 
 Loops as summaries, soonest first. `state`: `open`, `closed`, `all` or one A2A state.
@@ -366,6 +407,20 @@ one disarmed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.remind.page_url(loop, settings)
+
+The loop’s own page, behind sign-in, where it is marked done or snoozed: the
+settings’ `open_url` for this loop, or `None`. It says nothing about the loop.
+
+```pycon
+>>> s = RemindSettings(open_url="https://board.example/#needs?loop={short}")
+>>> page_url(_loops.new_loop("Call Dr Smith", id="loop-20261214-c5f66d"), s)
+'https://board.example/#needs?loop=c5f66d'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### openloops.remind.parse_at(text, `*`, now, zone)
 
@@ -436,7 +491,15 @@ repositories. Pure.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.remind.remind(title, `*`, at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, until_done=False, issue=None, is_closed=None, idempotency_key=None, store=None, deliver=None, settings=None, now=None)
+### openloops.remind.relink(`*`, lookup=None, store=None, deliver=None, settings=None, now=None)
+
+[`link_loop()`](#openloops.remind.link_loop) for every open loop; one that fails carries `error` and the rest
+still go. Running it again changes nothing that is already right.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.remind.remind(title, `*`, at=None, in_=None, due=None, reveal=False, source=None, by='owner', daily_cap=None, place=None, waiting=None, method=None, until_done=False, issue=None, is_closed=None, idempotency_key=None, links=(), lookup=None, store=None, deliver=None, settings=None, now=None)
 
 Make a loop that comes back at `at` (or after `in_`), arm it, and say when.
 
@@ -454,6 +517,11 @@ a cancel, or, with `issue` (`owner/repo#N`), that issue closing. With neither
 where it sends an actionable item (GTD: `next`). A loop on `someday` with a time
 is an incubated item that comes back on that date; one on `waiting` needs
 `waiting={"on": <whom>}`.
+
+`links` are the addresses of what it is about (an https address, `owner/repo#N`,
+or `LABEL=` either); those the title mentions are found by themselves
+([`openloops.links.gather()`](openloops.links.html.md#openloops.links.gather); `lookup` is its seam). What pointed somewhere and
+has no address is in the result’s `links_missing`: say so, and give the address.
 
 Give at most one of `at` and `in_`; with neither, the loop is listed but never
 pushed. Returns the loop’s summary and `echo`, the one line to repeat to the owner.

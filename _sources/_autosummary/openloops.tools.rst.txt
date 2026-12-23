@@ -34,6 +34,8 @@ openloops.tools
       remind
       loops
       loop_returned
+      loop_link
+      relink
       done
       snooze
       until_done

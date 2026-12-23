@@ -114,7 +114,7 @@ The board’s work folder: `work_dir`, else `OPENLOOPS_BOARD_WORK`, else
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.needs_me.coming_rows(loops, now, `*`, ahead=datetime.timedelta(days=1, seconds=43200), listed=())
+### openloops.needs_me.coming_rows(loops, now, `*`, ahead=datetime.timedelta(days=2, seconds=82800), listed=())
 
 Open reminders set to push within `ahead` (or pushed and not yet answered), not
 already in `listed` (loop ids with a row of their own). Not ranked and not counted:

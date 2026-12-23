@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=64487cc7"></script>
+    <script src="../_static/documentation_options.js?v=4ef3bb1d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.259" />
+  <meta name="docsearch:version" content="0.1.260" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.links.html">openloops.links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.loop_events.html">openloops.loop_events</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.needs_me.html">openloops.needs_me</a></li>
@@ -464,6 +466,9 @@ every tick; the stale heartbeat turns the board amber. Any other failure (the st
 down, a malformed answer, a bug here) starts the session anyway, because a check that
 silently suppressed the receiver would be the failure this package exists to prevent.
 Repeated failures back off exponentially: one hour, then two, four, capped at six.</p>
+<p><strong>Taps on reminders</strong> (Done and Snooze on <code class="docutils literal notranslate"><span class="pre">#needs?loop=ID</span></code>) are applied here, by code
+(<a class="reference internal" href="openloops.loop_events.html#module-openloops.loop_events" title="openloops.loop_events"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.loop_events</span></code></a>): the loops are on this machine, nothing in the event needs
+judgement, and no session is started for one.</p>
 <p>This is the one module that talks to the network, to the owner’s own board store (the
 HTTP API of ADR-009). Nothing imports it; <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">openloops</span></code> never loads it.</p>
 <p>The work set is the one <code class="docutils literal notranslate"><span class="pre">references/receiver.md</span></code> defines: events with no receipt,
@@ -490,7 +495,7 @@ nothing. The sign-in is the one in <code class="docutils literal notranslate"><s
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.receiver_tick.check" title="openloops.receiver_tick.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>([env_file, heartbeat_by, now, plans])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.receiver_tick.check" title="openloops.receiver_tick.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>([env_file, heartbeat_by, now, plans, ...])</p></td>
 <td><p>Ask the store whether anything needs the receiver.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.receiver_tick.pending_work" title="openloops.receiver_tick.pending_work"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pending_work</span></code></a>(outbox, receipts, *[, now, ...])</p></td>
@@ -555,6 +560,12 @@ paid session every tick, all day.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="openloops.receiver_tick.Pending.loops">
+<span class="sig-name descname"><span class="pre">loops</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#openloops.receiver_tick.Pending.loops" title="Link to this definition">#</a></dt>
+<dd><p>What it did with the taps on reminders (<a class="reference internal" href="openloops.loop_events.html#module-openloops.loop_events" title="openloops.loop_events"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.loop_events</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="openloops.receiver_tick.Pending.other_live">
 <span class="sig-name descname"><span class="pre">other_live</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#openloops.receiver_tick.Pending.other_live" title="Link to this definition">#</a></dt>
 <dd><p>a session started now would stop at once.</p>
@@ -587,7 +598,7 @@ paid session every tick, all day.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.receiver_tick.check">
-<span class="sig-prename descclassname"><span class="pre">openloops.receiver_tick.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('~/.config/openloops/board-receiver.env')</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">heartbeat_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plans</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/receiver_tick.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.receiver_tick.check" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.receiver_tick.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('~/.config/openloops/board-receiver.env')</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">heartbeat_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plans</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loops</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/receiver_tick.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.receiver_tick.check" title="Link to this definition">#</a></dt>
 <dd><p>Ask the store whether anything needs the receiver. Raises if it cannot ask:
 <a class="reference internal" href="#openloops.receiver_tick.ConfigError" title="openloops.receiver_tick.ConfigError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConfigError</span></code></a> when no session could fix it, anything else otherwise.</p>
 <p>With <em>heartbeat_by</em> (the board’s session name) it also writes the <code class="docutils literal notranslate"><span class="pre">meta/receiver</span></code>
@@ -729,6 +740,7 @@ one is left out. Pure: the caller reads and writes the store.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.FAIL_OPEN_BACKOFF"><code class="docutils literal notranslate"><span class="pre">FAIL_OPEN_BACKOFF</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending"><code class="docutils literal notranslate"><span class="pre">Pending</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.keys"><code class="docutils literal notranslate"><span class="pre">Pending.keys</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.loops"><code class="docutils literal notranslate"><span class="pre">Pending.loops</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.other_live"><code class="docutils literal notranslate"><span class="pre">Pending.other_live</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.plans"><code class="docutils literal notranslate"><span class="pre">Pending.plans</span></code></a></li>
 </ul>

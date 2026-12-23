@@ -39,6 +39,8 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`remind`](#openloops.tools.remind)(title, \*[, when, due, reveal, ...])        | Make a loop that comes back at `when` and push it to the phone then.                                                                                                                                                                                                                           |
 | [`loops`](#openloops.tools.loops)(\*[, state, sort])                           | The loops, soonest first.                                                                                                                                                                                                                                                                      |
 | [`loop_returned`](#openloops.tools.loop_returned)(ref, \*, source[, by])               | Record on loop `ref` that `source` (a later capture's URL) asked for it again: one `returned` event in its log, nothing else changed.                                                                                                                                                          |
+| [`loop_link`](#openloops.tools.loop_link)(ref[, links])                            | Give open loop `ref` the addresses it lacks (`links`, and those its title mentions); the reminders already out change their words, with no new alert.                                                                                                                                          |
+| [`relink`](#openloops.tools.relink)()                                           | [`loop_link()`](#openloops.tools.loop_link) for every open loop, from its own title and source.                                                                                                                                                                               |
 | [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                                                                                                                                                                                |
 | [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push.                                                                                                                                                        |
 | [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                                                                                                                                                                             |
@@ -249,6 +251,14 @@ Reads only. `listed` is false when nothing could be read.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### openloops.tools.loop_link(ref, links=None)
+
+Give open loop `ref` the addresses it lacks (`links`, and those its title
+mentions); the reminders already out change their words, with no new alert.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### openloops.tools.loop_returned(ref, `*`, source, by='owner')
 
 Record on loop `ref` that `source` (a later capture’s URL) asked for it again:
@@ -390,7 +400,14 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.remind(title, `*`, when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None, idempotency_key=None)
+### openloops.tools.relink()
+
+[`loop_link()`](#openloops.tools.loop_link) for every open loop, from its own title and source.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.remind(title, `*`, when=None, due=None, reveal=False, source=None, daily_cap=None, place=None, waiting_on=None, until_done=False, issue=None, idempotency_key=None, links=None)
 
 Make a loop that comes back at `when` and push it to the phone then.
 
@@ -410,6 +427,11 @@ labels only). `source` is where the ask came from (a URL or a session name). The
 result’s `echo` is the line to repeat to the owner. `place` files it on one of
 the organising method’s lists (GTD: `next` by default, or `someday`, `waiting`…;
 see [`method()`](#openloops.tools.method)); on `waiting`, `waiting_on` says on whom.
+
+`links`: the addresses of what it is about (https, `owner/repo#N`, or `LABEL=`
+either), which the reminder shows as something to tap on private channels only; those
+the title mentions are found by themselves, and `links_missing` names what it points
+at that has no address.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

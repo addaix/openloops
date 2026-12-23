@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=64487cc7"></script>
+    <script src="../_static/documentation_options.js?v=4ef3bb1d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.259" />
+  <meta name="docsearch:version" content="0.1.260" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.links.html">openloops.links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.loop_events.html">openloops.loop_events</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.needs_me.html">openloops.needs_me</a></li>
@@ -525,6 +527,12 @@ two surfaces is a sign that there are two implementations, and there is one here
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.loop_returned" title="openloops.tools.loop_returned"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loop_returned</span></code></a>(ref, *, source[, by])</p></td>
 <td><p>Record on loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> that <code class="docutils literal notranslate"><span class="pre">source</span></code> (a later capture's URL) asked for it again: one <code class="docutils literal notranslate"><span class="pre">returned</span></code> event in its log, nothing else changed.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.loop_link" title="openloops.tools.loop_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loop_link</span></code></a>(ref[, links])</p></td>
+<td><p>Give open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> the addresses it lacks (<code class="docutils literal notranslate"><span class="pre">links</span></code>, and those its title mentions); the reminders already out change their words, with no new alert.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.relink" title="openloops.tools.relink"><code class="xref py py-obj docutils literal notranslate"><span class="pre">relink</span></code></a>()</p></td>
+<td><p><a class="reference internal" href="#openloops.tools.loop_link" title="openloops.tools.loop_link"><code class="xref py py-func docutils literal notranslate"><span class="pre">loop_link()</span></code></a> for every open loop, from its own title and source.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.done" title="openloops.tools.done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">done</span></code></a>(ref, *[, note, only_source])</p></td>
 <td><p>Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.</p></td>
@@ -807,6 +815,18 @@ Reads only. <code class="docutils literal notranslate"><span class="pre">listed<
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.loop_link">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">loop_link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#loop_link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.loop_link" title="Link to this definition">#</a></dt>
+<dd><p>Give open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> the addresses it lacks (<code class="docutils literal notranslate"><span class="pre">links</span></code>, and those its title
+mentions); the reminders already out change their words, with no new alert.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.tools.loop_returned">
 <span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">loop_returned</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#loop_returned"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.loop_returned" title="Link to this definition">#</a></dt>
 <dd><p>Record on loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> that <code class="docutils literal notranslate"><span class="pre">source</span></code> (a later capture’s URL) asked for it again:
@@ -966,8 +986,19 @@ and when annals is absent the result says <code class="docutils literal notransl
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.relink">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">relink</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#relink"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.relink" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#openloops.tools.loop_link" title="openloops.tools.loop_link"><code class="xref py py-func docutils literal notranslate"><span class="pre">loop_link()</span></code></a> for every open loop, from its own title and source.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.tools.remind">
-<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">due</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reveal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">place</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until_done</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.remind" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">remind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">due</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reveal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">place</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until_done</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#remind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.remind" title="Link to this definition">#</a></dt>
 <dd><p>Make a loop that comes back at <code class="docutils literal notranslate"><span class="pre">when</span></code> and push it to the phone then.</p>
 <p><code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code>: a retried call with the same key returns the loop the first
 call made (<code class="docutils literal notranslate"><span class="pre">replayed:</span> <span class="pre">true</span></code>) instead of making a second reminder and a second push;
@@ -983,6 +1014,10 @@ labels only). <code class="docutils literal notranslate"><span class="pre">sourc
 result’s <code class="docutils literal notranslate"><span class="pre">echo</span></code> is the line to repeat to the owner. <code class="docutils literal notranslate"><span class="pre">place</span></code> files it on one of
 the organising method’s lists (GTD: <code class="docutils literal notranslate"><span class="pre">next</span></code> by default, or <code class="docutils literal notranslate"><span class="pre">someday</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting</span></code>…;
 see <a class="reference internal" href="#openloops.tools.method" title="openloops.tools.method"><code class="xref py py-func docutils literal notranslate"><span class="pre">method()</span></code></a>); on <code class="docutils literal notranslate"><span class="pre">waiting</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting_on</span></code> says on whom.</p>
+<p><code class="docutils literal notranslate"><span class="pre">links</span></code>: the addresses of what it is about (https, <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>, or <code class="docutils literal notranslate"><span class="pre">LABEL=</span></code>
+either), which the reminder shows as something to tap on private channels only; those
+the title mentions are found by themselves, and <code class="docutils literal notranslate"><span class="pre">links_missing</span></code> names what it points
+at that has no address.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -1198,6 +1233,7 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.icebox"><code class="docutils literal notranslate"><span class="pre">icebox()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.iceboxed"><code class="docutils literal notranslate"><span class="pre">iceboxed()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.in_flight"><code class="docutils literal notranslate"><span class="pre">in_flight()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.loop_link"><code class="docutils literal notranslate"><span class="pre">loop_link()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.loop_returned"><code class="docutils literal notranslate"><span class="pre">loop_returned()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.loops"><code class="docutils literal notranslate"><span class="pre">loops()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.ls"><code class="docutils literal notranslate"><span class="pre">ls()</span></code></a></li>
@@ -1206,6 +1242,7 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.owed"><code class="docutils literal notranslate"><span class="pre">owed()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.page"><code class="docutils literal notranslate"><span class="pre">page()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.published"><code class="docutils literal notranslate"><span class="pre">published()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.relink"><code class="docutils literal notranslate"><span class="pre">relink()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.remind"><code class="docutils literal notranslate"><span class="pre">remind()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.remind_tick"><code class="docutils literal notranslate"><span class="pre">remind_tick()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.review"><code class="docutils literal notranslate"><span class="pre">review()</span></code></a></li>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=64487cc7"></script>
+    <script src="../../_static/documentation_options.js?v=4ef3bb1d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.259" />
+  <meta name="docsearch:version" content="0.1.260" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -795,6 +795,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"remind"</span><span class="p">,</span>
     <span class="s2">"loops"</span><span class="p">,</span>
     <span class="s2">"loop_returned"</span><span class="p">,</span>
+    <span class="s2">"loop_link"</span><span class="p">,</span>
+    <span class="s2">"relink"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">,</span>
     <span class="s2">"snooze"</span><span class="p">,</span>
     <span class="s2">"until_done"</span><span class="p">,</span>
@@ -1806,6 +1808,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">until_done</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">issue</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">links</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Make a loop that comes back at ``when`` and push it to the phone then.</span>
 
@@ -1825,6 +1828,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    result's ``echo`` is the line to repeat to the owner. ``place`` files it on one of</span>
 <span class="sd">    the organising method's lists (GTD: ``next`` by default, or ``someday``, ``waiting``…;</span>
 <span class="sd">    see :func:`method`); on ``waiting``, ``waiting_on`` says on whom.</span>
+
+<span class="sd">    ``links``: the addresses of what it is about (https, ``owner/repo#N``, or ``LABEL=``</span>
+<span class="sd">    either), which the reminder shows as something to tap on private channels only; those</span>
+<span class="sd">    the title mentions are found by themselves, and ``links_missing`` names what it points</span>
+<span class="sd">    at that has no address.</span>
 <span class="sd">    """</span>
     <span class="n">r</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span>
     <span class="n">settings</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">RemindSettings</span><span class="o">.</span><span class="n">from_env</span><span class="p">()</span>
@@ -1847,9 +1855,27 @@ window.runMermaid = runMermaid;</script>
         <span class="n">until_done</span><span class="o">=</span><span class="n">until_done</span><span class="p">,</span>
         <span class="n">issue</span><span class="o">=</span><span class="n">issue</span><span class="p">,</span>
         <span class="n">idempotency_key</span><span class="o">=</span><span class="n">idempotency_key</span><span class="p">,</span>
+        <span class="n">links</span><span class="o">=</span><span class="n">links</span> <span class="ow">or</span> <span class="p">(),</span>
         <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="loop_link">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.loop_link">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">loop_link</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">links</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Give open loop ``ref`` the addresses it lacks (``links``, and those its title</span>
+<span class="sd">    mentions); the reminders already out change their words, with no new alert."""</span>
+    <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">link_loop</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">links</span> <span class="ow">or</span> <span class="p">())</span></div>
+
+
+
+<div class="viewcode-block" id="relink">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.relink">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">relink</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">""":func:`loop_link` for every open loop, from its own title and source."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"loops"</span><span class="p">:</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">relink</span><span class="p">()}</span></div>
 
 
 

@@ -22,6 +22,10 @@ down, a malformed answer, a bug here) starts the session anyway, because a check
 silently suppressed the receiver would be the failure this package exists to prevent.
 Repeated failures back off exponentially: one hour, then two, four, capped at six.
 
+**Taps on reminders** (Done and Snooze on `#needs?loop=ID`) are applied here, by code
+([`openloops.loop_events`](openloops.loop_events.html.md#module-openloops.loop_events)): the loops are on this machine, nothing in the event needs
+judgement, and no session is started for one.
+
 This is the one module that talks to the network, to the owner’s own board store (the
 HTTP API of ADR-009). Nothing imports it; `import openloops` never loads it.
 
@@ -41,12 +45,12 @@ nothing. The sign-in is the one in `references/receiver-http.md`.
 
 ### Functions
 
-| [`check`](#openloops.receiver_tick.check)([env_file, heartbeat_by, now, plans])    | Ask the store whether anything needs the receiver.                              |
-|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| [`pending_work`](#openloops.receiver_tick.pending_work)(outbox, receipts, \*[, now, ...]) | What needs the receiver, from the store's two collections (`id -> data`).       |
-| [`read_env_file`](#openloops.receiver_tick.read_env_file)(path)                            | `KEY=VALUE` / `export KEY=VALUE` lines of an env file, parsed, never executed.  |
-| [`plan_receipts`](#openloops.receiver_tick.plan_receipts)(outbox, receipts, plans)         | The receipts of run-plan requests that a saved plan now answers, as new values. |
-| [`main`](#openloops.receiver_tick.main)([argv])                                   | `python -m openloops.receiver_tick [--check-only] [--env-file F] [-- CMD ...]`. |
+| [`check`](#openloops.receiver_tick.check)([env_file, heartbeat_by, now, plans, ...])   | Ask the store whether anything needs the receiver.                              |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`pending_work`](#openloops.receiver_tick.pending_work)(outbox, receipts, \*[, now, ...])     | What needs the receiver, from the store's two collections (`id -> data`).       |
+| [`read_env_file`](#openloops.receiver_tick.read_env_file)(path)                                | `KEY=VALUE` / `export KEY=VALUE` lines of an env file, parsed, never executed.  |
+| [`plan_receipts`](#openloops.receiver_tick.plan_receipts)(outbox, receipts, plans)             | The receipts of run-plan requests that a saved plan now answers, as new values. |
+| [`main`](#openloops.receiver_tick.main)([argv])                                       | `python -m openloops.receiver_tick [--check-only] [--env-file F] [-- CMD ...]`. |
 
 ### Classes
 
@@ -83,6 +87,10 @@ The reasons the receiver is needed; empty means nothing to do.
 
 The ids behind the reasons, so a start that would see the same set again backs off.
 
+#### loops *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What it did with the taps on reminders ([`openloops.loop_events`](openloops.loop_events.html.md#module-openloops.loop_events)).
+
 #### other_live *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 a session started now would stop at once.
@@ -102,7 +110,7 @@ A `queued` or transiently `failed` receipt is retried only once it is this old.
 
 A `processing` receipt older than this is a sweep that died (receiver.md, section 0).
 
-### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), `*`, heartbeat_by=None, now=None, plans=None)
+### openloops.receiver_tick.check(env_file=PosixPath('~/.config/openloops/board-receiver.env'), `*`, heartbeat_by=None, now=None, plans=None, loops=None)
 
 Ask the store whether anything needs the receiver. Raises if it cannot ask:
 [`ConfigError`](#openloops.receiver_tick.ConfigError) when no session could fix it, anything else otherwise.
