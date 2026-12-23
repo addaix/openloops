@@ -81,6 +81,8 @@ __all__ = [
     "remind",
     "loops",
     "loop_returned",
+    "loop_link",
+    "relink",
     "done",
     "snooze",
     "until_done",
@@ -1042,6 +1044,7 @@ def remind(
     until_done: bool = False,
     issue: str | None = None,
     idempotency_key: str | None = None,
+    links: list[str] | None = None,
 ) -> dict[str, Any]:
     """Make a loop that comes back at ``when`` and push it to the phone then.
 
@@ -1061,6 +1064,11 @@ def remind(
     result's ``echo`` is the line to repeat to the owner. ``place`` files it on one of
     the organising method's lists (GTD: ``next`` by default, or ``someday``, ``waiting``…;
     see :func:`method`); on ``waiting``, ``waiting_on`` says on whom.
+
+    ``links``: the addresses of what it is about (https, ``owner/repo#N``, or ``LABEL=``
+    either), which the reminder shows as something to tap on private channels only; those
+    the title mentions are found by themselves, and ``links_missing`` names what it points
+    at that has no address.
     """
     r = _remind_module()
     settings = r.RemindSettings.from_env()
@@ -1083,9 +1091,21 @@ def remind(
         until_done=until_done,
         issue=issue,
         idempotency_key=idempotency_key,
+        links=links or (),
         settings=settings,
         now=now,
     )
+
+
+def loop_link(ref: str, links: list[str] | None = None) -> dict[str, Any]:
+    """Give open loop ``ref`` the addresses it lacks (``links``, and those its title
+    mentions); the reminders already out change their words, with no new alert."""
+    return _remind_module().link_loop(ref, links or ())
+
+
+def relink() -> dict[str, Any]:
+    """:func:`loop_link` for every open loop, from its own title and source."""
+    return {"loops": _remind_module().relink()}
 
 
 def until_done(ref: str, *, issue: str | None = None) -> dict[str, Any]:

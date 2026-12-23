@@ -1170,6 +1170,7 @@ def remind(
     until_done: bool = False,
     issue: str = None,
     idempotency_key: str = None,
+    link: list[str] = None,
 ) -> str:
     """Remind me of TITLE at WHEN: a push to the phone, even if this machine sleeps.
 
@@ -1189,6 +1190,11 @@ def remind(
     `--waiting-on WHO`. `--idempotency-key K` makes a retry safe: the same key prints the
     reminder the first call made (no second push); the same key with another title or
     time is refused.
+
+    `--link A B` (after TITLE) says what it is about: an https address, owner/repo#N, or
+    LABEL=one of these ("The digest=https://..."). The reminder shows them to tap, on
+    private channels only, never on ntfy. References in TITLE are found by themselves; a
+    `no address` line names one that was not: give it with `ol loop-link ID ADDRESS`.
     """
     row = tools.remind(
         title,
@@ -1202,8 +1208,52 @@ def remind(
         until_done=until_done,
         issue=issue,
         idempotency_key=idempotency_key,
+        links=link,
     )
-    return f"{row['id']}: {row['title']}\n  {row['echo']}" + _until_line(row)
+    return (
+        f"{row['id']}: {row['title']}\n  {row['echo']}"
+        + _until_line(row)
+        + _links_lines(row)
+    )
+
+
+def _links_lines(row: dict) -> str:
+    lines = [
+        f"\n  opens: {x.get('label', '') and x['label'] + ': '}{x['url']}"
+        for x in row.get("links") or ()
+    ] + [
+        f"\n  no address for {m['words']!r}: {m['why']}; add it: "
+        f"ol loop-link {row['id']} ADDRESS"
+        for m in row.get("links_missing") or ()
+    ]
+    return "".join(lines)
+
+
+def loop_link(ref: str = None, *links: str, every: bool = False) -> str:
+    """Give open loop REF the addresses it lacks, so its reminder has something to tap.
+
+    LINKS are https addresses, owner/repo#N, or LABEL=one of these; what the loop's title
+    mentions is found by itself. The reminder already in Apple Reminders changes its words
+    in place: no new alert, no new time, nothing marked done; a channel that would alert
+    again keeps its old words. `--every` does all open loops instead of one, from their
+    titles. Running it again changes nothing that is right.
+    """
+    if every == bool(ref):
+        raise ValueError("name one loop, or --every")
+    rows = tools.relink()["loops"] if every else [tools.loop_link(ref, list(links))]
+    lines = []
+    for row in rows:
+        lines.append(f"{row['id']}: {row['title']}" + _links_lines(row))
+        lines += [
+            f"  {c['channel']}: "
+            + ("changed in place" if c["amended"] else c["why"] or "already right")
+            for c in row.get("copies") or ()
+        ]
+        if row.get("error"):
+            lines.append(f"  FAILED: {row['error']}")
+    print("\n".join(lines) or "(no open loops)")
+    if any(r.get("error") for r in rows):
+        raise SystemExit(1)
 
 
 def _until_line(row):
@@ -1251,6 +1301,8 @@ def loop(ref: str, *, json_out: bool = False) -> str:
     for key in ("list", "project", "due", "done_when", "source"):
         if row.get(key):
             lines.append(f"  {key}: {row[key]}")
+    if row.get("links"):
+        lines.append(_links_lines(row).lstrip("\n"))
     lines += [
         f"  {e.get('at', '')}  {e.get('event', '')}  {e.get('note') or ''}".rstrip()
         for e in row["log"][-5:]
@@ -3148,6 +3200,7 @@ _commands = [
     remind,
     loops,
     loop,
+    loop_link,
     done,
     do,
     snooze,
@@ -3236,6 +3289,9 @@ def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = [DEFAULT_COMMAND]
+    if argv[0] == "remind" and argv.count("--link") > 1:  # the last one would win
+        print("ol: give every link after one --link: --link A B", file=sys.stderr)
+        sys.exit(2)
     # This module has `from __future__ import annotations`, so every hint is a string, and
     # cw's argh convention reads hints raw: a parameter whose default is None (`--stale-days`,
     # `--minutes`, a positional `number`) reached its function as text. Resolving the hints

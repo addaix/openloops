@@ -35,15 +35,27 @@ the title then travels too. Reveal short labels only, never names, clients or se
 A hidden push still says what to do (:func:`public_push`): its GTD list ("Reminder: next
 action"), a short id, and a tap that opens the loop on a page behind sign-in
 (``open_url``, e.g. the phone board's Needs me view); never its title, project or issue.
+
+**Links.** A loop keeps the addresses of what it is about (``links``, found when it is made:
+:mod:`openloops.links`) and has a page of its own, ``open_url``, where it is marked done or
+snoozed. Which channel may carry which is one rule: **the page may go anywhere, a link only
+to a private channel**, and ``reveal`` does not change that (it is about the title; and a
+title that itself names a repository or an address is not revealed to a relay at all). A
+delivery whose ``schedule``/``now`` take ``links=`` and ``page=`` is told both and applies
+the rule per channel (``notices`` does); any other is told neither, so nothing leaks.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import os
 import re
-from collections.abc import Callable, Iterator, Mapping, MutableMapping
+import threading
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
@@ -51,6 +63,7 @@ from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from openloops import links as _links
 from openloops import loops as _loops
 from openloops.loops import Loop
 from openloops.store import AtomicTextFiles, data_dir
@@ -88,6 +101,10 @@ __all__ = [
     "configured_deliver",
     "public_push",
     "show_loop",
+    "page_url",
+    "links_of",
+    "link_loop",
+    "relink",
     "PLACE_WORDS",
     "apply_replies",
     "REPLY_TYPES",
@@ -362,9 +379,17 @@ class NtfyDelivery:
 class LoopsStore(MutableMapping[str, Loop]):
     """``Loop`` records as ``<id>.json`` files, each write atomic."""
 
-    def __init__(self, files: MutableMapping[str, str]) -> None:
-        """Keep the ``files`` mapping (file name to JSON text) the loops are stored in."""
+    def __init__(
+        self, files: MutableMapping[str, str], *, lock_path: Path | None = None
+    ) -> None:
+        """Keep the ``files`` mapping (file name to JSON text) the loops are stored in;
+        ``lock_path`` is the file :meth:`lock` holds (none: no locking)."""
         self.files = files
+        self.lock_path = lock_path
+
+    def lock(self):
+        """Hold every other writer off while a loop is read, acted on and written back."""
+        return _file_lock(self.lock_path) if self.lock_path else nullcontext()
 
     def __getitem__(self, key: str) -> Loop:
         """The loop stored under ``key``."""
@@ -394,7 +419,77 @@ class LoopsStore(MutableMapping[str, Loop]):
 def loops_store(rootdir: str | Path | None = None) -> LoopsStore:
     """The default store: ``~/.local/share/openloops/loops/<id>.json``."""
     root = Path(rootdir).expanduser() if rootdir else data_dir() / "loops"
-    return LoopsStore(AtomicTextFiles(root))
+    return LoopsStore(AtomicTextFiles(root), lock_path=root / ".lock")
+
+
+#: How long a writer waits for another. Past it, it goes on without the lock: a hung
+#: process must not stop every reminder, and a lost update is the smaller harm.
+LOCK_WAIT = timedelta(seconds=150)
+_LOCK_POLL = 0.05
+_held = threading.local()
+
+
+def _try_lock(handle: Any) -> None:
+    """Take the exclusive lock on an open file, or raise ``OSError`` at once; closing the
+    file lets it go. ``flock``, and on Windows a lock on the file's first byte."""
+    try:
+        import fcntl
+    except ImportError:
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+@contextmanager
+def _file_lock(path: Path, *, wait: timedelta = LOCK_WAIT) -> Iterator[None]:
+    """A lock on ``path`` across processes and threads, reentrant within a thread."""
+    held = _held.__dict__
+    if held.get(str(path)):
+        yield
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(path, "a")
+    except OSError:  # a read-only store: the write itself will say so
+        yield
+        return
+    with handle:
+        until = time.monotonic() + wait.total_seconds()
+        while True:
+            try:
+                _try_lock(handle)
+                break
+            except OSError:
+                if time.monotonic() >= until:
+                    _warn(f"the loops are held by another process for over {wait}")
+                    break
+                time.sleep(_LOCK_POLL)
+        held[str(path)] = True
+        try:
+            yield
+        finally:  # closing the file lets the lock go
+            held.pop(str(path), None)
+
+
+def _lock(store: Any):
+    """The store's own lock, or none for a plain mapping."""
+    lock = getattr(store, "lock", None)
+    return lock() if callable(lock) else nullcontext()
+
+
+def _serialised(verb: Callable[..., Any]) -> Callable[..., Any]:
+    """``verb`` (which takes ``store=``) as one step no other writer comes between."""
+
+    @functools.wraps(verb)
+    def locked(*args: Any, store: Any = None, **kwargs: Any) -> Any:
+        store = loops_store() if store is None else store
+        with _lock(store):
+            return verb(*args, store=store, **kwargs)
+
+    return locked
 
 
 _ISO = r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d{3}|\.\d{6})?)?(Z|[+-]\d{2}:\d{2})?)?"
@@ -614,6 +709,47 @@ PLACE_WORDS = {
 }
 
 
+def _short_id(loop: Loop) -> str:
+    return loop.id.rsplit("-", 1)[-1]
+
+
+def page_url(loop: Loop, settings: RemindSettings) -> str | None:
+    """The loop's own page, behind sign-in, where it is marked done or snoozed: the
+    settings' ``open_url`` for this loop, or ``None``. It says nothing about the loop.
+
+    >>> s = RemindSettings(open_url="https://board.example/#needs?loop={short}")
+    >>> page_url(_loops.new_loop("Call Dr Smith", id="loop-20261214-c5f66d"), s)
+    'https://board.example/#needs?loop=c5f66d'
+    """
+    if not settings.open_url:
+        return None
+    return settings.open_url.replace(
+        "{short}", quote(_short_id(loop), safe="")
+    ).replace("{id}", quote(loop.id, safe=""))
+
+
+def links_of(loop: Loop) -> list[dict[str, str]]:
+    """What the loop is about, as addresses: those it keeps, its source's own, and the
+    issue whose closing ends it. Pure: nothing is looked up.
+
+    >>> links_of(_loops.new_loop("x", id="l", done_when={"issue": "acme/desk#5"}))
+    [{'url': 'https://github.com/acme/desk/issues/5'}]
+    """
+    source = loop.source or {}
+    implied = []
+    if _is_open_url(source.get("url")):
+        implied.append({"url": source["url"]})
+    for ref in (_issue_of(loop), source.get("ref")):
+        if _is_open_url(ref):
+            implied.append({"url": ref})
+        elif ref and re.fullmatch(r"[\w.-]+/[\w.-]+#\d+", str(ref)):
+            implied.append({"url": _links.issue_url(ref)})
+    # A stored address no channel would take must not stop the push that carries it.
+    return [
+        x for x in _links.merged(loop.links, implied) if _links.is_address(x["url"])
+    ]
+
+
 def public_push(
     loop: Loop, settings: RemindSettings, *, late_minutes: int = 0
 ) -> dict[str, Any]:
@@ -637,14 +773,8 @@ def public_push(
     """
     word = PLACE_WORDS.get(getattr(loop, "list", None) or "")
     title = f"{settings.generic_title}: {word}" if word else settings.generic_title
-    short = loop.id.rsplit("-", 1)[-1]
-    url = (
-        settings.open_url.replace("{short}", quote(short, safe="")).replace(
-            "{id}", quote(loop.id, safe="")
-        )
-        if settings.open_url
-        else None
-    )
+    short = _short_id(loop)
+    url = page_url(loop, settings)
     text = (
         f"Tap to open it on your board ({short})."
         if url
@@ -663,25 +793,108 @@ def public_push(
     return {"title": title[:120], "text": text, "url": url}
 
 
-def _takes_public(method: Any) -> bool:
-    """Whether a ``deliver`` method names a ``public=`` parameter (notices' does; an older
-    one may not, and one that takes only ``**kwargs`` is not assumed to)."""
+#: What makes a title one a public relay never shows: an address, a path or repository
+#: (``owner/repo``), a site (``x.example``), a numbered item (``#12``). Wider than what
+#: :mod:`openloops.links` finds on purpose: hiding a harmless title costs a tap, showing a
+#: private name cannot be undone.
+_NAMES_A_PLACE = re.compile(r"://|[\w.-]/[\w.-]|#\s?\d|\b[\w-]+\.[a-z]{2,}\b", re.I)
+
+
+def _as_pushed(loop: Loop) -> Loop:
+    """The loop as a delivery sees it: a title that names a repository, a site or an
+    address is never shown to a public relay, whatever ``reveal`` says (a private channel
+    shows every title anyway).
+
+    >>> _as_pushed(_loops.new_loop("Stretch", id="l", reveal=True)).reveal
+    True
+    >>> _as_pushed(_loops.new_loop("Review acme/desk", id="l", reveal=True)).reveal
+    False
+    """
+    if loop.reveal and _NAMES_A_PLACE.search(loop.title):
+        return replace(loop, reveal=False)
+    return loop
+
+
+def _takes(method: Any, *names: str) -> bool:
+    """Whether a ``deliver`` method names these parameters (notices' does; an older one may
+    not, and one that takes only ``**kwargs`` is not assumed to)."""
     import inspect
 
     if method is None:
         return False
     try:
-        return "public" in inspect.signature(method).parameters
+        return set(names) <= set(inspect.signature(method).parameters)
     except (TypeError, ValueError):
         return False
 
 
-def _send(deliver: Any, op: str, loop: Loop, public: dict[str, Any], **kwargs) -> None:
-    """``deliver.schedule`` / ``deliver.now``, handing over ``public`` when it takes it."""
+def _takes_public(method: Any) -> bool:
+    return _takes(method, "public")
+
+
+def _takes_links(method: Any) -> bool:
+    return _takes(method, "links", "page")
+
+
+def _send(
+    deliver: Any,
+    op: str,
+    loop: Loop,
+    public: dict[str, Any],
+    settings: RemindSettings,
+    **kwargs,
+) -> Any:
+    """``deliver.schedule`` / ``now`` / ``amend``, handing over ``public``, and the
+    ``links`` with the loop's ``page``, when it takes them."""
     method = getattr(deliver, op)
     if not loop.reveal and _takes_public(method):
         kwargs["public"] = public
-    method(loop, **kwargs)
+    if _takes_links(method):
+        kwargs["links"] = links_of(loop)
+        kwargs["page"] = page_url(loop, settings)
+    return method(loop, **kwargs)
+
+
+#: The longest title handed to a channel: a private list shows a long one whole, so a cut
+#: is for the pathological case only. Without its own note a channel keeps the short one.
+_TITLE_MAX, _SHORT_TITLE_MAX = 400, 120
+
+
+def _note(loop: Loop, settings: RemindSettings, *, late_minutes: int = 0) -> str:
+    """What a private copy says under its title and links: only what those do not say.
+
+    Nothing for a first push. Never the title again, and no command when the loop has a
+    page to tap.
+
+    >>> _note(_loops.new_loop("Call the bank", id="loop-1-ab12"), RemindSettings())
+    'Done: ol done ab12 (on the Mac).'
+    >>> s = RemindSettings(open_url="https://board.example/#needs?loop={short}")
+    >>> _note(_loops.new_loop("Call the bank", id="loop-1-ab12"), s)
+    ''
+    """
+    said = []
+    if late_minutes > 1:
+        said.append(f"Late by {late_minutes} min.")
+    if loop.repeat is not None:
+        n = int(loop.repeat.get("asked") or 0) + 1
+        end = "its issue is closed" if _issue_of(loop) else "it is done"
+        said.append(
+            (f"Back a {_ordinal(n)} time" if n > 1 else "Comes back")
+            + f", until {end} or you drop it."
+        )
+    elif n := _loops.rearms(loop):
+        last = n >= settings.rearm_cap
+        said.append(
+            f"Back a {_ordinal(n + 1)} time, still open."
+            + (
+                " The last push: after this it waits in your weekly review."
+                if last
+                else ""
+            )
+        )
+    if not settings.open_url:
+        said.append(f"Done: ol done {_short_id(loop)} (on the Mac).")
+    return " ".join(said)
 
 
 def _push_text(
@@ -695,6 +908,9 @@ def _push_text(
             settings = replace(settings, open_url=None)
         public = public_push(loop, settings, late_minutes=late_minutes)
         return public["title"], public["text"]
+    if _takes_links(getattr(deliver, "now", None)):  # it shows a title and a note apart
+        note = _note(loop, settings, late_minutes=late_minutes)
+        return loop.title[:_TITLE_MAX], note
     title = text = loop.title
     if late_minutes > 1:
         text += f" (late by {late_minutes} min)"
@@ -716,7 +932,7 @@ def _push_text(
             f" Back a {_ordinal(n)} time, as it is still open"
             f" (ol done {loop.id}, or snooze it); after the last it waits in your weekly review."
         )
-    return title[:120], text
+    return title[:_SHORT_TITLE_MAX], text
 
 
 def _ordinal(n: int) -> str:
@@ -769,6 +985,18 @@ def _rearm(loop: Loop, now: datetime, settings: RemindSettings) -> Loop:
     )
 
 
+def _again(woke: Loop, now: datetime, settings: RemindSettings) -> Loop:
+    """What a loop that was just pushed becomes. The push is out whatever happens here, so
+    a record too damaged to repeat stays fired rather than being pushed again."""
+    if woke.repeat is None:
+        return woke
+    try:
+        return _rearm(woke, now, settings)
+    except Exception as exc:
+        note = f"cannot repeat: {type(exc).__name__}: {exc}"
+        return _loops.mark(woke, now, "repeat-failed", by="tick", note=note)
+
+
 def issue_closed(ref: str) -> bool | None:
     """Whether a GitHub issue is closed (``gh``); ``None`` when that cannot be told."""
     import subprocess
@@ -804,19 +1032,28 @@ def _apply(
     loop: Loop, action: Mapping[str, Any], *, deliver, settings, now: datetime
 ) -> Loop:
     """Carry out one evaluator action; a channel failure is logged and left for the next tick."""
-    kind = action["action"]
+    kind, told = action["action"], _as_pushed(loop)
     try:
         if kind == "arm":
             at = _loops.to_utc(action["at"])
-            title, text = _push_text(loop, settings, deliver=deliver)
+            title, text = _push_text(told, settings, deliver=deliver)
             public = public_push(loop, settings)
             if at - now < _loops.MIN_SCHEDULE_LEAD:
-                _send(deliver, "now", loop, public, title=title, text=text)
+                _send(deliver, "now", told, public, settings, title=title, text=text)
                 woke = _loops.mark(
                     loop, now, "woke", state="input-required", armed=None
                 )
-                return _rearm(woke, now, settings) if loop.repeat is not None else woke
-            _send(deliver, "schedule", loop, public, at=at, title=title, text=text)
+                return _again(woke, now, settings)
+            _send(
+                deliver,
+                "schedule",
+                told,
+                public,
+                settings,
+                at=at,
+                title=title,
+                text=text,
+            )
             return _loops.mark(
                 loop,
                 now,
@@ -826,9 +1063,9 @@ def _apply(
             )
         if kind == "deliver":
             late = action["late_minutes"]
-            title, text = _push_text(loop, settings, late_minutes=late, deliver=deliver)
+            title, text = _push_text(told, settings, late_minutes=late, deliver=deliver)
             public = public_push(loop, settings, late_minutes=late)
-            _send(deliver, "now", loop, public, title=title, text=text)
+            _send(deliver, "now", told, public, settings, title=title, text=text)
             woke = _loops.mark(
                 loop,
                 now,
@@ -839,10 +1076,10 @@ def _apply(
                 if action["late_minutes"] > 1
                 else None,
             )
-            return _rearm(woke, now, settings) if loop.repeat is not None else woke
+            return _again(woke, now, settings)
         if kind == "woke":
             woke = _loops.mark(loop, now, "woke", state="input-required")
-            return _rearm(woke, now, settings) if loop.repeat is not None else woke
+            return _again(woke, now, settings)
         if kind == "disarm":
             deliver.cancel(loop)
             return _loops.mark(loop, now, "disarmed", armed=None)
@@ -906,7 +1143,7 @@ def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
         how = f"pushed now via {settings.channel_label}"
     else:
         how = "pushed once it is within 3 days (the hourly tick arms it)"
-    reveal = "" if loop.reveal else " (title not sent)"
+    reveal = "" if _as_pushed(loop).reveal else " (title not sent)"
     return f"{shown:%a %d %b %H:%M %Z} (in {ahead}), {how}{reveal}"
 
 
@@ -946,6 +1183,7 @@ def returns_of(loop: Loop) -> tuple[int, str | None]:
     return len(seen), (max(seen.values()) or None) if seen else None
 
 
+@_serialised
 def returned(
     ref: str,
     *,
@@ -998,6 +1236,7 @@ def _summary(loop: Loop) -> dict[str, Any]:
         "last_event": last.get("event"),
         "last_note": last.get("note"),
         "source": dict(loop.source) if loop.source else None,
+        "links": links_of(loop),
         "created": loop.created,
     }
 
@@ -1019,6 +1258,8 @@ def remind(
     issue: str | None = None,
     is_closed: Any = None,
     idempotency_key: str | None = None,
+    links: Iterable[str | Mapping[str, Any]] = (),
+    lookup: _links.Lookup | None = None,
     store: MutableMapping[str, Loop] | None = None,
     deliver: Any = None,
     settings: RemindSettings | None = None,
@@ -1041,6 +1282,11 @@ def remind(
     is an incubated item that comes back on that date; one on ``waiting`` needs
     ``waiting={"on": <whom>}``.
 
+    ``links`` are the addresses of what it is about (an https address, ``owner/repo#N``,
+    or ``LABEL=`` either); those the title mentions are found by themselves
+    (:func:`openloops.links.gather`; ``lookup`` is its seam). What pointed somewhere and
+    has no address is in the result's ``links_missing``: say so, and give the address.
+
     Give at most one of ``at`` and ``in_``; with neither, the loop is listed but never
     pushed. Returns the loop's summary and ``echo``, the one line to repeat to the owner.
 
@@ -1048,6 +1294,70 @@ def remind(
     were created in the last 24 hours: a surface driven by a model that reads other
     people's text pins it, so a steered loop cannot flood the phone or the push quota.
     """
+    # GitHub is asked before the loops are held, so a slow answer keeps no other writer
+    # waiting; a retry whose loop exists already asks nothing.
+    links = list(links or ())
+    store = loops_store() if store is None else store
+    known = idempotency_key is not None and _by_key(store, idempotency_key) is not None
+    gathered = ([], []) if known else _links.gather(title, links, lookup=lookup)
+    closed = bool(issue) and not known and _asked_closed(issue, is_closed)
+    return _make(
+        title,
+        links=links,
+        gathered=gathered,
+        closed=closed,
+        store=store,
+        at=at,
+        in_=in_,
+        due=due,
+        reveal=reveal,
+        source=source,
+        by=by,
+        daily_cap=daily_cap,
+        place=place,
+        waiting=waiting,
+        method=method,
+        until_done=until_done,
+        issue=issue,
+        idempotency_key=idempotency_key,
+        deliver=deliver,
+        settings=settings,
+        now=now,
+    )
+
+
+def _asked_closed(issue: str, is_closed: Any) -> bool:
+    from openloops.runbook import normal_ref
+
+    return bool((is_closed or issue_closed)(normal_ref(issue)))
+
+
+@_serialised
+def _make(
+    title: str,
+    *,
+    links: list,
+    gathered: tuple[list, list],
+    closed: bool,
+    at: Any,
+    in_: Any,
+    due: Any,
+    reveal: Any,
+    source: Any,
+    by: Any,
+    daily_cap: Any,
+    place: Any,
+    waiting: Any,
+    method: Any,
+    until_done: Any,
+    issue: Any,
+    idempotency_key: Any,
+    deliver: Any,
+    settings: Any,
+    now: Any,
+    store: MutableMapping[str, Loop],
+) -> dict[str, Any]:
+    """:func:`remind` once everything it asks GitHub is known: check, write, push."""
     store, deliver, settings = _resolve(store, deliver, settings)
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     request = None
@@ -1055,6 +1365,7 @@ def remind(
         request = _request_of(
             title, at=at, in_=in_, due=due, reveal=reveal, place=place, waiting=waiting,
             until_done=until_done, issue=issue, source=source,
+            **({"links": links} if links else {}),
         )  # fmt: skip
         if (first := _by_key(store, idempotency_key)) is not None:
             if first.extra.get("idempotency_request") != request:
@@ -1092,13 +1403,14 @@ def remind(
         raise ValueError(f"{shown:%a %d %b %H:%M} is not in the future")
     if due is not None:
         due = _as_time(due, now=now, zone=settings.zone)
+    found, missing = gathered
     repeat = done_when = None
     if until_done or issue:
         if issue:
             from openloops.runbook import normal_ref
 
             issue = normal_ref(issue)
-            if (is_closed or issue_closed)(issue):
+            if closed:
                 raise ValueError(f"{issue} is already closed: nothing to remind of")
             done_when = {"issue": issue}
         if when is None:
@@ -1131,6 +1443,8 @@ def remind(
             remind_at=when,
             waiting=waiting,
         )
+    if found:
+        loop = replace(loop, links=tuple(found))
     if repeat is not None:
         loop = replace(loop, repeat=repeat, done_when=done_when)
     if idempotency_key is not None:
@@ -1143,7 +1457,99 @@ def remind(
             },
         )
     loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
-    return {**_summary(loop), "echo": _echo(loop, settings, now)}
+    return {
+        **_summary(loop),
+        "echo": _echo(loop, settings, now),
+        **({"links_missing": missing} if missing else {}),
+    }
+
+
+def link_loop(
+    ref: str,
+    links: Iterable[str | Mapping[str, Any]] = (),
+    *,
+    by: str = "owner",
+    lookup: _links.Lookup | None = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Give an open loop the addresses it lacks (``links``, and those its title mentions)
+    and bring the reminders already out up to date **without a new alert**.
+
+    The loop's state, times and log of pushes stay as they are. A delivery with ``amend``
+    changes the words of the copies it can change quietly; ``copies`` says what each
+    channel did (empty when there is none, or the delivery has no ``amend``).
+    """
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    loop = find(store, ref)
+    if not loop.open:
+        raise ValueError(f"{loop.id} is already {loop.state}")
+    found, missing = _links.gather(loop.title, links, lookup=lookup)
+    # What is given now is said first and names what it is; what the loop had stays.
+    with _lock(store):  # held only now: the lookup took a while, so read it again
+        loop = store[loop.id]
+        known = tuple(_links.merged(found, loop.links))
+        if known != loop.links:
+            loop = _loops.mark(loop, now, "linked", by=by, links=known)
+            store[loop.id] = loop
+        copies = _amended(loop, deliver, settings)
+    return {
+        **_summary(loop),
+        "copies": copies,
+        **({"links_missing": missing} if missing else {}),
+    }
+
+
+def _amended(loop: Loop, deliver: Any, settings: RemindSettings) -> list[dict]:
+    """The loop's words of now on the copies already out: ``[{channel, amended, why}]``."""
+    told = _as_pushed(loop)
+    title, text = _push_text(told, settings, deliver=deliver)
+    copies: list[dict[str, Any]] = []
+    if loop.open and _takes_links(getattr(deliver, "amend", None)):
+        try:
+            public = public_push(loop, settings)
+            copies = list(
+                _send(deliver, "amend", told, public, settings, title=title, text=text)
+                or ()
+            )
+        except Exception as exc:  # the loop has its links; the copy keeps its old words
+            copies = [
+                {
+                    "channel": "?",
+                    "amended": False,
+                    "why": f"{type(exc).__name__}: {exc}",
+                }
+            ]
+    return copies
+
+
+def relink(
+    *,
+    lookup: _links.Lookup | None = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """:func:`link_loop` for every open loop; one that fails carries ``error`` and the rest
+    still go. Running it again changes nothing that is already right."""
+    store, deliver, settings = _resolve(store, deliver, settings)
+    rows = []
+    for loop in _load(store)[0]:
+        if not loop.open:
+            continue
+        try:
+            rows.append(
+                link_loop(loop.id, by="relink", lookup=lookup, store=store,
+                          deliver=deliver, settings=settings, now=now)
+            )  # fmt: skip
+        except Exception as exc:
+            rows.append({**_summary(loop), "error": f"{type(exc).__name__}: {exc}"})
+        time.sleep(4 * _LOCK_POLL)  # let whoever waits for the loops have their turn
+    return rows
 
 
 def _by_key(store: MutableMapping[str, Loop], key: str) -> Loop | None:
@@ -1185,6 +1591,7 @@ def _repeat_record(when: datetime, now: datetime, settings: RemindSettings) -> d
     }
 
 
+@_serialised
 def until_done(
     ref: str,
     *,
@@ -1281,6 +1688,7 @@ def list_loops(
 SORTS = ("soonest", "returns")
 
 
+@_serialised
 def done(
     ref: str,
     *,
@@ -1302,6 +1710,7 @@ def done(
     return {**_summary(loop), **_warning(pending, settings)}
 
 
+@_serialised
 def snooze(
     ref: str,
     *,
@@ -1389,6 +1798,7 @@ def follow_issue(
     return out
 
 
+@_serialised
 def snooze_task(
     issue: str,
     *,
@@ -1484,6 +1894,7 @@ def snoozed_tasks(
     return out
 
 
+@_serialised
 def unsnooze_task(
     issue: str,
     *,
@@ -1538,7 +1949,7 @@ def task_closed(
     ]  # fmt: skip
 
 
-def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
+def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts, failed):
     """Close each open loop whose ``done_when`` issue is closed. GitHub is asked at most
     every :data:`DFLT_ISSUE_CHECK` per loop, and always just before a push is due."""
     due = {
@@ -1556,17 +1967,31 @@ def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts):
             kept.append(loop)
             continue
         closed = is_closed(issue)
-        if closed:
-            loop = _loops.complete(loop, now, by="tick", note=f"{issue} is closed")
-            loop = _settle(
-                loop, store=store, deliver=deliver, settings=settings, now=now
-            )
-            counts["closed"] = counts.get("closed", 0) + 1
-        elif closed is False:
-            loop = replace(
-                loop, done_when={**loop.done_when, "checked": _loops.iso(now)}
-            )
-            store[loop.id] = loop
+        with _lock(store):
+            try:  # GitHub took a while: act on the loop as it is now
+                loop = store[loop.id]
+            except (KeyError, ValueError, TypeError):
+                continue
+            if not loop.open or _issue_of(loop) != issue:
+                pass
+            elif closed:
+                try:
+                    done_ = _loops.complete(
+                        loop, now, by="tick", note=f"{issue} is closed"
+                    )
+                    loop = _settle(
+                        done_, store=store, deliver=deliver, settings=settings, now=now
+                    )
+                    counts["closed"] = counts.get("closed", 0) + 1
+                except Exception as exc:  # still open: the next tick tries again
+                    loop = _failed(loop, now, f"close: {type(exc).__name__}: {exc}")
+                    store[loop.id] = loop
+                    failed.append(loop.id)
+            elif closed is False:
+                loop = replace(
+                    loop, done_when={**loop.done_when, "checked": _loops.iso(now)}
+                )
+                store[loop.id] = loop
         kept.append(loop)
     return kept
 
@@ -1634,24 +2059,27 @@ def apply_replies(
         key, kind = reply.get("key"), reply.get("type")
         if not key:
             continue
-        try:
-            loop = store[str(reply.get("loop"))]
-        except (KeyError, ValueError, TypeError):
-            loop = None
-        if loop is None or kind not in REPLY_TYPES:
-            outcome = "unknown"
-        elif _replied(loop, key):
-            outcome = "repeated"
-        elif not loop.open and kind != "dismissed":
-            outcome = "already-closed"
-        else:
+        with _lock(store):
             try:
-                loop = _answer(loop, reply, now, settings)
-                _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
-                outcome = kind
-            except Exception as exc:
-                errors.append(f"{loop.id}: {kind}: {type(exc).__name__}: {exc}")
-                continue
+                loop = store[str(reply.get("loop"))]
+            except (KeyError, ValueError, TypeError):
+                loop = None
+            if loop is None or kind not in REPLY_TYPES:
+                outcome = "unknown"
+            elif _replied(loop, key):
+                outcome = "repeated"
+            elif not loop.open and kind != "dismissed":
+                outcome = "already-closed"
+            else:
+                try:
+                    loop = _answer(loop, reply, now, settings)
+                    _settle(
+                        loop, store=store, deliver=deliver, settings=settings, now=now
+                    )
+                    outcome = kind
+                except Exception as exc:
+                    errors.append(f"{loop.id}: {kind}: {type(exc).__name__}: {exc}")
+                    continue
         counts[outcome] = counts.get(outcome, 0) + 1
         handled.append(key)
     if handled:
@@ -1695,26 +2123,39 @@ def tick(
         now=now,
         is_closed=is_closed or issue_closed,
         counts=counts,
+        failed=failed,
     )
+    finished = set(failed)  # their issue is closed: nothing to push meanwhile
     by_id = {loop.id: loop for loop in loops}
     for action in _loops.evaluate(
-        loops, now, horizon=settings.horizon, rearm=settings.rearm
+        [loop for loop in loops if loop.id not in finished],
+        now,
+        horizon=settings.horizon,
+        rearm=settings.rearm,
     ):
         seen = by_id[action["id"]]
-        try:
-            current = store[seen.id]
-        except (KeyError, ValueError, TypeError):
-            continue
-        if current != seen:
-            # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
-            redo = _loops.evaluate(
-                [current], now, horizon=settings.horizon, rearm=None
-            )  # changed meanwhile: judged again, and brought back by a later tick
-            if not redo:
+        with _lock(store):
+            try:
+                current = store[seen.id]
+            except (KeyError, ValueError, TypeError):
                 continue
-            action = redo[0]
-        loop = _apply(current, action, deliver=deliver, settings=settings, now=now)
-        store[loop.id] = loop
+            if current != seen:
+                # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
+                redo = _loops.evaluate(
+                    [current], now, horizon=settings.horizon, rearm=None
+                )  # changed meanwhile: judged again, and brought back by a later tick
+                if not redo:
+                    continue
+                action = redo[0]
+            try:
+                loop = _apply(
+                    current, action, deliver=deliver, settings=settings, now=now
+                )
+            except Exception as exc:  # one loop's trouble never stops the others
+                loop = _failed(
+                    current, now, f"{action['action']}: {type(exc).__name__}: {exc}"
+                )
+            store[loop.id] = loop
         if loop.log[-1].get("event") == "delivery-failed":
             failed.append(loop.id)
         else:
@@ -1759,6 +2200,7 @@ def _method(method: Any):
     return method
 
 
+@_serialised
 def organise(
     ref: str,
     place: str,
@@ -1831,6 +2273,7 @@ def capture(
     return _summary(loop)
 
 
+@_serialised
 def cancel(
     ref: str,
     *,

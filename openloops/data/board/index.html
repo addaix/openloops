@@ -447,6 +447,12 @@ ol.nm { padding: 0; margin: 0; list-style: none }
 .nm-row .m a { color: var(--muted) }
 .nm-row .m .linkbtn { font-family: var(--f-body) }
 .nm-more { justify-self: start }
+.nm-row .actions, .nm-focus .actions { position: relative; z-index: 1; margin-top: 6px; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) }
+.nm-row .actions .btn { padding: 4px 12px }
+.nm-row .actions a.btn { text-decoration: none; max-width: 100%; overflow-wrap: anywhere }
+.nm-row .nm-said, .nm-focus .nm-said { color: var(--fg); font-weight: 600 }
+.nm-focus { width: 100%; box-sizing: border-box }
+.nm-focus .nm-row .t { -webkit-line-clamp: none; display: block }
 @media (min-width: 1100px) {
   .v-needs .wrap { max-width: 1400px }
   .nm { max-width: none }
@@ -2454,14 +2460,18 @@ function nmLoopFocus() {
   const id = new URLSearchParams(String(location.hash || "").split("?")[1] || "").get("loop");
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(id)) return null;  // a loop id or its last part, nothing else
   const row = [...NEEDS.rows, ...NEEDS.coming].find(r => r.source === "loops" && (r.ref === id || String(r.ref || "").endsWith("-" + id)));
+  const acts = nmLoopActs ? nmLoopActs(row ? row.ref : id) : null;  // Done and Snooze work before the list has the row
   const all = el("a", { class: "linkbtn", href: "#needs" }, "Show everything that needs you");
   if (row) return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
-    el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"), el("ol", { class: "nm", role: "list" }, nmRow(row)), all);
+    el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"), el("ol", { class: "nm", role: "list" }, nmRow(row, acts)), all);
   const cmd = "ol loop " + id;
   return el("section", { class: "nm-sec nm-focus", "aria-labelledby": "nm-focus" },
     el("h2", { class: "nm-h", id: "nm-focus" }, "This reminder"),
-    el("p", { class: "small" }, "It is not on this page yet: the board is rebuilt every hour, and this one was set or changed since. On the Mac:"),
-    el("p", {}, el("button", { class: "linkbtn", type: "button", title: cmd, onclick: () => copy(cmd, "Copied: paste it in a terminal") }, "Copy: " + cmd)), all);
+    acts?.said ? el("p", { class: "nm-said", role: "status" }, acts.said) : null,
+    // done, or snoozed past what the page lists: nothing more to explain
+    acts?.settled ? null : el("p", { class: "small" }, "Its text is not on this page yet (rebuilt every hour)." + (acts ? " You can still mark it here." : "")),
+    acts?.body,
+    acts?.settled ? null : el("p", { class: "small" }, "On the Mac: ", el("button", { class: "linkbtn", type: "button", title: cmd, onclick: () => copy(cmd, "Copied: paste it in a terminal") }, "Copy: " + cmd)), all);
 }
 /* Where a row's tap goes: a task opens its card on the board, a capture the Pile tab, an ask its turn. */
 function nmTarget(r) {
@@ -2469,13 +2479,24 @@ function nmTarget(r) {
   if (r.source === "pile") return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
   return /^https:\/\//.test(r.url || "") ? r.url : null;
 }
-function nmRow(r) {
-  const go = nmTarget(r), ext = go && !go.startsWith("#");
+/* The buttons of one reminder; set below, where the store is (null: the row offers the command to copy instead). */
+let nmLoopActs = null;
+/* What a reminder is about, as addresses to tap: the label, else the issue's short name, else the site. */
+function nmLinks(r) {
+  const links = (Array.isArray(r.links) ? r.links : []).filter(x => x && /^https:\/\//.test(x.url || ""));
+  const name = u => { const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull|discussions)\/(\d+)/.exec(u); return m ? m[1] + "#" + m[2] : u.replace(/^https:\/\//, "").split(/[/?#]/)[0] };
+  return links.map(x => el("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener" }, (x.label || name(x.url)) + " \u2197"));
+}
+/* A reminder's time as he reads it: the list is written in UTC. */
+const nmTimes = s => String(s).replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z/g, t => new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+function nmRow(r, acts = null) {
+  const go = acts ? null : nmTarget(r), ext = go && !go.startsWith("#");
   const title = go ? el("a", { class: "t", href: go, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, r.title) : el("span", { class: "t" }, r.title);
   const gh = r.source !== "tasks" || !/^https:\/\//.test(r.url || "") ? null : el("a", { href: r.url, target: "_blank", rel: "noopener", "aria-label": `${r.ref} on GitHub` }, r.ref);
-  return el("li", { class: "nm-row" + (r.severity === "high" ? " high" : "") }, title, el("div", { class: "w" }, r.why || ""),
+  return el("li", { class: "nm-row" + (r.severity === "high" ? " high" : "") }, title, el("div", acts?.said ? { class: "w nm-said", role: "status" } : { class: "w" }, acts?.said || nmTimes(r.why || "")),
     el("div", { class: "m" }, gh || (r.source === "pile" || r.source === "loops" ? null : el("span", {}, r.ref || "")),
-      r.act ? el("button", { class: "linkbtn", type: "button", title: r.act, onclick: () => copy(r.act, "Copied: paste it in a terminal") }, r.source === "loops" ? "Copy done command" : "Copy command") : null));
+      acts ? null : r.source === "loops" && nmLoopActs ? el("a", { href: "#needs?loop=" + encodeURIComponent(r.ref) }, "Done or snooze") : r.act ? el("button", { class: "linkbtn", type: "button", title: r.act, onclick: () => copy(r.act, "Copied: paste it in a terminal") }, r.source === "loops" ? "Copy done command" : "Copy command") : null),
+    acts ? el("div", { class: "actions" }, nmLinks(r)) : null, acts?.body);
 }
 function viewNeeds(m) {
   if (!NEEDS) { m.replaceChildren(el("p", { class: "empty" }, "No Needs me list on this board yet. On the Mac: ol needs-me --write-board")); return }
@@ -2501,7 +2522,7 @@ function viewNeeds(m) {
     } }, open ? "Show fewer" : `Show all ${rows.length}`);
     secs.push(el("section", { class: "nm-sec", "aria-labelledby": "nm-" + t },
       el("h2", { class: "nm-h", id: "nm-" + t }, NEEDS.labels[t] || t, el("span", { class: "n" }, String(rows.length))),
-      el("ol", { class: "nm", role: "list" }, ...shown.map(nmRow)), more));
+      el("ol", { class: "nm", role: "list" }, ...shown.map(r => nmRow(r))), more));
   }
   if (secs.length) kids.push(el("div", { class: "nm-secs" }, ...secs));
   if (!present.length) kids.push(el("p", { class: "empty" }, failed.length || NEEDS.listed === false ? "Nothing listed, but a source was not read: see above." : "Nothing needs you right now."));
@@ -2509,6 +2530,56 @@ function viewNeeds(m) {
 }
 const defaultView = () => NEEDS ? "needs" : "tasks";
 /* ---------- end needs me view ---------- */
+
+/* ---------- one reminder's Done and Snooze (openloops.loop_events) ----------
+   One event per tap, about the loop alone: {task_id: "loop:<id>", action: loop_done | loop_snooze | undo}. The job on
+   the machine that holds the reminders applies it within minutes, by code, and answers with a receipt. */
+let nmSnoozing = false;
+/* Where a reminder stands from its events and receipts. Pure. An event undone counts for nothing; one that failed for
+   good is said; before a receipt it is "waiting", and can be taken back. */
+function loopState(evs, receipts) {
+  const undone = new Set(evs.filter(e => e.action === "undo" && !e._stuck && (receipts[e.id] || {}).status !== "failed").map(e => e.undoes));
+  const last = evs.filter(e => (e.action === "loop_done" || e.action === "loop_snooze") && !undone.has(e.id)).pop();
+  if (!last) return { st: "open" };
+  const r = receipts[last.id], what = last.action === "loop_done" ? "done" : "snoozed";
+  if (last._stuck) return { st: "failed", what, why: "the board's store refused it" };
+  if (!r || r.status === "processing" || (r.status === "failed" && r.result?.transient && !r.result.elsewhere)) return { st: "waiting", what, until: last.until, ev: last };
+  if (r.status === "cancelled") return { st: "open" };
+  if (r.status === "failed") return { st: "failed", what, why: String(r.result?.error || "it was refused") };
+  if (what === "snoozed" && !(new Date(last.until) > new Date())) return { st: "open" };  // it has come back since
+  return { st: what, until: last.until };
+}
+const loopWhen = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) };
+nmLoopActs = ref => {
+  // The page may name a loop by its whole id or by its last part: both are one reminder.
+  const short = String(ref).split("-").pop(), task = "loop:" + ref, w = canWrite();
+  const evs = Object.entries(eventsByTask()).filter(([k]) => k.startsWith("loop:") && k.slice(5).split("-").pop() === short)
+    .flatMap(([, v]) => v).sort((a, b) => a.id < b.id ? -1 : 1);
+  const s = loopState(evs, server.receipts);
+  const write = (action, extra, said, id = task) => {
+    if (guard()) { toast("Tap again: the list just changed under your finger"); return }
+    if (!canWrite()) { toast("Not saved: this view cannot reach the board's store. Reload, or open the board in a browser."); return }
+    newEvent({ id, kind: "loop", org: null }, action, extra);
+    nmSnoozing = false; evCache = null; toast(said); render();
+  };
+  /* {said: where it stands, in place of the old time; body: the buttons; settled: nothing left to do here} */
+  if (s.st === "done") return { said: "Done. It is off your list.", body: null, settled: true };
+  if (s.st === "waiting") return {
+    said: (s.what === "done" ? "Done" : "Snoozed until " + loopWhen(s.until)) + ". Your reminders list follows within about 5 minutes.",
+    settled: true,
+    body: el("div", { class: "actions" }, el("button", { class: "btn", type: "button", disabled: !w, onclick: () => write("undo", { undoes: s.ev.id, undoes_action: s.ev.action }, "Taken back.", s.ev.task_id) }, "Undo")) };
+  const said = s.st === "snoozed" ? "Snoozed until " + loopWhen(s.until) + "." : s.st === "failed" ? `Not ${s.what}: ${s.why}.` : null;
+  const note = w ? null : el("p", { class: "small", role: "status" }, dbState === "connecting" ? "Connecting to the board's store…" : "Done and Snooze need the board's store, which this view cannot reach. Reload the page.");
+  const btn = (label, onclick, cls = "btn") => el("button", { class: cls, type: "button", disabled: !w, onclick }, label);
+  const body = nmSnoozing
+    ? el("div", {}, note, el("p", { class: "small", id: "nm-until" }, "Snooze until"),
+      el("div", { class: "actions", role: "group", "aria-labelledby": "nm-until" }, ...SNOOZES.filter(([l]) => l !== "1 month").map(([label, until]) =>
+        btn(label, () => { const at = until().toISOString(); write("loop_snooze", { until: at }, "Snoozed until " + loopWhen(at) + ".") }))),
+      el("button", { class: "linkbtn", type: "button", onclick: () => { nmSnoozing = false; render() } }, "Back"))
+    : el("div", {}, note, el("div", { class: "actions" }, btn("Done", () => write("loop_done", {}, "Done."), "btn primary"), btn("Snooze…", () => { nmSnoozing = true; render() })));
+  return { said, body, settled: s.st === "snoozed" };
+};
+/* ---------- end one reminder ---------- */
 
 /* ---------- live subscriptions, re-opened with backoff if they die ---------- */
 const byId = docs => Object.fromEntries(docs.map(d => [d.id, d.data()]));

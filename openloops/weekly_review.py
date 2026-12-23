@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from openloops.links import is_address
 from openloops import loops as _loops
 from openloops import needs_me as _nm
 
@@ -318,6 +319,8 @@ def deliver_review(
             },
             idempotency_key=_week_key(now),
             now=now,
+            # one page, replaced each week: its address keeps the day of the first one
+            **({"links": [f"The newest review={link}"]} if is_address(link) else {}),
         )
         result["notice"] = {
             k: made.get(k) for k in ("id", "replayed", "echo") if k in made
