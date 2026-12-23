@@ -5,6 +5,7 @@ rewritten by the real shell script, run here with another home folder.
 """
 
 import json
+import os
 import stat
 import subprocess
 import threading
@@ -106,6 +107,8 @@ def world(tmp_path, monkeypatch, host):
 
         def run(self, **kwargs):
             kwargs = {"remote": self.remote, "generate": lambda: NEW, **kwargs}
+            if os.name == "nt" and kwargs.get("copies") != []:
+                pytest.skip("the other machine is played by a POSIX shell")
             kwargs = {"copies": ["box"], "say": self.said.append, **kwargs}
             rp.change_password(self.env, **kwargs)
 
@@ -131,6 +134,7 @@ def world(tmp_path, monkeypatch, host):
     w.env = w.files(w.here)[0]
     w.pending = w.env.with_name(w.env.name + ".pending")
     monkeypatch.setenv("HOME", str(w.here))
+    monkeypatch.setenv("USERPROFILE", str(w.here))  # the home folder on Windows
     monkeypatch.setattr("openloops.receiver_tick.RESTART_WAITS", ())
     return w
 
@@ -150,6 +154,14 @@ def test_it_changes_the_password_everywhere_and_never_shows_it(world, host):
     assert "an old sign-in" not in world.files(world.here)[1].read_text()
     shown = "\n".join(world.said + world.sent)
     assert OLD not in shown and NEW not in shown
+
+
+def test_with_no_copy_it_changes_the_password_here(world, host):
+    world.run(copies=[])
+    assert host.password == NEW and world.passwords() == [NEW, OLD]
+    assert not world.pending.exists()
+    world.run(copies=[], generate=lambda: NEW + "-2")
+    assert host.password == NEW + "-2"
 
 
 def test_the_receipt_is_written_only_when_all_is_done_and_says_no_secret(world, host):
