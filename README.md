@@ -633,6 +633,8 @@ The taps on the page become GitHub comments, closed issues and dispatched worker
 
 **A receiver on a timer (macOS).** `ol install-receiver-job WORK_DIR` installs a job (a whenthen job when whenthen is installed, else a launchd agent) that, every five minutes, asks a self-hosted board store over HTTPS, with no model, whether any tap is waiting, and when none is, writes the board's heartbeat. Only when something is waiting does it start `claude -p` with the receiver procedure, capped at `--max-budget-usd` (that tick's session only, not the workers it dispatches). Credentials stay in `~/.config/openloops/board-receiver.env` (mode 600), never in the job. Check with `python3 -m openloops.receiver_tick --check-only` and `ol receiver-job-status`; remove with `ol uninstall-receiver-job`. This is the one part of openloops that reaches the network or starts a model, and only once you install it ([ADR-011](docs/adr/011-the-board-receiver-is-a-periodic-job-with-a-free-check.md)).
 
+`ol receiver-password` gives the receiver's account a new password that nobody sees or types: it is set on the server, written to the settings file (and, with `--copy-to HOST`, to the copy another machine keeps) and checked, and the old one must be refused. Stopped halfway, the same command goes on from there; `--dry-run` changes nothing.
+
 ## `ol remind` — a reminder that fires while your laptop sleeps
 
 ```bash

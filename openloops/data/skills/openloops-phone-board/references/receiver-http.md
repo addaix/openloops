@@ -7,6 +7,7 @@
 The receiver signs in as **its own account** (not the owner's), which the server maps to the role `receiver`. That role may write `receipts`, `meta` and `questions`, and `outbox`/`drafts` only while the server has an import open (migrate.md); the owner's browser login is `viewer` and may write only `outbox` (create-only) and `drafts`. The receiver never speaks for the owner.
 
 - Keep the account's credentials in a file only the receiving session's user can read (`chmod 600`), for example `~/.config/openloops/board-receiver.env` with `BOARD_ORIGIN`, `BOARD_API` (the store's path, e.g. `/api/openloops/board-store`), `BOARD_EMAIL`, `BOARD_PASSWORD`. Never commit it, never paste it into a prompt, an issue or the store, and never let a command print it: no `set -x`, no `echo`, no `curl -v`.
+- To replace that account's password, give the owner `ol receiver-password` (`--copy-to HOST` when another machine keeps a copy of the file). It makes the password, sets it on the server, writes the files and checks the sign-in, showing the password to nobody; stopped halfway, the same command goes on. `--dry-run` checks everything and changes nothing: run that yourself first.
 - Keep the session's cookies in a cookie jar with the same permissions (`~/.config/openloops/board-receiver.cookies`). Sign in only when a call answers 401.
 
 Signing in depends on the platform. For an enlace_auth server (`thorwhalen.com`-style): fetch a CSRF token, then post the credentials built from the env file without echoing them:

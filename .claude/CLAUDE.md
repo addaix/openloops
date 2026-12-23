@@ -89,6 +89,7 @@ the records.
 - `receiver_tick.py` — run by that job, nothing imports it: a no-model check of the
   board store (HTTP), then `exec` of `claude -p` only if work is pending; it also moves a board run-plan request's receipt to ready/approved/ran from this machine's plans (`plan_receipts`). The one module
   that reaches the network.
+- `receiver_password.py` — `change_password()` (`ol receiver-password [--copy-to HOST[:PATH]] [--forget-copy HOST] [--dry-run]`): a new password for the receiver's account that nobody sees: made here, kept in a 0600 `.pending` file with the copies it is owed to before the host is asked (so a stopped run resumes; the file goes, and a `.changed` receipt with no secret comes, when all is done), set through enlace_auth's `POST /auth/me/password`, the old one checked as refused, the settings file replaced, then each copy over ssh's stdin; a lock lets one run in at a time. Network and ssh; imported by nothing in the core.
 - `skills.py` — the agent-facing surface: `ol install-skills` symlinks the shipped
   skills/subagent (`openloops/data/skills/`, `openloops/data/agents/`) into
   `~/.claude`.
@@ -116,7 +117,7 @@ pass, or ignore that one failure in a root sandbox.
   Nothing here re-checks a digest's own content against the world after writing it.
 - Never calls a model, never reaches the network, needs no account (import-time or
   run-time) — reads files already on disk, writes files the user already owns. The
-  exceptions: `receiver_tick.py` (ADR-011), which nothing imports; `remind.py` (ADR-013),
+  exceptions: `receiver_tick.py` (ADR-011), which nothing in the core imports, and `receiver_password.py` beside it; `remind.py` (ADR-013),
   which writes the loops store and reaches ntfy through correspond, imported by nothing in the core; the `gh` reads of
   `obligations`/`tasks.gather`; and `board_refresh`'s optional `scp` publish to a host
   the owner names (`--publish-to host:dir`, ADR-012); and the run plans (ADR-018):
