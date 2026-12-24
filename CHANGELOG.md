@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.279] - 2026-12-24
+
+- Terminal tests: a fresh process at its own terminal, and an end to every wait ([#497](https://github.com/addaix/openloops/pull/497))
+
 ## [0.1.278] - 2026-12-24
 
 - runbook-run: a report GitHub did not take is made again by the next run ([#487](https://github.com/addaix/openloops/pull/487))
