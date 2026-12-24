@@ -1019,7 +1019,7 @@ def board_refresh(
     (saved; `--pile off` undoes it) also puts your open captures on the board, in a
     read-only Pile tab with a Copy button each: the pile's words then travel wherever
     the board is published. `--pile-only` (alone) writes and publishes just that list, with
-    no sweep and no rebuild: the receiver job does the same on every tick.
+    no sweep and no rebuild: the receiver job does the same every few minutes.
     """
     from openloops.board_refresh import PublishError
 

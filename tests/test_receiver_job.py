@@ -344,50 +344,83 @@ def test_a_tick_with_nothing_pending_never_starts_the_session(
     )
 
 
-def _tick_with_a_pile(board, tmp_path, monkeypatch, refresh):
+def _tick_with_a_pile(board, tmp_path, monkeypatch, refresh, *, folder="board"):
     """One tick in a work folder, with *refresh* in place of the pile's own; its starts."""
     from openloops import board_refresh
 
-    (tmp_path / "board").mkdir(exist_ok=True)
-    (tmp_path / "board" / "board.json").write_text(json.dumps({"session": "rcv"}))
-    monkeypatch.chdir(tmp_path)
+    (tmp_path / folder).mkdir(exist_ok=True)
+    (tmp_path / folder / "board.json").write_text(json.dumps({"session": "rcv"}))
+    monkeypatch.chdir(tmp_path / folder)  # not the work folder: the path decides
     monkeypatch.setattr(board_refresh, "refresh_pile", refresh)
     started = []
     monkeypatch.setattr(receiver_tick.os, "execv", lambda *a: started.append(a))
-    argv = ["--env-file", str(board), "--", "/bin/claude", "-p", "x"]
-    assert receiver_tick.main(argv) == 0
+    argv = ["--env-file", str(board), "--board-json", "board.json"]
+    assert receiver_tick.main([*argv, "--", "/bin/claude", "-p", "x"]) == 0
     return started
 
 
-def test_a_tick_brings_the_pile_up_to_date(board, tmp_path, monkeypatch, capsys):
+def test_an_idle_tick_brings_the_pile_up_to_date_in_silence(
+    board, tmp_path, monkeypatch, capsys
+):
     calls = []
 
     def refresh(work, **kw):
-        calls.append((work.resolve(), kw))
+        calls.append((work, kw))
         return {"status": "changed", "pile": 3, "pile_held": 0, "published": True}
 
     assert _tick_with_a_pile(board, tmp_path, monkeypatch, refresh) == []
-    assert calls == [(tmp_path.resolve(), {"wait": False})]
-    assert capsys.readouterr().out == "pile: 3 captures, published\n"
-    # before a session too, which replaces the process
-    FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}}
-    assert len(_tick_with_a_pile(board, tmp_path, monkeypatch, refresh)) == 1
-    assert len(calls) == 2
+    timeout = receiver_tick.PILE_TIMEOUT
+    assert calls == [(tmp_path.resolve(), {"wait": False, "timeout": timeout})]
+    said = capsys.readouterr()
+    assert said.out == said.err == ""  # the log's date is "last work"
 
 
-@pytest.mark.parametrize("raises", [True, False])
-def test_a_pile_that_fails_is_a_line_and_stops_nothing(
-    board, tmp_path, monkeypatch, capsys, raises
-):
+def test_a_slow_pile_never_holds_a_session_back(board, tmp_path, monkeypatch):
     FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}}
+    calls = []
 
     def refresh(work, **kw):
-        if raises:
-            raise RuntimeError("HTTP 502")
-        return {"status": "error", "pile": "error: HTTP 502", "published": False}
+        calls.append(work)
+        return {"status": "unchanged", "pile": 0, "published": False}
 
     assert len(_tick_with_a_pile(board, tmp_path, monkeypatch, refresh)) == 1
-    assert "HTTP 502" in capsys.readouterr().out
+    assert calls == []
+    # the next tick waits (the same work): then there is time for it
+    assert _tick_with_a_pile(board, tmp_path, monkeypatch, refresh) == []
+    assert len(calls) == 1
+
+
+def test_a_pile_that_fails_is_said_once_until_it_changes(
+    board, tmp_path, monkeypatch, capsys
+):
+    result = {"status": "error", "pile": "error: HTTP 502", "published": False}
+
+    def refresh(work, **kw):
+        if isinstance(result["pile"], Exception):
+            raise result["pile"]
+        return result
+
+    def said():
+        assert _tick_with_a_pile(board, tmp_path, monkeypatch, refresh) == []
+        return capsys.readouterr().err
+
+    assert said() == "pile: error: HTTP 502\n"
+    assert said() == ""
+    result["pile"] = RuntimeError("no route")
+    assert said() == "pile: RuntimeError: no route\n"
+    result.update(status="unchanged", pile=1)
+    assert said() == ""
+    result["pile"] = RuntimeError("no route")
+    assert "no route" in said()  # it came back
+    del result["pile"]
+
+
+def test_a_board_folder_with_another_name_is_said(board, tmp_path, monkeypatch, capsys):
+    def never(work, **kw):
+        raise AssertionError("whose pile would that be?")
+
+    _tick_with_a_pile(board, tmp_path, monkeypatch, never, folder="other")
+    assert "folder named board" in capsys.readouterr().err
 
 
 def test_a_tick_leaves_the_pile_to_the_live_receiver(
@@ -400,7 +433,7 @@ def test_a_tick_leaves_the_pile_to_the_live_receiver(
         raise AssertionError("another machine is at it")
 
     _tick_with_a_pile(board, tmp_path, monkeypatch, never)
-    assert "pile" not in capsys.readouterr().out
+    assert "pile" not in capsys.readouterr().err
 
 
 def test_a_tick_with_work_replaces_itself_with_the_session(board, monkeypatch):

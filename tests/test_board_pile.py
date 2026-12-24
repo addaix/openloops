@@ -13,6 +13,7 @@ items, and Copy is its only action (no event, no write).
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -659,6 +660,8 @@ def test_a_new_capture_is_published_with_no_sweep_and_no_rebuild(tmp_path, monke
     site.mkdir()
     _http_board(work, _item(1, "a"), publish_to=str(site))
     before, state = _files(work / "board"), board_refresh.load_state(work)
+    old = (site / "tasks.json").stat().st_mtime - 3 * 86400
+    os.utime(site / "tasks.json", (old, old))
 
     def never(*a, **k):
         raise AssertionError("a pile-only refresh neither sweeps nor builds")
@@ -673,7 +676,10 @@ def test_a_new_capture_is_published_with_no_sweep_and_no_rebuild(tmp_path, monke
     assert (site / "pile.json").read_bytes() == after["pile.json"]
     # what the refresh job's own record says stays the refresh's
     now = board_refresh.load_state(work)
-    assert {k for k in now if now[k] != state.get(k)} == {"last_published"}
+    changed = {k for k in now if now[k] != state.get(k)}
+    assert changed == {"last_published", "last_published_pile"}
+    # nor the date from which the page says when the board was gathered
+    assert (site / "tasks.json").stat().st_mtime == pytest.approx(old)
 
     again = board_refresh.refresh_pile(work, pile_items=two)
     assert again["status"] == "unchanged" and again["published"] is False
@@ -681,6 +687,11 @@ def test_a_new_capture_is_published_with_no_sweep_and_no_rebuild(tmp_path, monke
 
 def test_a_failed_publish_of_the_pile_is_tried_again(tmp_path):
     _http_board(tmp_path, _item(1, "a"), publish=lambda folder: None)
+    sent = []
+    board_refresh.refresh_pile(
+        tmp_path, pile_items=_pile(_item(1, "a")), publish=sent.append
+    )
+    assert sent == []  # the full refresh sent it already
     two = _pile(_item(1, "a"), _item(2, "b"))
 
     def down(folder):
@@ -688,7 +699,6 @@ def test_a_failed_publish_of_the_pile_is_tried_again(tmp_path):
 
     with pytest.raises(board_refresh.PublishError, match="no route"):
         board_refresh.refresh_pile(tmp_path, pile_items=two, publish=down)
-    sent = []
     out = board_refresh.refresh_pile(tmp_path, pile_items=two, publish=sent.append)
     assert out["status"] == "unchanged" and out["published"] is True and len(sent) == 1
 
@@ -730,6 +740,99 @@ def test_the_pile_alone_is_left_out_where_it_has_no_place(tmp_path):
     assert "Artifact" in reason(artifact)
     two = _pile(_item(1, "a"), _item(2, "b"))
     assert _refresh(artifact, pile_items=two)["needs_republish"] is True
+
+
+@pytest.mark.parametrize("name", ["tasks.json", "board.json"])
+def test_a_board_that_is_not_whole_never_goes_out_with_the_pile(tmp_path, name):
+    work, site = tmp_path / "w", tmp_path / "site"
+    _http_board(work, _item(1, "a"), publish_to=str(site))
+    good = (site / name).read_bytes()
+    broken = (work / "board" / name).read_text()
+    broken = broken.replace("Mine", "New") if name == "board.json" else broken[:40]
+    (work / "board" / name).write_text(broken)
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    assert board_refresh.refresh_pile(work, pile_items=two)["published"] is True
+    assert (site / name).read_bytes() == good
+    assert len(json.loads((site / "pile.json").read_text())["items"]) == 2
+    # and the full refresh still knows that the rest is not there
+    state = board_refresh.load_state(work)
+    digest = board_refresh._board_digest(work / "board")
+    assert state["last_published"] != digest
+
+
+def test_a_setting_saved_while_the_board_is_published_is_kept(tmp_path):
+    def slow(folder):
+        board_refresh.remember_scope(tmp_path, exclude_repos=["client/*"])
+
+    _http_board(tmp_path, _item(1, "a"), publish=slow)
+    state = board_refresh.load_state(tmp_path)
+    assert state["exclude_repos"] == ["client/*"] and state["last_published"]
+
+    def slower(folder):
+        board_refresh.remember_scope(tmp_path, checks=True)
+
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    out = board_refresh.refresh_pile(tmp_path, pile_items=two, publish=slower)
+    state = board_refresh.load_state(tmp_path)
+    assert out["published"] and state["checks"] is True
+    assert state["exclude_repos"] == ["client/*"]
+
+
+def test_a_pile_turned_off_while_the_run_waited_is_not_written(tmp_path, monkeypatch):
+    import contextlib
+
+    _http_board(tmp_path, _item(1, "a"))
+
+    @contextlib.contextmanager
+    def lock(work, *, wait=True):
+        board_refresh.remember_scope(work, pile=False)
+        yield
+
+    monkeypatch.setattr(board_refresh, "_work_lock", lock)
+    out = board_refresh.refresh_pile(tmp_path, pile_items=lambda: 1 / 0)
+    assert out["status"] == "skipped" and "not on this board" in out["reason"]
+
+
+def test_a_pile_sent_to_a_host_is_one_file_and_its_failure_one_short_line(
+    tmp_path, monkeypatch
+):
+    _http_board(tmp_path, _item(1, "a"), publish=lambda folder: None)
+    state = board_refresh.load_state(tmp_path)
+    here = {**state, "publish_to": "tw:/srv/b", "last_published_to": "tw:/srv/b"}
+    board_refresh._save_state(tmp_path, here)
+    calls, fail = [], []
+
+    def run(command, **kw):
+        calls.append((command, kw["timeout"]))
+        if fail:
+            raise fail[0]
+
+    monkeypatch.setattr(board_refresh.subprocess, "run", run)
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    out = board_refresh.refresh_pile(tmp_path, pile_items=two, timeout=7)
+    assert out["published"] and [t for _, t in calls] == [7, 7, 7]
+    (scp,) = [c for c, _ in calls if c[0] == "scp"]
+    assert [a for a in scp if a.endswith(".json")] == [
+        str(tmp_path / "board" / "pile.json")
+    ]
+    three = _pile(_item(3, "c"))
+    fail.append(
+        subprocess.CalledProcessError(255, ["ssh", "x"], stderr="a\nNo route\n")
+    )
+    with pytest.raises(board_refresh.PublishError) as stop:
+        board_refresh.refresh_pile(tmp_path, pile_items=three)
+    assert str(stop.value).endswith("retries): ssh exited 255: No route")
+    fail[0] = subprocess.TimeoutExpired(["ssh", "x"], 7)
+    with pytest.raises(board_refresh.PublishError, match="ssh took over 7 s$"):
+        board_refresh.refresh_pile(tmp_path, pile_items=three)
+
+
+def test_the_pile_goes_only_where_the_board_went(tmp_path):
+    _http_board(tmp_path / "w", _item(1, "a"))
+    board_refresh.remember_scope(tmp_path / "w", publish_to=str(tmp_path / "site"))
+    out = board_refresh.refresh_pile(tmp_path / "w", pile_items=lambda: 1 / 0)
+    assert out["status"] == "skipped" and "not published there" in out["reason"]
+    assert not (tmp_path / "site").exists()
 
 
 def test_the_pile_alone_does_not_wait_for_a_refresh_at_work(tmp_path):
