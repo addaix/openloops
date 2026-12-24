@@ -8,9 +8,12 @@ verb, or ``ssh -t`` (sign-here writes ``-t`` exactly when a step reads from the 
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from openloops.command_risk import interactive_reasons
+from openloops.facets import task_facets
 from openloops.runbook_issue import plan_from_issue
 from openloops.runbook_run import approve, run_plan
 from openloops.task_body import labels_of, parse_task_body
@@ -115,3 +118,63 @@ def test_without_a_terminal_the_sign_in_is_not_run_but_named(tmp_path):
     )
     assert ran == []
     assert report["steps"][0]["result"] == "needs-terminal"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "priv secrets check NAME --source prompt --on tw",
+        "priv secrets check NAME --on tw --source=prompt",
+        "priv secrets check -s prompt NAME",
+        "priv secrets check NAME -sprompt",
+        "priv secrets check NAME -ns 'prompt'",
+        "priv secrets check NAME --sour prompt",
+        "priv secrets check NAME \\\n  --source \\\n  prompt",
+        "priv secrets push NAME --source prompt --to iq",
+        "ssh tw 'priv secrets check NAME -s prompt'",
+        "priv \\\n secrets \\\n push NAME --source prompt --to iq",
+        "priv secrets push NAME '--source=prompt' --to iq",
+        'priv secrets push NAME "--source" prompt --to iq',
+        'bash -c "priv secrets push NAME --source \\"prompt\\" --to iq"',
+        "priv secrets check A && priv secrets push B -s prompt --to iq",
+    ],
+)
+def test_a_secret_asked_at_the_terminal_needs_the_owner(command):
+    """`--source prompt` waits for the owner to paste the value (#443)."""
+    assert interactive_reasons(command) == [
+        "credentials: waits for a pasted secret (priv secrets --source prompt)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "priv secrets check NAME --source tw --on mac",
+        "priv secrets check PROMPT_KEY --source prompter",
+        "priv secrets check prompt --on tw",
+        "priv secrets names --on tw; echo --source prompt",
+        "priv secrets check NAME --on tw && x -s prompt",
+    ],
+)
+def test_a_check_from_a_machine_does_not(command):
+    assert interactive_reasons(command) == []
+
+
+def test_a_task_that_asks_for_the_secret_is_a_step_for_the_owners_hands():
+    """Filed as a run plan's step, it goes to the terminal half (#443)."""
+    body = (
+        "**Ask:** Paste the new value once:\n\n"
+        "```bash\npriv secrets check NAME --source prompt --on tw\n```\n\n"
+        "**Verify:** `ssh host test -s creds.json`\n"
+    )
+    task = parse_task_body(body)
+    assert {"do/hands", "needs/secret"} <= set(labels_of(task))
+    assert "secret" in task_facets({"command": task.command})["touches"]
+
+
+@pytest.mark.parametrize("unit", ["priv secrets check ", "priv secrets check -s ", " "])
+def test_a_long_run_of_the_command_takes_linear_time(unit):
+    text = "priv secrets push " + unit * (60_000 // len(unit))
+    start = time.perf_counter()
+    interactive_reasons(text)
+    assert time.perf_counter() - start < 2

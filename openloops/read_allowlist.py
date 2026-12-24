@@ -172,6 +172,9 @@ def _names_refused(word: str, refused: frozenset[str]) -> bool:
 _HELP = frozenset({"-h", "--help"})
 #: A machine or a variable name, as `priv secrets` takes them: no path, no `local:`.
 _BARE_NAME = r"[A-Za-z_][A-Za-z0-9_-]{0,63}"
+#: ... and as `priv secrets check` takes them: its source `prompt` waits at the terminal
+#: for a pasted value (#443), so a check with it is no read a program can make alone.
+_BARE_NAME_NOT_PROMPT = rf"(?!prompt\Z){_BARE_NAME}"
 #: How many machines (after `--on`'s first) and names a `priv secrets` read may list.
 _PRIV_MACHINES, _PRIV_NAMES = 8, 32
 _RUFF_WRITES = frozenset(
@@ -315,7 +318,7 @@ READ_FORMS: dict[str, tuple[ReadForm, ...]] = {
             operands=_PRIV_MACHINES + _PRIV_NAMES,
             flags=_HELP | {"--no-compare", "-n"},
             values=frozenset({"--on", "-o", "--source", "-s"}),
-            operand_pattern=_BARE_NAME,
+            operand_pattern=_BARE_NAME_NOT_PROMPT,
         ),
         ReadForm(("--help",)),
         ReadForm(("-h",)),
