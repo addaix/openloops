@@ -14,8 +14,12 @@ the shapes of that, from the command's text alone. Pure: no I/O, no model.
   ``|| true`` fallback. ``ssh host CMD``, ``timeout N CMD``, ``sh -c '...'`` and the like
   are judged by the command they carry; behind ``ssh`` or ``sudo``, ``true`` and its kin
   are a real check of getting in (``REACH_CHECKS``), and are not judged.
+- ``error``: **a value read and not tested.** ``gh issue view N --json state`` exits 0
+  whatever the state is.
 - ``error``: **a grep over the issue's own text.** ``gh issue view N | grep -q WORD`` on
-  this very issue: its body holds the Verify line, so WORD is always there.
+  this very issue: its body holds the Verify line, so WORD is always there. (A
+  ``warning`` when the pattern is anchored with ``^``; the header lines ``gh`` prints,
+  ``^state:``, are not judged.)
 - ``warning``: **a grep for a word both answers contain.** ``grep -q allowed`` also
   matches ``"allowed": false``; ``grep -q active`` matches ``inactive``.
 - ``warning``: **a check that also accepts a stand-in.** A device listing that shows
@@ -284,9 +288,25 @@ def _tokens(command: str) -> list[str] | None:
         return None
 
 
-#: ``set -e``, ``set -o errexit``: an earlier failure ends the run, so the last command
-#: does not decide alone. Not judged, like ``pipefail``.
-_ERREXIT = re.compile(r"pipefail|errexit|\bset\s+-[a-zA-Z]*e")
+def _is_errexit(option: str) -> bool:
+    """Whether a shell option makes an earlier failure end the run (``-e``, ``errexit``)
+    or decide a pipeline (``pipefail``)."""
+    return option in ("errexit", "pipefail") or bool(
+        re.fullmatch(r"-[a-zA-Z]*e[a-zA-Z]*", option)
+    )
+
+
+def _sets_errexit(tokens: Sequence[str]) -> bool:
+    """``set -e``, ``set -o errexit``, ``shopt -so pipefail`` as a command of its own: the
+    last command does not decide alone then. The words in a comment or an argument set
+    nothing."""
+    setting = first = False
+    for before, token in zip(("", *tokens), tokens):
+        first = not before or before in _OPS
+        setting = token in ("set", "shopt", "setopt") if first else setting
+        if setting and not first and _is_errexit(token):
+            return True
+    return False
 
 
 def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
@@ -294,7 +314,7 @@ def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
     commands' words; ``None`` for what is not judged (see the module docstring). A list
     sent to the background by a final ``&`` ends in ``("&", [])``."""
     tokens = _tokens(command)
-    if not tokens or _ERREXIT.search(command):
+    if not tokens or _sets_errexit(tokens):
         return None
     lists: list[tuple[str, list[list[str]]]] = []
     op, pipeline, words = "", [], []
@@ -325,6 +345,16 @@ def _parse(command: str) -> list[tuple[str, list[list[str]]]] | None:
     return lists or None
 
 
+def _past_ssh_options(words: list[str]) -> list[str]:
+    k = 0
+    while k < len(words) and words[k].startswith("-"):
+        flag = words[k]
+        if flag == "--":
+            return words[k + 1 :]
+        k += 2 if len(flag) == 2 and flag[1] in _SSH_VALUE_OPTS else 1
+    return words[k:]
+
+
 def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None, bool]:
     """The words of the command that decides the status, past ``VAR=x``, wrappers and
     ``ssh host``; or ``([], text, ...)`` when the deciding command is a string to reparse.
@@ -350,16 +380,13 @@ def _unwrap(words: Sequence[str]) -> tuple[list[str], str | None, bool]:
             for k, word in enumerate(words[1:], 1):
                 flags = word.lstrip("-") if word.startswith("-") else ""
                 if "c" in flags and k + 1 < len(words):
-                    if "e" in flags or "-e" in words[1:k]:
+                    if any(_is_errexit(option) for option in words[1 : k + 1]):
                         return words, None, gated  # errexit: not judged
                     return [], words[k + 1], gated
             return words, None, gated
         if name == "ssh":
-            k = 1
-            while k < len(words) and words[k].startswith("-"):
-                flag = words[k]
-                k += 2 if len(flag) == 2 and flag[1] in _SSH_VALUE_OPTS else 1
-            remote = words[k + 1 :]
+            # options may stand before the host and after it, then maybe a `--`
+            remote = _past_ssh_options(_past_ssh_options(words[1:])[1:])
             if not remote:
                 return words, None, gated
             return [], " ".join(remote), gated
@@ -421,17 +448,44 @@ def _reports_only(words: Sequence[str], *, piped: bool, gated: bool = False) -> 
         return f"`{name}` exits 0 whatever the task's state: it shows, it does not test"
     if piped and name in FILTERS and not _filter_can_fail(name, words[1:]):
         return f"the pipeline ends in `{name}`, which exits 0 whatever it reads"
+    if name == "gh" and _reads_a_value(words):
+        return (
+            f"`gh {words[1]} view --json` exits 0 whatever the value is: nothing tests "
+            "what it prints (e.g. | grep -qx VALUE)"
+        )
     return ""
 
 
-def _one_reach_check(command: str) -> bool:
-    """Whether *command* is a single :data:`REACH_CHECKS` command (or an ``exit``), and
-    nothing else: the whole of what ``ssh host`` or ``sudo`` runs, when getting in is the
-    check. ``ssh host 'df -h; true'`` is not one."""
-    lists = _parse(command)
-    if not lists or len(lists) != 1 or len(lists[0][1]) != 1:
+def _reads_a_value(words: Sequence[str]) -> bool:
+    """Whether *words* is a ``gh`` read of a field of something that is there: an issue or
+    a pull request by number, or more of a repository than its name. (``gh repo view o/r
+    --json name``, ``gh pr view BRANCH`` and ``gh release view TAG`` fail when it is not
+    there, which may be the check.)"""
+    if len(words) < 3 or words[2] != "view" or words[1] not in ("issue", "pr", "repo"):
         return False
-    words = lists[0][1][0]
+    target, _, json_fields = _view_args(words)
+    if json_fields is None or "error" in (_jq_filter(words) or ""):
+        return False
+    if words[1] == "repo":
+        return not json_fields <= _NAME_FIELDS
+    return bool(_NUMBERED.search(target))
+
+
+def _one_reach_check(command: str, *, depth: int = 0) -> bool:
+    """Whether *command* is a single :data:`REACH_CHECKS` command (or an ``exit``), and
+    nothing else but wrappers (``timeout 5``) and a leading ``cd DIR &&``: the whole of
+    what ``ssh host`` or ``sudo`` runs, when getting in is the check. ``ssh host 'df -h;
+    true'`` is not one."""
+    lists = _parse(command) or []
+    while len(lists) > 1 and _moves(lists[0][1]) and lists[1][0] == "&&":
+        lists = [("", lists[1][1]), *lists[2:]]
+    if depth > 3 or len(lists) != 1 or len(lists[0][1]) != 1:
+        return False
+    words, inner, _ = _unwrap(lists[0][1][0])
+    if inner is not None:
+        return _one_reach_check(inner, depth=depth + 1)
+    if not words:
+        return False
     name = words[0].rsplit("/", 1)[-1]
     return name in REACH_CHECKS or name == "exit"
 
@@ -484,21 +538,22 @@ def _status_vacuity(command: str, *, depth: int = 0) -> str:
 
 def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
     """Every pipeline of *command* with wrappers taken off. A carried command (``ssh h
-    'CMD' | grep x``) is judged on its own, and its last pipeline's commands stand in its
-    place in the outer pipeline: they are what feeds the ``|``."""
+    'CMD' | grep x``) is judged on its own, and its commands stand in its place in the
+    outer pipeline: they are what feeds the ``|``. At the outer pipeline's end, only its
+    last pipeline does: that one decides."""
     if depth > 3:
         return []
     lists = _parse(command) or []
     out: list[list[list[str]]] = []
     for _, pipeline in lists:
         unwrapped: list[list[str]] = []
-        for words in pipeline:
+        for k, words in enumerate(pipeline, 1):
             inner_words, inner, _ = _unwrap(words)
             if inner is not None:
                 carried = _pipelines(inner, depth=depth + 1)
                 out.extend(carried)
-                if carried:
-                    unwrapped.extend(carried[-1])
+                for fed in carried if k < len(pipeline) else carried[-1:]:
+                    unwrapped.extend(fed)
             elif inner_words:
                 unwrapped.append(inner_words)
         if unwrapped:
@@ -515,16 +570,51 @@ def _jq_filter(words: Sequence[str]) -> str | None:
     return None
 
 
+#: A jq filter over the comments that ends in a count or in another of their fields
+#: (``.comments | length``, ``.comments[].author.login``): not their words.
+_NOT_THE_WORDS = re.compile(r"\|\s*length\b[^|]*$|\.(?!comments\b)\w+\s*$")
+
+
 def _prints_text(json_fields: set[str] | None, jq: str | None) -> bool:
     """Whether a ``gh`` read prints the issue's own words, given its ``--json`` and ``--jq``."""
-    if jq is not None:
-        return any(re.search(rf"\b{f}\b", jq) for f in _TEXT_FIELDS)
+    if jq is not None and jq.strip() != ".":
+        if re.search(r"\bbody\b", jq):
+            return True
+        return bool(re.search(r"\bcomments\b", jq)) and not _NOT_THE_WORDS.search(jq)
     return json_fields is None or bool(json_fields & _TEXT_FIELDS)
 
 
 _API_ISSUE = re.compile(
     r"^/?repos/(?P<repo>[^/]+/[^/]+)/issues/(?P<number>\d+)(?:/comments)?/?(?:\?.*)?$"
 )
+
+
+#: An issue or a pull request named by its number, or by its address.
+_NUMBERED = re.compile(r"(?:^|/(?:issues|pull)/)(\d+)$")
+#: ``gh repo view --json`` fields that say no more than that the repository is there.
+_NAME_FIELDS = frozenset({"name", "nameWithOwner", "url", "id", "owner"})
+
+
+def _view_args(words: Sequence[str]) -> tuple[str, str, set[str] | None]:
+    """``(what is viewed, --repo, --json fields)`` of a ``gh THING view`` command."""
+    target, repo, json_fields, k = "", "", None, 3
+    while k < len(words):
+        word = words[k]
+        if word in _GH_VALUE_OPTS and k + 1 < len(words):
+            if word in ("-R", "--repo"):
+                repo = words[k + 1]
+            elif word == "--json":
+                json_fields = set(words[k + 1].split(","))
+            k += 2
+            continue
+        if word.startswith("--repo="):
+            repo = word.split("=", 1)[1]
+        elif word.startswith("--json="):
+            json_fields = set(word.split("=", 1)[1].split(","))
+        elif not word.startswith("-") and not target:
+            target = word
+        k += 1
+    return target, repo, json_fields
 
 
 def _gh_view_target(words: Sequence[str]) -> tuple[str, str] | None:
@@ -543,27 +633,12 @@ def _gh_view_target(words: Sequence[str]) -> tuple[str, str] | None:
         return None
     if tuple(words[1:3]) not in _GH_VIEWS:
         return None
-    repo, number, json_fields, k = "", "", None, 3
-    while k < len(words):
-        word = words[k]
-        if word in _GH_VALUE_OPTS and k + 1 < len(words):
-            if word in ("-R", "--repo"):
-                repo = words[k + 1]
-            elif word == "--json":
-                json_fields = set(words[k + 1].split(","))
-            k += 2
-            continue
-        if word.startswith("--repo="):
-            repo = word.split("=", 1)[1]
-        elif word.startswith("--json="):
-            json_fields = set(word.split("=", 1)[1].split(","))
-        elif not word.startswith("-") and not number:
-            match = re.search(r"(?:^|/(?:issues|pull)/)(\d+)$", word)
-            if match:
-                number = match.group(1)
-                url = re.match(r"https?://github\.com/([^/]+/[^/]+)/", word)
-                repo = repo or (url.group(1) if url else "")
-        k += 1
+    target, repo, json_fields = _view_args(words)
+    number = ""
+    if match := _NUMBERED.search(target):
+        number = match.group(1)
+        url = re.match(r"https?://github\.com/([^/]+/[^/]+)/", target)
+        repo = repo or (url.group(1) if url else "")
     if not _prints_text(json_fields, jq if json_fields is not None else None):
         return None
     return (repo, number) if number else None
@@ -598,6 +673,30 @@ def _prints_one_value(producers: list[list[str]]) -> bool:
     )
 
 
+#: What `gh issue view` prints above the body: a value of the issue, not its words.
+_HEADER_LINE = re.compile(
+    r"\^(?:state|labels|assignees|milestone|projects|author|number|comments|reviewers):"
+)
+
+
+def _own_text_level(pipeline: list[list[str]]) -> Literal["error", "warning"] | None:
+    """How sure it is that a grep over the issue's own text always matches: ``None`` when
+    it reads the header `gh` prints, a ``warning`` when it is anchored to a line's start
+    (the Verify line does not start so, another line may)."""
+    flags, patterns = _grep_parts(pipeline[-1]) or (set(), [])
+    anchored = patterns and all(p.startswith("^") and "|" not in p for p in patterns)
+    literal = {"-F", "--fixed-strings", "-v", "--invert-match"} & flags
+    if not anchored or literal or pipeline[-1][0].endswith("fgrep"):
+        return "error"
+    header = all(_HEADER_LINE.match(p) for p in patterns)
+    plain = not any("json" in w or w == "api" for p in pipeline[:-1] for w in p)
+    return None if header and plain else "warning"
+
+
+#: ``systemctl`` questions answered in one word: under ``grep -w`` no negation holds it.
+_ONE_WORD_ANSWERS = frozenset({"is-active", "is-enabled", "is-failed"})
+
+
 def _both_answers(pipeline: list[list[str]]) -> str:
     parts = _grep_parts(pipeline[-1])
     if parts is None or len(pipeline) < 2:
@@ -607,6 +706,10 @@ def _both_answers(pipeline: list[list[str]]) -> str:
         return ""
     word = patterns[0]
     if not _BARE_WORD.match(word):
+        return ""
+    if {"-w", "--word-regexp"} & flags and any(
+        p[0] == "systemctl" and _ONE_WORD_ANSWERS & set(p) for p in pipeline[:-1]
+    ):
         return ""
     # A negation holds the word whatever its case (`NotReady`); a JSON key is lower case,
     # so a capitalised word is a table's (`Running`), and a projected value has no key.
@@ -663,11 +766,19 @@ def cannot_fail(command: str, *, ref: str | None = None) -> Vacuity | None:
         return Vacuity("error", reason)
     pipelines = _pipelines(command)
     moved = any(p[0][0] in ("cd", "pushd") for p in pipelines)
-    if ref and any(_greps_own_text(p, ref, moved=moved) for p in pipelines):
+    own = [p for p in pipelines if ref and _greps_own_text(p, ref, moved=moved)]
+    levels = {_own_text_level(p) for p in own}
+    if "error" in levels:
         return Vacuity(
             "error",
             "the grep reads this issue's own text, which holds the Verify line, so it "
             "always matches: check the world, not the issue",
+        )
+    if "warning" in levels:
+        return Vacuity(
+            "warning",
+            "the grep reads this issue's own text, where any line may start so: check "
+            "the world, not the issue",
         )
     for pipeline in pipelines:
         if reason := _both_answers(pipeline) or _stand_in(pipeline):
