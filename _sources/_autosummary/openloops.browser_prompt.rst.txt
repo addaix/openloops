@@ -1,0 +1,21 @@
+openloops.browser\_prompt
+=========================
+
+.. automodule:: openloops.browser_prompt
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STOP_RULES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      advice
+      browser_prompt
+      render_prompt
+      template
+   

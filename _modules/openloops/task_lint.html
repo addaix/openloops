@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b282a1ba"></script>
+    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.264" />
+  <meta name="docsearch:version" content="0.1.265" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -779,6 +779,26 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_ask</span><span class="w"> </span><span class="kn">import</span> <span class="n">browser_ask</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_prompt</span><span class="w"> </span><span class="kn">import</span> <span class="n">STOP_RULES</span><span class="p">,</span> <span class="n">render_prompt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_text</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BP_FIELD</span> <span class="k">as</span> <span class="n">_BP_FIELD</span><span class="p">,</span>
+    <span class="n">CODE_SPAN</span> <span class="k">as</span> <span class="n">_CODE_SPAN</span><span class="p">,</span>
+    <span class="n">CONSOLE_NAMES</span><span class="p">,</span>
+    <span class="n">DEVICE_WORDS</span><span class="p">,</span>
+    <span class="n">EVIDENCE_URLS</span><span class="p">,</span>
+    <span class="n">FENCE_LINE</span> <span class="k">as</span> <span class="n">_FENCE_LINE</span><span class="p">,</span>
+    <span class="n">NEGATED</span> <span class="k">as</span> <span class="n">_NEGATED</span><span class="p">,</span>
+    <span class="n">SHELL</span> <span class="k">as</span> <span class="n">_SHELL</span><span class="p">,</span>
+    <span class="n">URL</span> <span class="k">as</span> <span class="n">_URL</span><span class="p">,</span>
+    <span class="n">fence_for</span> <span class="k">as</span> <span class="n">_fence_for</span><span class="p">,</span>
+    <span class="n">has_stop_rule</span><span class="p">,</span>
+    <span class="n">is_console_url</span> <span class="k">as</span> <span class="n">_is_console_url</span><span class="p">,</span>
+    <span class="n">lf</span> <span class="k">as</span> <span class="n">_lf</span><span class="p">,</span>
+    <span class="n">prompt_field</span> <span class="k">as</span> <span class="n">_browser_prompt</span><span class="p">,</span>
+    <span class="n">prose_lines</span> <span class="k">as</span> <span class="n">_prose_lines</span><span class="p">,</span>
+<span class="p">)</span>
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"AUTO_REPAIRS"</span><span class="p">,</span>
     <span class="s2">"BrowserStep"</span><span class="p">,</span>
@@ -792,38 +812,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1"># ----------------------------------------------------------------------------- data</span>
 
-<span class="c1">#: Hosts whose pages are consoles: a step that opens one is browser work.</span>
-<span class="n">CONSOLE_HOSTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"developer.apple.com"</span><span class="p">,</span>
-        <span class="s2">"appstoreconnect.apple.com"</span><span class="p">,</span>
-        <span class="s2">"console.cloud.google.com"</span><span class="p">,</span>
-        <span class="s2">"dash.cloudflare.com"</span><span class="p">,</span>
-        <span class="s2">"ap.www.namecheap.com"</span><span class="p">,</span>
-        <span class="s2">"dashboard.stripe.com"</span><span class="p">,</span>
-        <span class="s2">"platform.openai.com"</span><span class="p">,</span>
-        <span class="s2">"console.anthropic.com"</span><span class="p">,</span>
-        <span class="s2">"create.roblox.com"</span><span class="p">,</span>
-        <span class="s2">"api.slack.com"</span><span class="p">,</span>
-        <span class="s2">"console.aws.amazon.com"</span><span class="p">,</span>
-        <span class="s2">"portal.azure.com"</span><span class="p">,</span>
-        <span class="s2">"app.netlify.com"</span><span class="p">,</span>
-        <span class="s2">"play.google.com"</span><span class="p">,</span>
-    <span class="p">}</span>
-<span class="p">)</span>
-<span class="c1">#: A URL path segment that marks a page of settings, tokens or an account.</span>
-<span class="n">CONSOLE_PATHS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"settings"</span><span class="p">,</span> <span class="s2">"account"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"dashboard"</span><span class="p">,</span> <span class="s2">"admin"</span><span class="p">,</span> <span class="s2">"billing"</span><span class="p">,</span> <span class="s2">"manage"</span><span class="p">,</span>
-        <span class="s2">"tokens"</span><span class="p">,</span> <span class="s2">"api-keys"</span><span class="p">,</span> <span class="s2">"credentials"</span><span class="p">,</span> <span class="s2">"developers"</span><span class="p">,</span>
-    <span class="p">}</span>
-<span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<span class="c1">#: Console products named in words (a step with a verb and one of these is a step).</span>
-<span class="n">CONSOLE_NAMES</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"app store connect"</span><span class="p">,</span> <span class="s2">"apple developer"</span><span class="p">,</span> <span class="s2">"google cloud console"</span><span class="p">,</span> <span class="s2">"cloudflare"</span><span class="p">,</span>
-    <span class="s2">"namecheap"</span><span class="p">,</span> <span class="s2">"stripe dashboard"</span><span class="p">,</span> <span class="s2">"openai platform"</span><span class="p">,</span> <span class="s2">"roblox creator"</span><span class="p">,</span>
-    <span class="s2">"github settings"</span><span class="p">,</span> <span class="s2">"npm token"</span><span class="p">,</span> <span class="s2">"api key"</span><span class="p">,</span> <span class="s2">"developer portal"</span><span class="p">,</span>
-<span class="p">)</span>  <span class="c1"># fmt: skip</span>
 <span class="n">UI_VERBS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"click"</span><span class="p">,</span> <span class="s2">"tap"</span><span class="p">,</span> <span class="s2">"tick"</span><span class="p">,</span> <span class="s2">"toggle"</span><span class="p">,</span> <span class="s2">"log in"</span><span class="p">,</span> <span class="s2">"login"</span><span class="p">,</span> <span class="s2">"sign in"</span><span class="p">,</span> <span class="s2">"sign up"</span><span class="p">,</span> <span class="s2">"enrol"</span><span class="p">,</span>
     <span class="s2">"enroll"</span><span class="p">,</span> <span class="s2">"go to"</span><span class="p">,</span> <span class="s2">"navigate to"</span><span class="p">,</span> <span class="s2">"fill in"</span><span class="p">,</span> <span class="s2">"fill out"</span><span class="p">,</span> <span class="s2">"create an app"</span><span class="p">,</span>
@@ -834,25 +822,6 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"button"</span><span class="p">,</span> <span class="s2">"tab"</span><span class="p">,</span> <span class="s2">"menu"</span><span class="p">,</span> <span class="s2">"dropdown"</span><span class="p">,</span> <span class="s2">"checkbox"</span><span class="p">,</span> <span class="s2">"toggle"</span><span class="p">,</span> <span class="s2">"field"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">,</span>
     <span class="s2">"settings"</span><span class="p">,</span> <span class="s2">"dashboard"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"sidebar"</span><span class="p">,</span> <span class="s2">"form"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<span class="c1">#: Evidence, not a console: an issue, a pull request, a commit, a run, a blob, a local</span>
-<span class="c1">#: address, an example host, a published page.</span>
-<span class="n">EVIDENCE_URLS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"https?://(?:"</span>
-    <span class="sa">r</span><span class="s2">"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\b"</span>
-    <span class="sa">r</span><span class="s2">"|[^/\s]*annals[^/\s]*/"</span>
-    <span class="sa">r</span><span class="s2">"|(?:www\.)?example\.(?:com|org|net)\b|localhost\b|127\.0\.0\.1\b|\[::1\]"</span>
-    <span class="sa">r</span><span class="s2">")"</span><span class="p">,</span>
-    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="c1">#: A step about a device or a sense: Claude in Chrome cannot hold a phone.</span>
-<span class="n">DEVICE_WORDS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"iphone"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"ipad"</span><span class="p">,</span> <span class="s2">"android"</span><span class="p">,</span> <span class="s2">"webcam"</span><span class="p">,</span> <span class="s2">"camera"</span><span class="p">,</span> <span class="s2">"microphone"</span><span class="p">,</span> <span class="s2">"mic "</span><span class="p">,</span>
-    <span class="s2">"lock screen"</span><span class="p">,</span> <span class="s2">"face id"</span><span class="p">,</span> <span class="s2">"listen"</span><span class="p">,</span> <span class="s2">"speaker"</span><span class="p">,</span> <span class="s2">"headphone"</span><span class="p">,</span>
-<span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<span class="n">_NEGATED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"\b(never|do not|don't|no need to|instead of|not necessary|without)\b"</span><span class="p">,</span>
-    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
-<span class="p">)</span>
 <span class="n">_AGENT_SUBJECT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^\W*(?:an agent|the agent|i|we|claude|a session|the session)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
 <span class="p">)</span>
@@ -877,26 +846,14 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_EVIDENCE_LABEL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^\W*(?:verify|evidence|see|source|sources|reference|ref)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
 <span class="p">)</span>
-<span class="n">_CODE_SPAN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`[^`\n]*`"</span><span class="p">)</span>
 <span class="c1">#: The marker alone on its own line (the only form that counts).</span>
 <span class="n">_MARKER_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*&lt;!--\s*needs-human\s*--&gt;\s*$"</span><span class="p">)</span>
 <span class="n">_MARKER</span> <span class="o">=</span> <span class="s2">"&lt;!-- needs-human --&gt;"</span>
 <span class="n">_MARKER_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--\s*needs-human\s*--&gt;"</span><span class="p">)</span>
-<span class="n">_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://[^\s)&gt;\]`</span><span class="se">\"</span><span class="s2">']+"</span><span class="p">)</span>
 <span class="n">_LIST_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P&lt;text&gt;\S.*)$"</span>
 <span class="p">)</span>
 <span class="n">_ASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*\*\*Ask:\*\*[ \t]*(?P&lt;text&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-<span class="n">_BP_FIELD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P&lt;text&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
-<span class="p">)</span>
-<span class="n">_BP_NONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^none\s*:\s*\S"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-<span class="n">_FENCE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?P&lt;fence&gt;`{3,}|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)"</span><span class="p">)</span>
-<span class="n">_STOP_RULE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"stop[^\n]{0,200}(?:password|2fa|code|security key|payment)"</span>
-    <span class="sa">r</span><span class="s2">"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b"</span><span class="p">,</span>
-    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
-<span class="p">)</span>
 <span class="c1">#: The verbs that ask someone to run inline code (``command-inline``); ``re-run`` and</span>
 <span class="c1">#: ``rerun`` count too.</span>
 <span class="n">RUN_VERBS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"paste"</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">)</span>
@@ -937,8 +894,6 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?:[^\n`.!?]|\b(?:e\.g|i\.e|vs)\.|\betc\.(?!\s+(?-i:[A-Z]))|[.!?](?!\s|$)){0,60}`[^`\n]+`"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">_SHELL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">,</span> <span class="s2">"shell-session"</span><span class="p">})</span>
-
 <span class="c1"># What ``command-inline`` does not count (#345): the owner has no command to run there.</span>
 <span class="c1">#: The fields of a decision: their own lines (and the list under Options) are answered,</span>
 <span class="c1">#: then an agent acts; the rest of the body, a Recommendation's steps included, is read.</span>
@@ -1011,17 +966,6 @@ window.runMermaid = runMermaid;</script>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="c1">#: Appended to a Browser prompt that lacks them (and part of every drafted one).</span>
-<span class="n">STOP_RULES</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"Rules:</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="s2">"- Stop and hand over to me when the site asks for a password, a 2FA code, a security key, "</span>
-    <span class="s2">"a payment, a CAPTCHA, or to accept terms. Wait until I say continue.</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="s2">"- Never type, paste, read out, copy or download a token, a key or a password. When a page "</span>
-    <span class="s2">"shows one, stop: I copy it myself.</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="s2">"- Do only these steps. Do not create an account, buy anything, or change any other setting.</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="s2">"- When you finish or get stuck, say which step you reached and what the page shows."</span>
-<span class="p">)</span>
-
 <span class="n">Level</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">]</span>
 <span class="n">Who</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
 <span class="c1">#: What :func:`repair_task` may do with no judgement and no words from anyone.</span>
@@ -1090,10 +1034,6 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># ------------------------------------------------------------------------- helpers</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_lf</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""For each line, whether it is fenced code (a fence line or inside one).</span>
 
@@ -1123,40 +1063,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_ev</span><span class="p">(</span><span class="o">*</span><span class="n">lines</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">120</span><span class="p">]</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">())[:</span><span class="mi">3</span><span class="p">]</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""``(line number, line)`` outside fenced code and ``&lt;details&gt;``."""</span>
-    <span class="n">out</span><span class="p">,</span> <span class="n">fence</span><span class="p">,</span> <span class="n">details</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
-    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)):</span>
-        <span class="n">low</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-            <span class="k">continue</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">low</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;details"</span><span class="p">):</span>
-            <span class="n">details</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">details</span><span class="p">:</span>
-            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">i</span><span class="p">,</span> <span class="n">line</span><span class="p">))</span>
-        <span class="k">if</span> <span class="s2">"&lt;/details&gt;"</span> <span class="ow">in</span> <span class="n">low</span><span class="p">:</span>
-            <span class="n">details</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="n">out</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_console_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">EVIDENCE_URLS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://([^/\s?#]+)(/[^?#\s]*)?"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">host</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">host</span> <span class="ow">in</span> <span class="n">CONSOLE_HOSTS</span> <span class="ow">and</span> <span class="p">(</span><span class="n">host</span> <span class="o">!=</span> <span class="s2">"play.google.com"</span> <span class="ow">or</span> <span class="s2">"/console"</span> <span class="ow">in</span> <span class="n">path</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">seg</span> <span class="ow">in</span> <span class="n">CONSOLE_PATHS</span> <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">seg</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_step_of</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BrowserStep</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1208,42 +1114,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span></div>
 
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_browser_prompt</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``</span>
-<span class="sd">    (a field with no fenced block) or ``present``."""</span>
-    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
-            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
-            <span class="k">continue</span>
-        <span class="n">field</span> <span class="o">=</span> <span class="n">_BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">field</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">_BP_NONE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
-            <span class="k">return</span> <span class="s2">"none"</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">i</span>
-        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
-            <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">_FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]):</span>
-                <span class="n">end</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-                    <span class="p">(</span>
-                        <span class="n">k</span>
-                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
-                        <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">))</span>
-                        <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="s2">""</span>
-                    <span class="p">),</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
-                <span class="p">)</span>
-                <span class="k">return</span> <span class="s2">"present"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]),</span> <span class="n">i</span>
-            <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
-                <span class="k">break</span>
-        <span class="k">return</span> <span class="s2">"empty"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">i</span>
-    <span class="k">return</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_verify_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
@@ -1496,6 +1366,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">state</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_browser_prompt</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="n">steps</span> <span class="o">=</span> <span class="n">browser_steps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">steps</span> <span class="ow">and</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"absent"</span><span class="p">,</span> <span class="s2">"empty"</span><span class="p">):</span>
+        <span class="n">read</span> <span class="o">=</span> <span class="n">browser_ask</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">place</span><span class="o">=</span><span class="s2">"issue"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">read</span><span class="o">.</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"ask"</span>
+        <span class="p">):</span>  <span class="c1"># a warning: a hook that denies on errors keeps its reach</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Finding</span><span class="p">(</span>
+                    <span class="s2">"browser-prompt-missing"</span><span class="p">,</span>
+                    <span class="s2">"warning"</span><span class="p">,</span>
+                    <span class="s2">"browser steps but no **Browser prompt:** block for Claude in Chrome "</span>
+                    <span class="s2">"(or `**Browser prompt:** none: &lt;reason&gt;`)"</span><span class="p">,</span>
+                    <span class="s2">"author"</span><span class="p">,</span>
+                    <span class="n">_ev</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">read</span><span class="o">.</span><span class="n">steps</span><span class="p">)),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
     <span class="k">if</span> <span class="n">steps</span> <span class="ow">and</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"absent"</span><span class="p">,</span> <span class="s2">"empty"</span><span class="p">):</span>
         <span class="n">console</span> <span class="o">=</span> <span class="n">_has_console</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
         <span class="n">auto</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="ow">and</span> <span class="n">console</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">browser_prompt_draft</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
@@ -1520,7 +1405,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">Finding</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span>
                         <span class="s2">"the Browser prompt holds something shaped like a credential"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">)</span>
             <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">_STOP_RULE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">prompt</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">has_stop_rule</span><span class="p">(</span><span class="n">prompt</span><span class="p">):</span>
             <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">Finding</span><span class="p">(</span><span class="s2">"browser-prompt-unsafe"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span>
                         <span class="s2">"the Browser prompt has no stop rule (password, 2FA code, security key, payment)"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">)</span>
@@ -1607,11 +1492,6 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># ------------------------------------------------------------------------- repair</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_fence_for</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="n">longest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="k">return</span> <span class="s2">"`"</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">longest</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_draft_steps</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">BrowserStep</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The list items of every list that holds a detected browser step (a flow's steps need</span>
 <span class="sd">    not each name a button), minus terminal steps, "comment done" and steps that own a</span>
@@ -1689,20 +1569,15 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">""</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">goal</span> <span class="o">=</span> <span class="p">(</span><span class="n">ask</span> <span class="ow">or</span> <span class="n">title</span> <span class="ow">or</span> <span class="s2">"the task below"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-    <span class="n">numbered</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">. "</span>
-        <span class="o">+</span> <span class="p">(</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="n">render_prompt</span><span class="p">(</span>
+        <span class="n">goal</span><span class="p">,</span>
+        <span class="n">start</span><span class="p">,</span>
+        <span class="p">[</span>
             <span class="sa">f</span><span class="s2">"Stop and hand over to me for: </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
             <span class="k">if</span> <span class="n">_SECRET_STEP</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
             <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"Help me with one task in my own browser: </span><span class="si">{</span><span class="n">goal</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="sa">f</span><span class="s2">"Start at: </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="s2">"Do these steps in order, with exactly the values given:</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">numbered</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">STOP_RULES</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span>
+        <span class="p">],</span>
     <span class="p">)</span>
     <span class="n">fence</span> <span class="o">=</span> <span class="n">_fence_for</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">text</span><span class="se">\n</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">"</span>

@@ -13,6 +13,9 @@
 - [openloops.board_refresh](openloops.board_refresh.html.md): Keep the phone board within a day of GitHub, without a session remembering to.
 - [openloops.board_server](openloops.board_server.html.md): An optional web app for a self-hosted phone board: the page, its files, its store API.
 - [openloops.board_store](openloops.board_store.html.md): The board store’s rules, for a self-hosted phone board: who may write what, and how.
+- [openloops.browser_ask](openloops.browser_ask.html.md): Does a text hand a person steps in a browser, and does it carry a prompt to paste? (ADR-029)
+- [openloops.browser_prompt](openloops.browser_prompt.html.md): The one template of a Browser prompt: what a person pastes into a browsing agent (ADR-029).
+- [openloops.browser_text](openloops.browser_text.html.md): What a text says about browser work: the shared reading under two checks (ADR-029).
 - [openloops.capture](openloops.capture.html.md): Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).
 - [openloops.checks](openloops.checks.html.md): ‘Check it’ on an owed task (#257): a dated verdict, kept as a marker on a comment.
 - [openloops.claims](openloops.claims.html.md): Who holds an issue: the claim comments sessions leave, read, and the issues in flight.

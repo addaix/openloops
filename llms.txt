@@ -15,6 +15,9 @@
 - [openloops.board_refresh](_autosummary/openloops.board_refresh.html.md): Keep the phone board within a day of GitHub, without a session remembering to.
 - [openloops.board_server](_autosummary/openloops.board_server.html.md): An optional web app for a self-hosted phone board: the page, its files, its store API.
 - [openloops.board_store](_autosummary/openloops.board_store.html.md): The board store’s rules, for a self-hosted phone board: who may write what, and how.
+- [openloops.browser_ask](_autosummary/openloops.browser_ask.html.md): Does a text hand a person steps in a browser, and does it carry a prompt to paste? (ADR-029)
+- [openloops.browser_prompt](_autosummary/openloops.browser_prompt.html.md): The one template of a Browser prompt: what a person pastes into a browsing agent (ADR-029).
+- [openloops.browser_text](_autosummary/openloops.browser_text.html.md): What a text says about browser work: the shared reading under two checks (ADR-029).
 - [openloops.capture](_autosummary/openloops.capture.html.md): Captures into the pile: from typed text, a session turn, voice, or a notes file (#268).
 - [openloops.checks](_autosummary/openloops.checks.html.md): ‘Check it’ on an owed task (#257): a dated verdict, kept as a marker on a comment.
 - [openloops.claims](_autosummary/openloops.claims.html.md): Who holds an issue: the claim comments sessions leave, read, and the issues in flight.
@@ -70,7 +73,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 09:35 UTC from commit 2c61822 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 12:05 UTC from commit fd72801 on branch main, for openloo...
 
 ## Optional
 

@@ -77,6 +77,9 @@
    board_refresh
    board_server
    board_store
+   browser_ask
+   browser_prompt
+   browser_text
    capture
    checks
    claims

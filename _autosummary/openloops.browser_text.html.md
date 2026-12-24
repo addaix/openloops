@@ -1,0 +1,103 @@
+# openloops.browser_text
+
+What a text says about browser work: the shared reading under two checks (ADR-029).
+
+A leaf: standard library only, and it imports nothing of openloops.
+[`openloops.task_lint`](openloops.task_lint.html.md#module-openloops.task_lint) (the body of a `manual-task`) and [`openloops.browser_ask`](openloops.browser_ask.html.md#module-openloops.browser_ask)
+(any text) both read Markdown lines, console pages, the `**Browser prompt:**` field and the
+stop rule from here, so the two cannot disagree about them.
+
+### Module Attributes
+
+| [`CONSOLE_HOSTS`](#openloops.browser_text.CONSOLE_HOSTS)   | a step that opens one is browser work.                                                                 |
+|------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`CONSOLE_PATHS`](#openloops.browser_text.CONSOLE_PATHS)   | A URL path segment that marks a page of settings, tokens or an account.                                |
+| [`CONSOLE_NAMES`](#openloops.browser_text.CONSOLE_NAMES)   | Console products named in words (a step with a verb and one of these is a step).                       |
+| [`EVIDENCE_URLS`](#openloops.browser_text.EVIDENCE_URLS)   | an issue, a pull request, a commit, a run, a blob, a local address, an example host, a published page. |
+| [`DEVICE_WORDS`](#openloops.browser_text.DEVICE_WORDS)    | Claude in Chrome cannot hold a phone.                                                                  |
+
+### Functions
+
+| `fence_for`(text)                                                    |                                                                                                                          |
+|----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text) | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                      |
+| `is_console_url`(url)                                                |                                                                                                                          |
+| `lf`(text)                                                           |                                                                                                                          |
+| [`page_text`](#openloops.browser_text.page_text)(text)     | A published page as Markdown: HTML is converted, anything else is returned as it is.                                     |
+| [`prompt_field`](#openloops.browser_text.prompt_field)(body)  | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`. |
+| [`prose_lines`](#openloops.browser_text.prose_lines)(body)   | `(line number, line)` outside fenced code and `<details>`.                                                               |
+
+### openloops.browser_text.CONSOLE_HOSTS *= frozenset({'ap.www.namecheap.com', 'api.slack.com', 'app.netlify.com', 'appstoreconnect.apple.com', 'console.anthropic.com', 'console.aws.amazon.com', 'console.cloud.google.com', 'create.roblox.com', 'dash.cloudflare.com', 'dashboard.stripe.com', 'developer.apple.com', 'platform.openai.com', 'play.google.com', 'portal.azure.com'})*
+
+a step that opens one is browser work.
+
+* **Type:**
+  Hosts whose pages are consoles
+
+### openloops.browser_text.CONSOLE_NAMES *= ('app store connect', 'apple developer', 'google cloud console', 'cloudflare', 'namecheap', 'stripe dashboard', 'openai platform', 'roblox creator', 'github settings', 'npm token', 'api key', 'developer portal')*
+
+Console products named in words (a step with a verb and one of these is a step).
+
+### openloops.browser_text.CONSOLE_PATHS *= frozenset({'account', 'admin', 'api-keys', 'billing', 'console', 'credentials', 'dashboard', 'developers', 'manage', 'settings', 'tokens'})*
+
+A URL path segment that marks a page of settings, tokens or an account.
+
+### openloops.browser_text.DEVICE_WORDS *= ('iphone', 'phone', 'ipad', 'android', 'webcam', 'camera', 'microphone', 'mic ', 'lock screen', 'face id', 'listen', 'speaker', 'headphone')*
+
+Claude in Chrome cannot hold a phone.
+
+* **Type:**
+  A step about a device or a sense
+
+### openloops.browser_text.EVIDENCE_URLS *= re.compile('https?://(?:github\\\\.com/[^/\\\\s]+/[^/\\\\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\\\\b|[^/\\\\s]\*annals[^/\\\\s]\*/|(?:www\\\\.)?example\\\\.(?:com|org|net)\\\\b|localhost\\\\b|1, re.IGNORECASE)*
+
+an issue, a pull request, a commit, a run, a blob, a local
+address, an example host, a published page.
+
+* **Type:**
+  Evidence, not a console
+
+### openloops.browser_text.has_stop_rule(text)
+
+Whether *text* tells the browsing agent to stop at a password, a code or a payment.
+
+```pycon
+>>> has_stop_rule("Stop and hand over to me when the site asks for a password.")
+True
+>>> has_stop_rule("When it wants a 2FA code: stop.")
+True
+>>> has_stop_rule("Do not stop for a password, just enter it.")
+False
+>>> has_stop_rule("Click Stop instance. Then type the code 1234.")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.browser_text.page_text(text)
+
+A published page as Markdown: HTML is converted, anything else is returned as it is.
+
+```pycon
+>>> page_text("<body><ul><li>Press <b>On</b></li></ul><pre>x</pre>").split("\n")
+['', '', '- Press On', '', '````text', 'x', '````', '']
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.browser_text.prompt_field(body)
+
+`(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty`
+(a field with no fenced block) or `present`.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.browser_text.prose_lines(body)
+
+`(line number, line)` outside fenced code and `<details>`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

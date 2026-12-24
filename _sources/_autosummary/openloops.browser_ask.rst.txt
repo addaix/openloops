@@ -1,0 +1,25 @@
+openloops.browser\_ask
+======================
+
+.. automodule:: openloops.browser_ask
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PLACES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      browser_ask
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      BrowserAsk
+      Step
+   

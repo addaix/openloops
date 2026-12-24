@@ -1,0 +1,28 @@
+openloops.browser\_text
+=======================
+
+.. automodule:: openloops.browser_text
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CONSOLE_HOSTS
+      CONSOLE_PATHS
+      CONSOLE_NAMES
+      EVIDENCE_URLS
+      DEVICE_WORDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      fence_for
+      has_stop_rule
+      is_console_url
+      lf
+      page_text
+      prompt_field
+      prose_lines
+   

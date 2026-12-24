@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b282a1ba"></script>
+    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.264" />
+  <meta name="docsearch:version" content="0.1.265" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2050,6 +2050,93 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_own_hosts</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The hosts of the person's own apps, whose pages are never a vendor's console:</span>
+<span class="sd">    ``OPENLOOPS_OWN_HOSTS`` (comma separated), else ``browser.own_hosts`` in the settings</span>
+<span class="sd">    file, else the host of ``remind.open_url`` (their own loop page)."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">config_path</span>
+
+    <span class="k">if</span> <span class="n">said</span> <span class="o">:=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENLOOPS_OWN_HOSTS"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">said</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">config_path</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+        <span class="n">listed</span> <span class="o">=</span> <span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"browser"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"own_hosts"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">listed</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">)</span>
+        <span class="n">host</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">((</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"remind"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"open_url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">hostname</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">host</span><span class="p">,)</span> <span class="k">if</span> <span class="n">host</span> <span class="k">else</span> <span class="p">()</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">browser_ask</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">place</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"reply"</span><span class="p">,</span> <span class="n">own_hosts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Does *text* hand a person steps in a browser without a prompt to paste? (ADR-029)</span>
+
+<span class="sd">    Pure reading: no network, no write. ``place`` is where the text goes (``reply``,</span>
+<span class="sd">    ``issue``, ``comment``, ``page`` (Markdown or HTML), ``note``, ``pr``). Returns</span>
+<span class="sd">    ``{verdict, prompt, decision, start, steps, why, advice, template}``; ``decision`` is</span>
+<span class="sd">    ``ask`` (stop once and say so), ``note`` (say so, stop nothing) or ``pass``. ``advice``</span>
+<span class="sd">    is what to tell the writer and ``template`` the prompt's blanks, both ``""`` on ``pass``.</span>
+<span class="sd">    ``own_hosts``: the person's own apps (default: ``OPENLOOPS_OWN_HOSTS``, else the settings file).</span>
+
+<span class="sd">    &gt;&gt;&gt; read = browser_ask("In Figma, rename the team library to Acorn.", own_hosts=[])</span>
+<span class="sd">    &gt;&gt;&gt; read["decision"], "Browser prompt" in read["advice"]</span>
+<span class="sd">    ('ask', True)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">browser_prompt</span> <span class="k">as</span> <span class="n">prompt</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_ask</span><span class="w"> </span><span class="kn">import</span> <span class="n">browser_ask</span> <span class="k">as</span> <span class="n">read</span>
+
+    <span class="n">hosts</span> <span class="o">=</span> <span class="n">_own_hosts</span><span class="p">()</span> <span class="k">if</span> <span class="n">own_hosts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">own_hosts</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">place</span><span class="o">=</span><span class="n">place</span><span class="p">,</span> <span class="n">own_hosts</span><span class="o">=</span><span class="n">hosts</span><span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
+    <span class="n">owed</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"decision"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"pass"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">found</span><span class="p">,</span>
+        <span class="s2">"advice"</span><span class="p">:</span> <span class="n">prompt</span><span class="o">.</span><span class="n">advice</span><span class="p">(</span><span class="n">place</span><span class="p">)</span> <span class="k">if</span> <span class="n">owed</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"template"</span><span class="p">:</span> <span class="n">prompt</span><span class="o">.</span><span class="n">template</span><span class="p">()</span> <span class="k">if</span> <span class="n">owed</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">browser_prompt</span><span class="p">(</span>
+    <span class="n">goal</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">start</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">if_lost</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">signed_in</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">done_when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``**Browser prompt:**`` field with its fenced block, from the one template</span>
+<span class="sd">    (:func:`openloops.browser_prompt.browser_prompt`, whose arguments these are). Refuses a</span>
+<span class="sd">    prompt that holds something shaped like a credential.</span>
+
+<span class="sd">    &gt;&gt;&gt; print(browser_prompt("x is on", "https://example.com/x", ["Press On"])[:28])</span>
+<span class="sd">    **Browser prompt:**</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    ```text</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_prompt</span><span class="w"> </span><span class="kn">import</span> <span class="n">browser_prompt</span> <span class="k">as</span> <span class="n">write</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_text</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_for</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_credentials</span>
+
+    <span class="n">prompt</span> <span class="o">=</span> <span class="n">write</span><span class="p">(</span>
+        <span class="n">goal</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">steps</span><span class="p">,</span> <span class="n">if_lost</span><span class="o">=</span><span class="n">if_lost</span><span class="p">,</span> <span class="n">signed_in</span><span class="o">=</span><span class="n">signed_in</span><span class="p">,</span> <span class="n">done_when</span><span class="o">=</span><span class="n">done_when</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">prompt</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"the prompt holds something shaped like a credential: leave it out"</span>
+        <span class="p">)</span>
+    <span class="n">fence</span> <span class="o">=</span> <span class="n">fence_for</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"**Browser prompt:**</span><span class="se">\n\n</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">text</span><span class="se">\n</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">task_lint</span><span class="p">(</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -3361,6 +3448,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">vetoes</span><span class="p">,</span>
     <span class="n">lint_body</span><span class="p">,</span>
     <span class="n">task_lint</span><span class="p">,</span>
+    <span class="n">browser_ask</span><span class="p">,</span>
+    <span class="n">browser_prompt</span><span class="p">,</span>
     <span class="n">board_gather</span><span class="p">,</span>
     <span class="n">board_classify</span><span class="p">,</span>
     <span class="n">board_build</span><span class="p">,</span>
