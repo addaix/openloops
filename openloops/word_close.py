@@ -14,10 +14,10 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
    compared without case, punctuation or extra spaces: a misheard number fails here;
 4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;
 5. a ``manual-task`` with a ``**Verify:**`` field is closed as ``completed`` only when the
-   check in it was run and passed (``not planned`` needs none). A field that holds no
-   command to run, a check that writes and a check that cannot fail count as not passed,
-   as in :mod:`openloops.closer`; only a field that says no check is possible, or no
-   field at all, leaves the owner's word as the evidence.
+   check in it was run and passed (``not planned`` needs none). A field no command can be
+   read from (however the field is written), a check that is not known to only read and a
+   check that cannot fail count as not passed; only a field that says no check is
+   possible, or no field at all, leaves the owner's word as the evidence.
 
 The close carries the owner's comment (scrubbed of home paths and credentials, capped),
 a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so
@@ -51,9 +51,8 @@ from openloops.closer import (
 from openloops.obligations import (
     PredicateOutcome,
     default_run_check,
-    has_verify_field,
     parse_verify,
-    says_no_check,
+    verify_like_lines,
 )
 from openloops.predicate_safety import write_effect
 from openloops.vacuous import cannot_fail
@@ -145,6 +144,31 @@ def _is_pull_request(owner_repo: str, number: int, gh: Gh) -> bool | None:
     return None if status != 0 else out.strip() == "true"
 
 
+#: A Verify field that says no check is possible, as a person writes it...
+_NO_CHECK = re.compile(
+    r"\W*(?:none(?!\s+of\b)|no (?:predicate|check)|n/a|not (?:possible|applicable|checkable))\b",
+    re.IGNORECASE,
+)
+#: ...and the forms that still say so when the field holds code (``none possible - no `gh`
+#: query sees it``). "none, but `test -f x` once she replies" holds a check.
+_NONE_POSSIBLE = re.compile(
+    r"\W*(?:none possible|no predicate|not possible)\b", re.IGNORECASE
+)
+
+
+def _says_no_check(text: str) -> bool:
+    """Whether a Verify field's *text* says that no check is possible.
+
+    >>> _says_no_check("none possible by command: a decision"), _says_no_check("n/a")
+    (True, True)
+    >>> _says_no_check("none possible - no `gh` query sees a decision")
+    True
+    >>> _says_no_check("none, but `test -f x` once she replies"), _says_no_check("")
+    (False, False)
+    """
+    return bool((_NONE_POSSIBLE if "`" in text else _NO_CHECK).match(text))
+
+
 def _not_verified(
     body: str, *, ref: str, run_check: Callable[[str], PredicateOutcome]
 ) -> str:
@@ -153,23 +177,30 @@ def _not_verified(
     >>> done = lambda command: PredicateOutcome(0)
     >>> _not_verified("**Verify:** `test -f x`", ref="o/r#1", run_check=done)
     ''
-    >>> _not_verified("**Verify:** `test -f x &&\\ntest -f y`", ref="o/r#1", run_check=done)
-    'its Verify field holds no command that can be run, so nothing was checked'
     >>> _not_verified("**Verify:** none possible", ref="o/r#1", run_check=done)
     ''
+    >>> _not_verified("- **Verify:** `test -f x`", ref="o/r#1", run_check=done)[:44]
+    'no command can be read from its Verify field'
     """
     command, text = parse_verify(body)
     if not command:
-        if says_no_check(text) or not has_verify_field(body):
+        fields = verify_like_lines(body)
+        if not fields or (len(fields) == 1 and _says_no_check(text)):
             return ""
         return (
-            "its Verify field holds no command that can be run, so nothing was checked"
+            "no command can be read from its Verify field, so nothing was checked "
+            "(when no check is possible the field says so: `none possible - why`)"
         )
     if effect := write_effect(command):
-        return f"its Verify check writes ({effect}); a check must only read"
+        return (
+            f"its Verify check is not known to only read ({effect}), so it was not run"
+        )
     if vacuity := cannot_fail(command, ref=ref):
         return f"its Verify check cannot fail ({vacuity.reason})"
-    if run_check(command).status != 0:
+    outcome = run_check(command)
+    if outcome.status is None or outcome.unusable:
+        return "its Verify check could not be run, so nothing was checked"
+    if outcome.status != 0:
         return "its Verify check does not pass, so it is not done yet"
     return ""
 

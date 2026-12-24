@@ -1235,9 +1235,11 @@ _TRACEBACK = (
         ("a line of the log\n" * 60 + "HTTP 401: Bad credentials", "unknown"),
         (_TRACEBACK + "\n1 of 3 left to do", "open"),
         ("a line of the log\n" * 60 + "still 2 to do", "open"),
+        # a log or a listing that mentions an error on its way has still answered
+        ("a line\n" * 90 + "retry: connection refused\n" + "x\n" * 9 + "2 to do", "open"),
     ],
 )
-def test_a_check_is_judged_by_all_it_printed(tmp_path, printed, state):
+def test_a_check_is_judged_by_where_its_error_is(tmp_path, printed, state):
     sample = tmp_path / "printed.txt"
     sample.write_text(printed + "\n")
     issue = {
@@ -1253,3 +1255,11 @@ def test_a_check_is_judged_by_all_it_printed(tmp_path, printed, state):
     (row,) = report["rows"]
     assert row["state"] == state, row["evidence"]
     assert "\n" not in row["evidence"] and len(row["evidence"]) < 520
+    if "401" in printed:
+        assert "HTTP 401" in row["evidence"]  # why it is unknown, not the log's start
+
+
+def test_a_listing_on_stdout_is_an_answer_whatever_its_last_line_says():
+    listing = "a line of the listing\n" * 60 + "404 not found.html differs"
+    assert not_an_answer(1, listing, stderr="") == ""
+    assert not_an_answer(1, listing + "\nHTTP 401", stderr="HTTP 401") != ""

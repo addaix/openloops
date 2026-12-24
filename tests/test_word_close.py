@@ -253,13 +253,27 @@ BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
 @pytest.mark.parametrize(
     "verify, why",
     [
-        (BROKEN_SPAN, "holds no command"),
-        ("**Verify:**\n\n```bash\ntest -f /srv/done\n```\n", "holds no command"),
-        ("**Verify:** ask Ana whether it arrived\n", "holds no command"),
-        ("**Verify:** none of `ls /srv/old` is left\n", "holds no command"),
+        (BROKEN_SPAN, "no command can be read"),
+        ("**Verify:**\n\n```bash\ntest -f /srv/done\n```\n", "no command can be read"),
+        ("**Verify:** ask Ana whether it arrived\n", "no command can be read"),
+        ("**Verify:** none of `ls /srv/old` is left\n", "no command can be read"),
+        ("**Verify:** none of the old files is left\n", "no command can be read"),
+        ("**Verify:** none, but `test -f /srv/done` later\n", "no command can be read"),
+        ("**Verify:** none possible\n\n**Verify:** `ls /x`\n", "no command can be read"),
+        ("- **Verify:** `test -f /srv/done`\n", "no command can be read"),
+        ("3. [ ] __Verify:__ `test -f /srv/done`\n", "no command can be read"),
+        ("### Verify\n\n`test -f /srv/done`\n", "no command can be read"),
+        ("1. a step\n\n    **Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("**Verify (read only):** `test -f /srv/x`\n", "no command can be read"),
+        ("**Verification:** `test -f /srv/x`\n", "no command can be read"),
+        ("**Verify** `test -f /srv/x`\n", "no command can be read"),
+        ("Done? **Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("\u00a0**Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("```bash\nls\n````\n**Verify:** `ls /x`\n```\nls\n```\n", "no command can be read"),
+        ("```\nan open fence\n\n    **Verify:** `ls /x`\n", "no command can be read"),
         ("**Verify:** `df -h /srv`\n", "cannot fail"),
         ("**Verify:** `gh issue view 207 -R me/_private | grep -q sent`\n", "cannot fail"),
-        ("**Verify:** `touch /srv/done`\n", "must only read"),
+        ("**Verify:** `touch /srv/done`\n", "not known to only read"),
     ],
 )  # fmt: skip
 def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
@@ -286,6 +300,9 @@ def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
         "**Ask:** do it\n",
         "**Ask:** do it\n\n**Verify:** none possible - no `gh` query sees a decision.\n",
         "**Ask:** do it\n\n```\n**Verify:** `quoted`\n```\n",
+        "**Ask:** do it\n\n**Verify:** none possible by command: a decision\n",
+        "**Ask:** do it\n\n**Verify:** n/a\n",
+        "**Ask:** Verify the domain and tell me.\nVerify that it loads.\n",
     ],
 )
 def test_with_no_check_to_run_the_owners_word_still_closes_a_task(tmp_path, body):
@@ -297,3 +314,12 @@ def test_with_no_check_to_run_the_owners_word_still_closes_a_task(tmp_path, body
         run_check=lambda c: pytest.fail(f"ran {c!r}"),
     )
     assert row["action"] == "closed", row
+
+
+@pytest.mark.parametrize(
+    "outcome", [PredicateOutcome(None), PredicateOutcome(1, "", "it could not sign in")]
+)
+def test_a_check_that_could_not_run_is_not_called_not_done(tmp_path, outcome):
+    gh = fake_gh(labels=("manual-task",), body="**Verify:** `test -f /srv/done`\n")
+    row = close(gh, tmp_path, reason="completed", run_check=lambda command: outcome)
+    assert row["action"] == "refused" and "could not be run" in row["reason"], row

@@ -225,8 +225,8 @@ class PredicateOutcome:
 
     ``status`` is the shell exit status, or ``None`` for "could not be run" — the
     difference between an answer and the absence of one. ``output`` is one short line to
-    show. ``unusable`` is :func:`not_an_answer` over **all** the check printed (``""``: it
-    answered), from an evaluator that saw it; ``None`` when nobody judged it yet.
+    show. ``unusable`` is what :func:`not_an_answer` said of the output before it was cut
+    to that line (``""``: it answered); ``None`` when the evaluator did not judge it.
 
     >>> PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output
     (0, 'timed out')
@@ -234,7 +234,7 @@ class PredicateOutcome:
 
     status: int | None
     output: str = ""
-    unusable: str | None = field(default=None, repr=False)
+    unusable: str | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -839,21 +839,39 @@ def parse_verify(body: str) -> tuple[str, str]:
     return command, text
 
 
-def has_verify_field(body: str) -> bool:
-    """Whether an issue body has a ``**Verify:**`` field at all, even an empty one or one
-    :func:`parse_verify` reads no command from: "no check was asked for" and "the check
-    cannot be read" are different answers.
+#: A line that looks like a Verify field, however it is written: a list item, a heading, a
+#: quote, a checkbox, any indent or emphasis, ``Verification``, a note in brackets, with or
+#: without the colon; or the label in emphasis later in a line. "Verify the domain" is not.
+_VERIFY_LIKE = re.compile(
+    r"(?:^(?:\W|\d+[.)]|\[[xX]\]|<br\s*/?>)*|[*_])"
+    r"verif(?:y|ication)\b(?:[ \t]*\([^)\n]*\))?[ \t]*(?:[^\w\s]|_|$)",
+    re.IGNORECASE,
+)
 
-    >>> has_verify_field('**Verify:**' + chr(10) + '`test -f x`')
-    True
-    >>> has_verify_field('**Ask:** x')
-    False
+
+def verify_like_lines(body: str) -> list[str]:
+    """The lines of *body* that look like a Verify field, read as loosely as a person
+    would: for a caller that must not take "no command could be read" for "no check was
+    asked for". A line quoted in a fenced block does not count, unless a fence is left
+    open and nothing says what is quoted.
+
+    >>> verify_like_lines('- [ ] **Verify:** `test -f x`')
+    ['- [ ] **Verify:** `test -f x`']
+    >>> verify_like_lines('### Verify')
+    ['### Verify']
+    >>> verify_like_lines('Verify the domain, then tell me')
+    []
     """
-    return _VERIFY_FIELD.search(_without_quoted_code(body or "")) is not None
+    from openloops.task_lint import fence_mask
 
-
-#: Public name: whether a Verify field's text is the documented "none possible" answer.
-says_no_check = _is_no_predicate
+    lines = _lf(body).split("\n")
+    mask = fence_mask([*lines, ""])
+    left_open = mask[-1]
+    return [
+        ln
+        for ln, fenced in zip(lines, mask)
+        if (left_open or not fenced) and _VERIFY_LIKE.search(ln)
+    ]
 
 
 # --------------------------------------------------------------------------------
@@ -935,9 +953,10 @@ def shell_predicate(
             return PredicateOutcome(None, f"the predicate timed out after {timeout:g}s")
         out = _read_text(out_path)
         err = _read_text(err_path)
-    return PredicateOutcome(
-        status, _evidence(out, err), not_an_answer(status, f"{out}\n{err}")
-    )
+    unusable = not_an_answer(status, f"{out}\n{err}", stderr=err)
+    # The line that says why it could not answer comes first, or the cut would hide it.
+    shown = (*_last_lines(err, _ERROR_LINES), out) if unusable else (out, err)
+    return PredicateOutcome(status, _evidence(*shown), unusable)
 
 
 def default_run_check(command: str) -> PredicateOutcome:
@@ -1057,13 +1076,25 @@ NOT_AN_ANSWER_STDERR = (
 NOT_AN_ANSWER_LAST_LINE = ("modulenotfounderror: no module named",)
 
 
-def not_an_answer(status: int, output: str) -> str:
+#: How many of the last lines on stderr may say that the check itself failed.
+_ERROR_LINES = 3
+
+
+def _last_lines(text: str, n: int) -> list[str]:
+    return [ln.strip() for ln in (text or "").splitlines() if ln.strip()][-n:]
+
+
+def not_an_answer(status: int, output: str, *, stderr: str | None = None) -> str:
     """Why ``status`` is not an answer about the world, or ``''`` when it is one.
 
     A predicate exits non-zero for two very different reasons: the ask is not done, or
     the check could not run. Only the first is information. Collapsing them means that
     on a machine with no ``gh``, or with an expired token, every row reads *open* and
     the tool prints a confident count it did not earn.
+
+    ``output`` is what was printed, with its line ends. Given ``stderr`` too, a long
+    output is judged where an error is: at its start and on the last lines of stderr. A
+    log or a listing that mentions "not found" on its way still answers.
 
     >>> not_an_answer(127, '/bin/sh: nope: command not found')
     'exit 127: the predicate could not be run'
@@ -1078,9 +1109,13 @@ def not_an_answer(status: int, output: str) -> str:
         return ""
     if status in NOT_AN_ANSWER_STATUSES or status > 128:
         return f"exit {status}: the predicate could not be run"
-    lowered = (output or "").lower()
-    last = next((ln.strip() for ln in reversed(lowered.splitlines()) if ln.strip()), "")
-    if any(shape in lowered for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
+    said = output or ""
+    last = "".join(_last_lines(said, 1)).lower()
+    if stderr is not None:
+        said = " ".join(said.split())[:DFLT_EVIDENCE_CHARS]
+        said = "\n".join([said, *_last_lines(stderr, _ERROR_LINES)])
+    said = said.lower()
+    if any(shape in said for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
         NOT_AN_ANSWER_LAST_LINE
     ):
         return f"exit {status}: the check itself failed, so nothing was observed"
