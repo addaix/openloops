@@ -1266,8 +1266,8 @@ def _footer(safe: Sanitizer, stamp: str) -> str:
         f"<p>Rendered by <code>ol dashboard</code> at {safe.text(stamp)} from "
         "<code>ol owed</code>, <code>ol blocked</code> and <code>ol ls</code>. "
         "Re-run it to get a newer one; there is no other way for this page to change.</p>"
-        "<p>openloops never writes to GitHub. Nothing here closed, reopened, relabelled or "
-        "commented on anything — it read, and it reported.</p>"
+        "<p>This page only read: nothing here closed, reopened, relabelled or commented on "
+        "anything.</p>"
         f"{withheld}"
         "</footer>"
     )
