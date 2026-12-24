@@ -213,9 +213,10 @@ reported as "nothing owed".
 
 ## Never write. A passing predicate is evidence, not authority.
 
-openloops never writes to GitHub, and neither do you while using it. Do not close,
-reopen, relabel, comment on, or edit any issue on the strength of anything `ol` printed
-— including a `done` row whose predicate returned 0.
+The commands of this skill only read, and so do you while using them. (Closing a task, a
+verdict comment, the icebox and body repairs are separate commands, for when the user asks:
+see the end of this section.) Do not close, reopen, relabel, comment on, or edit any issue
+on the strength of anything `ol` printed — including a `done` row whose predicate returned 0.
 
 The reason is not caution, it is arithmetic: the label **is** the record. There is no
 local database to disagree with, so an issue closed on a model's reading of a shell exit

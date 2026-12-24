@@ -6,9 +6,11 @@ scrolled away. An agent got blocked on you and filed an issue you never re-read.
 agent found the real fix belonged in another repository, filed it there, wrote a
 workaround here, and nobody ever told this repository the blocker was closed.
 
-`openloops` finds those and re-checks them. It answers three questions. It never writes
-to GitHub: it does not close, reopen, relabel or comment on anything, anywhere — the
-transcript, the label and the dependency edge *are* the records.
+`openloops` finds those and re-checks them. It answers three questions, and answering
+them only reads: `ol`, `ol owed` and `ol blocked` close, reopen, relabel and comment on
+nothing, because the transcript, the label and the dependency edge *are* the records.
+Closing, verdict comments, the icebox and body repairs are separate commands, each with
+its own rule (such as [`ol done`](docs/adr/015-a-manual-task-can-close-itself.md)).
 
 The one loop it keeps itself is the one you ask for: `ol remind "Review the draft" --when 3h` makes a reminder that pushes to your phone at that time even if your laptop is asleep (see [`ol remind`](#ol-remind--a-reminder-that-fires-while-your-laptop-sleeps)).
 
@@ -162,12 +164,12 @@ decision that is yours, a recorded decision that now looks wrong — and files t
 as a labelled issue in the affected repository *before* writing the hand-back message
 you were never going to re-read.
 
-> **Did openloops file this issue?** No. **openloops never writes to GitHub.** The
-> `manual-task` issues it reads are filed by whatever you have told your coding agents to
+> **Did openloops file this issue?** No. **openloops never files a manual task.**
+> `ol owed` and `ol blocked` only read. Closing, verdict comments, the icebox and body
+> repairs are separate commands, each with its own rule. The `manual-task` issues it reads are filed by whatever you have told your coding agents to
 > do when they get blocked on you, running under your own `gh` credentials; the capture
 > skill is one such thing and you can point yours at anything else. If an issue appeared
-> that you did not write, an agent wrote it, and that is the system working. openloops
-> only reads them back.
+> that you did not write, an agent wrote it, and that is the system working.
 
 The label is the whole storage design. It outlives the session, it is queryable from a
 terminal or a phone with every session stopped, and it needs no database to disagree
