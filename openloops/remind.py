@@ -565,13 +565,17 @@ def _as_time(value: str | datetime, *, now: datetime, zone) -> datetime:
     return value if value.tzinfo else attach(value, zone)
 
 
+#: What reading one stored loop raises when it is gone, damaged or cannot be opened.
+UNREADABLE = (KeyError, ValueError, TypeError, OSError, RecursionError)
+
+
 def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     """Every loop that reads; the keys of those that do not (one bad file must not stop the rest)."""
     loops, skipped = [], []
     for key in list(store):
         try:
             loop = store[key]
-        except (KeyError, ValueError, TypeError) as exc:
+        except UNREADABLE as exc:
             skipped.append(f"{key}: {type(exc).__name__}")
             continue
         if loop.id != key:
@@ -680,7 +684,11 @@ def find(
     if not ref:
         raise KeyError("name a loop: its id, a unique prefix, or its last part")
     if only_source is not None:
-        store = {k: v for k, v in store.items() if _source_ref(v) == only_source}
+        store = {
+            loop.id: loop
+            for loop in _load(store)[0]
+            if _source_ref(loop) == only_source
+        }
     if ref in store:
         return store[ref]
     matches = [
@@ -1996,7 +2004,7 @@ def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts, 
         with _lock(store):
             try:  # GitHub took a while: act on the loop as it is now
                 loop = store[loop.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if not loop.open or _issue_of(loop) != issue:
                 pass
@@ -2090,6 +2098,9 @@ def apply_replies(
                 loop = store[str(reply.get("loop"))]
             except (KeyError, ValueError, TypeError):
                 loop = None
+            except (OSError, RecursionError) as exc:  # not acknowledged: comes back
+                errors.append(f"{reply.get('loop')}: {type(exc).__name__}")
+                continue
             if loop is None or kind not in REPLY_TYPES:
                 outcome = "unknown"
             elif _replied(loop, key):
@@ -2163,7 +2174,7 @@ def tick(
         with _lock(store):
             try:
                 current = store[seen.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if current != seen:
                 # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.

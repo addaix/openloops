@@ -129,7 +129,7 @@ def test_an_undo_in_time_takes_the_tap_back_and_a_late_one_says_so():
 def test_a_failure_is_tried_again(monkeypatch):
     kit = _kit()
     monkeypatch.setattr(
-        R, "done", lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
+        R, "_settle", lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
     )
     events = {"e1": _event("loop_done")}
     out = E.apply(events, {}, now=NOW, **kit)
@@ -153,6 +153,85 @@ def test_one_bad_document_does_not_hold_up_the_others():
     )
     out = E.apply(events, {}, now=NOW, **kit)
     assert out["e2"]["status"] == "recorded"
+
+
+HOUR = timedelta(hours=1)
+
+
+@pytest.mark.parametrize("armed", [False, True])
+def test_a_snooze_applied_after_its_time_brings_the_reminder_back_now(armed):
+    """ "3 hours" tapped, and the machine asleep for five."""
+    kit = _kit(ab12cd={"remind_at": NOW + HOUR} if armed else {})
+    if armed:
+        R.tick(now=NOW - HOUR, **kit)
+        assert [c[0] for c in kit["deliver"].calls] == ["schedule"]
+    events = {"e1": _event("loop_snooze", until=L.iso(NOW + 3 * HOUR))}
+    late = NOW + 5 * HOUR
+    out = E.apply(events, {}, now=late, **kit)
+    [loop] = kit["store"].values()
+    assert (
+        out["e1"]["status"] == "recorded"
+        and "back now" in out["e1"]["result"]["reason"]
+    )
+    assert [c[0] for c in kit["deliver"].calls][armed:] == ["now"]
+    assert loop.state == "input-required" and loop.armed is None and loop.snoozes == 1
+    E.apply(events, {}, now=late, **kit)  # the receipt was lost: not pushed twice
+    assert R.tick(now=late + HOUR, **kit)["actions"].get("deliver") is None
+    assert [c[0] for c in kit["deliver"].calls].count("now") == 1
+
+
+def test_a_late_snooze_whose_push_fails_is_pushed_by_the_next_tick():
+    kit = _kit()
+    good, kit["deliver"] = kit["deliver"], Broken()
+    events = {"e1": _event("loop_snooze", until=L.iso(NOW + HOUR))}
+    assert E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e1"]["status"] == "recorded"
+    kit["deliver"] = good
+    assert R.tick(now=NOW + 3 * HOUR, **kit)["actions"] == {"deliver": 1}
+
+
+class Broken(Fake):
+    def now(self, loop, *, title, text):
+        raise R.DeliveryError("offline")
+
+
+@pytest.mark.parametrize("action", ["loop_snooze", "loop_done"])
+def test_a_newer_change_is_not_overridden_by_an_older_tap(action):
+    kit = _kit()
+    lid = next(iter(kit["store"]))
+    R.snooze(lid, until=NOW + timedelta(days=6), now=NOW + HOUR, **kit)
+    before, calls = kit["store"][lid], list(kit["deliver"].calls)
+    events = {"e1": _event(action, until="2026-12-24T08:00:00.000Z")}
+    out = E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e1"]
+    assert out["status"] == "failed" and "changed after" in out["result"]["error"]
+    assert out["result"]["transient"] is False
+    assert kit["store"][lid] == before and kit["deliver"].calls == calls
+    # a tap made after that change counts
+    events = {
+        "e2": _event(action, at=NOW + HOUR * 1.5, until="2026-12-24T08:00:00.000Z")
+    }
+    assert E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e2"]["status"] == "recorded"
+
+
+def test_taps_are_ordered_by_when_they_were_made_not_applied():
+    kit = _kit()
+    one = {"e1": _event("loop_snooze", until="2026-12-24T08:00:00.000Z")}
+    E.apply(one, {}, now=NOW + 3 * HOUR, **kit)
+    two = {"e2": _event("loop_snooze", at=NOW + HOUR, until="2026-12-26T08:00:00.000Z")}
+    assert E.apply(two, {}, now=NOW + 4 * HOUR, **kit)["e2"]["status"] == "recorded"
+    [loop] = kit["store"].values()
+    assert loop.remind_at == "2026-12-26T08:00:00Z"
+    slow = {"e0": _event("loop_done", at=NOW - HOUR)}
+    assert E.apply(slow, {}, now=NOW + 5 * HOUR, **kit)["e0"]["status"] == "failed"
+
+
+def test_a_snooze_of_a_reminder_already_done_says_so():
+    kit = _kit()
+    R.done(next(iter(kit["store"])), now=NOW, **kit)
+    out = E.apply(
+        {"e1": _event("loop_snooze", until=L.iso(NOW + HOUR))}, {}, now=NOW, **kit
+    )
+    assert out["e1"]["status"] == "failed"
+    assert "already completed" in out["e1"]["result"]["error"]
 
 
 def test_an_undo_does_not_claim_a_tap_that_ran_when_its_receipt_was_lost():

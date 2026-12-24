@@ -186,12 +186,56 @@ class Loop:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Loop:
-        """Read a stored loop; keys this version does not know are kept in ``extra``."""
+        """Read a stored loop; keys this version does not know are kept in ``extra``.
+        ``ValueError`` when it is not one, or a value that decides when it comes back is
+        of another kind: whoever reads many loops can then leave this one out."""
+        if not isinstance(data, Mapping):
+            raise ValueError(f"not a loop: {type(data).__name__}")
+        _check_kinds(data)
         known = {f.name for f in fields(cls)} - {"extra"}
         return cls(
-            **{k: v for k, v in data.items() if k in known},
+            **{k: v for k, v in data.items() if k in known and v is not None},
             extra={k: v for k, v in data.items() if k not in known and k != "extra"},
         )
+
+
+#: The kind of the stored values that code here takes for granted (a null one is absent).
+_KINDS: dict[str, tuple[type, ...]] = {
+    **dict.fromkeys(("id", "title", "created", "state", "list"), (str,)),
+    **dict.fromkeys(("remind_at", "due", "project"), (str,)),
+    **dict.fromkeys(("source", "waiting", "available_when", "done_when"), (Mapping,)),
+    **dict.fromkeys(("armed", "repeat"), (Mapping,)),
+    **dict.fromkeys(("contexts", "links", "log"), (list, tuple)),
+    **dict.fromkeys(("snoozes", "carried"), (int, float)),
+}
+_REQUIRED = ("id", "title", "created")
+
+
+def _check_kinds(data: Mapping[str, Any]) -> None:
+    for name in _REQUIRED:
+        if data.get(name) is None:
+            raise ValueError(f"no {name}")
+    for name, kinds in _KINDS.items():
+        value = data.get(name)
+        if value is not None and not isinstance(value, kinds):
+            raise ValueError(f"{name} is a {type(value).__name__}")
+    for name in ("links", "log"):
+        if not all(isinstance(entry, Mapping) for entry in data.get(name) or ()):
+            raise ValueError(f"{name} holds something else than records")
+    if not all(isinstance(name, str) for name in data.get("contexts") or ()):
+        raise ValueError("contexts holds something else than names")
+    log = data.get("log") or ()
+    if not all(isinstance(entry.get("event"), (str, type(None))) for entry in log):
+        raise ValueError("log holds an event that is not a name")
+    armed, done_when = data.get("armed") or {}, data.get("done_when") or {}
+    whens = [data.get("remind_at"), data.get("due"), armed.get("at")]
+    whens += [done_when.get("checked"), *(e.get("at") for e in log)]
+    whens += [e.get("for") for e in log if e.get("event") == "rearmed"]
+    for when in (data["created"], *filter(None, whens)):
+        try:
+            to_utc(when)
+        except (TypeError, ValueError, AttributeError, OverflowError) as exc:
+            raise ValueError(f"not a time: {when!r}") from exc
 
 
 def _event(now: datetime, event: str, by: str, **extra: Any) -> dict[str, Any]:
@@ -293,12 +337,18 @@ def mark(
 
 
 def complete(
-    loop: Loop, now: datetime, *, by: str = "owner", note: str | None = None
+    loop: Loop,
+    now: datetime,
+    *,
+    by: str = "owner",
+    note: str | None = None,
+    detail: Mapping[str, Any] | None = None,
 ) -> Loop:
     """Done. Refused on a loop already closed, so a second ``done`` is visible, not silent."""
     if not loop.open:
         raise ValueError(f"{loop.id} is already {loop.state}")
-    return mark(loop, now, "completed", by=by, state="completed", note=note)
+    done = dict(state="completed", note=note)
+    return mark(loop, now, "completed", by=by, detail=detail, **done)
 
 
 def cancel(
@@ -311,19 +361,28 @@ def cancel(
 
 
 def snooze(
-    loop: Loop, until: datetime | str, now: datetime, *, by: str = "owner"
+    loop: Loop,
+    until: datetime | str,
+    now: datetime,
+    *,
+    by: str = "owner",
+    late: bool = False,
+    detail: Mapping[str, Any] | None = None,
 ) -> Loop:
-    """Bring it back at ``until``: scheduled again, one more snooze counted."""
+    """Bring it back at ``until``: scheduled again, one more snooze counted. ``late``
+    allows a time that has passed (asked for in time, applied after it): the loop is then
+    due, and :func:`evaluate` delivers it late. ``detail`` adds keys to the log entry."""
     if not loop.open:
         raise ValueError(f"{loop.id} is already {loop.state}")
     until_utc = to_utc(until)
-    if until_utc <= to_utc(now):
+    if until_utc <= to_utc(now) and not late:
         raise ValueError("a snooze must end in the future")
     return mark(
         loop,
         now,
         "snoozed",
         by=by,
+        detail=detail,
         state="submitted",
         remind_at=iso(until_utc),
         snoozes=loop.snoozes + 1,

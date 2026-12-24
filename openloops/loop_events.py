@@ -16,6 +16,10 @@ machine's open loops and says one of two things about it: a title, an address or
 in it is never read. An ``undo`` counts until its target was applied; the page offers it
 no longer than that.
 
+A tap may be applied hours after it was made (the machine slept). What it asked for still
+holds: a snooze whose time has passed is a reminder that is due, delivered then and there.
+But the newest word wins: a loop somebody moved after the tap stays where they put it.
+
 :func:`apply` returns the receipts to write; the store itself is the caller's.
 """
 
@@ -23,7 +27,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, MutableMapping
-from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -101,7 +104,7 @@ def apply(
 
     ``recorded`` when it was applied, or the loop was already so; ``cancelled`` for an
     event undone before it was applied, and its undo; ``failed`` for one that names no
-    loop, a bad time or an old event, and, marked ``transient``, for a failure
+    loop, a bad time or an old event, or that something newer overrides, and, marked ``transient``, for a failure
     the next tick retries and for a loop this machine does not have (``elsewhere``). Applying one again (its receipt was never written) changes
     nothing more. ``store``, ``deliver`` and ``settings`` are :mod:`openloops.remind`'s.
     """
@@ -169,6 +172,20 @@ def _ran(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bool:
     return any(entry.get("tap") == eid for entry in loop.log)
 
 
+def _moved_since(loop: _loops.Loop, made: datetime) -> bool:
+    """Whether somebody filed or snoozed the loop after *made*. An earlier tap counts from
+    when it was made, not from when it was applied; what was answered on a push, and a tap
+    logged before that time was, have no time to compare."""
+    for entry in loop.log:
+        if entry.get("event") not in _loops.OWNER_EVENTS or "reply" in entry:
+            continue
+        said = entry.get("tapped") if "tap" in entry else entry.get("at")
+        when = _time(said) if said else None
+        if when is not None and when > made:
+            return True
+    return False
+
+
 def _one(
     event: Mapping[str, Any], eid: str, kit: Mapping[str, Any], now: datetime
 ) -> dict[str, Any]:
@@ -198,22 +215,27 @@ def _one(
             # Another machine may hold it: said on the page, and open to its answer.
             why = "no such reminder on this machine"
             return _receipt("failed", now, error=why, transient=True, elsewhere=True)
+        if not loop.open and until is not None:
+            return _refused(now, f"it is already {loop.state}", loop=loop.id)
         if not loop.open:
             return _receipt(
                 "recorded", now, loop=loop.id, reason=f"already {loop.state}"
             )
         if any(entry.get("tap") == eid for entry in loop.log):
             return _receipt("recorded", now, loop=loop.id, reason="already applied")
-        if until is not None and until <= now:
-            return _receipt("recorded", now, loop=loop.id, reason="already passed")
+        if _moved_since(loop, made):
+            why = "the reminder was changed after this tap, and stays as it is"
+            return _refused(now, why, loop=loop.id)
+        # Its log says which tap did it, should the receipt be lost.
+        detail = {"tap": eid, "tapped": _loops.iso(made)}
         if until is None:
-            _remind.done(loop.id, by="board", note="Done on the board", now=now, **kit)
+            note = "Done on the board"
+            loop = _loops.complete(loop, now, by="board", note=note, detail=detail)
         else:
-            _remind.snooze(loop.id, until=until, by="board", now=now, **kit)
-        loop = store[
-            loop.id
-        ]  # its log says which tap did it, should the receipt be lost
-        log = (*loop.log[:-1], {**loop.log[-1], "tap": eid})
-        store[loop.id] = replace(loop, log=log)
-    said = {"until": _loops.iso(until)} if until else {"done": True}
-    return _receipt("recorded", now, loop=loop.id, **said)
+            late = until <= now
+            loop = _loops.snooze(loop, until, now, by="board", late=late, detail=detail)
+        _remind._settle(loop, now=now, **kit)
+    if until is None:
+        return _receipt("recorded", now, loop=loop.id, done=True)
+    came = {"reason": "its time had passed: it is back now"} if until <= now else {}
+    return _receipt("recorded", now, loop=loop.id, until=_loops.iso(until), **came)

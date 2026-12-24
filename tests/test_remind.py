@@ -1,5 +1,6 @@
 """Reminders: a loop is armed on the channel within the horizon, cancelled when done, re-armed when snoozed, delivered late (and said so) when it was never armed, and never pushed when it is a proposal or has no time."""
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -199,6 +200,95 @@ def test_one_unreadable_file_does_not_stop_the_others(tmp_path):
         "broken: JSONDecodeError"
     ]
     assert [r["id"] for r in R.list_loops(store=store)] == [good["id"]]
+
+
+GOOD = {"title": "x", "created": "2026-12-01T00:00:00Z", "id": "bad"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        '{"id": "bad", "tit',
+        b"\xff\xfe",
+        "null",
+        "[]",
+        '"x"',
+        "5",
+        "{}",
+        "[" * 100_000,
+        *(
+            json.dumps({**GOOD, **wrong})
+            for wrong in (
+                {"title": 5},
+                {"title": None},
+                {"created": "last week"},
+                {"due": 5},
+                {"due": "soon"},
+                {"remind_at": 5},
+                {"remind_at": "0001-01-01T00:00:00+14:00"},
+                {"remind_at": "2026-12-25"[::-1]},
+                {"armed": "x"},
+                {"armed": {"at": 5}},
+                {"done_when": ["a/b#1"]},
+                {"done_when": {"issue": "a/b#1", "checked": 5}},
+                {"source": "voice"},
+                {"project": ["x"]},
+                {"contexts": [["x"]]},
+                {"log": "x"},
+                {"log": [5]},
+                {"log": [{"event": ["x"]}]},
+                {"log": [{"event": "woke", "at": "x"}], "state": "input-required"},
+                {"log": [{"event": "rearmed", "for": 5}]},
+                {"snoozes": "2"},
+                {"repeat": 5},
+            )
+        ),
+    ],
+)
+def test_a_damaged_file_never_keeps_a_good_reminder_from_coming(tmp_path, text):
+    store = R.loops_store(tmp_path)
+    kit = dict(store=store, deliver=FakeDelivery(), settings=SETTINGS)
+    source = {"kind": "x", "ref": "voice"}
+    good = R.remind("good", in_="5d", source=source, now=NOW, **kit)["id"]
+    raw = text if isinstance(text, bytes) else text.encode()
+    (tmp_path / "bad.json").write_bytes(raw)
+    later = NOW + timedelta(days=5, minutes=5)
+    report = R.tick(now=later, is_closed=lambda issue: False, **kit)
+    assert report["actions"] == {"deliver": 1} and len(report["skipped"]) == 1
+    assert report["skipped"][0].startswith("bad: ")
+    assert [r["id"] for r in R.list_loops(store=store)] == [good]
+    assert R.review(store=store, now=later) and R.engage(store=store, now=later)
+    assert R.find(store, good, only_source="voice").id == good
+    R.snooze(good, for_="1h", only_source="voice", now=later, **kit)
+    assert (tmp_path / "bad.json").read_bytes() == raw  # left for someone to look at
+
+
+def test_a_file_that_cannot_be_opened_is_skipped_and_its_reply_kept():
+    kit = _kit()
+    good = R.remind("good", in_="5d", now=NOW, **kit)["id"]
+    acked = []
+
+    class Locked(dict):
+        def __getitem__(self, key):
+            if key == "bad":
+                raise PermissionError(13, "denied")
+            return super().__getitem__(key)
+
+    kit["store"] = Locked({**kit["store"], "bad": None})
+    kit["deliver"].replies = lambda: [{"key": "k1", "type": "done", "loop": "bad"}]
+    kit["deliver"].ack = acked.extend
+    report = R.tick(now=NOW + timedelta(days=5), **kit)
+    assert report["actions"] == {"deliver": 1} and good in kit["store"]
+    assert report["skipped"] == ["bad: PermissionError"]
+    assert acked == [] and "PermissionError" in report["replies"]["errors"][0]
+
+
+def test_an_old_file_with_a_null_or_an_unknown_key_still_reads():
+    old = {**GOOD, "log": None, "contexts": None, "snoozes": None, "minutes": "30"}
+    loop = L.Loop.from_dict({**old, "from_later": 1})
+    assert (loop.log, loop.contexts, loop.snoozes) == ((), (), 0)
+    assert loop.extra == {"from_later": 1}
 
 
 def test_a_done_that_lands_while_the_tick_runs_is_not_undone():
