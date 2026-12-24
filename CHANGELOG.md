@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.268] - 2026-12-24
+
+- install-skills: the installer's receipt in a copy is not a difference ([#484](https://github.com/addaix/openloops/pull/484))
+
 ## [0.1.267] - 2026-12-24
 
 - The approval page's look says what is at stake (ADR-030) ([#476](https://github.com/addaix/openloops/pull/476))
