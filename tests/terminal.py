@@ -21,9 +21,12 @@ from pathlib import Path
 DEADLINE = 60
 
 _START = """
-import fcntl, sys, termios
+import fcntl, signal, sys, termios
 sys.path[:0] = {path!r}
 fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+# a shell's `&` and nohup leave these ignored, and a child inherits that
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
 """
 
 
@@ -49,6 +52,9 @@ class Terminal:
                 stderr=theirs,
                 start_new_session=True,
             )
+        except BaseException:
+            os.close(self._fd)
+            raise
         finally:
             os.close(theirs)
 
@@ -60,8 +66,12 @@ class Terminal:
             os.killpg(self.process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-        self.process.wait(timeout=10)
-        os.close(self._fd)
+        os.close(self._fd)  # first: on macOS an exit can wait for its output to be read
+        try:
+            self.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            if exc[0] is None:  # never hide the test's own failure
+                raise
 
     def type(self, keys: bytes) -> None:
         os.write(self._fd, keys)
@@ -96,6 +106,7 @@ class Terminal:
                 raise AssertionError(f"still running; it showed {self.shown!r}")
             if not self.read(0.1):
                 time.sleep(0.02)
-        while select.select([self._fd], [], [], 0)[0] and self.read(0):
-            pass
+        while time.monotonic() < self._end:  # what is left; a grandchild may still print
+            if not select.select([self._fd], [], [], 0)[0] or not self.read(0):
+                break
         return self.process.returncode

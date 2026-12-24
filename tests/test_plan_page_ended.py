@@ -10,7 +10,6 @@ that nobody is listening any more.
 
 from __future__ import annotations
 
-import os
 import sys
 import threading
 import time
@@ -123,7 +122,7 @@ try:
         say=lambda s: None,
         pages_dir=Path({str(tmp_path)!r}),
     )
-    code = 12 if got[1] == "timeout" else 10 + [True, False].index(got[0])
+    code = {{(True, "terminal"): 10, (False, "terminal"): 11, (False, "timeout"): 12}}[got]
 except SystemExit as gone:
     code = gone.code
 finally:
