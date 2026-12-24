@@ -48,7 +48,7 @@ __all__ = ["DIGEST_SCHEMA", "sync", "sync_report_lines"]
 #: front-matter field, a changed section, a widened cue table. It is folded into the
 #: cache value so the next tick re-derives instead of leaving every existing digest
 #: frozen at bytes an older version produced.
-DIGEST_SCHEMA = "1"
+DIGEST_SCHEMA = "2"
 
 
 def sync(
