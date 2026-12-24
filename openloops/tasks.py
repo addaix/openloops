@@ -763,9 +763,7 @@ def gather(
                 continue
             if candidate["kind"] == "issue" and is_iceboxed(row.get("labels") or ()):
                 continue  # put off on purpose (ADR-027); a PR is never iceboxed
-            if name == "needs-human-marker" and (
-                NEEDS_HUMAN_MARKER not in candidate["body"]
-            ):
+            if name == "needs-human-marker" and not candidate["needs_human_marker"]:
                 continue
             repo = candidate["repo"].lower()
             if repo.split("/")[0] in excluded or any(
@@ -864,6 +862,8 @@ def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
         "number": row.get("number"),
         "title": row.get("title") or "",
         "body": (row.get("body") or "")[:DFLT_BODY_CHARS],
+        # read from the whole body: it is the last line, which a long body loses
+        "needs_human_marker": NEEDS_HUMAN_MARKER in (row.get("body") or ""),
         "labels": labels,
         "src": src,
         "created": (row.get("createdAt") or "")[:10] or None,
@@ -1213,18 +1213,23 @@ def heuristic_classify(
             and _run_line_missing(body, candidate.get("id") or _id_of(url)),
             "not_runnable": _not_runnable(body) if kind == "issue" else "",
             "run_refused": kind == "issue" and _run_refused(body),
-            "need": _need_of(candidate.get("labels") or (), body)
+            "need": _need_of(
+                candidate.get("labels") or (),
+                body,
+                marked=bool(candidate.get("needs_human_marker")),
+            )
             if kind == "issue"
             else "",
         }
     ).as_dict()
 
 
-def _need_of(labels: Iterable[Any], body: str) -> str:
+def _need_of(labels: Iterable[Any], body: str, *, marked: bool = False) -> str:
     """``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.
 
     The marker counts only on an issue without the ``manual-task`` label: on a manual task it
     marks the filing skill, not a question, and the task is already a manual task.
+    ``marked``: the whole body has it, though *body* may be cut before it.
 
     >>> _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')
     ('question', 'decision')
@@ -1237,8 +1242,8 @@ def _need_of(labels: Iterable[Any], body: str) -> str:
     found = {ASK_LABELS_BY_NEED.get(name) for name in names}
     if "decision" in found:
         return "decision"
-    marker = NEEDS_HUMAN_MARKER in (body or "") and "manual-task" not in names
-    if "question" in found or marker:
+    marker = marked or NEEDS_HUMAN_MARKER in (body or "")
+    if "question" in found or (marker and "manual-task" not in names):
         return "question"
     return ""
 
