@@ -95,13 +95,49 @@ def test_the_reviewers_own_words_can_contradict_its_reading():
     step["review"]["undo"] = "none: the old value is not kept"
     read = st.read_step(step)
     assert read["undo"] == "none" and read["sure"] == "disputed"
-    step["review"]["undo"] = "none needed: it only reads"
-    assert st.read_step(step)["look"] == "calm"
+    for words in (
+        "none needed: it only reads",
+        "None: read-only",
+        "none; nothing changes",
+    ):
+        step["review"]["undo"] = words
+        assert st.read_step(step)["look"] == "calm", words
+    for words in ("No undo", "It cannot be undone.", "not possible", "Irreversible"):
+        step["review"]["undo"] = words
+        assert st.read_step(step)["look"] == "careful", words
+    half = _step("frobnicate", undo="partial")
+    half["review"]["undo"] = "none for the mail that went out"
+    assert st.read_step(half)["undo"] == "partial"  # its words agree with it
+    half["review"]["undo"] = "none"
+    assert st.read_step(half)["undo"] == "none"
+
+
+@pytest.mark.parametrize(
+    ("command", "says"),
+    [
+        ("aws ec2 run-instances --count 100", {"harm": ["unknown"]}),
+        (
+            "gh repo edit a/b --visibility public",
+            {"reach": "unknown", "harm": ["unknown"]},
+        ),
+        ("git push origin main", {"reach": "unknown"}),
+        ("ssh h systemctl restart nginx", {"harm": ["unknown"]}),
+        ("ssh h systemctl restart nginx", {"harm": ["service", "unknown"]}),
+    ],
+)
+def test_what_the_rules_see_does_not_answer_for_an_unknown(command, says):
+    """The rules name the least it could be, so an unknown beside it is still unknown."""
+    read = st.read_step(_step(command, **says))
+    assert read["look"] == "careful" and "not known" in sc.cue_chips(read)
+    assert all(read["source"][d] == "unknown" for d in says)
 
 
 def test_a_partly_sure_reading_is_said_and_changes_no_look():
     read = st.read_step(_step(sure="partly"))
     assert read["look"] == "calm" and "could not be read" in sc.cue_chips(read)
+    assert "could not be read" in sc.cue_text(read)  # the terminal takes a yes too
+    read = st.read_step(_step(sure="partly", size="serious", undo="none"))
+    assert "could not be read" in sc.cue_text(read)
 
 
 def test_a_worse_value_never_makes_the_look_milder():
@@ -300,9 +336,9 @@ def test_a_calm_page_still_says_what_matters():
         "Worth knowing: <strong>hours or money at worst, can only be partly undone"
         "</strong>." in pp.plan_page(row)
     )
-    release = pp.plan_page(_row(_step(undo="none", reach="public", harm=["privacy"])))
+    release = pp.plan_page(_row(_step(undo="none", reach="public", harm=["access"])))
     assert (
-        "Routine, but <strong>no undo, can expose private things</strong>." in release
+        "Routine, but <strong>no undo, touches keys or access</strong>." in release
     )
     partly = pp.plan_page(_row(_step(sure="partly")))  # said in the step, not up here
     assert "Routine: can be undone, a nuisance at worst." in partly
@@ -540,3 +576,29 @@ def test_the_weekly_packet_holds_the_section(monkeypatch):
     monkeypatch.setattr(remind, "review", lambda now: {"sections": []})
     packet = needs_me.review_packet(needs={"rows": []})
     assert [s["name"] for s in packet["review"]["sections"]] == ["looks"]
+
+
+def test_the_phrase_says_no_undo_beside_an_unknown_one_and_always_fits(monkeypatch):
+    unsure = {**GRAVE, "id": "s2", "review": {**GRAVE["review"]}}
+    unsure["review"]["stakes"] = {**GRAVE["review"]["stakes"], "undo": "unknown"}
+    assert pp.approve_phrase(_row(unsure, GRAVE)).startswith("no undo")
+    long = {"easy": "", "partial": "", "none": "gone " * 40, "unknown": ""}
+    monkeypatch.setitem(st.spec()["dimensions"]["undo"], "typed", long)
+    row = _row(GRAVE)
+    room = int(re.search(r'maxlength="(\d+)"', pp._gesture(pp.approve_phrase(row)))[1])
+    assert room > len(pp.approve_phrase(row))
+    assert "required pattern=" in pp._gesture(pp.approve_phrase(row))
+
+
+@pytest.mark.parametrize(
+    "stakes",
+    [
+        {"undo": "none", "harm": ["data"]},
+        {"undo": "none", "harm": ["money"]},
+        {"undo": "none", "harm": ["privacy"], "reach": "public"},
+        {"undo": "none", "harm": ["access"]},
+    ],
+)
+def test_no_undo_with_something_to_lose_is_careful_with_nobody_in_dispute(stakes):
+    read = st.read_step(_step(**stakes))
+    assert read["look"] == "careful" and read["sure"] == "yes"

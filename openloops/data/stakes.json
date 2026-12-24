@@ -270,15 +270,15 @@
           "none"
         ],
         "harm": [
-          "access",
           "privacy"
         ],
         "reach": [
+          "public",
           "people",
           "unknown"
         ]
       },
-      "why": "It cannot be undone, and it reaches other people."
+      "why": "It cannot be undone, and it could show something private to others."
     },
     {
       "look": "careful",
@@ -291,10 +291,12 @@
         ],
         "reach": [
           "machine",
-          "own"
+          "own",
+          "people",
+          "unknown"
         ]
       },
-      "why": "It cannot be undone, and it touches your own keys or access."
+      "why": "It cannot be undone, and it touches keys or access."
     },
     {
       "look": "careful",
@@ -391,7 +393,7 @@
     }
   },
   "icons": {
-    "licence": "Lucide (ISC), https://lucide.dev; bodies of a 24 by 24 stroked icon",
+    "licence": "Lucide, https://lucide.dev: ISC, with parts from Feather under MIT; both notices are in lucide.LICENSE beside this file; bodies of a 24 by 24 stroked icon",
     "careful": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />",
     "grave": "<path d=\"M12 16h.01\" /> <path d=\"M12 8v4\" /> <path d=\"M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z\" />",
     "undo": "<path d=\"M9 14 4 9l5-5\" /> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />",

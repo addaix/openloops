@@ -138,10 +138,34 @@ def _rule_for(
     raise ValueError("no rule matched: the last rule must have no condition")
 
 
-def _says_no_undo(review: Any) -> bool:
-    """Do the reviewer's own words for the undo say that there is none?"""
-    words = str((review or {}).get("undo") or "")
-    return bool(re.match(r"\s*none\b(?!\s+(needed|required|necessary))", words, re.I))
+_NO_UNDO = re.compile(
+    r"\s*(none|no undo|no way back|not possible|impossible)\b"
+    r"|\b(cannot|can't|can not) be (undone|reversed|recovered|taken back)\b"
+    r"|\b(irreversible|not reversible|not recoverable|unrecoverable)\b",
+    re.I,
+)
+_NOTHING_TO_UNDO = re.compile(
+    r"\s*(none|no undo)\W+(is\s+)?(needed|required|necessary|read|it only reads|only reads"
+    r"|nothing|no change|changes nothing)\b",
+    re.I,
+)
+_ONLY_IN_PART = re.compile(
+    r"\b(but|except|unless|part|partly|some|for|of|though|otherwise)\b", re.I
+)
+
+
+def _says_no_undo(review: Mapping[str, Any], undo: str) -> bool:
+    """Do the reviewer's own words say that there is no undo, though its value is *undo*?
+    Beside ``partial``, words about one part only agree with it."""
+    words = str(review.get("undo") or "")
+    if undo not in ("easy", "partial") or _NOTHING_TO_UNDO.match(words):
+        return False
+    if undo == "partial" and _ONLY_IN_PART.search(words):
+        return False
+    said = _NO_UNDO.match(words) or _NO_UNDO.search(words)
+    return bool(said) and not (
+        said.start() and re.match(r"\s*(none|no)\b", said[0], re.I)
+    )
 
 
 def read_step(step: Mapping[str, Any]) -> dict[str, Any]:
@@ -159,32 +183,29 @@ def read_step(step: Mapping[str, Any]) -> dict[str, Any]:
     read: dict[str, Any] = {"level": combine(level, computed["floor"])}
     source: dict[str, str] = {}
     disputes: list[str] = []
-    if (
-        judged["undo"] == "easy"
-        and _says_no_undo(review)
-        and not computed["only_reads"]
-    ):
+    if _says_no_undo(review, judged["undo"]) and not computed["only_reads"]:
         judged["undo"] = "none"
         disputes.append("the reviewer's own words: no undo")
     for d in ("undo", "reach", "size"):
         said, floor = judged[d], computed[d]
-        worse = said == UNKNOWN or _worse(d, floor, said)
+        # what the rules see is the least it could be: it answers for an unknown only when
+        # there is nothing worse, or when the whole command was read
+        full = computed["only_reads"] or floor == _values(d)[-2]
+        worse = full if said == UNKNOWN else _worse(d, floor, said)
         read[d] = floor if worse else said
         source[d] = "computed" if worse and floor != UNKNOWN else "judged"
         source[d] = UNKNOWN if read[d] == UNKNOWN else source[d]
         if worse and said != UNKNOWN:
             disputes.append(computed["because"][d])
-    known = judged["harm"] != [UNKNOWN]
+    known = UNKNOWN not in judged["harm"]
     left_out = [h for h in computed["harm"] if h not in judged["harm"]]
     if known:
         disputes += [computed["because"][h] for h in left_out]
-        both = {*judged["harm"], *left_out}
-        read["harm"] = [h for h in _values("harm") if h in both]
-    else:
-        read["harm"] = computed["harm"] if computed["only_reads"] else [UNKNOWN]
-        read["harm"] = computed["harm"] or read["harm"]
-    source["harm"] = "judged" if known and not left_out else "computed"
-    source["harm"] = UNKNOWN if read["harm"] == [UNKNOWN] else source["harm"]
+    both = {*judged["harm"], *left_out}  # an unknown stays beside what the rules name
+    both -= {UNKNOWN} if computed["only_reads"] else set()
+    read["harm"] = [h for h in _values("harm") if h in both]
+    source["harm"] = "computed" if left_out or not known else "judged"
+    source["harm"] = UNKNOWN if UNKNOWN in read["harm"] else source["harm"]
     if computed["sure"] == "disputed":
         disputes.append(computed["because"]["sure"])
     read["sure"], source["sure"] = judged["sure"], "judged"

@@ -326,7 +326,8 @@ def _gesture(phrase: str) -> str:
         '<button type="submit" disabled hidden></button>'
         f'<label class="gesture">{_e(gesture_asks())} <b>{_e(phrase)}</b>'
         f'<input name="typed" required pattern="{_e(phrase_pattern(phrase))}" '
-        'maxlength="120" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" '
+        f'maxlength="{2 * len(phrase) + 60}" '
+        'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" '
         f'title="Type: {_e(phrase)}"></label>'
     )
 

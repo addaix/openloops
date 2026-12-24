@@ -194,10 +194,12 @@ def _calm_line(reads: Sequence[Mapping[str, Any]]) -> tuple[str, str]:
 def cue_text(read: Mapping[str, Any]) -> str:
     """One step's stakes as a line of text, for a terminal: the look's words, then the
     facts that matter most."""
+    sure = spec()["dimensions"]["sure"]["values"]
+    rest = f"; {sure['partly'].lower()}" if read["sure"] == "partly" else ""
     if read["look"] == "calm":
-        return " ".join(_calm_line([read]))
+        return " ".join(_calm_line([read])) + rest
     said = _worst(read, len(SHOWN)) or [read["why"]]
-    return f"{spec()['looks'][read['look']]['word']}: {_sentence(said)}"
+    return f"{spec()['looks'][read['look']]['word']}: {_sentence(said)}{rest}"
 
 
 def _lines(plan: Mapping[str, Any], says: Mapping[str, str] | None) -> str:
@@ -247,13 +249,15 @@ def gesture_phrase(plan: Mapping[str, Any]) -> str:
     """The words to type before Approve, for a look that asks for a gesture; else ``""``.
 
     They are what matters in all the steps that give the plan its look: the worst undo,
-    then what could be hurt (``no undo, data``)."""
+    then the first :data:`HARMS_TYPED` kinds of harm (``no undo, data``): enough to stop
+    the hand, short enough to type. The page lists them all."""
     look = spec()["looks"][plan["look"]]
     if not (look.get("gesture") or {}).get("type"):
         return ""
     about = spec()["dimensions"]
     reads = [plan["reads"][step] for step in plan["steps"]]
     undo = [v for v in about["undo"]["values"] if any(r["undo"] == v for r in reads)]
+    undo = [v for v in undo if v != UNKNOWN or undo[-2:-1] != ["none"]]
     harms = [h for h in about["harm"]["values"] if h != UNKNOWN]
     said = [about["undo"]["typed"][undo[-1]]]
     said += [h for h in harms if any(h in r["harm"] for r in reads)][:HARMS_TYPED]
