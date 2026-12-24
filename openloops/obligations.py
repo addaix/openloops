@@ -853,7 +853,7 @@ _VERIFY_LIKE = tuple(
         # "How to verify:", "Verify by running:", "Verify command (Mac):"
         rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}"
         rf"(?:[ ]+(?:with|by|running|using|via|commands?|checks?|steps?|live|again|this|it|on|in))"
-        rf"{{0,3}}[*_ ]*(?:\([^)\n]{{0,80}}\))?[*_ ]*:(?!//)",
+        rf"{{0,3}}[*_ ]*(?:\([^)\n]{{0,80}}\)[*_ ]*)?:(?!//)",
         # "Verify with `test -f x`": the word, then a command with its arguments
         rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}[^`\n]{{0,60}}`[^`\s]+\s[^`\n]*`",
         # a "Verify:" that opens a later sentence
@@ -867,8 +867,15 @@ _VERIFY_LIKE = tuple(
 )
 
 
-#: A code span that names the field (``the `**Verify:**` line``): a mention, not a field.
-_VERIFY_IN_CODE = re.compile(r"`[^`\n]{0,200}verif[^`\n]{0,200}`", re.IGNORECASE)
+def _without_mentions(line: str) -> str:
+    """*line* with each code span that names the field (``the `**Verify:**` line``) made a
+    plain one: a mention, not a field. Spans are paired from the left, so the text between
+    two of them stays."""
+    return re.sub(
+        r"`[^`\n]*`",
+        lambda span: "`a b`" if "verif" in span[0].lower() else span[0],
+        line,
+    )
 
 
 def verify_like_lines(body: str) -> list[str]:
@@ -893,7 +900,7 @@ def verify_like_lines(body: str) -> list[str]:
         ln
         for ln, fenced in zip(lines, mask)
         if (left_open or not fenced)
-        and any(p.search(_VERIFY_IN_CODE.sub("`a b`", ln)) for p in _VERIFY_LIKE)
+        and any(p.search(_without_mentions(ln)) for p in _VERIFY_LIKE)
     ]
 
 

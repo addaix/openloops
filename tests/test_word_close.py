@@ -7,6 +7,7 @@ import pytest
 
 from openloops.closer import CloseSettings
 from openloops.obligations import PredicateOutcome
+from openloops.obligations import verify_like_lines
 from openloops.word_close import _says_no_check
 from openloops.word_close import WORD_LABEL, close_on_word, word_closes
 
@@ -279,6 +280,13 @@ BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
         ('Verify with: `test -f /srv/x`\n', 'no command can be read'),
         ('Verify by running: `test -f /srv/x`\n', 'no command can be read'),
         ('Verify command: `test -f /srv/x`\n', 'no command can be read'),
+        ("Run `npm publish`. Verify: `npm view x version`\n", "no command can be read"),
+        (
+            "**Ask:** run `npm publish`. **Verify:** `npm view x version`\n",
+            "no command can be read",
+        ),
+        ("**Verify:** none; then run `check.sh`\n", "no command can be read"),
+        ("**Verify:** none possible from here: run `./x.sh`\n", "no command can be read"),
         ("3. Verify live:\n\n```bash\ncurl -f x\n```\n", "no command can be read"),
         ('Verification command: `test -f /srv/x`\n', 'no command can be read'),
         ('*How to verify:* `test -f /srv/x`\n', 'no command can be read'),
@@ -387,9 +395,10 @@ def test_a_check_that_could_not_run_is_not_called_not_done(tmp_path, outcome):
     assert row["action"] == "refused" and "could not be run" in row["reason"], row
 
 
-def test_a_field_with_an_open_backtick_is_judged_quickly():
+def test_a_long_line_is_judged_quickly():
     import time
 
     start = time.monotonic()
     _says_no_check("none: `" + "a " * 60_000)
+    verify_like_lines("Verify" + " " * 60_000 + "x")
     assert time.monotonic() - start < 2

@@ -163,9 +163,10 @@ _TAKES_BACK = re.compile(r"\W*(?:but|until|till|yet|unless|except)\b", re.IGNORE
 
 
 def _holds_a_command(text: str) -> bool:
-    """Whether a code span of *text* has a space in it: a command with its arguments, not
-    the name of a tool."""
-    return any(len(span.split()) > 1 for span in re.findall(r"`([^`\n]*)`", text))
+    """Whether a code span of *text* is a command with its arguments, or a script
+    (``./check.sh``), not the name of a tool."""
+    spans = re.findall(r"`([^`\n]*)`", text)
+    return any(len(s.split()) > 1 or s.strip().startswith("./") for s in spans)
 
 
 def _says_no_check(text: str) -> bool:
@@ -185,7 +186,7 @@ def _says_no_check(text: str) -> bool:
     if _holds_a_command(text):
         return False
     if not _NONE_POSSIBLE.match(text):
-        said = re.split(r"[.;]\s", text, maxsplit=1)[0]
+        said = re.split(r"\.\s", text, maxsplit=1)[0]
         return says_no_check(text) and not _CONDITION.search(said)
     said, *reason = _REASON.split(text, maxsplit=1)
     taken_back = _TAKES_BACK.match(reason[0]) if reason else None
