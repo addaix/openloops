@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from openloops import pile_names, tools
-from openloops.__main__ import pile_names as command
+from openloops.__main__ import main
 from openloops.store import config_path
 
 SCRIPT = """
@@ -63,6 +63,17 @@ def owner(tmp_path, monkeypatch):
     return owner
 
 
+def command(*argv):
+    """`ol pile-names ARGV` as typed; its exit code."""
+    try:
+        return main(["pile-names", *argv]) or 0
+    except SystemExit as stop:
+        if isinstance(stop.code, str):
+            print(stop.code, file=sys.stderr)
+            return 1
+        return stop.code or 0
+
+
 def _raw(n, words):
     from openloops import capture
 
@@ -80,7 +91,8 @@ def _raw(n, words):
 def test_no_setting_runs_nothing_and_reads_nothing(owner, monkeypatch, capsys):
     monkeypatch.setattr("openloops.pile.items", lambda **kw: 1 / 0)
     assert tools.pile_names() == {"configured": False, "answers": [], "problem": ""}
-    assert "no names command is set" in command()
+    assert command() == 0
+    assert "no names command is set" in capsys.readouterr().out
 
 
 def test_each_items_words_reach_the_command_on_its_input_only(owner, capsys):
@@ -94,7 +106,7 @@ def test_each_items_words_reach_the_command_on_its_input_only(owner, capsys):
         [["--mine"], "open the blue kettle"],
         [["--mine"], 'call "$(whoami)"; `id` café'],
     ]
-    assert command(1) == ""
+    assert command("1") == 0
     assert "#1\n    blue kettle -> bluettle" in capsys.readouterr().out
     assert len(owner.runs()) == 3
 
@@ -102,10 +114,11 @@ def test_each_items_words_reach_the_command_on_its_input_only(owner, capsys):
 def test_a_command_that_fails_is_said_once_and_not_tried_again(owner, capsys):
     owner.set(owner.argv)
     owner.pile = [_raw(1, "blue kettle"), _raw(2, "stop here"), _raw(3, "stop here")]
-    with pytest.raises(SystemExit) as stop:
-        command()
-    assert str(stop.value).endswith("exit 1: the list is gone")
-    assert "bluettle" in capsys.readouterr().out  # what it did answer is kept
+    assert command() == 1
+    out, err = capsys.readouterr()
+    assert "exit 1 (run it by hand to see why)" in err
+    assert "the list is gone" not in out + err  # it may repeat the capture
+    assert "bluettle" in out  # what it did answer is kept
     assert len(owner.runs()) == 2
 
 
@@ -116,6 +129,9 @@ def test_a_command_that_fails_is_said_once_and_not_tried_again(owner, capsys):
         ({"a": 1}, "pile.names is one command"),
         ([["a", "b"]], "pile.names is one command"),
         ("'unclosed", "cannot read pile.names"),
+        ([""], "pile.names is one command"),
+        ([sys.executable, "a\0b"], "null byte"),
+        (["no\x1b[2J"], "no⟨U+001B⟩[2J: not found"),
     ],
 )
 def test_a_command_that_cannot_be_started_is_a_problem_not_a_crash(owner, value, said):
@@ -144,3 +160,41 @@ def test_a_command_that_hangs_ends_and_a_long_or_hostile_answer_is_tamed():
     code = "import sys; sys.stdout.buffer.write(b'\\x1b[2Jq \\xe2\\x80\\xae \\xff')"
     answer = pile_names.look_up("x", command=python(code))["answer"]
     assert answer.startswith("⟨U+001B⟩[2Jq ⟨U+202E⟩")
+
+
+def test_a_command_that_never_stops_talking_is_stopped():
+    import time
+
+    endless = "import sys\nwhile True: sys.stdout.write('ab ' * 1000)"
+    began = time.monotonic()
+    out = pile_names.look_up("x", command=[sys.executable, "-c", endless], timeout=15)
+    assert out["answer"].endswith("(cut here)") and out["problem"] == ""
+    assert len(out["answer"]) < pile_names.MAX_ANSWER + 20
+    assert time.monotonic() - began < 10
+
+
+def test_what_the_command_started_cannot_hold_it_open():
+    import time
+
+    child = "import time; time.sleep(30)"
+    code = (
+        f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {child!r}])"
+    )
+    began = time.monotonic()
+    out = pile_names.look_up("x", command=[sys.executable, "-c", code], timeout=1)
+    assert out["problem"].endswith("no answer in 1 s")
+    assert time.monotonic() - began < 8
+
+
+def test_a_command_that_reads_nothing_still_answers():
+    big = "word " * 400_000
+    code = "print('nothing known')"
+    out = pile_names.look_up(big, command=[sys.executable, "-c", code])
+    assert out == {"answer": "nothing known", "problem": ""}
+
+
+def test_a_long_pile_stops_when_its_time_is_up():
+    slow = [sys.executable, "-c", "import time; time.sleep(0.4); print('ok')"]
+    captures = [{"number": n, "words": "x"} for n in range(50)]
+    out = pile_names.look_up_all(captures, command=slow, budget=1.5)
+    assert out["problem"] and len(out["answers"]) < 10

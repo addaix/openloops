@@ -22,22 +22,37 @@ set by default, and openloops ships no list.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shlex
 import shutil
 import subprocess
+import threading
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from openloops.obligations import _kill_group
 from openloops.visible_text import visible
 
-__all__ = ["DFLT_TIMEOUT", "MAX_ANSWER", "look_up", "look_up_all", "names_command"]
+__all__ = [
+    "DFLT_BUDGET",
+    "DFLT_TIMEOUT",
+    "MAX_ANSWER",
+    "look_up",
+    "look_up_all",
+    "names_command",
+]
 
 #: Seconds the command has for one capture.
 DFLT_TIMEOUT = 20.0
+#: Seconds for a whole pile: under the two minutes an agent's shell usually gives.
+DFLT_BUDGET = 90.0
 #: Characters of one answer that are kept.
 MAX_ANSWER = 4000
+#: Bytes of one answer that are read; a command that says more is stopped there.
+MAX_BYTES = 4 * MAX_ANSWER
 
 
 def names_command(*, path: Path | None = None) -> list[str]:
@@ -54,7 +69,11 @@ def names_command(*, path: Path | None = None) -> list[str]:
         words = shlex.split(value) if isinstance(value, str) else value
     except (OSError, ValueError, AttributeError) as exc:
         raise ValueError(f"{path}: cannot read pile.names ({exc})") from exc
-    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+    if (
+        not isinstance(words, list)
+        or not all(isinstance(w, str) for w in words)
+        or (words and not words[0].strip())
+    ):
         raise ValueError(
             f"{path}: pile.names is one command, a string or a list of them"
         )
@@ -65,33 +84,57 @@ def look_up(
     text: str, *, command: Sequence[str], timeout: float = DFLT_TIMEOUT
 ) -> dict[str, str]:
     """What *command* answers to *text* on its standard input: ``answer``, with control
-    characters spelled out, or ``problem``, why there is none. Never raises for either."""
+    characters spelled out and cut at :data:`MAX_ANSWER`, or ``problem``, why there is
+    none. Never raises for either. What the command writes to its standard error is not
+    kept: it may repeat the capture."""
 
     def failed(why: str) -> dict[str, str]:
         return {"answer": "", "problem": visible(f"{command[0]}: {why}")}
 
+    def tell() -> None:
+        # a command that reads nothing, or stops reading, is no failure of ours
+        with contextlib.suppress(OSError, ValueError), process.stdin as pipe:
+            pipe.write(text.encode("utf-8", "replace"))
+
+    def hear() -> None:
+        with contextlib.suppress(OSError, ValueError):
+            heard.append(process.stdout.read(MAX_BYTES + 1))
+
     program = shutil.which(command[0])
     if program is None:
         return failed("not found")
+    until = time.monotonic() + timeout
     try:
-        done = subprocess.run(
+        process = subprocess.Popen(
             [program, *command[1:]],
-            input=text,
-            capture_output=True,
-            timeout=timeout,
-            encoding="utf-8",
-            errors="replace",
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,  # so that what it started ends with it
         )
-    except subprocess.TimeoutExpired:
+    except (OSError, ValueError) as exc:  # ValueError: a word no command line can hold
+        return failed(getattr(exc, "strerror", None) or str(exc))
+    heard: list[bytes] = []
+    # Threads, and none waited for without a limit: a child of the command can keep the
+    # pipe open after the command itself has ended.
+    threading.Thread(target=tell, daemon=True).start()
+    listener = threading.Thread(target=hear, daemon=True)
+    listener.start()
+    listener.join(timeout)
+    said = heard[0] if heard else b""
+    code = None
+    if heard and len(said) <= MAX_BYTES:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            code = process.wait(max(0.0, until - time.monotonic()))
+    _kill_group(process)
+    if not heard or (code is None and len(said) <= MAX_BYTES):
         return failed(f"no answer in {timeout:g} s")
-    except OSError as exc:
-        return failed(exc.strerror or str(exc))
-    if done.returncode != 0:
-        said = done.stderr.strip().splitlines()[-1:]
-        return failed(": ".join([f"exit {done.returncode}", *(s[:200] for s in said)]))
-    answer = visible(done.stdout.strip())
-    if len(answer) > MAX_ANSWER:
-        answer = answer[:MAX_ANSWER] + "\n(cut here)"
+    if code:
+        return failed(f"exit {code} (run it by hand to see why)")
+    raw = said.decode("utf-8", "replace").strip()
+    answer = visible(raw[:MAX_ANSWER])[:MAX_ANSWER]
+    if len(raw) > MAX_ANSWER or len(said) > MAX_BYTES:
+        answer += "\n(cut here)"
     return {"answer": answer, "problem": ""}
 
 
@@ -100,17 +143,25 @@ def look_up_all(
     *,
     command: Sequence[str],
     timeout: float = DFLT_TIMEOUT,
+    budget: float = DFLT_BUDGET,
 ) -> dict[str, Any]:
     """:func:`look_up` for each capture (``number``, ``words``): ``answers``, each with its
     ``number``, and the ``problem`` that ended it. A command that fails once is not tried
-    on the rest, so it is said once.
+    on the rest, so it is said once; and all of it takes *budget* seconds at most.
 
     >>> look_up_all([{"number": 1, "words": "a"}, {"number": 2, "words": "b"}], command=["nope-x"])
     {'answers': [], 'problem': 'nope-x: not found'}
     """
-    answers = []
+    until = time.monotonic() + budget
+    answers: list[dict[str, Any]] = []
+    captures = list(captures)
     for capture in captures:
-        found = look_up(capture["words"], command=command, timeout=timeout)
+        left = until - time.monotonic()
+        if left <= 0:
+            asked = f"{len(answers)} of {len(captures)} items"
+            problem = f"stopped after {budget:g} s with {asked} looked up"
+            return {"answers": answers, "problem": problem}
+        found = look_up(capture["words"], command=command, timeout=min(timeout, left))
         if found["problem"]:
             return {"answers": answers, "problem": found["problem"]}
         answers.append({"number": capture["number"], "answer": found["answer"]})

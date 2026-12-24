@@ -2455,9 +2455,9 @@ def pile_propose(*, repo: str = None) -> str:
     return json.dumps(tools.pile_propose(repo=repo), indent=2)
 
 
-def pile_names(number: int = None, *, repo: str = None, json_out: bool = False) -> str:
-    """The names a dictated item may have meant, asked of your own command (one item, or
-    every open one).
+def pile_names(*number: int, repo: str = None, json_out: bool = False) -> str:
+    """The names a dictated item may have meant, asked of your own command: item NUMBER
+    (one, in any state), or every open item.
 
     The command is `pile.names` in the settings file (`~/.config/openloops/config.json`):
     one command, a string or a list of words. It gets an item's words on standard input,
@@ -2465,7 +2465,9 @@ def pile_names(number: int = None, *, repo: str = None, json_out: bool = False) 
     that setting it says so and does nothing. Exits 1 when the command failed, which is
     said once.
     """
-    result = tools.pile_names(number=number, repo=repo)
+    if len(number) > 1:
+        raise SystemExit("one item number, or none for every open item")
+    result = tools.pile_names(number=number[0] if number else None, repo=repo)
     if json_out:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif not result["configured"]:
