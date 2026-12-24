@@ -269,8 +269,15 @@ def organise(
             changes["state"] = "submitted"
             if not ahead:
                 changes["remind_at"] = None  # it already came back: no second push
+    moved = changes.get("remind_at", loop.remind_at) != loop.remind_at
     return _loops.mark(
-        loop, now, "organised", by=by, note=f"{loop.list} -> {place}", **changes
+        loop,
+        now,
+        "organised",
+        by=by,
+        note=f"{loop.list} -> {place}",
+        detail={"when": changes["remind_at"]} if moved else None,
+        **changes,
     )
 
 

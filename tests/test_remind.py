@@ -241,12 +241,18 @@ GOOD = {"title": "x", "created": "2026-12-01T00:00:00Z", "id": "bad"}
                 {"log": [{"event": "woke", "at": "x"}], "state": "input-required"},
                 {"log": [{"event": "rearmed", "for": 5}]},
                 {"snoozes": "2"},
+                {
+                    "log": [{"event": "woke", "at": "9999-12-31T23:59:59Z"}],
+                    "state": "input-required",
+                },
+                {"log": [{"event": "rearmed", "for": "0001-01-01T00:00:00Z"}]},
+                {"list": "waiting", "waiting": {"on": "x", "chase_at": "soon"}},
                 {"repeat": 5},
             )
         ),
     ],
 )
-def test_a_damaged_file_never_keeps_a_good_reminder_from_coming(tmp_path, text):
+def test_a_damaged_file_never_keeps_a_good_reminder_from_coming(tmp_path, text, capsys):
     store = R.loops_store(tmp_path)
     kit = dict(store=store, deliver=FakeDelivery(), settings=SETTINGS)
     source = {"kind": "x", "ref": "voice"}
@@ -258,6 +264,7 @@ def test_a_damaged_file_never_keeps_a_good_reminder_from_coming(tmp_path, text):
     assert report["actions"] == {"deliver": 1} and len(report["skipped"]) == 1
     assert report["skipped"][0].startswith("bad: ")
     assert [r["id"] for r in R.list_loops(store=store)] == [good]
+    assert "could not be read: bad: " in capsys.readouterr().err
     assert R.review(store=store, now=later) and R.engage(store=store, now=later)
     assert R.find(store, good, only_source="voice").id == good
     R.snooze(good, for_="1h", only_source="voice", now=later, **kit)
@@ -289,6 +296,8 @@ def test_an_old_file_with_a_null_or_an_unknown_key_still_reads():
     loop = L.Loop.from_dict({**old, "from_later": 1})
     assert (loop.log, loop.contexts, loop.snoozes) == ((), (), 0)
     assert loop.extra == {"from_later": 1}
+    store = {loop.id: loop}
+    assert R.engage(store=store, now=NOW + timedelta(days=30), minutes=5)
 
 
 def test_a_done_that_lands_while_the_tick_runs_is_not_undone():

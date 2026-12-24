@@ -209,6 +209,7 @@ _KINDS: dict[str, tuple[type, ...]] = {
     **dict.fromkeys(("snoozes", "carried"), (int, float)),
 }
 _REQUIRED = ("id", "title", "created")
+_MARGIN = timedelta(days=366)
 
 
 def _check_kinds(data: Mapping[str, Any]) -> None:
@@ -228,12 +229,14 @@ def _check_kinds(data: Mapping[str, Any]) -> None:
     if not all(isinstance(entry.get("event"), (str, type(None))) for entry in log):
         raise ValueError("log holds an event that is not a name")
     armed, done_when = data.get("armed") or {}, data.get("done_when") or {}
+    waiting = data.get("waiting") or {}
     whens = [data.get("remind_at"), data.get("due"), armed.get("at")]
+    whens += [waiting.get("chase_at"), waiting.get("since")]
     whens += [done_when.get("checked"), *(e.get("at") for e in log)]
     whens += [e.get("for") for e in log if e.get("event") == "rearmed"]
     for when in (data["created"], *filter(None, whens)):
-        try:
-            to_utc(when)
+        try:  # a time that cannot be counted from is none either
+            _ = to_utc(when) - _MARGIN, to_utc(when) + _MARGIN
         except (TypeError, ValueError, AttributeError, OverflowError) as exc:
             raise ValueError(f"not a time: {when!r}") from exc
 

@@ -565,6 +565,14 @@ def _as_time(value: str | datetime, *, now: datetime, zone) -> datetime:
     return value if value.tzinfo else attach(value, zone)
 
 
+def _load_saying(store: Mapping[str, Loop]) -> list[Loop]:
+    """Every loop that reads, for a list a person looks at: what is left out is said."""
+    loops, skipped = _load(store)
+    if skipped:
+        _warn(f"left out, could not be read: {', '.join(skipped)}")
+    return loops
+
+
 #: What reading one stored loop raises when it is gone, damaged or cannot be opened.
 UNREADABLE = (KeyError, ValueError, TypeError, OSError, RecursionError)
 
@@ -1086,7 +1094,8 @@ def _apply(
             )
             return _again(woke, now, settings)
         if kind == "woke":
-            woke = _loops.mark(loop, now, "woke", state="input-required")
+            held = {"pushed": loop.armed["at"]}  # not the time this tick noticed it
+            woke = _loops.mark(loop, now, "woke", state="input-required", detail=held)
             return _again(woke, now, settings)
         if kind == "disarm":
             deliver.cancel(loop)
@@ -1697,7 +1706,7 @@ def list_loops(
         raise ValueError(f"unknown sort {sort!r}; expected one of {SORTS}")
     store = loops_store() if store is None else store
     rows = []
-    for loop in _load(store)[0]:
+    for loop in _load_saying(store):
         if (
             state == "all"
             or (state == "open" and loop.open)
@@ -2372,4 +2381,4 @@ def engage(
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     given = {k: v for k, v in criteria.items() if v is not None}
-    return method.engage(_load(store)[0], now, limit=limit, **given)
+    return method.engage(_load_saying(store), now, limit=limit, **given)

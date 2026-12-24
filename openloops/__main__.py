@@ -2152,6 +2152,8 @@ def review(*, json_out: bool = False) -> str:
             )
     if len(lines) == 1:
         lines.append("nothing needs a decision")
+    if packet.get("skipped"):
+        lines.append(f"left out, could not be read: {', '.join(packet['skipped'])}")
     if packet.get("counts"):
         lines.append(
             "open: " + ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
