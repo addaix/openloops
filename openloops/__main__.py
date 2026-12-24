@@ -371,8 +371,37 @@ def owed(
 _BLOCKED_MARKS = {"unblocked": "ready", "blocked": "waits", "unknown": "?"}
 
 
+def _local_day(at: str) -> str:
+    """The day of a stored time where the person is."""
+    from openloops.loops import to_utc
+
+    try:
+        return to_utc(at).astimezone().date().isoformat()
+    except (OverflowError, OSError, ValueError):  # year 1: no local day everywhere
+        return at[:10]
+
+
+def _people_report(people: dict | None) -> str:
+    """What people owe you, under what repositories do (:mod:`openloops.outside`)."""
+    if people is None:
+        return ""
+    lines = [f"waiting on people: {len(people['rows'])}"]
+    for row in people["rows"]:
+        age = "   ?" if row["days"] is None else f"{row['days']:>4}"
+        late = f"  (was due {_local_day(row['due'])})" if row["overdue"] else ""
+        lines.append(f"{'waits':<6}{age}d  {row['on']:<28} {row['title']}{late}")
+        lines.append(f"        {row['id']}  {row['url'] or ''}".rstrip())
+    lines += [f"could not read {problem}" for problem in people["problems"]]
+    return "\n\n" + "\n".join(lines)
+
+
 def _blocked_report(report: dict) -> str:
-    """Render :func:`openloops.tools.blocked`. Every verdict prints its own edges."""
+    """Render :func:`openloops.tools.blocked`: the repositories, then the people."""
+    return _edges_report(report) + _people_report(report.get("people"))
+
+
+def _edges_report(report: dict) -> str:
+    """The dependency edges of the report. Every verdict prints its own edges."""
     if not report["listed"]:
         # Same rule as `owed`, for the same reason: a clean board that was never read
         # is worse than no board at all.
@@ -2154,6 +2183,7 @@ def review(*, json_out: bool = False) -> str:
         lines.append("nothing needs a decision")
     if packet.get("skipped"):
         lines.append(f"left out, could not be read: {', '.join(packet['skipped'])}")
+    lines.extend(f"could not read {problem}" for problem in packet.get("problems", []))
     if packet.get("counts"):
         lines.append(
             "open: " + ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
