@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=07b74cd8"></script>
+    <script src="../../_static/documentation_options.js?v=304fc6b2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.285" />
+  <meta name="docsearch:version" content="0.1.286" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -738,6 +738,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">(:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs</span>
 <span class="sd">judgement, and no session is started for one.</span>
 
+<span class="sd">**The pile** (:func:`openloops.board_refresh.refresh_pile`) is written and published afresh</span>
+<span class="sd">on a tick that starts no session, when the board shows it, so a capture is there within</span>
+<span class="sd">minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a</span>
+<span class="sd">failure is one line in the log until it changes.</span>
+
 <span class="sd">This is the one module that talks to the network, to the owner's own board store (the</span>
 <span class="sd">HTTP API of ADR-009). Nothing imports it; ``import openloops`` never loads it.</span>
 
@@ -796,6 +801,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">FAIL_OPEN_BACKOFF</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">FAIL_OPEN_CAP</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">6</span><span class="p">)</span>
 <span class="n">_TIMEOUT</span> <span class="o">=</span> <span class="mi">20</span>
+<span class="c1">#: Seconds for each call that sends the pile: a host that hangs must not eat the tick.</span>
+<span class="n">PILE_TIMEOUT</span> <span class="o">=</span> <span class="mi">20</span>
 <span class="c1">#: Seconds to wait before retrying a 502/503/504: a platform deploy restarts the store for ~15 s.</span>
 <span class="n">RESTART_WAITS</span> <span class="o">=</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">15</span><span class="p">)</span>
 <span class="n">_REQUIRED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"BOARD_ORIGIN"</span><span class="p">,</span> <span class="s2">"BOARD_API"</span><span class="p">,</span> <span class="s2">"BOARD_EMAIL"</span><span class="p">,</span> <span class="s2">"BOARD_PASSWORD"</span><span class="p">)</span>
@@ -1340,6 +1347,40 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_refresh_pile</span><span class="p">(</span>
+    <span class="n">board_json</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">said</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">refresh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bring the board's pile up to date (#461). Returns a failure to log, once: *said*</span>
+<span class="sd">    keeps the last one, so a host that stays down is one line and not one per tick. Never</span>
+<span class="sd">    raises, and says nothing of a success: the log's date is "last work"."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">refresh</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.board_refresh</span><span class="w"> </span><span class="kn">import</span> <span class="n">refresh_pile</span> <span class="k">as</span> <span class="n">refresh</span>
+        <span class="n">folder</span> <span class="o">=</span> <span class="n">board_json</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span>
+        <span class="k">if</span> <span class="n">folder</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"board"</span><span class="p">:</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="s2">"the board's settings file is not in a folder named board"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">done</span> <span class="o">=</span> <span class="n">refresh</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">PILE_TIMEOUT</span><span class="p">)</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">done</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">])</span> <span class="k">if</span> <span class="n">done</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"error"</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the next tick tries again</span>
+        <span class="n">problem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>  <span class="c1"># one line, and the same when it is read back</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">problem</span> <span class="o">==</span> <span class="n">before</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">said</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">pass</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"pile: </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">problem</span> <span class="k">else</span> <span class="s2">""</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_backoff_wait</span><span class="p">(</span><span class="n">failures</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">timedelta</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""How long after the last fail-open start the next one may come.</span>
 
@@ -1475,6 +1516,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">same_work</span> <span class="o">=</span> <span class="n">here</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"board-receiver.lastwork"</span><span class="p">)</span>
     <span class="n">last_check</span> <span class="o">=</span> <span class="n">here</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"board-receiver.lastcheck"</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">refresh_pile</span><span class="p">(</span><span class="n">reasons</span><span class="p">:</span> <span class="n">Pending</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Only on a tick that starts no session: a slow host must not hold one back."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">reasons</span><span class="o">.</span><span class="n">other_live</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">line</span> <span class="o">:=</span> <span class="n">_refresh_pile</span><span class="p">(</span><span class="n">board_json</span><span class="p">,</span> <span class="n">here</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"board-receiver.pile"</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+
     <span class="n">failure</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">reasons</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span><span class="n">env_file</span><span class="p">,</span> <span class="n">heartbeat_by</span><span class="o">=</span><span class="n">_session_name</span><span class="p">(</span><span class="n">board_json</span><span class="p">))</span>
@@ -1535,6 +1583,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">reasons</span><span class="p">:</span>
+            <span class="n">refresh_pile</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
             <span class="k">return</span> <span class="mi">0</span>  <span class="c1"># idle: say nothing, so the log is touched only by ticks with work</span>
         <span class="k">if</span> <span class="n">reasons</span><span class="o">.</span><span class="n">other_live</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span>
@@ -1543,6 +1592,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="k">return</span> <span class="mi">0</span>
         <span class="k">if</span> <span class="n">_same_work_too_soon</span><span class="p">(</span><span class="n">same_work</span><span class="p">,</span> <span class="n">reasons</span><span class="o">.</span><span class="n">keys</span><span class="p">):</span>
+            <span class="n">refresh_pile</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
             <span class="k">return</span> <span class="mi">0</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"pending: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">),</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>

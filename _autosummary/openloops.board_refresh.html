@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=07b74cd8"></script>
+    <script src="../_static/documentation_options.js?v=304fc6b2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.285" />
+  <meta name="docsearch:version" content="0.1.286" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -523,8 +523,8 @@ keys). It never calls a model.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_refresh.dir_publisher" title="openloops.board_refresh.dir_publisher"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dir_publisher</span></code></a>(destination, *[, timeout])</p></td>
-<td><p>A publisher that copies the board's files to <code class="docutils literal notranslate"><span class="pre">destination</span></code>.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_refresh.dir_publisher" title="openloops.board_refresh.dir_publisher"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dir_publisher</span></code></a>(destination, *[, names, timeout])</p></td>
+<td><p>A publisher that copies the board's files to <code class="docutils literal notranslate"><span class="pre">destination</span></code>: every published one, or those <code class="docutils literal notranslate"><span class="pre">names</span></code> lists.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.board_refresh.is_remote_destination" title="openloops.board_refresh.is_remote_destination"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_remote_destination</span></code></a>(destination)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">destination</span></code> names <code class="docutils literal notranslate"><span class="pre">host:dir</span></code> (for <code class="docutils literal notranslate"><span class="pre">scp</span></code>) rather than a local path.</p></td>
@@ -630,11 +630,12 @@ the hash of the <code class="docutils literal notranslate"><span class="pre">tas
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.board_refresh.dir_publisher">
-<span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">dir_publisher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">destination</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#dir_publisher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.dir_publisher" title="Link to this definition">#</a></dt>
-<dd><p>A publisher that copies the board’s files to <code class="docutils literal notranslate"><span class="pre">destination</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">openloops.board_refresh.</span></span><span class="sig-name descname"><span class="pre">dir_publisher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">destination</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_refresh.html#dir_publisher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_refresh.dir_publisher" title="Link to this definition">#</a></dt>
+<dd><p>A publisher that copies the board’s files to <code class="docutils literal notranslate"><span class="pre">destination</span></code>: every published one,
+or those <code class="docutils literal notranslate"><span class="pre">names</span></code> lists.</p>
 <p><code class="docutils literal notranslate"><span class="pre">destination</span></code> is a directory, or <code class="docutils literal notranslate"><span class="pre">host:dir</span></code> (see
 <a class="reference internal" href="#openloops.board_refresh.is_remote_destination" title="openloops.board_refresh.is_remote_destination"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_remote_destination()</span></code></a>), which goes through <code class="docutils literal notranslate"><span class="pre">scp</span> <span class="pre">-o</span> <span class="pre">BatchMode=yes</span></code> (never a
-password prompt that would hang a timer) with <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds. A local copy
+password prompt that would hang a timer) with <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds per call. A local copy
 replaces each file atomically. A remote copy is sent into a staging folder next to the
 target and moved into place with one <code class="docutils literal notranslate"><span class="pre">ssh</span></code> call (<code class="docutils literal notranslate"><span class="pre">tasks.json</span></code> last), so a reader
 never sees a partly written file and an interrupted send leaves the previous complete

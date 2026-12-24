@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=07b74cd8"></script>
+    <script src="../../_static/documentation_options.js?v=304fc6b2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.285" />
+  <meta name="docsearch:version" content="0.1.286" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1092,8 +1092,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One hash over every published board file (``None`` before the first build).</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">leave_out</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One hash over every published board file (``None`` before the first build), but</span>
+<span class="sd">    the one named *leave_out*.</span>
 
 <span class="sd">    Every file counts, not only ``tasks.json``: a ``board.json`` or ``runs.json`` edit,</span>
 <span class="sd">    an edited ``kit.html`` or a forced rebuild must reach the destination too.</span>
@@ -1101,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"tasks.json"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)):</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">))</span> <span class="o">-</span> <span class="p">{</span><span class="n">leave_out</span><span class="p">}):</span>
         <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 
@@ -1278,12 +1279,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="dir_publisher">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_refresh.html#openloops.board_refresh.dir_publisher">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">dir_publisher</span><span class="p">(</span><span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">300</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""A publisher that copies the board's files to ``destination``.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">dir_publisher</span><span class="p">(</span>
+    <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A publisher that copies the board's files to ``destination``: every published one,</span>
+<span class="sd">    or those ``names`` lists.</span>
 
 <span class="sd">    ``destination`` is a directory, or ``host:dir`` (see</span>
 <span class="sd">    :func:`is_remote_destination`), which goes through ``scp -o BatchMode=yes`` (never a</span>
-<span class="sd">    password prompt that would hang a timer) with ``timeout`` seconds. A local copy</span>
+<span class="sd">    password prompt that would hang a timer) with ``timeout`` seconds per call. A local copy</span>
 <span class="sd">    replaces each file atomically. A remote copy is sent into a staging folder next to the</span>
 <span class="sd">    target and moved into place with one ``ssh`` call (``tasks.json`` last), so a reader</span>
 <span class="sd">    never sees a partly written file and an interrupted send leaves the previous complete</span>
@@ -1291,8 +1295,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``tasks.json``, which goes last, until the next run). A failure raises, so a timer's log says the board did not move.</span>
 <span class="sd">    """</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># what it says goes into the error (:func:`_why`), not loose into a timer's log</span>
+        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="n">command</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+            <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span>  <span class="c1"># a host greets in the encoding it likes</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)]</span>
+        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="ow">or</span> <span class="n">_published</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)]</span>
         <span class="k">if</span> <span class="n">is_remote_destination</span><span class="p">(</span><span class="n">destination</span><span class="p">):</span>
             <span class="n">host</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">folder</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
             <span class="c1"># `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;</span>
@@ -1301,42 +1316,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">folder</span> <span class="o">=</span> <span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"/"</span><span class="p">)</span> <span class="k">if</span> <span class="n">folder</span> <span class="o">!=</span> <span class="s2">"."</span> <span class="k">else</span> <span class="s2">"."</span>
             <span class="n">staging</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">REMOTE_STAGING</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
             <span class="n">ssh</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"BatchMode=yes"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">]</span>
-            <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span><span class="p">]</span>
-            <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="s2">"tasks.json"</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span>
-                <span class="p">[</span><span class="s2">"tasks.json"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"tasks.json"</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">else</span> <span class="p">[]</span>
-            <span class="p">)</span>
+            <span class="n">order</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"tasks.json"</span><span class="p">]</span>
+            <span class="n">order</span> <span class="o">+=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"tasks.json"</span><span class="p">]</span>
             <span class="n">quoted</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span>
             <span class="c1"># Staging dirs a crashed run left behind are removed once an hour old.</span>
             <span class="n">stale</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"find </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="si">}</span><span class="s2"> -maxdepth 1 -name '</span><span class="si">{</span><span class="n">REMOTE_STAGING</span><span class="si">}</span><span class="s2">-*' "</span>
                 <span class="s2">"-mmin +60 -exec rm -rf </span><span class="si">{}</span><span class="s2"> + 2&gt;/dev/null; "</span>
             <span class="p">)</span>
-            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-                <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stale</span><span class="si">}</span><span class="s2">mkdir -p </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
-                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-                <span class="p">[</span>
-                    <span class="s2">"scp"</span><span class="p">,</span>
-                    <span class="s2">"-q"</span><span class="p">,</span>
-                    <span class="s2">"-o"</span><span class="p">,</span>
-                    <span class="s2">"BatchMode=yes"</span><span class="p">,</span>
-                    <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">),</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">/"</span><span class="p">,</span>
-                <span class="p">],</span>
-                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stale</span><span class="si">}</span><span class="s2">mkdir -p </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">])</span>
+            <span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="s2">"scp"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"BatchMode=yes"</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">)]</span>
+                <span class="o">+</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">/"</span><span class="p">]</span>
             <span class="p">)</span>
             <span class="n">moves</span> <span class="o">=</span> <span class="s2">" &amp;&amp; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"mv -f </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">'/'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-                <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span>
+                <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">order</span>
             <span class="p">)</span>
-            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-                <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moves</span><span class="si">}</span><span class="s2"> &amp;&amp; rm -rf </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
-                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moves</span><span class="si">}</span><span class="s2"> &amp;&amp; rm -rf </span><span class="si">{</span><span class="n">quoted</span><span class="p">(</span><span class="n">staging</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">])</span>
             <span class="k">return</span>
         <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">destination</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
         <span class="n">target</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1426,6 +1423,26 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any read or write failure: keep the last file, say why</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2"> (the last pile.json is kept)"</span><span class="p">,</span> <span class="mi">0</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"items"</span><span class="p">]),</span> <span class="n">data</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pile_step</span><span class="p">(</span>
+    <span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write the pile as *scope* asks, say so in *outcome* (``pile``, ``pile_held``), and</span>
+<span class="sd">    return whether ``pile.json`` changed."""</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span>
+    <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile_held"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refresh_pile</span><span class="p">(</span>
+        <span class="n">board_dir</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">read</span><span class="o">=</span><span class="n">read</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pile_written"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">state</span><span class="p">,</span> <span class="s2">"pile_written"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span> <span class="o">!=</span> <span class="n">before</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_record_refusal</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">refused</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1536,10 +1553,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">_work_lock</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_work_lock</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Hold ``WORK/board.lock`` while the board is rewritten, so a timed refresh and an</span>
 <span class="sd">    ``enrich_board`` never interleave (one would write back the other's stale list).</span>
-<span class="sd">    Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""</span>
+<span class="sd">    Advisory; it waits its turn, or raises ``BlockingIOError`` with ``wait=False``. Where</span>
+<span class="sd">    ``fcntl`` is missing (Windows) it does nothing."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>
     <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover - POSIX only</span>
@@ -1547,7 +1565,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span>
     <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="s2">"board.lock"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span><span class="p">)</span>
+        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">wait</span> <span class="k">else</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">))</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">yield</span>
         <span class="k">finally</span><span class="p">:</span>
@@ -1662,18 +1680,57 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">destination</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">digest</span> <span class="ow">and</span> <span class="n">unpublished</span><span class="p">:</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_published_parts</span><span class="p">(</span>
+            <span class="n">board_dir</span>
+        <span class="p">)</span>  <span class="c1"># what goes out: a file may change meanwhile</span>
+        <span class="n">_forget_published</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="s2">"last_published_rest"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any publisher's failure, named as one</span>
             <span class="k">raise</span> <span class="n">PublishError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"publishing </span><span class="si">{</span><span class="n">board_dir</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">destination</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'the publisher'</span><span class="si">}</span><span class="s2"> failed "</span>
-                <span class="sa">f</span><span class="s2">"(the local board is up to date; the next run retries): </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"(the local board is up to date; the next run retries): </span><span class="si">{</span><span class="n">_why</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="n">_save_state</span><span class="p">(</span>
             <span class="n">work</span><span class="p">,</span>
-            <span class="p">{</span><span class="o">**</span><span class="n">state</span><span class="p">,</span> <span class="s2">"last_published"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span> <span class="s2">"last_published_to"</span><span class="p">:</span> <span class="n">destination</span><span class="p">},</span>
+            <span class="p">{</span>
+                <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>  <span class="c1"># read again: a setting may be saved meanwhile</span>
+                <span class="s2">"last_published"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
+                <span class="s2">"last_published_to"</span><span class="p">:</span> <span class="n">destination</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">parts</span><span class="p">,</span>
+            <span class="p">},</span>
         <span class="p">)</span>
         <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_forget_published</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="n">more</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Before a send: one that arrives and is still reported as failed (a timeout) leaves</span>
+<span class="sd">    what is there unknown, so the next run sends again."""</span>
+    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="s2">"last_published"</span><span class="p">,</span> <span class="s2">"last_published_pile"</span><span class="p">,</span> <span class="o">*</span><span class="n">more</span><span class="p">))</span>
+    <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="o">**</span><span class="n">unknown</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_published_parts</span><span class="p">(</span><span class="n">board_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The two halves of what a publish sent, for :func:`refresh_pile`, which sends one."""</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"last_published_pile"</span><span class="p">:</span> <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">),</span>
+        <span class="s2">"last_published_rest"</span><span class="p">:</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">,</span> <span class="n">leave_out</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_why</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A publisher's failure in one short line, the same for the same failure: a failed</span>
+<span class="sd">    command by its name, its exit and the last lines it said, not the whole command, nor</span>
+<span class="sd">    the staging folder's name, which is new each time."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span><span class="p">):</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="s2">" / "</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">exc</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="mi">3</span><span class="p">:])</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">REMOTE_STAGING</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"-[0-9a-f]+"</span><span class="p">,</span> <span class="n">REMOTE_STAGING</span><span class="p">,</span> <span class="n">said</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">cmd</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> exited </span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">said</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">cmd</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> took over </span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s"</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
 
 
 <span class="nd">@_locked</span>
@@ -2041,16 +2098,8 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">or</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
         <span class="ow">or</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pile_written"</span><span class="p">)</span>  <span class="c1"># deleted by hand: publish it empty</span>
     <span class="p">):</span>
-        <span class="n">before</span> <span class="o">=</span> <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span>
-        <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">outcome</span><span class="p">[</span><span class="s2">"pile_held"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refresh_pile</span><span class="p">(</span>
-            <span class="n">board_dir</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="n">read</span><span class="o">=</span><span class="n">pile_items</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">],</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"pile_written"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">_sha256</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">)</span> <span class="o">!=</span> <span class="n">before</span>
-            <span class="ow">and</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span>
-        <span class="p">):</span>
+        <span class="n">changed</span> <span class="o">=</span> <span class="n">_pile_step</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">pile_items</span><span class="p">,</span> <span class="n">outcome</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">changed</span> <span class="ow">and</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">:</span>
             <span class="n">outcome</span><span class="p">[</span><span class="s2">"needs_republish"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="kc">True</span>  <span class="c1"># an Artifact board gets pile.json only so</span>
             <span class="p">)</span>
@@ -2065,6 +2114,98 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_publish_board</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">publish</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">outcome</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">outcome</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">refresh_pile</span><span class="p">(</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">publish</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">pile_items</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Write only ``WORK/board/pile.json`` afresh and publish that one file (#461).</span>
+
+<span class="sd">    For a run every few minutes, so a capture is on the board soon after it was said: the</span>
+<span class="sd">    open pile is read, with no sweep of the other items, no rebuild and no model. The rest</span>
+<span class="sd">    of the published board is never touched (nor its dates: ``tasks.json``'s says when the</span>
+<span class="sd">    board was gathered). The scope is the one :func:`refresh_board` saved, read and never</span>
+<span class="sd">    changed here.</span>
+
+<span class="sd">    ``status`` is ``changed``, ``unchanged``, ``error`` (the pile could not be read; the last</span>
+<span class="sd">    file stays and ``pile`` says why) or ``skipped``, with a ``reason``: the pile is not on</span>
+<span class="sd">    this board, the board was not built or not published there yet, a refresh is at work</span>
+<span class="sd">    (``wait=False``; not known on Windows, which has no such lock), or it is an Artifact</span>
+<span class="sd">    board, which only a session can publish: its next :func:`refresh_board` writes the pile</span>
+<span class="sd">    and says ``needs_republish``. ``publish`` replaces the publisher of the saved</span>
+<span class="sd">    ``publish_to``, whose every call has ``timeout`` seconds; a failed publish raises</span>
+<span class="sd">    :class:`PublishError` and the next run retries.</span>
+
+<span class="sd">    &gt;&gt;&gt; import tempfile</span>
+<span class="sd">    &gt;&gt;&gt; with tempfile.TemporaryDirectory() as tmp:</span>
+<span class="sd">    ...     refresh_pile(tmp)['reason']</span>
+<span class="sd">    'the pile is not on this board (`ol board-refresh WORK --pile on` puts it there)'</span>
+<span class="sd">    """</span>
+    <span class="n">work</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="n">board_dir</span> <span class="o">=</span> <span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="n">_board</span><span class="o">.</span><span class="n">PILE_FILE</span><span class="p">,)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">why_not</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pile"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="s2">"the pile is not on this board (`ol board-refresh WORK --pile on` puts "</span>
+                <span class="s2">"it there)"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"tasks.json"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"there is no board yet: run `ol board-refresh WORK` first"</span>
+        <span class="n">store</span> <span class="o">=</span> <span class="n">_board_settings</span><span class="p">(</span><span class="n">board_dir</span> <span class="o">/</span> <span class="s2">"board.json"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"store"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"an Artifact board gets its pile with a full `ol board-refresh`"</span>
+        <span class="n">destination</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"publish_to"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">destination</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">destination</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="s2">"the board itself is not published there yet: `ol board-refresh WORK`"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="s2">""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">skipped</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"skipped"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span> <span class="s2">"published"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+
+    <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">why_not</span><span class="p">(</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)):</span>  <span class="c1"># before the lock, which makes the folder</span>
+        <span class="k">return</span> <span class="n">skipped</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">_work_lock</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="n">wait</span><span class="p">):</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">why_not</span><span class="p">(</span><span class="n">state</span><span class="p">):</span>  <span class="c1"># it may have changed while this waited</span>
+                <span class="k">return</span> <span class="n">skipped</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
+            <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"published"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+            <span class="n">changed</span> <span class="o">=</span> <span class="n">_pile_step</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">pile_items</span><span class="p">,</span> <span class="n">outcome</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">publish</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"publish_to"</span><span class="p">):</span>
+                <span class="n">publish</span> <span class="o">=</span> <span class="n">dir_publisher</span><span class="p">(</span>
+                    <span class="n">state</span><span class="p">[</span><span class="s2">"publish_to"</span><span class="p">],</span> <span class="n">names</span><span class="o">=</span><span class="n">names</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span>
+                <span class="p">)</span>
+            <span class="n">whole</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>  <span class="c1"># first: a file written since is not in it</span>
+            <span class="n">parts</span> <span class="o">=</span> <span class="n">_published_parts</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
+            <span class="n">pile</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"last_published_pile"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">publish</span> <span class="ow">and</span> <span class="n">pile</span> <span class="ow">and</span> <span class="n">pile</span> <span class="o">!=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_pile"</span><span class="p">):</span>
+                <span class="n">_forget_published</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">publish</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># any publisher's failure, named as one</span>
+                    <span class="k">raise</span> <span class="n">PublishError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"publishing the pile failed (the next run retries): </span><span class="si">{</span><span class="n">_why</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+                <span class="n">sent</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"last_published_pile"</span><span class="p">:</span> <span class="n">pile</span><span class="p">}</span>
+                <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"last_published_rest"</span><span class="p">]</span> <span class="o">==</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_published_rest"</span><span class="p">):</span>
+                    <span class="c1"># the whole board is there now: a full refresh sends nothing again</span>
+                    <span class="n">sent</span><span class="p">[</span><span class="s2">"last_published"</span><span class="p">]</span> <span class="o">=</span> <span class="n">whole</span>
+                <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="o">**</span><span class="n">sent</span><span class="p">})</span>
+                <span class="n">outcome</span><span class="p">[</span><span class="s2">"published"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">skipped</span><span class="p">(</span><span class="s2">"a board refresh is at work"</span><span class="p">)</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">outcome</span><span class="p">[</span><span class="s2">"pile"</span><span class="p">])</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"error"</span><span class="p">)</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="s2">"error"</span> <span class="k">if</span> <span class="n">failed</span> <span class="k">else</span> <span class="s2">"changed"</span> <span class="k">if</span> <span class="n">changed</span> <span class="k">else</span> <span class="s2">"unchanged"</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span> <span class="o">**</span><span class="n">outcome</span><span class="p">}</span>
 </pre></div>
 
                 </article>

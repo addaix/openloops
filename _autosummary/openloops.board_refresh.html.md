@@ -57,16 +57,16 @@ keys). It never calls a model.
 
 ### Functions
 
-| [`dir_publisher`](#openloops.board_refresh.dir_publisher)(destination, \*[, timeout])   | A publisher that copies the board's files to `destination`.                                                                  |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`is_remote_destination`](#openloops.board_refresh.is_remote_destination)(destination)          | Whether `destination` names `host:dir` (for `scp`) rather than a local path.                                                 |
-| [`load_state`](#openloops.board_refresh.load_state)(work_dir)                        | `WORK/refresh.json`: `{}` when missing, an error when it exists but is unreadable or holds a scope value of the wrong shape. |
-| [`merge_refresh`](#openloops.board_refresh.merge_refresh)(live, candidates, \*[, ...])  | The rebuild's records, the new candidates, and the plan.                                                                     |
-| [`pin_env_scope`](#openloops.board_refresh.pin_env_scope)(work_dir, \*[, environ, ...]) | Save what the environment makes the sweep's scope into `WORK/refresh.json`.                                                  |
-| [`plan_refresh`](#openloops.board_refresh.plan_refresh)(current, previous)             | Diff the ids now open against the ids on the live board.                                                                     |
-| [`refresh_board`](#openloops.board_refresh.refresh_board)(work_dir, \*[, owners, ...])  | Rebuild `WORK/board` when the set of open items changed, or when the same items would now be built otherwise (#445).         |
-| [`refresh_status`](#openloops.board_refresh.refresh_status)(work_dir, \*[, job_status])  | Is the board's rebuild job alive, and is the board where it should be? Read-only.                                            |
-| [`remember_scope`](#openloops.board_refresh.remember_scope)(work_dir, \*\*given)         | Save the `given` scope values (`None` = not given) into `WORK/refresh.json`.                                                 |
+| [`dir_publisher`](#openloops.board_refresh.dir_publisher)(destination, \*[, names, timeout])   | A publisher that copies the board's files to `destination`: every published one, or those `names` lists.                     |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`is_remote_destination`](#openloops.board_refresh.is_remote_destination)(destination)                 | Whether `destination` names `host:dir` (for `scp`) rather than a local path.                                                 |
+| [`load_state`](#openloops.board_refresh.load_state)(work_dir)                               | `WORK/refresh.json`: `{}` when missing, an error when it exists but is unreadable or holds a scope value of the wrong shape. |
+| [`merge_refresh`](#openloops.board_refresh.merge_refresh)(live, candidates, \*[, ...])         | The rebuild's records, the new candidates, and the plan.                                                                     |
+| [`pin_env_scope`](#openloops.board_refresh.pin_env_scope)(work_dir, \*[, environ, ...])        | Save what the environment makes the sweep's scope into `WORK/refresh.json`.                                                  |
+| [`plan_refresh`](#openloops.board_refresh.plan_refresh)(current, previous)                    | Diff the ids now open against the ids on the live board.                                                                     |
+| [`refresh_board`](#openloops.board_refresh.refresh_board)(work_dir, \*[, owners, ...])         | Rebuild `WORK/board` when the set of open items changed, or when the same items would now be built otherwise (#445).         |
+| [`refresh_status`](#openloops.board_refresh.refresh_status)(work_dir, \*[, job_status])         | Is the board's rebuild job alive, and is the board where it should be? Read-only.                                            |
+| [`remember_scope`](#openloops.board_refresh.remember_scope)(work_dir, \*\*given)                | Save the `given` scope values (`None` = not given) into `WORK/refresh.json`.                                                 |
 
 ### Classes
 
@@ -120,13 +120,14 @@ the hash of the `tasks.json` last published.
 * **Type:**
   The refresh’s own state
 
-### openloops.board_refresh.dir_publisher(destination, `*`, timeout=300)
+### openloops.board_refresh.dir_publisher(destination, `*`, names=None, timeout=300)
 
-A publisher that copies the board’s files to `destination`.
+A publisher that copies the board’s files to `destination`: every published one,
+or those `names` lists.
 
 `destination` is a directory, or `host:dir` (see
 [`is_remote_destination()`](#openloops.board_refresh.is_remote_destination)), which goes through `scp -o BatchMode=yes` (never a
-password prompt that would hang a timer) with `timeout` seconds. A local copy
+password prompt that would hang a timer) with `timeout` seconds per call. A local copy
 replaces each file atomically. A remote copy is sent into a staging folder next to the
 target and moved into place with one `ssh` call (`tasks.json` last), so a reader
 never sees a partly written file and an interrupted send leaves the previous complete

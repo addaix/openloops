@@ -26,6 +26,11 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 ([`openloops.loop_events`](openloops.loop_events.html.md#module-openloops.loop_events)): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**The pile** (`openloops.board_refresh.refresh_pile()`) is written and published afresh
+on a tick that starts no session, when the board shows it, so a capture is there within
+minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
+failure is one line in the log until it changes.
+
 This is the one module that talks to the network, to the owner’s own board store (the
 HTTP API of ADR-009). Nothing imports it; `import openloops` never loads it.
 
