@@ -1220,3 +1220,22 @@ def test_the_labels_moved_and_the_ones_that_could_not_be_are_printed():
               "labels_swapped": [], "labels_error": "-do/run: HTTP 502"}  # fmt: skip
     said = _task_lint_lines({"findings": [], "fixed": failed})
     assert "HTTP 502" in said and "do/run" in said
+
+
+def test_a_block_that_holds_a_fence_is_not_reopened_by_the_command_repair():
+    """The prose after it opens with a program's word: its real end is no opener."""
+    good = _PROMPT.format(stop=_STOP_RULE)
+    body = _CONSOLE + "\nopen the page; make | wait for the mail\n" + good
+    first = repair_task(body, REF)
+    assert first.body.count("**Browser prompt:**") == 1
+    assert "fence-untagged" not in first.applied
+    assert repair_task(first.body, REF).body == first.body
+
+
+def test_with_a_block_left_open_the_missing_prompt_is_the_authors():
+    (found,) = [
+        f
+        for f in check_task(_CONSOLE + "\n```text\nnever closed\n", ref=REF)
+        if f.code == "browser-prompt-missing"
+    ]
+    assert found.repair == "author" and "never closed" in found.message

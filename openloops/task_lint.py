@@ -637,13 +637,17 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
             )
     if steps and state in ("absent", "empty"):
         console = _has_console(steps)
-        auto = bool(ref) and console and bool(browser_prompt_draft(body))
+        left_open = _fence_left_open(_lf(body).split("\n"))
+        auto = (
+            bool(ref) and console and not left_open and bool(browser_prompt_draft(body))
+        )
         out.append(
             Finding(
                 "browser-prompt-missing",
                 "error" if console else "warning",
                 "browser steps but no **Browser prompt:** block for Claude in Chrome "
-                "(or `**Browser prompt:** none: <reason>`)",
+                "(or `**Browser prompt:** none: <reason>`)"
+                + ("; a code block above is never closed" if left_open else ""),
                 "auto" if auto else "author",
                 _ev(*(s.text for s in steps)),
             )

@@ -122,7 +122,8 @@ def _indent(line: str) -> int:
 def closes_fence(line: str, opener: str) -> bool:
     """Whether *line* closes the block the line *opener* opened: at least as many of its
     fence characters and nothing else, spaces after them aside, and at most three columns
-    further right than the opener (further in, it is a line of the block, as on GitHub).
+    further right than the opener (further in, it is a line of the block, as on GitHub
+    for a block at the margin or in a list).
 
     >>> closes_fence("   ```  ", "   ```bash"), closes_fence("````", "```")
     (True, True)

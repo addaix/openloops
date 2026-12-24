@@ -1511,7 +1511,7 @@ def untagged_command_fences(body: str) -> list[int]:
     >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
     []
     """
-    from openloops.task_lint import fence_mask
+    from openloops.browser_text import block_end, fence_mask
 
     lines = _lf(body).split("\n")
     folded = _details_mask(lines, fence_mask(lines))
@@ -1521,10 +1521,7 @@ def untagged_command_fences(body: str) -> list[int]:
         if not m:
             i += 1
             continue
-        fence = m.group("fence")
-        close = next(
-            (k for k in range(i + 1, len(lines)) if lines[k].strip() == fence), None
-        )
+        close = block_end(lines, i)
         if close is None:
             break
         first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
