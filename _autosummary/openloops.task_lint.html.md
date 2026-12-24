@@ -44,8 +44,9 @@ What is checked, by code:
 - `run-line-inline`: the runbook command sits inline on the Run it line (the older
   form), not alone in a `text` block the owner can copy in one tap.
 - `marker-not-last`, `labels-differ` (auto when the body gives a label the issue
-  lacks: `closer.repair_body` adds it; a task label the body does not give is the
-  owner’s to keep or remove).
+  lacks: `closer.repair_body` adds it, and takes `do/run` off when the body gives
+  `do/hands`; any other task label the body does not give is the owner’s to keep or
+  remove).
 
 Repairs are additive (every old line survives except a stale `**Run it:**` section:
 its field line, its `text` block holding only the runbook command, its fallback line)

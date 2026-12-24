@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d64d71fe"></script>
+    <script src="../_static/documentation_options.js?v=45cd7f8d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.274" />
+  <meta name="docsearch:version" content="0.1.276" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -478,6 +478,9 @@ is the caller’s; this module only says which.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.task_body.LABELS" title="openloops.task_body.LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELS</span></code></a></p></td>
 <td><p>Every label <a class="reference internal" href="#openloops.task_body.labels_of" title="openloops.task_body.labels_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">labels_of()</span></code></a> can return, in the order it returns them.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.task_body.GIVES_WAY_TO" title="openloops.task_body.GIVES_WAY_TO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GIVES_WAY_TO</span></code></a></p></td>
+<td><p>A label that gives way to another.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -506,6 +509,15 @@ is the caller’s; this module only says which.</p>
 <dt class="sig sig-object py" id="openloops.task_body.CONFIDENCES">
 <span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">CONFIDENCES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('low',</span> <span class="pre">'moderate',</span> <span class="pre">'high')</span></span><a class="headerlink" href="#openloops.task_body.CONFIDENCES" title="Link to this definition">#</a></dt>
 <dd><p>The ordinal words of a decision’s recommendation, lowest first (ADR-015 §7).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.task_body.GIVES_WAY_TO">
+<span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">GIVES_WAY_TO</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'do/run':</span> <span class="pre">'do/hands'}</span></span><a class="headerlink" href="#openloops.task_body.GIVES_WAY_TO" title="Link to this definition">#</a></dt>
+<dd><p>A label that gives way to another. <code class="docutils literal notranslate"><span class="pre">do/run</span></code> and <code class="docutils literal notranslate"><span class="pre">do/hands</span></code> are the two values of one
+answer, and the mistake that costs is the owner not being called: <code class="docutils literal notranslate"><span class="pre">do/hands</span></code> wins,
+whether the body or a person gave it (only the first command and known patterns are
+read, so a body that seems to run unattended proves little).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -624,6 +636,7 @@ only if their first word is one of <a class="reference internal" href="#openloop
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.CONFIDENCES"><code class="docutils literal notranslate"><span class="pre">CONFIDENCES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.GIVES_WAY_TO"><code class="docutils literal notranslate"><span class="pre">GIVES_WAY_TO</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.LABELS"><code class="docutils literal notranslate"><span class="pre">LABELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.TaskBody"><code class="docutils literal notranslate"><span class="pre">TaskBody</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.labels_of"><code class="docutils literal notranslate"><span class="pre">labels_of()</span></code></a></li>

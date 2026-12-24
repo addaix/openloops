@@ -15,17 +15,23 @@ stop rule from here, so the two cannot disagree about them.
 | [`CONSOLE_NAMES`](#openloops.browser_text.CONSOLE_NAMES)   | Console products named in words (a step with a verb and one of these is a step).                       |
 | [`EVIDENCE_URLS`](#openloops.browser_text.EVIDENCE_URLS)   | an issue, a pull request, a commit, a run, a blob, a local address, an example host, a published page. |
 | [`DEVICE_WORDS`](#openloops.browser_text.DEVICE_WORDS)    | Claude in Chrome cannot hold a phone.                                                                  |
+| [`FENCE_LINE`](#openloops.browser_text.FENCE_LINE)      | no backtick may follow backticks.)                                                                     |
 
 ### Functions
 
-| `fence_for`(text)                                                    |                                                                                                                          |
-|----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text) | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                      |
-| `is_console_url`(url)                                                |                                                                                                                          |
-| `lf`(text)                                                           |                                                                                                                          |
-| [`page_text`](#openloops.browser_text.page_text)(text)     | A published page as Markdown: HTML is converted, anything else is returned as it is.                                     |
-| [`prompt_field`](#openloops.browser_text.prompt_field)(body)  | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`. |
-| [`prose_lines`](#openloops.browser_text.prose_lines)(body)   | `(line number, line)` outside fenced code and `<details>`.                                                               |
+| [`block_end`](#openloops.browser_text.block_end)(lines, start)    | The index of the line that closes the block opened on line *start*.                                                                                                                                                                                                                                 |
+|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closes_fence`](#openloops.browser_text.closes_fence)(line, opener) | Whether *line* closes the block the line *opener* opened: at least as many of its fence characters and nothing else, spaces after them aside, and at most three columns further right than the opener (further in, it is a line of the block, as on GitHub for a block at the margin or in a list). |
+| `fence_for`(text)                                                           |                                                                                                                                                                                                                                                                                                     |
+| [`fence_left_open`](#openloops.browser_text.fence_left_open)(lines)     | Whether a fenced block runs to the end of *lines*: nothing closes it.                                                                                                                                                                                                                               |
+| [`fence_mask`](#openloops.browser_text.fence_mask)(lines)          | For each line, whether it is fenced code (a fence line or inside one).                                                                                                                                                                                                                              |
+| [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text)        | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                                                                                                                                                                                                 |
+| `is_console_url`(url)                                                       |                                                                                                                                                                                                                                                                                                     |
+| `lf`(text)                                                                  |                                                                                                                                                                                                                                                                                                     |
+| [`page_text`](#openloops.browser_text.page_text)(text)            | A published page as Markdown: HTML is converted, anything else is returned as it is.                                                                                                                                                                                                                |
+| [`prompt_field`](#openloops.browser_text.prompt_field)(body)         | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`.                                                                                                                                                                            |
+| [`prompt_line`](#openloops.browser_text.prompt_line)(lines)         | The index of the `**Browser prompt:**` line, outside fenced code.                                                                                                                                                                                                                                   |
+| [`prose_lines`](#openloops.browser_text.prose_lines)(body)          | `(line number, line)` outside fenced code and `<details>`.                                                                                                                                                                                                                                          |
 
 ### openloops.browser_text.CONSOLE_HOSTS *= frozenset({'ap.www.namecheap.com', 'api.slack.com', 'app.netlify.com', 'appstoreconnect.apple.com', 'console.anthropic.com', 'console.aws.amazon.com', 'console.cloud.google.com', 'create.roblox.com', 'dash.cloudflare.com', 'dashboard.stripe.com', 'developer.apple.com', 'platform.openai.com', 'play.google.com', 'portal.azure.com'})*
 
@@ -56,6 +62,63 @@ address, an example host, a published page.
 
 * **Type:**
   Evidence, not a console
+
+### openloops.browser_text.FENCE_LINE *= re.compile('^[ \\\\t]\*(?P<fence>\`{3,}(?!.\*\`)|~{3,})[ \\\\t]\*(?P<lang>[\\\\w+-]\*)')*
+
+no backtick may follow backticks.)
+
+* **Type:**
+  (A line such as “``npm login``” is inline code
+
+### openloops.browser_text.block_end(lines, start)
+
+The index of the line that closes the block opened on line *start*.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.browser_text.closes_fence(line, opener)
+
+Whether *line* closes the block the line *opener* opened: at least as many of its
+fence characters and nothing else, spaces after them aside, and at most three columns
+further right than the opener (further in, it is a line of the block, as on GitHub
+for a block at the margin or in a list).
+
+```pycon
+>>> closes_fence("   ```  ", "   ```bash"), closes_fence("````", "```")
+(True, True)
+>>> closes_fence("```bash", "```"), closes_fence("~~~", "```")
+(False, False)
+>>> closes_fence("    ```", "```text")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.browser_text.fence_left_open(lines)
+
+Whether a fenced block runs to the end of *lines*: nothing closes it.
+
+```pycon
+>>> fence_left_open(["```", "a"]), fence_left_open(["```", "a", "```"])
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### openloops.browser_text.fence_mask(lines)
+
+For each line, whether it is fenced code (a fence line or inside one).
+
+```pycon
+>>> fence_mask(["a", "```", "b", "```", "c"])
+[False, True, True, True, False]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### openloops.browser_text.has_stop_rule(text)
 
@@ -94,6 +157,13 @@ A published page as Markdown: HTML is converted, anything else is returned as it
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### openloops.browser_text.prompt_line(lines)
+
+The index of the `**Browser prompt:**` line, outside fenced code.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### openloops.browser_text.prose_lines(body)
 

@@ -13,16 +13,22 @@ openloops.browser\_text
       CONSOLE_NAMES
       EVIDENCE_URLS
       DEVICE_WORDS
+      FENCE_LINE
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      block_end
+      closes_fence
       fence_for
+      fence_left_open
+      fence_mask
       has_stop_rule
       is_console_url
       lf
       page_text
       prompt_field
+      prompt_line
       prose_lines
    

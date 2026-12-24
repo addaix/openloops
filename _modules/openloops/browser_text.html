@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d64d71fe"></script>
+    <script src="../../_static/documentation_options.js?v=45cd7f8d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.274" />
+  <meta name="docsearch:version" content="0.1.276" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -783,7 +783,8 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P&lt;text&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
 <span class="p">)</span>
 <span class="n">BP_NONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^none\s*:\s*\S"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-<span class="n">FENCE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?P&lt;fence&gt;`{3,}|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)"</span><span class="p">)</span>
+<span class="c1">#: (A line such as "```npm login```" is inline code: no backtick may follow backticks.)</span>
+<span class="n">FENCE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*(?P&lt;fence&gt;`{3,}(?!.*`)|~{3,})[ \t]*(?P&lt;lang&gt;[\w+-]*)"</span><span class="p">)</span>
 <span class="c1">#: One sentence that says to stop, and at what: "stop and hand over when it asks for a</span>
 <span class="c1">#: password". "Click Stop instance" and "do not stop for a password" are not stop rules.</span>
 <span class="n">_STOP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -831,21 +832,103 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">expandtabs</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">lstrip</span><span class="p">())</span>
+
+
+<div class="viewcode-block" id="closes_fence">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.closes_fence">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">closes_fence</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">opener</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *line* closes the block the line *opener* opened: at least as many of its</span>
+<span class="sd">    fence characters and nothing else, spaces after them aside, and at most three columns</span>
+<span class="sd">    further right than the opener (further in, it is a line of the block, as on GitHub</span>
+<span class="sd">    for a block at the margin or in a list).</span>
+
+<span class="sd">    &gt;&gt;&gt; closes_fence("   ```  ", "   ```bash"), closes_fence("````", "```")</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; closes_fence("```bash", "```"), closes_fence("~~~", "```")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    &gt;&gt;&gt; closes_fence("    ```", "```text")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">opener</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">fence</span><span class="p">,</span> <span class="n">said</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">),</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">said</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">said</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="ow">and</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">_indent</span><span class="p">(</span><span class="n">opener</span><span class="p">)</span> <span class="o">+</span> <span class="mi">3</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="fence_mask">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.fence_mask">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""For each line, whether it is fenced code (a fence line or inside one).</span>
+
+<span class="sd">    &gt;&gt;&gt; fence_mask(["a", "```", "b", "```", "c"])</span>
+<span class="sd">    [False, True, True, True, False]</span>
+<span class="sd">    """</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">opener</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">opener</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">closes_fence</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">opener</span><span class="p">):</span>
+                <span class="n">opener</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="k">elif</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">opener</span> <span class="o">=</span> <span class="n">line</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="fence_left_open">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.fence_left_open">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fence_left_open</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a fenced block runs to the end of *lines*: nothing closes it.</span>
+
+<span class="sd">    &gt;&gt;&gt; fence_left_open(["```", "a"]), fence_left_open(["```", "a", "```"])</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">fence_mask</span><span class="p">([</span><span class="o">*</span><span class="n">lines</span><span class="p">,</span> <span class="s2">""</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="block_end">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.block_end">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">block_end</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The index of the line that closes the block opened on line *start*."""</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="n">closes_fence</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">lines</span><span class="p">[</span><span class="n">start</span><span class="p">])),</span> <span class="kc">None</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="prompt_line">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.prompt_line">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">prompt_line</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The index of the ``**Browser prompt:**`` line, outside fenced code."""</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="n">BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ln</span><span class="p">)),</span> <span class="kc">None</span>
+    <span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="prose_lines">
 <a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.prose_lines">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">prose_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``(line number, line)`` outside fenced code and ``&lt;details&gt;``."""</span>
-    <span class="n">out</span><span class="p">,</span> <span class="n">fence</span><span class="p">,</span> <span class="n">details</span> <span class="o">=</span> <span class="p">[],</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
-    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)):</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">details</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">False</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
+            <span class="k">continue</span>
         <span class="n">low</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-            <span class="k">continue</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
-            <span class="k">continue</span>
         <span class="k">if</span> <span class="n">low</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;details"</span><span class="p">):</span>
             <span class="n">details</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">details</span><span class="p">:</span>
@@ -874,36 +957,18 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``</span>
 <span class="sd">    (a field with no fenced block) or ``present``."""</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">fence</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">fence</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-                <span class="n">fence</span> <span class="o">=</span> <span class="s2">""</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
-            <span class="n">fence</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)</span>
-            <span class="k">continue</span>
-        <span class="n">field</span> <span class="o">=</span> <span class="n">BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">field</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">BP_NONE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
-            <span class="k">return</span> <span class="s2">"none"</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">i</span>
-        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
-            <span class="k">if</span> <span class="n">m</span> <span class="o">:=</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]):</span>
-                <span class="n">end</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-                    <span class="p">(</span>
-                        <span class="n">k</span>
-                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
-                        <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">))</span>
-                        <span class="ow">and</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="s2">""</span>
-                    <span class="p">),</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
-                <span class="p">)</span>
-                <span class="k">return</span> <span class="s2">"present"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]),</span> <span class="n">i</span>
-            <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
-                <span class="k">break</span>
-        <span class="k">return</span> <span class="s2">"empty"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">i</span>
-    <span class="k">return</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span></div>
+    <span class="k">if</span> <span class="p">(</span><span class="n">i</span> <span class="o">:=</span> <span class="n">prompt_line</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"absent"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">BP_FIELD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">BP_NONE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">said</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"none"</span><span class="p">,</span> <span class="n">said</span><span class="p">,</span> <span class="n">i</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]):</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">block_end</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span>
+            <span class="k">return</span> <span class="s2">"present"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]),</span> <span class="n">i</span>
+        <span class="k">if</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="s2">"empty"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">i</span></div>
 
 
 

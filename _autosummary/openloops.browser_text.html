@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d64d71fe"></script>
+    <script src="../_static/documentation_options.js?v=45cd7f8d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.274" />
+  <meta name="docsearch:version" content="0.1.276" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -478,14 +478,29 @@ stop rule from here, so the two cannot disagree about them.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.DEVICE_WORDS" title="openloops.browser_text.DEVICE_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEVICE_WORDS</span></code></a></p></td>
 <td><p>Claude in Chrome cannot hold a phone.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.FENCE_LINE" title="openloops.browser_text.FENCE_LINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FENCE_LINE</span></code></a></p></td>
+<td><p>no backtick may follow backticks.)</p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.block_end" title="openloops.browser_text.block_end"><code class="xref py py-obj docutils literal notranslate"><span class="pre">block_end</span></code></a>(lines, start)</p></td>
+<td><p>The index of the line that closes the block opened on line <em>start</em>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.closes_fence" title="openloops.browser_text.closes_fence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">closes_fence</span></code></a>(line, opener)</p></td>
+<td><p>Whether <em>line</em> closes the block the line <em>opener</em> opened: at least as many of its fence characters and nothing else, spaces after them aside, and at most three columns further right than the opener (further in, it is a line of the block, as on GitHub for a block at the margin or in a list).</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">fence_for</span></code>(text)</p></td>
 <td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.fence_left_open" title="openloops.browser_text.fence_left_open"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fence_left_open</span></code></a>(lines)</p></td>
+<td><p>Whether a fenced block runs to the end of <em>lines</em>: nothing closes it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.fence_mask" title="openloops.browser_text.fence_mask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fence_mask</span></code></a>(lines)</p></td>
+<td><p>For each line, whether it is fenced code (a fence line or inside one).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.has_stop_rule" title="openloops.browser_text.has_stop_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_stop_rule</span></code></a>(text)</p></td>
 <td><p>Whether <em>text</em> tells the browsing agent to stop at a password, a code or a payment.</p></td>
@@ -502,7 +517,10 @@ stop rule from here, so the two cannot disagree about them.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_field" title="openloops.browser_text.prompt_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_field</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(state,</span> <span class="pre">prompt,</span> <span class="pre">field</span> <span class="pre">line)</span></code>: <code class="docutils literal notranslate"><span class="pre">absent</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code> (the escape hatch), <code class="docutils literal notranslate"><span class="pre">empty</span></code> (a field with no fenced block) or <code class="docutils literal notranslate"><span class="pre">present</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.prose_lines" title="openloops.browser_text.prose_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prose_lines</span></code></a>(body)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_line" title="openloops.browser_text.prompt_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_line</span></code></a>(lines)</p></td>
+<td><p>The index of the <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code> line, outside fenced code.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.prose_lines" title="openloops.browser_text.prose_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prose_lines</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(line</span> <span class="pre">number,</span> <span class="pre">line)</span></code> outside fenced code and <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code>.</p></td>
 </tr>
 </tbody>
@@ -554,6 +572,80 @@ address, an example host, a published page.</p>
 </dl>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.browser_text.FENCE_LINE">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">FENCE_LINE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('^[</span> <span class="pre">\\t]*(?P&lt;fence&gt;`{3,}(?!.*`)|~{3,})[</span> <span class="pre">\\t]*(?P&lt;lang&gt;[\\w+-]*)')</span></span><a class="headerlink" href="#openloops.browser_text.FENCE_LINE" title="Link to this definition">#</a></dt>
+<dd><p>no backtick may follow backticks.)</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>(A line such as “<code class="docutils literal notranslate"><span class="pre">`npm</span> <span class="pre">login`</span></code>” is inline code</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.block_end">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">block_end</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#block_end"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.block_end" title="Link to this definition">#</a></dt>
+<dd><p>The index of the line that closes the block opened on line <em>start</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.closes_fence">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">closes_fence</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">line</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#closes_fence"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.closes_fence" title="Link to this definition">#</a></dt>
+<dd><p>Whether <em>line</em> closes the block the line <em>opener</em> opened: at least as many of its
+fence characters and nothing else, spaces after them aside, and at most three columns
+further right than the opener (further in, it is a line of the block, as on GitHub
+for a block at the margin or in a list).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">closes_fence</span><span class="p">(</span><span class="s2">"   ```  "</span><span class="p">,</span> <span class="s2">"   ```bash"</span><span class="p">),</span> <span class="n">closes_fence</span><span class="p">(</span><span class="s2">"````"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">)</span>
+<span class="go">(True, True)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">closes_fence</span><span class="p">(</span><span class="s2">"```bash"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">),</span> <span class="n">closes_fence</span><span class="p">(</span><span class="s2">"~~~"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">)</span>
+<span class="go">(False, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">closes_fence</span><span class="p">(</span><span class="s2">"    ```"</span><span class="p">,</span> <span class="s2">"```text"</span><span class="p">)</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.fence_left_open">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">fence_left_open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#fence_left_open"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.fence_left_open" title="Link to this definition">#</a></dt>
+<dd><p>Whether a fenced block runs to the end of <em>lines</em>: nothing closes it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">fence_left_open</span><span class="p">([</span><span class="s2">"```"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">]),</span> <span class="n">fence_left_open</span><span class="p">([</span><span class="s2">"```"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">])</span>
+<span class="go">(True, False)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.fence_mask">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">fence_mask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#fence_mask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.fence_mask" title="Link to this definition">#</a></dt>
+<dd><p>For each line, whether it is fenced code (a fence line or inside one).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">fence_mask</span><span class="p">([</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"```"</span><span class="p">,</span> <span class="s2">"c"</span><span class="p">])</span>
+<span class="go">[False, True, True, True, False]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.browser_text.has_stop_rule">
 <span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">has_stop_rule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#has_stop_rule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.has_stop_rule" title="Link to this definition">#</a></dt>
@@ -598,6 +690,17 @@ address, an example host, a published page.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.prompt_line">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">prompt_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#prompt_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.prompt_line" title="Link to this definition">#</a></dt>
+<dd><p>The index of the <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code> line, outside fenced code.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -667,9 +770,15 @@ address, an example host, a published page.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.CONSOLE_PATHS"><code class="docutils literal notranslate"><span class="pre">CONSOLE_PATHS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.DEVICE_WORDS"><code class="docutils literal notranslate"><span class="pre">DEVICE_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.EVIDENCE_URLS"><code class="docutils literal notranslate"><span class="pre">EVIDENCE_URLS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.FENCE_LINE"><code class="docutils literal notranslate"><span class="pre">FENCE_LINE</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.block_end"><code class="docutils literal notranslate"><span class="pre">block_end()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.closes_fence"><code class="docutils literal notranslate"><span class="pre">closes_fence()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.fence_left_open"><code class="docutils literal notranslate"><span class="pre">fence_left_open()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.fence_mask"><code class="docutils literal notranslate"><span class="pre">fence_mask()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.has_stop_rule"><code class="docutils literal notranslate"><span class="pre">has_stop_rule()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.page_text"><code class="docutils literal notranslate"><span class="pre">page_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.prompt_field"><code class="docutils literal notranslate"><span class="pre">prompt_field()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.prompt_line"><code class="docutils literal notranslate"><span class="pre">prompt_line()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.prose_lines"><code class="docutils literal notranslate"><span class="pre">prose_lines()</span></code></a></li>
 </ul>
   </nav></div>

@@ -22,6 +22,7 @@ is the caller’s; this module only says which.
 | [`CONFIDENCES`](#openloops.task_body.CONFIDENCES)   | The ordinal words of a decision's recommendation, lowest first (ADR-015 §7).                                       |
 |----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
 | [`LABELS`](#openloops.task_body.LABELS)        | Every label [`labels_of()`](#openloops.task_body.labels_of) can return, in the order it returns them. |
+| [`GIVES_WAY_TO`](#openloops.task_body.GIVES_WAY_TO)  | A label that gives way to another.                                                                                 |
 
 ### Functions
 
@@ -37,6 +38,13 @@ is the caller’s; this module only says which.
 ### openloops.task_body.CONFIDENCES *= ('low', 'moderate', 'high')*
 
 The ordinal words of a decision’s recommendation, lowest first (ADR-015 §7).
+
+### openloops.task_body.GIVES_WAY_TO *= {'do/run': 'do/hands'}*
+
+A label that gives way to another. `do/run` and `do/hands` are the two values of one
+answer, and the mistake that costs is the owner not being called: `do/hands` wins,
+whether the body or a person gave it (only the first command and known patterns are
+read, so a body that seems to run unattended proves little).
 
 ### openloops.task_body.LABELS *= ('do/decide', 'do/hands', 'do/run', 'do/browse', 'needs/secret', 'needs/money', 'irreversible')*
 
