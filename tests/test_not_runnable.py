@@ -236,3 +236,64 @@ def test_a_brief_naming_a_command_does_not_bring_back_a_refused_line():
     brief = {"id": "a/b#3", "url": url, "command": "ls"}
     (merged,) = merge_records([gathered], [brief], briefs={1})
     assert merged["not_runnable"] and merged["run"] is None
+
+
+@pytest.mark.parametrize(
+    "marker", ['E"OF"', "'E'OF", "E\\OF", '"EO"F', "\\EOF", '"EOF"', "'EOF'"]
+)
+def test_a_partly_quoted_heredoc_word_is_a_marker(marker):
+    """Its body is text, where an apostrophe opens no quote (#364)."""
+    command = f"cat <<{marker} > f\nit's <the host>\nEOF\necho '<b>' 'ok'"
+    assert placeholder_hits(command) == ["<the host>"]
+
+
+@pytest.mark.parametrize(
+    "command, hits",
+    [
+        # two subshells, not arithmetic: the inner one closes before the outer one's end
+        ("((cd a; ls); cat <<EOF)\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((cd a; ls) ; (cat <<EOF))\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((cd a; ls) ; cat <<EOF > $(echo $(date))\nT='<tok>'\nEOF\n)", ["<tok>"]),
+        ("((cd a; ls) ; echo $((1+1)) ; cat <<EOF)\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((echo a); cat <<EOF) # see (f(x))\nT='<tok>'\nEOF", ["<tok>"]),
+        # arithmetic, as before
+        ("echo $((1<<n))\necho '<b>'", []),
+        ("(( x=1<<2 )) && (( y=1<<3 ))\necho '<b>'", []),
+        ("(((1+2)<<n))\necho '<b>'", []),
+        # ... after a heredoc whose body holds an odd quote
+        ("cat <<EOF\nit's\nEOF\nx=$((1<<2))\necho '<b>'", []),
+        ('cat > f <<EOF\nsay "hi\nEOF\nx=$((1<<n))\necho \'<b>\' "q"', []),
+        ("cat <<A <<'B'\n(\nA\n'\nB\nx=$((1<<n))\necho '<b>'", []),
+        # ... whose operand stands alone on a later line
+        ("x=$((1<<2))\ncat <<EOF\n2\nit's\nEOF\ny=$((1<<3))\necho '<b>'", []),
+        ("x=$((1<<n))\ny=$((1<<3))\ncat <<EOF\nn\nEOF\necho '<b>'", []),
+        (
+            "x=$((1<<2 +\n 1))\necho $((3<<2)); cat <<'EOF'\n2\nx=$((1<<2))\n"
+            "url='<host>'\nit's\nEOF",
+            ["<host>"],
+        ),
+        # ... over several lines too
+        ("x=$((1<<2 +\n 3))\necho '<b>'", []),
+        ("(( x = 1<<n |\n 2 ))\necho '<b>'", []),
+        ("for ((i=1<<3;\n i<9; i++)); do echo '<b>'; done\necho '<c>'", []),
+        ("echo ')' $((1<<n)) \")\"  # )\necho '<b>'", []),
+        ("x=$((1<<2)); ((cd a; ls) ; cat <<EOF\nT='<tok>'\nEOF", ["<tok>"]),
+    ],
+)
+def test_two_subshells_are_no_arithmetic(command, hits):
+    assert placeholder_hits(command) == hits
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["((", "(( ", "((a", "))", "()", "<<", "<<'", '<<"', "\\", "#", "<<a\n", "((<<a "],
+)
+def test_a_long_run_of_openers_takes_linear_time(unit):
+    import time
+
+    from openloops.runbook import _outside_single_quotes
+
+    for tail in ("", "))"):
+        start = time.perf_counter()
+        _outside_single_quotes((unit * 65_000)[:65_000] + tail)
+        assert time.perf_counter() - start < 2

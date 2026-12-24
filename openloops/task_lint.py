@@ -156,6 +156,14 @@ NOUN_MARKERS = (
     "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
     "previous", "background", "nightly", "second",
 )  # fmt: skip
+#: ... but a place is no noun's marker where it opens the sentence or ends the clause before
+#: the ask, and the code follows the verb: "while we run `a` in the background run `b`"
+#: (not "in the background run of `make`", nor "we will in the background run `b`").
+_IN_BACKGROUND = re.compile(
+    r"(?:(?:^|[.!?;]\s)\W*|\b(?:if|when|while|once|after|before|until)\b[^,;.!?]*)"
+    r"\b(?P<place>in\s+the\s+background)\s+$",
+    re.IGNORECASE,
+)
 #: A word right before the verb that makes it a state, not an ask: "has run",
 #: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you
 #: have run `x`"; "you had run" tells the past), and ``not`` only after an auxiliary (#353):
@@ -237,6 +245,7 @@ _AGENT_RUNS = re.compile(
     # directly: "we then run `x`" (#353)
     r"|(?:\b(?i:we)|\bI)\s+then\s+$"
 )
+_AGENT_NAMED = re.compile(rf"\b(?:(?i:{'|'.join(map(re.escape, AGENT_NAMES))})|I)\b")
 #: A line that is an index entry: it opens with another issue (``owner/repo#N``, an
 #: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.
 _ISSUE_ENTRY = re.compile(
@@ -522,9 +531,26 @@ def _current_lines(body: str) -> list[str]:
 _IN_WORD = r"[.!?](?=(?-i:[a-z0-9_]))"
 _NOT_END = rf"(?:[^.!?;]|{_IN_WORD})"
 _WORD_CHAR = rf"(?:[^.!?;,\s]|{_IN_WORD})"
+# The space between the first word and the object word is not optional: with nothing
+# between them, a long run without a space was split at each of its characters.
 _SAME_DOER = re.compile(
     rf"^(?:{_NOT_END}*(?:,|\band)\s+(?:then\s+)?"
-    rf"|{_WORD_CHAR}*\s*(?:{_WORD_CHAR}+\s+)?then\s+)$",
+    rf"|{_WORD_CHAR}*(?:\s+(?:{_WORD_CHAR}+\s+)?)?then\s+)$",
+    re.IGNORECASE,
+)
+#: The agent's command is said to fail: what follows is no longer the agent's ("we will
+#: run `a` and it will fail, then run `b`"). Any other remark on it changes nothing.
+_AGENT_FAILS = re.compile(
+    r"\b(?:and|but)\s+(?:it|this|that|they)"
+    r"(?:(?:\s+(?:will|may|might|could|can|should)|['\u2019]ll)?\s+(?:fail|break|stop|crash)"
+    r"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))"
+    r"(?:s|es|ed)?(?=\s*(?:,|$|then\b))",  # "will stop the old server" is no failure
+    re.IGNORECASE,
+)
+#: Right after the code: the command is the reader's, whoever acted before ("run `b`
+#: yourself", "run `b` on tw yourself"; not "run `b`, so you need not do it yourself").
+_YOURSELF = re.compile(
+    r"\s+(?:(?!(?:and|or|so|you|unless|to|not|than|of|without)\b)\w+\s+){0,2}yourself\b",
     re.IGNORECASE,
 )
 #: An open subordinate clause: the agent's verb in it does not make the main clause the
@@ -533,6 +559,20 @@ _SUBORDINATE = re.compile(
     r"\b(?:if|when|whenever|once|after|before|until|unless|while|as soon as)\b[^,;.!?]*$",
     re.IGNORECASE,
 )
+
+
+def _place_before_ask(before: str) -> bool:
+    """Whether *before*, the text up to a verb, ends in an "in the background" that says
+    where, with no agent for the verb's subject."""
+    place = _IN_BACKGROUND.search(before)
+    return bool(place) and not _AGENT_RUNS.search(before[: place.start("place")])
+
+
+def _agent_failed(gap: str) -> bool:
+    """Whether *gap*, the text after an agent's command, says that it fails and names no
+    agent again for what follows ("and it will fail, then we'll fix it and run `b`")."""
+    failed = _AGENT_FAILS.search(gap)
+    return bool(failed) and not _AGENT_NAMED.search(gap, failed.end())
 
 
 def _owner_runs(line: str) -> bool:
@@ -549,8 +589,11 @@ def _owner_runs(line: str) -> bool:
         before = masked[max(0, match.start("verb") - 200) : match.start("verb")]
         # a verb joined to an agent's ("we will run it and paste `x`") is the agent's too;
         # a new subject ("and you run `x`") or a new sentence ends that
-        if agent_end >= 0 and _SAME_DOER.search(
-            masked[agent_end : match.start("verb")]
+        gap = masked[agent_end : match.start("verb")] if agent_end >= 0 else ""
+        if (
+            _SAME_DOER.search(gap)
+            and not _agent_failed(gap)
+            and not _YOURSELF.match(masked, match.end())
         ):
             agent_end = match.end("verb")
             continue
@@ -564,7 +607,10 @@ def _owner_runs(line: str) -> bool:
         after = masked[match.end("verb") : match.end("verb") + 4].lower()
         stem = _NT_STEMS.get(prev, prev[:-3] if prev.endswith("n't") else "")
         if (
-            prev in NOUN_MARKERS
+            (
+                prev in NOUN_MARKERS
+                and not (after.startswith(" `") and _place_before_ask(before))
+            )
             or (prev in NOT_AN_ASK_BEFORE and not (prev == "have" and prev2 == "you"))
             or (prev == "not" and prev2 in NOT_AFTER)
             or stem in NOT_AFTER
