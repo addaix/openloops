@@ -222,9 +222,9 @@ def test_no_live_page_for_a_done_plan_or_on_windows(monkeypatch, tmp_path, chang
 
     monkeypatch.setattr(cli, "_at_terminal", lambda: True)
     monkeypatch.setattr(pp, "can_open_browser", lambda: True)
-    if "platform" in change:
-        monkeypatch.setattr(cli.sys, "platform", change["platform"])
     row = {**_single(tmp_path), "already_done": change.get("already_done", False)}
+    if "platform" in change:  # after the planning, which looks programs up
+        monkeypatch.setattr(cli.sys, "platform", change["platform"])
     assert cli._live_page_confirm(row, timeout=5) is None
 
 

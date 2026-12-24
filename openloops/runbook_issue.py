@@ -39,7 +39,7 @@ from importlib import resources
 from typing import Any
 
 from openloops.base import record_lines
-from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text
+from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text, scripts_in
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
@@ -607,6 +607,8 @@ KNOWN_PROGRAMS = frozenset(
 )
 #: How much of one command's help the reviewer is given.
 HELP_CHARS = 3000
+#: How much of a script the task starts: the reviewer is to judge what it does.
+SCRIPT_CHARS = 12_000
 
 
 def gather_facts(
@@ -618,12 +620,18 @@ def gather_facts(
     """Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
     ``ssh``, for each folder it works in that is a git checkout, its status and remote, and
     the head of the help of a program it cannot know (else it judges a command by its
-    name). Reads only."""
+    name), and the text of a script it starts, which is read, not started
+    (:func:`openloops.command_syntax.help_text`). Reads only."""
 
     def _run(argv: list[str]) -> tuple[int, str]:
         try:
             done = subprocess.run(  # noqa: S603 - fixed read-only git commands
-                argv, capture_output=True, text=True, timeout=20, check=False
+                argv,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+                env={**os.environ, **_QUIET_GIT},
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return 1, str(exc)
@@ -643,12 +651,21 @@ def gather_facts(
             if status != 0 or top.strip() in checkouts:
                 continue  # not a checkout, or one already described
             checkouts.add(top.strip())
-            status, out = run(["git", "-C", path, "status", "--porcelain", "-b"])
-            if status != 0:
-                continue
-            lines = out.splitlines()
-            more = f" (+{len(lines) - 6} more lines)" if len(lines) > 6 else ""
-            rows.append(f"git status of {folder}: " + " | ".join(lines[:6]) + more)
+            named = ["config", "-z", "--get-regexp", r"^filter\..*\.(clean|process)$"]
+            _, out = run(["git", "-C", path, *named])
+            filters = [f for f in out.split("\0") if f.startswith("filter.")]
+            if not all(map(_LFS_FILTER.fullmatch, filters)):
+                rows.append(
+                    f"git status of {folder}: not asked, it has filters of its own"
+                )
+            else:
+                asked = ["status", "--porcelain", "-b", "--ignore-submodules=all"]
+                status, out = run(["git", "-C", path, *asked])
+                if status != 0:
+                    continue
+                lines = out.splitlines()
+                more = f" (+{len(lines) - 6} more lines)" if len(lines) > 6 else ""
+                rows.append(f"git status of {folder}: " + " | ".join(lines[:6]) + more)
             status, out = run(["git", "-C", path, "remote", "get-url", "origin"])
             if status != 0 or not out.strip():
                 continue
@@ -660,8 +677,31 @@ def gather_facts(
         for label, text in helps.items():
             more = " [cut]" if len(text) > HELP_CHARS else ""
             rows.append(f"`{label} --help` says: {text[:HELP_CHARS].strip()}{more}")
+        for name, text in scripts_in(step.command, cwd=step.cwd).items():
+            rows.append(_script_fact(name, text))
         facts[step.id] = rows
     return facts
+
+
+#: The one filter ``git status`` may start: git's own large-file one.
+_LFS_FILTER = re.compile(r"filter\.\S+\ngit-lfs (?:clean|filter-process)[-\w %]*")
+#: ``git status`` as a read alone: it starts no file-system monitor and writes no index.
+_QUIET_GIT = {
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "core.fsmonitor",
+    "GIT_CONFIG_VALUE_0": "false",
+}
+
+
+def _script_fact(name: str, text: str) -> str:
+    from openloops.egress import redact_credentials
+
+    if not text.strip():
+        return f"`{name}` is a file with no text to read; it was not started"
+    text = redact_credentials(text)
+    more = f" [cut: {len(text)} characters in all]" if len(text) > SCRIPT_CHARS else ""
+    return f"the text of `{name}`, not started: {text[:SCRIPT_CHARS].strip()}{more}"
 
 
 def _github_facts(
@@ -805,7 +845,6 @@ def claude_reviewer(
             )
         argv = [exe, "-p", "--model", model, "--tools", "", "--no-session-persistence"]
         argv += ["--system-prompt", _agent_prompt(), "--output-format", "text"]
-        argv.append(review_prompt(plan, facts))
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_")}
         env.pop("CLAUDECODE", None)
         # A batch is judged in one call: the time allowed grows with its steps.
@@ -818,11 +857,13 @@ def claude_reviewer(
                 timeout=allowed,
                 check=False,
                 env=env,
-                stdin=subprocess.DEVNULL,
+                # not an argument: one is limited in length, and shown by `ps`
+                input=review_prompt(plan, facts),
+                encoding="utf-8",
             )
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"the reviewer gave no answer in {allowed:g}s") from None
-        except OSError as exc:  # e.g. the prompt is too long for one argument
+        except OSError as exc:
             raise RuntimeError(f"the reviewer could not be started: {exc}") from exc
         if done.returncode != 0:
             tail = (done.stderr or done.stdout).strip()[-300:]
