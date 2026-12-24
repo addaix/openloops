@@ -34,7 +34,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from dol import FileLock, atomic_write
+from dol import atomic_write, file_lock
 
 from openloops.board import BOARD_FILES, OPTIONAL_FILES
 from openloops.board_store import (
@@ -64,9 +64,12 @@ NO_STORE = {
 }
 #: Its presence in the store root allows imports; see the module docstring.
 IMPORT_FLAG = ".import-open"
-#: What a write locks, across threads and processes: :class:`dol.FileLock` keeps its lock
-#: in a file beside this one, with ``.lock`` added.
-_WRITES = ".writes"
+#: What a write locks: the store's ``.lock``, across threads and processes. (dol names a
+#: lock after the file it guards, with a suffix; this one guards the folder, and keeps the
+#: name it always had, so that two versions of a server exclude each other in a reload.)
+_LOCK_FILE = {"path": ".l", "sidecar": "ock"}
+#: How often a listing that a write overtakes is read again before it is answered.
+_LIST_TRIES = 3
 
 
 def _etag(text: str) -> str:
@@ -106,9 +109,14 @@ def mk_app(
         raise ValueError(f"files must be plain names, not paths: {sorted(served)}")
     root = Path(store_root).expanduser()
     store = board_docs_store(root)
+
     # Only writes take it: a web server usually runs several worker processes, and two of
     # them could both see an event as absent and both "create" it.
-    writes = FileLock(root / _WRITES)
+    # Opened for each write: a kept handle would be inherited by a child of the worker,
+    # which could then hold the lock after the worker itself is gone.
+    def write_lock():
+        return file_lock(root / _LOCK_FILE["path"], sidecar=_LOCK_FILE["sidecar"])
+
     # Interactive API docs would answer without a role: off.
     app = FastAPI(title=title, docs_url=None, redoc_url=None, openapi_url=None)
     # Every poll lists every collection; re-reading every file each time is the cost
@@ -116,8 +124,10 @@ def mk_app(
     # counter in a dotfile that every write raises inside the lock, after its document, so
     # every worker sees it (a directory mtime would not do: coarse kernel clocks can give
     # two writes one stamp). Reading takes no lock: a file is replaced whole, and the
-    # counter is read before the documents, so a listing that a write overtakes is kept
-    # under the older count and read again.
+    # counter is read before the documents and after them, so a listing that a write
+    # overtakes is read again, or at worst kept under the older count until the next poll.
+    # (Between a document and its counter a GET shows the new one and a listing the old:
+    # that write has not been answered yet.)
     listings: dict[str, tuple[Any, dict, str]] = {}
 
     def require_role(request: Request) -> str:
@@ -144,18 +154,21 @@ def mk_app(
     def listing_of(collection: str) -> tuple[dict, str]:
         if collection not in COLLECTIONS:
             raise BoardStoreError(404, f"no collection {collection!r}")
-        now = generation(collection)
-        cached = listings.get(collection)
-        if cached and cached[0] == now:
-            return cached[1], cached[2]
-        listing = list_docs(store, collection)
+        for _ in range(_LIST_TRIES):
+            now = generation(collection)
+            cached = listings.get(collection)
+            if cached and cached[0] == now:
+                return cached[1], cached[2]
+            listing = list_docs(store, collection)
+            if generation(collection) == now:
+                break
         tag = _etag("".join(d["id"] + d["version"] for d in listing["docs"]))
         listings[collection] = (now, listing, tag)
         return listing, tag
 
     def write(collection, doc_id, data, role, if_match, if_none_match):
-        with writes:
-            if not writes.held:  # a folder or a filesystem that cannot be locked
+        with write_lock() as held:
+            if not held:  # a folder or a filesystem that cannot be locked
                 raise BoardStoreError(503, "the store cannot be locked for a write")
             result = put_doc(
                 store,

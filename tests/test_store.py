@@ -135,6 +135,17 @@ def test_keys_are_posix_whatever_the_platform_separator_is(tmp_path, monkeypatch
     assert inner == {}
 
 
+def test_a_text_file_is_on_the_disk_before_the_write_returns(tmp_path, monkeypatch):
+    import os
+
+    from openloops.store import AtomicTextFiles
+
+    store, synced, fsync = AtomicTextFiles(tmp_path), [], os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(fd) or fsync(fd))
+    store["a.json"] = "x"
+    assert synced
+
+
 def test_a_text_file_is_replaced_whole_private_and_leaves_nothing_behind(tmp_path):
     import os
 

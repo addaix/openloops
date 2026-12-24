@@ -203,24 +203,55 @@ def test_a_write_by_another_worker_invalidates_the_cached_listing(client, tmp_pa
     assert len(client.get("/board-store/outbox", headers=OWNER).json()["docs"]) == 2
 
 
-def test_a_listing_a_write_overtakes_is_read_again(client, tmp_path, monkeypatch):
-    """Reading takes no lock: a listing read while a document lands is never kept."""
+@pytest.mark.parametrize("writes", [1, 9])
+def test_a_listing_a_write_overtakes_is_read_again(client, monkeypatch, writes):
+    """Reading takes no lock: a listing read while documents land is never kept."""
     from openloops import board_server
 
-    PUT, LIST = client.put, board_server.list_docs
-    assert PUT("/board-store/outbox/e1", json={"n": 1}, headers=OWNER).status_code == 200
+    LIST, landed = board_server.list_docs, []
+
+    def put(n):
+        path = f"/board-store/outbox/e{n}"
+        assert client.put(path, json={"n": n}, headers=OWNER).status_code == 200
 
     def overtaken(store, collection):
         listing = LIST(store, collection)
-        monkeypatch.setattr(board_server, "list_docs", LIST)
-        assert PUT("/board-store/outbox/e2", json={"n": 2}, headers=OWNER).status_code == 200
+        if len(landed) < writes:
+            landed.append(put(len(landed) + 1))
         return listing
 
+    def listed():
+        docs = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+        return [d["id"] for d in docs]
+
+    put(0)
     monkeypatch.setattr(board_server, "list_docs", overtaken)
-    first = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
-    assert [d["id"] for d in first] == ["e1"]
-    second = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
-    assert [d["id"] for d in second] == ["e1", "e2"]
+    first = listed()
+    if writes == 1:
+        assert first == ["e0", "e1"]
+    else:  # a store that never rests is answered, a write behind
+        assert len(first) == len(landed) == board_server._LIST_TRIES
+    monkeypatch.setattr(board_server, "list_docs", LIST)
+    assert listed() == [f"e{n}" for n in range(len(landed) + 1)]
+
+
+def test_the_write_lock_is_the_one_the_version_before_took(client, tmp_path):
+    fcntl = pytest.importorskip("fcntl")
+    import threading
+
+    with open(tmp_path / "store" / ".lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        done = []
+        args = ("/board-store/outbox/e1",)
+        kwargs = dict(json={"n": 1}, headers=OWNER)
+        writer = threading.Thread(
+            target=lambda: done.append(client.put(*args, **kwargs).status_code)
+        )
+        writer.start()
+        writer.join(0.5)
+        assert not done
+    writer.join(10)
+    assert done == [200]
 
 
 def test_workers_that_create_one_event_at_once_create_it_once(tmp_path):
