@@ -114,18 +114,31 @@ def has_stop_rule(text: str) -> bool:
     )
 
 
-def closes_fence(line: str, fence: str) -> bool:
-    """Whether *line* closes the block *fence* opened: at least as many of its characters
-    and nothing else. A closing fence may be indented (a block under a list item) and may
-    have spaces after it, so every reader of fences asks here.
+def _indent(line: str) -> int:
+    line = line.expandtabs(4)
+    return len(line) - len(line.lstrip())
 
-    >>> closes_fence("   ```  ", "```"), closes_fence("````", "```")
+
+def closes_fence(line: str, opener: str) -> bool:
+    """Whether *line* closes the block the line *opener* opened: at least as many of its
+    fence characters and nothing else, spaces after them aside, and at most three columns
+    further right than the opener (further in, it is a line of the block, as on GitHub).
+
+    >>> closes_fence("   ```  ", "   ```bash"), closes_fence("````", "```")
     (True, True)
     >>> closes_fence("```bash", "```"), closes_fence("~~~", "```")
     (False, False)
+    >>> closes_fence("    ```", "```text")
+    False
     """
-    line = line.strip()
-    return line.startswith(fence) and not line.strip(fence[0])
+    if not (m := FENCE_LINE.match(opener)):
+        return False
+    fence, said = m.group("fence"), line.strip()
+    return (
+        said.startswith(fence)
+        and not said.strip(fence[0])
+        and _indent(line) <= _indent(opener) + 3
+    )
 
 
 def fence_mask(lines: list[str]) -> list[bool]:
@@ -134,25 +147,33 @@ def fence_mask(lines: list[str]) -> list[bool]:
     >>> fence_mask(["a", "```", "b", "```", "c"])
     [False, True, True, True, False]
     """
-    out, fence = [], ""
+    out, opener = [], ""
     for line in lines:
-        if fence:
+        if opener:
             out.append(True)
-            if closes_fence(line, fence):
-                fence = ""
-        elif m := FENCE_LINE.match(line):
-            fence = m.group("fence")
+            if closes_fence(line, opener):
+                opener = ""
+        elif FENCE_LINE.match(line):
+            opener = line
             out.append(True)
         else:
             out.append(False)
     return out
 
 
-def block_end(lines: list[str], start: int, fence: str) -> int | None:
-    """The index of the line that closes the block *fence* opened on line *start*."""
-    return next(
-        (k for k in range(start + 1, len(lines)) if closes_fence(lines[k], fence)), None
-    )
+def fence_left_open(lines: list[str]) -> bool:
+    """Whether a fenced block runs to the end of *lines*: nothing closes it.
+
+    >>> fence_left_open(["```", "a"]), fence_left_open(["```", "a", "```"])
+    (True, False)
+    """
+    return fence_mask([*lines, ""])[-1]
+
+
+def block_end(lines: list[str], start: int) -> int | None:
+    """The index of the line that closes the block opened on line *start*."""
+    rest = range(start + 1, len(lines))
+    return next((k for k in rest if closes_fence(lines[k], lines[start])), None)
 
 
 def prompt_line(lines: list[str]) -> int | None:
@@ -203,8 +224,8 @@ def prompt_field(body: str) -> tuple[str, str, int]:
     if BP_NONE.match(said):
         return "none", said, i
     for j in range(i + 1, len(lines)):
-        if m := FENCE_LINE.match(lines[j]):
-            end = block_end(lines, j, m.group("fence"))
+        if FENCE_LINE.match(lines[j]):
+            end = block_end(lines, j)
             return "present", "\n".join(lines[j + 1 : end]), i
         if lines[j].strip() and not lines[j].lstrip().startswith("("):
             break

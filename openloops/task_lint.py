@@ -42,9 +42,9 @@ What is checked, by code:
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older
   form), not alone in a ``text`` block the owner can copy in one tap.
 - ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
-  lacks, or has the other of ``do/run`` and ``do/hands``: ``closer.repair_body`` adds it,
-  or swaps the two; any other task label the body does not give is the owner's to keep
-  or remove).
+  lacks: ``closer.repair_body`` adds it, and takes ``do/run`` off when the body gives
+  ``do/hands``; any other task label the body does not give is the owner's to keep or
+  remove).
 
 Repairs are additive (every old line survives except a stale ``**Run it:**`` section:
 its field line, its ``text`` block holding only the runbook command, its fallback line)
@@ -79,6 +79,7 @@ from openloops.browser_text import (
     URL as _URL,
     block_end as _block_end,
     fence_for as _fence_for,
+    fence_left_open as _fence_left_open,
     fence_mask,
     has_stop_rule,
     is_console_url as _is_console_url,
@@ -690,16 +691,14 @@ def _marker_findings(body: str) -> list[Finding]:
 
 
 def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
-    from openloops.task_body import EXCLUSIVE_LABELS, LABELS, labels_of, parse_task_body
+    from openloops.task_body import GIVES_WAY_TO, LABELS, labels_of, parse_task_body
 
     expected = set(labels_of(parse_task_body(_lf(body))))
     actual = {lab for lab in (str(x).casefold() for x in labels) if lab in LABELS}
     if expected == actual:
         return []
-    swap = any(
-        expected & set(slot) and (actual - expected) & set(slot)
-        for slot in EXCLUSIVE_LABELS
-    )
+    held = {n for n, other in GIVES_WAY_TO.items() if other in actual - expected}
+    swap = any(n in actual and o in expected for n, o in GIVES_WAY_TO.items())
     return [
         Finding(
             "labels-differ",
@@ -707,9 +706,9 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
             "labels the body gives that it lacks: "
             f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
             f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
-            # closer.repair_body adds the missing ones and swaps do/run and do/hands;
+            # closer.repair_body adds the missing ones and takes do/run off for do/hands;
             # any other extra one may be the owner's
-            "auto" if expected - actual or swap else "author",
+            "auto" if expected - actual - held or swap else "author",
         )
     ]
 
@@ -873,7 +872,7 @@ def _add_stop_rules(body: str) -> str:
         return body
     for j in range(field_at + 1, len(lines)):
         if m := _FENCE_LINE.match(lines[j]):
-            close = _block_end(lines, j, m.group("fence"))
+            close = _block_end(lines, j)
             if close is None:
                 return body
             indent = lines[j][: m.start("fence")]
@@ -924,7 +923,8 @@ def repair_task(
 
     if has("browser-prompt-unsafe"):
         done("browser-prompt-unsafe", _add_stop_rules(text))
-    if has("browser-prompt-missing"):
+    # With a block left open, a drafted prompt would land inside it: the author closes it.
+    if has("browser-prompt-missing") and not _fence_left_open(text.split("\n")):
         state, _, at = _browser_prompt(text)
         if state == "empty":
             if block := _draft_block(text, title=title):

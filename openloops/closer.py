@@ -1257,10 +1257,11 @@ def repair_body(
     Then the task labels (:data:`openloops.task_body.LABELS`) the (repaired) body gives
     (:func:`openloops.task_body.labels_of`) and the issue lacks are added, a missing one
     made in the repository first, so GitHub, ``ge`` and a label search see the same kind
-    of task as the board. Add-only, but for one slot: ``do/run`` and ``do/hands`` are the
-    two values of one answer (:data:`openloops.task_body.EXCLUSIVE_LABELS`), so when the
-    body gives one, the other is removed and named in ``labels_swapped``. Any other task
-    label the body does not give is left and named in ``labels_extra``.
+    of task as the board. Add-only, but for ``do/run``: it gives way to ``do/hands``
+    (:data:`openloops.task_body.GIVES_WAY_TO`), so it is removed, and named in
+    ``labels_swapped``, when the body gives ``do/hands``, and not added beside a
+    ``do/hands`` a person gave. Any other task label the body does not give is left and
+    named in ``labels_extra``.
 
     Returns ``{ref, action, reason, applied, left, labels_added, labels_swapped,
     labels_extra}`` (and ``labels_error`` when a label could not be moved): ``action`` is
@@ -1328,8 +1329,8 @@ def repair_body(
         ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
         + ["--json", "body", "--jq", ".body"]
     )
-    # `gh`'s text output has LF line ends whatever the body's own are (CRLF from the web
-    # editor), so the two reads are compared with their line ends made equal.
+    # A body saved in the web editor has CRLF line ends. This read is text, where they
+    # become LF, and the first was JSON, where they stay: compare them made equal.
     if status != 0 or lf(out).rstrip("\n") != lf(old).rstrip("\n"):
         result.update(
             action="error",
@@ -1355,23 +1356,20 @@ def _sync_task_labels(
 
     Add-only (ADR-024 §2 as amended): a task label the body does not give stays, since
     a person may have put it there on purpose; it is reported in ``labels_extra``. The
-    exception is the other value of an answer the body gives (``do/run`` when it gives
-    ``do/hands``): it is removed, after the right one is on the issue, and reported in
-    ``labels_swapped``. A failure is ``labels_error``, never a change of ``action``: the
-    body step's outcome stands.
+    exception is ``do/run``, which gives way to ``do/hands``: it is removed when the body
+    gives ``do/hands``, after that one is on the issue, and reported in
+    ``labels_swapped``; beside a ``do/hands`` only a person gave, it is not added. A
+    failure is ``labels_error``, never a change of ``action``: the body step's outcome
+    stands.
     """
-    from openloops.task_body import EXCLUSIVE_LABELS, LABEL_COLORS, LABEL_DESCRIPTIONS
+    from openloops.task_body import GIVES_WAY_TO, LABEL_COLORS, LABEL_DESCRIPTIONS
     from openloops.task_body import LABELS, labels_of, parse_task_body
 
     want = set(labels_of(parse_task_body(body)))
     have = {n.casefold() for n in _label_names(issue)} & set(LABELS)
-    add = sorted(want - have)
-    stale = {
-        n: right
-        for slot in EXCLUSIVE_LABELS
-        for right in want & set(slot)
-        for n in (have - want) & set(slot)
-    }
+    held = {n for n, other in GIVES_WAY_TO.items() if other in have - want}
+    add = sorted(want - have - held)
+    stale = {n: o for n, o in GIVES_WAY_TO.items() if n in have and o in want}
     result.update(
         labels_added=add,
         labels_swapped=sorted(stale),

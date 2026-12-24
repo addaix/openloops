@@ -1168,3 +1168,55 @@ def test_a_body_saved_with_crlf_is_repaired(monkeypatch, tmp_path):
     gh, row = _repair("", gh=TextGh({REF: _issue(body)}))
     assert (row["action"], row["applied"]) == ("repaired", ["run-line-missing"]), row
     assert gh.issues[REF]["body"].startswith("**Run it:**")
+
+
+_CONSOLE = (
+    "1. Open https://github.com/settings/tokens and click Generate.\n\n"
+    "```text\nPaste this:\n\n    ```bash\n    make\n    ```\n```\n"
+)
+_PROMPT = "\n**Browser prompt:**\n\n```text\nOpen https://github.com/settings/tokens.\n{stop}```\n"
+_STOP_RULE = "Stop and hand over to me when it asks for a password.\n"
+
+
+def test_a_fence_far_inside_a_block_is_a_line_of_the_block():
+    good = _CONSOLE + _PROMPT.format(stop=_STOP_RULE)
+    assert not [f for f in codes(good) if f.startswith("browser-prompt")]
+    assert repair_task(good, REF).body.count("**Browser prompt:**") == 1
+    unsafe = repair_task(_CONSOLE + _PROMPT.format(stop=""), REF)
+    assert "browser-prompt-unsafe" in unsafe.applied
+    assert unsafe.body.count("**Browser prompt:**") == 1
+
+
+@pytest.mark.parametrize("body", [_CONSOLE, _CONSOLE + "\n```text\nnever closed\n"])
+def test_a_drafted_prompt_is_drafted_once_at_most(body):
+    first = repair_task(body, REF)
+    assert first.body.count("**Browser prompt:**") <= 1
+    assert repair_task(first.body, REF).body == first.body
+
+
+def test_a_hands_label_a_person_set_is_kept_and_do_run_not_put_beside_it(
+    monkeypatch, tmp_path
+):
+    """The body's first command seems to run unattended; a later one needs the owner."""
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+    body = SHELL + "\n```bash\nnpm login\n```\n" + VERIFY
+    issue = _issue(run_line_text(REF) + "\n\n" + body)
+    issue["labels"] += [{"name": "do/hands"}]
+    gh = EditGh({REF: issue})
+    _, row = _repair("", gh=gh)
+    assert row["labels_swapped"] == [] and row["labels_added"] == []
+    assert row["labels_extra"] == ["do/hands"]
+    assert _labels(gh) == {"manual-task", "do/hands"}
+
+
+def test_the_labels_moved_and_the_ones_that_could_not_be_are_printed():
+    from openloops.__main__ import _task_lint_lines
+
+    fixed = {"action": "repaired", "reason": "repaired: marker-not-last",
+             "labels_added": ["do/hands"], "labels_swapped": ["do/run"]}  # fmt: skip
+    said = _task_lint_lines({"findings": [], "fixed": fixed})
+    assert said.endswith("marker-not-last; labels: +do/hands, -do/run")
+    failed = {"action": "unchanged", "reason": "nothing", "labels_added": [],
+              "labels_swapped": [], "labels_error": "-do/run: HTTP 502"}  # fmt: skip
+    said = _task_lint_lines({"findings": [], "fixed": failed})
+    assert "HTTP 502" in said and "do/run" in said
