@@ -24,6 +24,7 @@ from openloops.command_risk import interactive_reasons, risk_floor
 
 __all__ = [
     "CONFIDENCES",
+    "EXCLUSIVE_LABELS",
     "IMPACTS",
     "LABELS",
     "TaskBody",
@@ -44,6 +45,10 @@ LABELS = (
     "needs/money",
     "irreversible",
 )
+
+#: Labels that are the values of one answer (does the command need the owner's hands?): an
+#: issue carries at most one of each group, so giving one takes the others away.
+EXCLUSIVE_LABELS = (("do/hands", "do/run"),)
 
 #: Each label's description on GitHub, in the owner's words (``closer.repair_body`` makes a
 #: missing label with it). ``do/run`` and ``do/hands`` are the board's "You needed" facet

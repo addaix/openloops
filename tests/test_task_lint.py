@@ -1059,3 +1059,112 @@ def test_a_quoted_details_tag_hides_no_run_section():
         "Notes on `<details>` use.\n\n" + run_line_text(REF) + "\n\n" + SHELL + VERIFY
     )
     assert has_run_line(body, REF) and repair_task(body, REF).body == body
+
+
+#: A code block the way a list item holds one, and one whose closing fence has spaces.
+INDENTED = "   ```text\n   the widget's name: demo\n   ```\n"
+TRAILING = "```text\nthe widget's name: demo\n```  \n"
+
+
+@pytest.mark.parametrize("block", [INDENTED, TRAILING], ids=["indented", "trailing"])
+def test_a_block_with_an_indented_or_spaced_closing_fence_ends_there(block):
+    steps = "1. Copy this name:\n\n" + block + "\n"
+    later = "2. Go to https://dash.cloudflare.com/profile and click Create Token.\n"
+    assert [s.console for s in browser_steps(steps + later)] == [True]
+
+    body = steps + CONSOLE + "\n" + PROMPT.format(rules=STOP)
+    assert not {"browser-prompt-missing", "browser-prompt-unsafe"} & set(codes(body))
+    # the prompt is there: no second one is drafted
+    assert repair_task(body, REF).body.count("**Browser prompt:**") == 1
+
+    bare = steps + CONSOLE + "\n" + PROMPT.format(rules="2. click Done")
+    fixed = repair_task(bare, REF)
+    assert fixed.applied == ("browser-prompt-unsafe",)
+    assert "2. click Done\nRules:\n- Stop and hand over" in fixed.body
+    assert repair_task(fixed.body, REF).body == fixed.body
+
+
+@pytest.mark.parametrize("indent, end", [("   ", ""), ("", "  ")])
+def test_stop_rules_go_inside_a_prompt_whose_fence_is_indented_or_spaced(indent, end):
+    block = ["```text", "Start at: https://dash.cloudflare.com/x", "1. click Save"]
+    block = "\n".join(indent + ln for ln in [*block, "```" + end])
+    body = f"{CONSOLE}\n{indent}**Browser prompt:**\n\n{block}\n\nAfter it.\n"
+    fixed = repair_task(body, REF)
+    assert fixed.applied == ("browser-prompt-unsafe",)
+    assert closer._additive(body, fixed.body) == ""
+    lines = fixed.body.split("\n")
+    first, last = lines.index(indent + "Rules:"), lines.index(indent + "```" + end)
+    # inside the block, and as far in as the block, or the list item would end there
+    assert first < last < lines.index("After it.")
+    assert all(ln.startswith(indent) for ln in lines[first:last])
+    assert repair_task(fixed.body, REF).body == fixed.body
+
+
+HANDS = run_line_text(REF) + "\n\n```bash\nnpm login\n```\n" + VERIFY
+
+
+def _labels(gh):
+    return {lab["name"] for lab in gh.issues[REF]["labels"]}
+
+
+@pytest.mark.parametrize("before", [["do/run"], ["do/run", "do/hands"]])
+def test_a_task_that_now_needs_hands_loses_the_label_that_says_it_does_not(
+    monkeypatch, tmp_path, before
+):
+    """`do/run` and `do/hands` are one answer with two values: never both."""
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+    issue = _issue(HANDS)
+    issue["labels"] += [{"name": n} for n in [*before, "irreversible", "mine"]]
+    gh = EditGh({REF: issue})
+    _, dry = _repair("", gh=gh, dry_run=True)
+    assert dry["labels_swapped"] == ["do/run"] and dry["action"] == "would-repair"
+    assert gh.writes == []
+    _, row = _repair("", gh=gh)
+    assert row["labels_swapped"] == ["do/run"] and row["action"] == "repaired"
+    assert row["labels_extra"] == ["irreversible"]  # still the owner's to judge
+    assert _labels(gh) == {"manual-task", "do/hands", "irreversible", "mine"}
+    _, again = _repair("", gh=gh)
+    assert again["action"] == "unchanged" and again["labels_swapped"] == []
+
+
+def test_the_swap_is_one_way_only_when_the_body_gives_the_other(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+    issue = _issue("**Ask:** pick one\n**Verify:** none possible\n")
+    issue["labels"] += [{"name": "do/hands"}]  # the body has no command: no answer
+    gh = EditGh({REF: issue})
+    _, row = _repair("", gh=gh)
+    assert row["labels_swapped"] == [] and row["labels_extra"] == ["do/hands"]
+    assert "do/hands" in _labels(gh)
+
+
+def test_the_old_label_stays_when_the_new_one_cannot_be_added(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+
+    class NoAdd(closer.GhDeliver):
+        def label(self, ref, name, *, add):
+            return (False, "HTTP 403") if add else super().label(ref, name, add=add)
+
+        def ensure_label(self, ref, name, *, color, description):
+            return False, "HTTP 403"
+
+    issue = _issue(HANDS)
+    issue["labels"] += [{"name": "do/run"}]
+    gh = EditGh({REF: issue})
+    _, row = _repair("", gh=gh, deliver=NoAdd(gh))
+    assert row["labels_swapped"] == [] and "HTTP 403" in row["labels_error"]
+    assert "do/run" in _labels(gh)
+
+
+def test_a_body_saved_with_crlf_is_repaired(monkeypatch, tmp_path):
+    """GitHub's web editor saves CRLF; `gh`'s plain text output reads it back as LF."""
+    monkeypatch.setenv("OPENLOOPS_STATE_DIR", str(tmp_path))
+
+    class TextGh(EditGh):
+        def __call__(self, args, *, input=None):
+            status, out = super().__call__(args, input=input)
+            return status, out.replace("\r\n", "\n")
+
+    body = (SHELL + VERIFY).replace("\n", "\r\n")
+    gh, row = _repair("", gh=TextGh({REF: _issue(body)}))
+    assert (row["action"], row["applied"]) == ("repaired", ["run-line-missing"]), row
+    assert gh.issues[REF]["body"].startswith("**Run it:**")
