@@ -66,7 +66,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from openloops.egress import CredentialFound, scrub
-from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
+from openloops.obligations import (
+    TWO_COMMANDS,
+    PredicateOutcome,
+    default_run_check,
+    names_two_commands,
+    parse_verify,
+)
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
 from openloops.vacuous import cannot_fail
@@ -665,7 +671,7 @@ def report(
             result, issue, outcome, by=by, note=note, attempt=attempt,
             deliver=deliver, dry_run=dry_run,
         )  # fmt: skip
-    own_check, _ = parse_verify(issue.get("body") or "")
+    own_check, own_text = parse_verify(issue.get("body") or "")
     command = (check or own_check or "").strip()
     source = check_source if check else "the issue's Verify line"
     result["check"] = command or None
@@ -676,6 +682,8 @@ def report(
             action="no-check",
             reason="no check: only the person's own tap closes this task",
         )
+        if names_two_commands(own_check, own_text):
+            result.update(reason=f"left open: {TWO_COMMANDS}", two_commands=True)
         if not (ran and outcome in ("done", "failed")):
             return result
     else:
@@ -819,7 +827,8 @@ def task_done(
         shared_repos=shared_repos,
         dry_run=dry_run,
     )
-    if row["action"] == "no-check" and not row.get("vacuous"):
+    said = row.get("vacuous") or row.get("two_commands")
+    if row["action"] == "no-check" and not said:
         row["reason"] = (
             "no Verify check, so a report cannot close it: close it yourself if it is done"
         )

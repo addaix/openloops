@@ -794,6 +794,90 @@ def parse_session(body: str) -> str:
     return match.group("text").strip("` ") if match else ""
 
 
+#: Why a field that names two commands is no check (:func:`second_command`).
+TWO_COMMANDS = "the Verify field has more than one command (join them with `&&` in one)"
+
+#: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".
+_JOINS = re.compile(
+    r"(?:\b(?:and|then|also|or|plus|but|next)\b|[,;.&+]|<br\s*/?>)"
+    r"(?:\s+(?:and|then|also|that|run|with|by|if|when|so|does|the|next|check))*[\s:,*_]*$",
+    re.IGNORECASE,
+)
+_ASIDE = re.compile(r"\([^()]*\)")
+
+
+def _is_a_command(code: str, like: str) -> bool:
+    """Whether *code* reads as a command, not as a value, a path or a name: a program known
+    here, or the first command's own (*like*), with something to work on."""
+    from openloops.read_allowlist import READ_FORMS, READ_PROGRAMS, SYSTEM_READS
+
+    first, *more = code.split()[:2] or [""]
+    known = READ_PROGRAMS | SYSTEM_READS | SHELL_FIRST_WORDS | set(READ_FORMS)
+    return bool(more) and (first in known or first == like.split()[0])
+
+
+def second_command(verify_text: str) -> str:
+    """The second command a Verify field asks for (``''``: it has one at most): a code span
+    joined to the first ("`a` and `b`"), or a later one that reads as a command after a
+    joining word. What the first one prints, an aside in brackets and a file's name are none.
+
+    >>> second_command("`npm view x version` prints `1.0`, and `gh repo view o/x` shows it")
+    'gh repo view o/x'
+    >>> second_command("`test -f a`, `test -f b`"), second_command("`a` or `b`")
+    ('test -f b', 'b')
+    >>> second_command("`echo 3` prints `3`"), second_command("`a x` (an agent runs `ls b`)")
+    ('', '')
+    """
+    spans = list(_CODE_SPAN.finditer(verify_text or ""))
+    # an aside is blanked, unless it is inside a span: a command may hold brackets
+    text = list(verify_text or "")
+    for span in spans:
+        text[span.start() : span.end()] = "x" * (span.end() - span.start())
+    shown = _ASIDE.sub(lambda m: "\0" * len(m[0]), "".join(text))
+    asked = [s for s in spans if shown[s.start()] != "\0"]
+    for n, span in enumerate(asked[1:], 1):
+        before = shown[asked[n - 1].end() : span.start()].replace("\0", "")
+        code, first = span.group("code").strip(), asked[0].group("code").strip()
+        if not (_JOINS.search(before) or not before.strip()):
+            continue
+        joined = before.strip(" \t\n*_")
+        direct = n == 1 and joined != "." and _JOINS.match(joined)
+        if code and first and (direct or _is_a_command(code, first)):
+            return code
+    return ""
+
+
+def names_two_commands(command: str, verify_text: str) -> bool:
+    """Whether what :func:`parse_verify` returned says that its field has two commands: a
+    whole one is there, and none was given.
+
+    >>> names_two_commands(*parse_verify("**Verify:** `ls a` and `ls b`"))
+    True
+    >>> any(names_two_commands(*parse_verify(f"**Verify:** {t}")) for t in ("`a`", "`a", "none"))
+    False
+    """
+    if command or _refuses_execution(verify_text):
+        return False
+    span = _CODE_SPAN.search(verify_text or "")
+    return bool(span and span.group("code").strip())
+
+
+def _rest_of_paragraph(body: str, end: int) -> str:
+    """The lines right under a field that GitHub shows as part of it: up to an empty line,
+    another field, a list item, a heading, a quote, a table, a tag or a fence."""
+    rest = []
+    for line in body[end:].split("\n")[1:]:
+        if not line.strip() or _NEW_BLOCK.match(line):
+            break
+        rest.append(line)
+    return "".join("\n" + line for line in rest)
+
+
+_NEW_BLOCK = re.compile(
+    r"[ \t]*(?:\*\*|__|[-*+][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~|[A-Z][A-Za-z ]{0,23}:)"
+)
+
+
 def parse_verify(body: str) -> tuple[str, str]:
     """``(predicate, verify_text)`` for an issue body. Both are ``''`` when absent.
 
@@ -819,17 +903,26 @@ def parse_verify(body: str) -> tuple[str, str]:
     >>> parse_verify(body)[0]
     'real'
 
+    Nor is a field with two commands: running the first alone would answer for both
+    (:func:`second_command`, #496).
+
+    >>> parse_verify('**Verify:** `test -f x` and `test -f y`')[0]
+    ''
+
     An unterminated code span is not a command -- it is a malformed field, and saying so
     is the difference between a row that reads ``?`` and one that silently reads open:
 
     >>> parse_verify('**Verify:** `echo one &&' + chr(10) + 'echo two`')
     ('', '`echo one &&')
     """
-    match = _VERIFY_FIELD.search(_without_quoted_code(body or ""))
+    shown = _without_quoted_code(body or "")
+    match = _VERIFY_FIELD.search(shown)
     if match is None:
         return "", ""
     text = match.group("text").strip()
     if _refuses_execution(text):
+        return "", text
+    if second_command(text + _rest_of_paragraph(shown, match.end())):
         return "", text
     span = _CODE_SPAN.search(text)
     command = span.group("code").strip() if span else ""
@@ -1200,6 +1293,10 @@ def _verdict(
                 "malformed verify field (ambiguous): starts like 'none' but carries a "
                 "code span; not run",
                 verify_text,
+            )
+        if names_two_commands(command, verify_text):
+            return UNKNOWN, _evidence(
+                f"unverified: {TWO_COMMANDS}; not run", verify_text
             )
         # A field with a backtick but no complete code span is a malformed predicate.
         # Saying so is the difference between a `?` and a row that reads open for a
