@@ -9,6 +9,7 @@ else changes anything; the first answer wins; no answer declines.
 from __future__ import annotations
 
 import http.client
+import socket
 import sys
 import threading
 import time
@@ -57,6 +58,19 @@ def _request(srv, method, path, *, body=None, headers=None, host=None):
     out = resp.status, dict(resp.getheaders()), resp.read().decode("utf-8", "replace")
     conn.close()
     return out
+
+
+def _raw_post(srv, path, size):
+    """A POST with no ``Origin`` when small (refused), else with the page's own."""
+    lines = [
+        f"POST {_path(srv)}{path} HTTP/1.0",
+        f"Host: 127.0.0.1:{srv.port}",
+        "Content-Type: application/x-www-form-urlencoded",
+        f"Content-Length: {size}",
+    ]
+    if size > 1000:
+        lines.append(f"Origin: http://127.0.0.1:{srv.port}")
+    return "\r\n".join([*lines, "", ""]).encode() + b"a" * size
 
 
 def _path(srv):
@@ -155,6 +169,33 @@ def test_an_oversized_body_is_refused(server):
         },
     )
     assert status == 413 and server.decision is None
+
+
+@pytest.mark.parametrize(
+    "path, size, status",
+    [("/answer", 100_000, 413), ("/answer", 40, 403), ("/other", 100_000, 404)],
+)
+def test_a_refused_request_ends_in_its_answer_not_in_a_reset(
+    server, path, size, status
+):
+    """What was sent is read before the connection closes: unread, it resets it, and on
+    Windows the sender can lose the answer (#470)."""
+    with socket.create_connection(("127.0.0.1", server.port), timeout=5) as sock:
+        sock.sendall(_raw_post(server, path, size))
+        got = b""
+        while chunk := sock.recv(65536):
+            got += chunk
+        time.sleep(0.2)  # a reset would come right after the end
+        assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0
+    assert got.split()[1] == str(status).encode() and server.decision is None
+
+
+def test_a_body_that_never_comes_does_not_hold_the_answer(server):
+    started = time.monotonic()
+    with socket.create_connection(("127.0.0.1", server.port), timeout=5) as sock:
+        sock.sendall(_raw_post(server, "/other", 100_000)[:400])
+        assert sock.recv(65536).split()[1] == b"404"
+    assert time.monotonic() - started < 3
 
 
 def test_other_methods_are_refused(server):
