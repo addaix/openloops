@@ -1197,6 +1197,20 @@ def test_a_check_in_between_does_not_hide_a_report_that_failed(tmp_path):
     assert calls[-1]["attempt"] == calls[0]["attempt"]
 
 
+def test_a_failure_stored_before_the_outcome_was_kept_is_told_as_one(tmp_path):
+    store, plan = _store(tmp_path), _one_issue(after=["s1"], check="c2")
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error")
+    _run(plan, store, close, runner=FakeRunner({"echo a": (1, "")}))
+    (key,) = [k for k in store if k.startswith("reports/")]
+    old = json.loads(store[key])
+    for row in old["issues"]:
+        row.pop("outcome"), row.pop("ran")
+    store[key] = json.dumps(old)
+    _run(plan, store, close, minutes=5, run_check=_checks({"c1", "c2"}))
+    assert [c["outcome"] for c in calls] == ["failed", "failed"]
+
+
 def test_a_report_stored_before_the_steps_were_named_on_it_is_made_again(tmp_path):
     store, plan = _store(tmp_path), _two_issues()
     approve(plan, via="session: yes", store=store, now=NOW)
