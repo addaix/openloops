@@ -667,8 +667,8 @@ def default_sources(
     ``board_only``: for what is published (the board, the weekly page), the pile is read
     only from ``pile.json``, so a pile kept off the board stays off it, and an outside
     source only when its setting says ``"publish": true`` (:mod:`openloops.outside`; none
-    is read unless the settings name one). ``outside``: what they gave, when they were
-    asked already."""
+    is read unless the settings name one). ``outside``: what the settings' sources gave,
+    when they were asked already."""
     from openloops.outside import is_set
 
     work = board_work(work_dir)

@@ -375,7 +375,10 @@ def _local_day(at: str) -> str:
     """The day of a stored time where the person is."""
     from openloops.loops import to_utc
 
-    return to_utc(at).astimezone().date().isoformat()
+    try:
+        return to_utc(at).astimezone().date().isoformat()
+    except (OverflowError, OSError, ValueError):  # year 1: no local day everywhere
+        return at[:10]
 
 
 def _people_report(people: dict | None) -> str:

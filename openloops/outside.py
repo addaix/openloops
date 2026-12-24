@@ -198,8 +198,10 @@ def _when(value: Any, name: str, *, end: bool = False) -> str | None:
         if end and len(str(value).strip()) == len("2026-12-15"):
             at += timedelta(days=1, seconds=-1)
         return _loops.iso(at)
-    except (TypeError, ValueError, AttributeError, OverflowError) as exc:
-        raise ValueError(f"{name} is not a time") from exc
+    except (TypeError, ValueError, AttributeError, OverflowError, OSError) as exc:
+        raise ValueError(
+            f"{name} is not a time"
+        ) from exc  # OSError: Windows, old dates
 
 
 def to_loop(row: Mapping[str, Any], *, name: str, now: datetime) -> _loops.Loop:

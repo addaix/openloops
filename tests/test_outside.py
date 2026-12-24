@@ -132,6 +132,19 @@ def test_blocked_lists_them_under_the_repositories():
     assert "ada-lovelace" in cli._blocked_report(failed)
 
 
+def test_a_due_date_in_the_year_1_stops_nothing(monkeypatch):
+    rows = [{"id": "x", "title": "x", "due": "0001-01-01T00:00:00Z"}]
+    found = _sources(rows)
+    report = tools.blocked(issues_source=[], blockers_source={}, loops_sources=found)
+    monkeypatch.setattr("openloops.loops.to_utc", lambda at: _Raises())
+    assert "(was due 0001-01-01)" in cli._blocked_report(report)
+
+
+class _Raises:
+    def astimezone(self):
+        raise OverflowError("date value out of range")
+
+
 def test_the_review_has_them_by_the_method_s_rules():
     found = O.gather(_sources(), now=NOW)["loops"]
     packet = R.review(store={}, now=NOW, outside=found)
