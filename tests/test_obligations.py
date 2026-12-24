@@ -1216,3 +1216,92 @@ def test_with_no_ask_line_the_title_decides_whether_it_is_by_ear():
         ]
     )
     assert row["ask"] == "" and row["by_ear"] is False
+
+
+#: What a check printed, and whether that is an answer: judged on all it printed, not on
+#: the one short line kept for display.
+_TRACEBACK = (
+    "Traceback (most recent call last):\n"
+    '  File "<string>", line 1, in <module>\n'
+    "ModuleNotFoundError: No module named 'pkg'"
+)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cat reads the sample")
+@pytest.mark.parametrize(
+    "printed, state",
+    [
+        (_TRACEBACK, "unknown"),
+        ("a line of the log\n" * 60 + "HTTP 401: Bad credentials", "unknown"),
+        (_TRACEBACK + "\n1 of 3 left to do", "open"),
+        ("a line of the log\n" * 60 + "still 2 to do", "open"),
+        # a log or a listing that mentions an error on its way has still answered
+        ("a line\n" * 90 + "retry: connection refused\n" + "x\n" * 9 + "2 to do", "open"),
+    ],
+)
+def test_a_check_is_judged_by_where_its_error_is(tmp_path, printed, state):
+    sample = tmp_path / "printed.txt"
+    sample.write_text(printed + "\n")
+    issue = {
+        "repository": {"nameWithOwner": "acme/widget"},
+        "number": 1,
+        "title": "t",
+        "body": f"**Verify:** `cat {sample} >&2; exit 1`",
+        "createdAt": "2026-12-01T00:00:00Z",
+    }
+    report = owed(
+        owners=["acme"], issues_source=[issue], write_guard=lambda command: ""
+    )
+    (row,) = report["rows"]
+    assert row["state"] == state, row["evidence"]
+    assert "\n" not in row["evidence"] and len(row["evidence"]) < 520
+    if "401" in printed:
+        assert "HTTP 401" in row["evidence"]  # why it is unknown, not the log's start
+
+
+def test_a_listing_on_stdout_is_an_answer_whatever_its_last_line_says():
+    listing = "a line of the listing\n" * 60 + "404 not found.html differs"
+    assert not_an_answer(1, listing, stderr="") == ""
+    assert not_an_answer(1, listing + "\nHTTP 401", stderr="HTTP 401") != ""
+
+
+def _said(tmp_path, *, stderr, status=1):
+    source = tmp_path / "err.txt"
+    source.write_text(stderr, encoding="utf-8")
+    return shell_predicate(f"cat '{source.as_posix()}' >&2; exit {status}")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the check is a POSIX shell line")
+@pytest.mark.parametrize("status", [1, 127])
+def test_a_key_printed_by_a_check_that_failed_is_withheld_whole(tmp_path, status):
+    """The lines to show are picked after the withholding: a cut key is not recognised."""
+    dashes = "-" * 5
+    key = [f"{dashes}BEGIN OPENSSH PRIVATE KEY{dashes}", *["b3BlbnNzaC1rZXktdjEA" * 3] * 8,
+           f"{dashes}END OPENSSH PRIVATE KEY{dashes}"]  # fmt: skip
+    outcome = _said(
+        tmp_path, stderr="\n".join(["permission denied", *key]) + "\n", status=status
+    )
+    assert outcome.unusable
+    assert "withheld" in outcome.output
+    assert "b3Blbn" not in outcome.output and "PRIVATE KEY" not in outcome.output
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the check is a POSIX shell line")
+def test_the_line_that_says_why_a_check_failed_comes_first(tmp_path):
+    hints = "\n".join(f"hint {n}" for n in range(3))
+    out = _said(tmp_path, stderr=f"checking\nHTTP 401: Bad credentials\n{hints}\n")
+    assert out.unusable and out.output.startswith("HTTP 401: Bad credentials")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the check is a POSIX shell line")
+def test_the_line_shown_is_the_error_not_a_file_that_is_named_like_one(tmp_path):
+    source = tmp_path / "err.txt"
+    source.write_text("HTTP 401: Bad credentials\nhint\n", encoding="utf-8")
+    listing = "404 not found.html " + "x" * 500
+    said = shell_predicate(f"echo '{listing}'; cat '{source.as_posix()}' >&2; exit 1")
+    assert said.output.startswith("HTTP 401: Bad credentials")
+
+
+def test_a_module_python_cannot_find_is_no_answer():
+    assert not_an_answer(1, "/usr/bin/python3: No module named nosuchpkg")
+    assert not not_an_answer(1, "the log says: No module named x, 2 to do")

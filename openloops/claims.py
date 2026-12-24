@@ -28,6 +28,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from openloops.base import record_lines
+
 __all__ = ["Claim", "claims_in", "holders", "in_flight", "parse_body"]
 
 #: The marker every claim comment ends with (crowsnest's comment format, version 1).
@@ -247,7 +249,7 @@ def in_flight(
             errors.append(f"{owner}: {exc}")
             continue
         listed = True
-        for line in (out or "").splitlines():
+        for line in record_lines(out):
             if line.strip():
                 rows.append(
                     _row(json.loads(line), me=me, stale_days=stale_days, now=now)

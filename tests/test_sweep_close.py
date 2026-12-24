@@ -281,6 +281,13 @@ def test_a_closed_task_whose_check_fails_now_comes_back_into_view():
     assert [row["ref"] for row in rows] == ["me/r#1"]
 
 
+def test_a_closed_task_whose_check_gives_no_answer_is_said_not_dropped():
+    rows = sw.recheck_closed(
+        owners=["me"], issues=[issue(1)], owed=fake_owed({1: UNKNOWN}), now=T0
+    )
+    assert [(row["ref"], row["state"]) for row in rows] == [("me/r#1", "?")]
+
+
 def test_the_cli_lists_what_looks_done_and_what_would_close(monkeypatch):
     from openloops import __main__ as cli
 

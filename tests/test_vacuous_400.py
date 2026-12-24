@@ -366,3 +366,116 @@ def test_the_pid_before_a_quote_is_no_ansi_c_string():
     found = cannot_fail("test -f $(echo $$'\\') || true")
     assert found is not None and found.level == "error"
     assert cannot_fail("x=$(echo $$'\\'); true") is not None
+
+
+# ----------------------------------------------------------------------- #436: leftovers
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # `pipefail` or `set -e` in a comment or an argument sets nothing
+        "df -h  # pipefail",
+        "ssh h df | head  # set -e",
+        "echo errexit",
+        "bash -c 'df -h' # -e",
+        # the words after `ssh h --` are the command
+        "ssh h -- df -h",
+        "ssh -p 22 h -o BatchMode=yes -- df -h",
+        # every command of a carried list feeds the pipe
+        "sh -c 'gh issue view 1 -R me/r; true' | grep -q done",
+        "ssh h 'gh issue view 1 -R me/r && date' | grep -q done",
+        # a read of a value that nothing tests
+        "gh issue view 1 -R me/r --json state,stateReason",
+        "gh issue view 7 -R o/r --json state --jq .state",
+        "gh pr view https://github.com/o/r/pull/3 --json state",
+        "gh repo view o/r --json visibility",
+        "cd ~ && gh repo view o/r --json isPrivate -q .isPrivate",
+        # still the issue's own words
+        "gh issue view 1 -R me/r --json comments --jq '.comments[].body' | grep -q done",
+        "gh issue view 1 -R me/r --json comments --jq '.comments' | grep -q done",
+        "gh issue view 1 -R me/r --json body --jq . | grep -q done",
+        "gh issue view 1 -R me/r | grep -qE '^state:.*CLOSED|done'",
+        "gh issue view 1 -R me/r | grep -qF '^state:'",
+        "gh issue view 1 -R me/r | grep -qv '^state: CLOSED'",
+        "ssh h 'cd /x; df -h'",
+        "ssh h 'cd /x && df -h'",
+        "ssh h timeout 5 df -h",
+        # a key of the header with no value: every issue has it
+        "gh issue view 1 -R me/r | grep -q '^state:'",
+        "gh issue view 1 -R me/r | grep -qE '^labels:'",
+        "gh issue view 1 -R me/r | grep -qE '^state:\\s+[A-Z]+'",
+        # nearby forms of the read that nothing tests
+        "gh issue view '#7' -R o/r --json state",
+        "gh run view 123 -R o/r --json conclusion",
+        "gh api repos/o/r/issues/7 --jq .state",
+        "gh repo view o/r --json name,isPrivate -q .isPrivate",
+        "set -- -e; df -h",
+    ],
+)
+def test_the_leftover_shapes_are_errors(command):
+    found = cannot_fail(command, ref=REF)
+    assert found is not None and found.level == "error", command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash -o pipefail -c 'gh api x | head -1'",
+        "bash -euo pipefail -c 'test -f x; echo ok'",
+        "bash -c 'set -euo pipefail; test -f x; echo ok'",
+        "ssh h 'set -o pipefail; gh api x | head'",
+        "test -d /x; set -e; test -f x; echo ok",
+        "shopt -so errexit; test -f x; echo ok",
+        # getting in is the check, whatever carries it
+        "ssh h timeout 5 true",
+        "ssh h 'cd /opt/app && true'",
+        "ssh h -- true",
+        "sudo -n sh -c true",
+        # the header `gh` prints, not the body
+        "gh issue view 1 -R me/r | grep -qE '^state:\\s+CLOSED'",
+        "gh issue view 1 -R me/r | grep -q '^labels:.*shipped'",
+        # with -w, `inactive` is no longer `active`, and nothing prints "not active"
+        "systemctl is-active foo | grep -qw active",
+        "systemctl --user is-active foo | grep -q -w active",
+        # it fails when the thing is not there
+        "gh repo view o/r --json name",
+        "gh repo view o/new --json name,visibility",
+        "gh repo view o/new --json nameWithOwner,isPrivate -q .nameWithOwner",
+        "gh run view 123 -R o/r --exit-status",
+        "gh api repos/o/r/issues/7 --jq .state | grep -qx closed",
+        "ssh h 'cd /opt && systemctl is-active foo' | grep -qw active",
+        "gh repo view o/r",
+        "gh release view v1 --json tagName",
+        "gh pr view my-branch --json state",
+        "gh issue view 7 -R o/r --json state --jq 'if .state==\"CLOSED\" then . else error(\"open\") end'",
+        "gh issue view 7 -R o/r --json state | jq -e '.state==\"CLOSED\"'",
+    ],
+)
+def test_the_leftover_shapes_that_can_fail_are_not_judged(command):
+    assert cannot_fail(command, ref=REF) is None, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "systemctl is-active foo | grep -q active",
+        "kubectl get nodes | grep -qw ready",  # `not ready` still holds it
+        "hatchway check x | grep -qw allowed",  # and so does `"allowed": false`
+        # a line of the body may start so, though the Verify line itself does not
+        "gh issue view 1 -R me/r | grep -q '^Shipped'",
+        # `ol done` comments here itself, under the owner's login
+        "gh issue view 1 -R me/r --json comments --jq '.comments[].author.login' | grep -q someone",
+        "gh issue view 1 -R me/r --json comments --jq '.comments | length' | grep -qv '^0$'",
+        "gh issue view 1 -R me/r | grep -qE '^comments:\\s+[1-9]'",
+        "gh issue view 1 -R me/r | grep -q '^author:.*me'",
+        # the last command feeds the pipe: what came before it hides nothing
+        "ssh h 'make -j 4 && curl -s localhost/health' | grep -q ok",
+        "ssh h 'grep -q x f && curl -s localhost/health' | grep -q ok",
+        "ssh h 'systemctl is-active foo || echo not active' | grep -qw active",
+        "ssh h 'systemctl is-active foo; systemctl status bar' | grep -qw active",
+    ],
+)
+def test_the_leftover_shapes_that_are_only_likely_are_warnings(command):
+    found = cannot_fail(command, ref=REF)
+    assert found is not None and found.level == "warning", command

@@ -36,6 +36,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from openloops.base import record_lines
 from openloops.runbook import parse_ref
 
 __all__ = [
@@ -176,7 +177,7 @@ def read_checks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str,
     if status != 0:
         raise LookupError(f"{ref}: could not read its comments ({out.strip()[:120]})")
     found = []
-    for line in out.splitlines():
+    for line in record_lines(out):
         try:
             comment = json.loads(line)
         except ValueError:
@@ -241,7 +242,7 @@ def read_owner_checks(
             errors.append(f"{owner}: {error}")
             continue
         read_any = True
-        for line in (out or "").splitlines():
+        for line in record_lines(out):
             try:
                 node = json.loads(line)
                 ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()

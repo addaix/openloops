@@ -1577,7 +1577,7 @@ def sweep_close(
     check failed once since filing and then passed twice some minutes apart; every other
     passing task is listed as "looks done" with what is missing. Without --close nothing
     is written to GitHub. --recheck also lists the tasks closed in the last week whose
-    check fails now. Run it from a periodic job to have the passes counted."""
+    check fails now or gives no answer. Run it from a periodic job to have the passes counted."""
     from openloops import sweep_close as sweeper
 
     try:
@@ -1843,8 +1843,20 @@ def _task_lint_lines(result: dict) -> str:
     lines = [f"{f['level']} {f['code']}: {f['message']}" for f in result["findings"]]
     fixed = result.get("fixed")
     if fixed:
-        lines.append(f"fix: {fixed['action']}: {fixed['reason']}")
+        lines.append(f"fix: {_fix_said(fixed)}")
     return "\n".join(lines or ["ok"])
+
+
+def _fix_said(fixed: dict) -> str:
+    """What a repair did, in one line: every label it moved or could not move is named."""
+    said = f"{fixed['action']}: {fixed['reason']}"
+    moved = [f"+{n}" for n in fixed.get("labels_added") or ()]
+    moved += [f"-{n}" for n in fixed.get("labels_swapped") or ()]
+    if moved and not said.endswith(labels := "labels: " + ", ".join(moved)):
+        said += f"; {labels}"
+    if error := fixed.get("labels_error"):
+        said += f"; labels not changed: {error}"
+    return said
 
 
 def _task_lint_all_lines(report: dict) -> str:
@@ -1854,9 +1866,7 @@ def _task_lint_all_lines(report: dict) -> str:
     lines += [f"  {code}: {n}" for code, n in report["counts"].items()]
     for row in report["rows"]:
         lines.append(f"{row['ref']}  " + " ".join(f["code"] for f in row["findings"]))
-    lines += [
-        f"fix {r['ref']}: {r['action']}: {r['reason']}" for r in report.get("fixed", ())
-    ]
+    lines += [f"fix {r['ref']}: {_fix_said(r)}" for r in report.get("fixed", ())]
     return "\n".join(lines)
 
 

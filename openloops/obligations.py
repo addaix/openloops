@@ -135,7 +135,7 @@ import signal
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any
 
@@ -224,7 +224,9 @@ class PredicateOutcome:
     """What evaluating one predicate produced.
 
     ``status`` is the shell exit status, or ``None`` for "could not be run" — the
-    difference between an answer and the absence of one.
+    difference between an answer and the absence of one. ``output`` is one short line to
+    show. ``unusable`` is what :func:`not_an_answer` said of the output before it was cut
+    to that line (``""``: it answered); ``None`` when the evaluator did not judge it.
 
     >>> PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output
     (0, 'timed out')
@@ -232,6 +234,7 @@ class PredicateOutcome:
 
     status: int | None
     output: str = ""
+    unusable: str | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -722,7 +725,7 @@ def _refuses_execution(verify_text: str) -> bool:
     Deliberately broad: a bare prefix test with no word boundary. Its only job is to
     prevent the phantom discharge, and over-matching here costs a ``?``, never a false
     ``done``. Whether the field is the *documented* answer is a separate, stricter
-    question -- :func:`_is_no_predicate`.
+    question -- :func:`says_no_check`.
 
     >>> _refuses_execution('none needed, `true` would pass')
     True
@@ -734,7 +737,7 @@ def _refuses_execution(verify_text: str) -> bool:
     return _field_start(verify_text).startswith(_NO_PREDICATE_PREFIXES)
 
 
-def _is_no_predicate(verify_text: str) -> bool:
+def says_no_check(verify_text: str) -> bool:
     """Whether a verify field is the documented "no predicate is possible" answer.
 
     Such a field was read and understood, so it reads ``open`` with its prose as the
@@ -742,15 +745,15 @@ def _is_no_predicate(verify_text: str) -> bool:
     merely *starts like* one (``nonexistent: `test ! -e x```) is not: nothing in it is
     run (:func:`_refuses_execution`), and it reads ``?`` rather than a quiet ``open``.
 
-    >>> _is_no_predicate('none possible - no `gh` query observes a decision.')
+    >>> says_no_check('none possible - no `gh` query observes a decision.')
     True
-    >>> _is_no_predicate('**N/A**')
+    >>> says_no_check('**N/A**')
     True
-    >>> _is_no_predicate('nonexistent: `test ! -e legacy.py`')
+    >>> says_no_check('nonexistent: `test ! -e legacy.py`')
     False
-    >>> _is_no_predicate('none of the old files remain: `! ls old/*.py`')
+    >>> says_no_check('none of the old files remain: `! ls old/*.py`')
     False
-    >>> _is_no_predicate('')
+    >>> says_no_check('')
     False
     """
     return bool(_DOCUMENTED_NO_PREDICATE.match(_field_start(verify_text)))
@@ -836,6 +839,71 @@ def parse_verify(body: str) -> tuple[str, str]:
     return command, text
 
 
+#: What makes a line look like a Verify field to a person, whatever :func:`parse_verify`
+#: can read: "Verify the domain" and a name such as ``verify-email`` do not.
+_VERIFY = r"(?<![`\w])verif(?:y|ication)\b"
+_VERIFY_LIKE = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        # the word at the start of a line (after a bullet, a number, a checkbox, a quote, a
+        # tag, a table's bar), then its colon, a stop, a dash, or nothing more
+        rf"^(?:[^\w`]|_|\d+[.)]|[a-z][.)]|\[x\]|</?\w+[ ]?/?>)*verif(?:y|ication)\b"
+        rf"(?:[ \t]*\([^)\n]*\))?"
+        rf"(?:[*_]{{0,3}}(?:</\w+>)?[ \t]*(?:[:|\u2013\u2014]|\.(?![\w])|-\s|$)|[*_]{{2}}|</)",
+        # "How to verify:", "Verify by running:", "Verify command (Mac):"
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}"
+        rf"(?:[ ]+(?:with|by|running|using|via|commands?|checks?|steps?|live|again|this|it|on|in))"
+        rf"{{0,3}}[*_ ]*(?:\([^)\n]{{0,80}}\)[*_ ]*)?:(?!//)",
+        # "Verify with `test -f x`": the word, then a command with its arguments
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}[^`\n]{{0,60}}`[^`\s]+\s[^`\n]*`",
+        # a "Verify:" that opens a later sentence
+        r"[.;!?)]\s+[*_]*verif(?:y|ication)[*_]*\s*:",
+        # a heading, a bold label, a tag's label with the word in it
+        r"^[\s>]*#{1,6}\s.*\bverif(?:y|ied|ication)\b",
+        r"(?:\*\*|__)(?=\S)[^*\n]{0,60}\bverif(?:y|ied|ication)\b[^*\n:]{0,60}"
+        r"(?::\s*(?:\*\*|__)|(?:\*\*|__)\s*(?::|`|$))",
+        r"<(?:b|strong|summary)>[^<\n]{0,60}\bverif(?:y|ied|ication)\b[^<\n]{0,60}</",
+    )
+)
+
+
+def _without_mentions(line: str) -> str:
+    """*line* with each code span that names the field (``the `**Verify:**` line``) made a
+    plain one: a mention, not a field. Spans are paired from the left, so the text between
+    two of them stays."""
+    return re.sub(
+        r"`[^`\n]*`",
+        lambda span: "`a b`" if "verif" in span[0].lower() else span[0],
+        line,
+    )
+
+
+def verify_like_lines(body: str) -> list[str]:
+    """The lines of *body* that look like a Verify field, read more loosely than
+    :func:`parse_verify` does: for a caller that must not take "no command could be read" for "no check was
+    asked for". A line quoted in a fenced block does not count, unless a fence is left
+    open and nothing says what is quoted.
+
+    >>> verify_like_lines('- [ ] **Verify:** `test -f x`')
+    ['- [ ] **Verify:** `test -f x`']
+    >>> verify_like_lines('### Verify')
+    ['### Verify']
+    >>> verify_like_lines('Verify the domain, then tell me')
+    []
+    """
+    from openloops.task_lint import fence_mask
+
+    lines = _lf(body).split("\n")
+    mask = fence_mask([*lines, ""])
+    left_open = mask[-1]
+    return [
+        ln
+        for ln, fenced in zip(lines, mask)
+        if (left_open or not fenced)
+        and any(p.search(_without_mentions(ln)) for p in _VERIFY_LIKE)
+    ]
+
+
 # --------------------------------------------------------------------------------
 # Evaluating it.
 # --------------------------------------------------------------------------------
@@ -915,7 +983,10 @@ def shell_predicate(
             return PredicateOutcome(None, f"the predicate timed out after {timeout:g}s")
         out = _read_text(out_path)
         err = _read_text(err_path)
-    return PredicateOutcome(status, _evidence(out, err))
+    unusable = not_an_answer(status, f"{out}\n{err}", stderr=err)
+    # The line that says why it could not answer comes first, or the cut would hide it.
+    first = _says_the_check_failed if unusable else None
+    return PredicateOutcome(status, _evidence(out, err, first=first), unusable)
 
 
 def default_run_check(command: str) -> PredicateOutcome:
@@ -948,10 +1019,12 @@ def _kill_group(process: subprocess.Popen) -> None:
         pass
 
 
-def _evidence(*chunks: str) -> str:
+def _evidence(*chunks: str, first: Callable[[str], bool] | None = None) -> str:
     """What a predicate printed, flattened to one bounded line-ish blob, with anything
     shaped like a credential withheld: no list of the commands that print one can be
-    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).
+    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357),
+    whole: a key cut into lines is no longer recognised. ``first`` then picks the line to
+    put in front.
 
     >>> _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")
     'GITHUB_TOKEN=[withheld: github_token] done'
@@ -959,7 +1032,12 @@ def _evidence(*chunks: str) -> str:
     from openloops.egress import redact_credentials
 
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
-    text = " ".join(redact_credentials(text).split())
+    text = redact_credentials(text)
+    if first is not None:
+        # from the end: the error is among the last lines, and stderr comes last
+        lines = reversed(text.splitlines())
+        text = "\n".join([next(filter(first, lines), ""), text])
+    text = " ".join(text.split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
     return text
@@ -1032,16 +1110,39 @@ NOT_AN_ANSWER_STDERR = (
 #: The last line of a python run isolated (-I, #320) that could not import a module the
 #: folder or the user site provided: nothing was observed. Only as the last line, so a
 #: check script or a test run that reports a missing module still answers.
-NOT_AN_ANSWER_LAST_LINE = ("modulenotfounderror: no module named",)
+NOT_AN_ANSWER_LAST_LINE = re.compile(
+    r"modulenotfounderror: no module named|\S{0,200}python[\w.]{0,20}: no module named",
+    re.IGNORECASE,
+)
 
 
-def not_an_answer(status: int, output: str) -> str:
+#: How many of the last lines on stderr may say that the check itself failed.
+_ERROR_LINES = 3
+
+
+def _last_lines(text: str, n: int) -> list[str]:
+    return [ln.strip() for ln in (text or "").splitlines() if ln.strip()][-n:]
+
+
+def _says_the_check_failed(line: str) -> bool:
+    """Whether *line* of a check's output says that the check itself failed."""
+    said = line.strip().lower()
+    return any(shape in said for shape in NOT_AN_ANSWER_STDERR) or bool(
+        NOT_AN_ANSWER_LAST_LINE.match(said)
+    )
+
+
+def not_an_answer(status: int, output: str, *, stderr: str | None = None) -> str:
     """Why ``status`` is not an answer about the world, or ``''`` when it is one.
 
     A predicate exits non-zero for two very different reasons: the ask is not done, or
     the check could not run. Only the first is information. Collapsing them means that
     on a machine with no ``gh``, or with an expired token, every row reads *open* and
     the tool prints a confident count it did not earn.
+
+    ``output`` is what was printed, with its line ends. Given ``stderr`` too, a long
+    output is judged where an error is: at its start and on the last lines of stderr. A
+    log or a listing that mentions "not found" on its way still answers.
 
     >>> not_an_answer(127, '/bin/sh: nope: command not found')
     'exit 127: the predicate could not be run'
@@ -1056,11 +1157,15 @@ def not_an_answer(status: int, output: str) -> str:
         return ""
     if status in NOT_AN_ANSWER_STATUSES or status > 128:
         return f"exit {status}: the predicate could not be run"
-    lowered = (output or "").lower()
-    last = next((ln.strip() for ln in reversed(lowered.splitlines()) if ln.strip()), "")
-    if any(shape in lowered for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
-        NOT_AN_ANSWER_LAST_LINE
-    ):
+    said = output or ""
+    last = "".join(_last_lines(said, 1))
+    if stderr is not None:
+        said = " ".join(said.split())[:DFLT_EVIDENCE_CHARS]
+        said = "\n".join([said, *_last_lines(stderr, _ERROR_LINES)])
+    said = said.lower()
+    if any(
+        shape in said for shape in NOT_AN_ANSWER_STDERR
+    ) or NOT_AN_ANSWER_LAST_LINE.match(last):
         return f"exit {status}: the check itself failed, so nothing was observed"
     return ""
 
@@ -1084,7 +1189,7 @@ def _verdict(
     guessing; only an exit status decides between ``open`` and ``discharged``.
     """
     if not command:
-        if _is_no_predicate(verify_text):
+        if says_no_check(verify_text):
             # The documented "none possible" answer: the field was read and understood
             # to have no predicate, so the issue stands as filed. Its prose may name
             # `gh` or a path -- that is explanation, not a malformed command
@@ -1122,7 +1227,9 @@ def _verdict(
         return UNKNOWN, _evidence(outcome.output) or "the predicate could not be run"
     if outcome.status == 0:
         return DISCHARGED, _evidence("exit 0", outcome.output)
-    unusable = not_an_answer(outcome.status, outcome.output)
+    unusable = outcome.unusable
+    if unusable is None:
+        unusable = not_an_answer(outcome.status, outcome.output)
     if unusable:
         return UNKNOWN, _evidence(unusable, outcome.output)
     return OPEN, _evidence(f"exit {outcome.status}", outcome.output)
@@ -1511,26 +1618,24 @@ def untagged_command_fences(body: str) -> list[int]:
     >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
     []
     """
-    from openloops.task_lint import fence_mask
+    from openloops.browser_text import FENCE_LINE, block_end, fence_mask
 
     lines = _lf(body).split("\n")
     folded = _details_mask(lines, fence_mask(lines))
     out, i = [], 0
     while i < len(lines):
-        m = _FENCE_OPEN.match(lines[i])
-        if not m:
+        if not FENCE_LINE.match(lines[i]):
             i += 1
             continue
-        fence = m.group("fence")
-        close = next(
-            (k for k in range(i + 1, len(lines)) if lines[k].strip() == fence), None
-        )
+        close = block_end(lines, i)
         if close is None:
             break
+        bare = _FENCE_OPEN.match(lines[i])  # no title or attributes after it
         first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
         word = _FIRST_WORD.match(first)
         if (
-            not m.group("lang")
+            bare
+            and not bare.group("lang")
             and not folded[i]
             and word
             and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first))
