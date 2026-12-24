@@ -591,10 +591,13 @@ def test_a_channel_problem_is_reported_by_the_tick_that_finds_it_only():
     assert "channel" not in later and "channel" not in R.tick(now=NOW, **_kit())
 
 
-@pytest.mark.parametrize("zone", ["UTC", "Pacific/Auckland", "America/New_York"])
+@pytest.mark.parametrize("hours", [0, 13, -5])
 @pytest.mark.parametrize("due", ["9999-01-01", "9999-12-31", "0001-01-02"])
-def test_what_remind_takes_it_reads_back_and_brings(tmp_path, due, zone):
-    settings, deliver = R.RemindSettings(tz=zone), FakeDelivery()
+def test_what_remind_takes_it_reads_back_and_brings(tmp_path, due, hours):
+    class Settings(R.RemindSettings):
+        zone = timezone(timedelta(hours=hours))  # no tz database on Windows
+
+    settings, deliver = Settings(tz="UTC"), FakeDelivery()
     kit = dict(store=R.loops_store(tmp_path), deliver=deliver, settings=settings)
     row = R.remind("Renew", in_="5d", due=due, now=NOW, **kit)
     report = R.tick(now=NOW + timedelta(days=4), **kit)
