@@ -30,8 +30,10 @@ __all__ = [
     "LABELS",
     "TaskBody",
     "due_date",
+    "due_lines",
     "labels_of",
     "parse_task_body",
+    "shown_text",
 ]
 
 #: The ordinal words of a decision's recommendation, lowest first (ADR-015 §7).
@@ -83,7 +85,6 @@ _FIELDS = {
     "command": "command",
     "risk": "risk",
     "browser prompt": "browser_prompt",
-    "due": "due",
 }
 _FIELD_LINE = re.compile(
     r"^\*\*(?P<name>[A-Za-z][A-Za-z ]*?):\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE
@@ -93,8 +94,11 @@ _FENCED = re.compile(
     re.DOTALL | re.MULTILINE,
 )
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<item>.+?)\s*$")
+_DUE_LINE = re.compile(
+    r"^\*\*due:\*\*[ \t]*(?P<rest>[^\n]*)\n?", re.IGNORECASE | re.MULTILINE
+)
 _DUE = re.compile(
-    r"[*_`]*(?:(?:by|before|on)\s+)?[*_`]*(?P<date>\d{4}-\d{2}-\d{2})(?![\d-])",
+    r"[*_`]*(?:(?:by|before|on)\s+[*_`]*)?(?P<date>\d{4}-\d{2}-\d{2})(?![\d-])",
     re.IGNORECASE | re.ASCII,
 )
 _SECRET_ASK = re.compile(r"\b(api[ -]?key|secret|token|password|passphrase)\b", re.I)
@@ -157,32 +161,51 @@ def due_date(value: str) -> str:
         return ""
 
 
-def _fields_of(body: str) -> tuple[str, dict[str, str]]:
-    """The body with LF line ends, and each field's text as written, the first of a name."""
-    text = (
-        (body or "").replace("\r\n", "\n").replace("\r", "\n")
-    )  # web-editor bodies are CRLF
-    # Fields are read outside fenced code: a `**Ask:**` inside a block is not a field.
-    shadow = _FENCED.sub(lambda m: "\x00" * len(m.group(0)), text)
-    marks = [
-        m for m in _FIELD_LINE.finditer(shadow) if m.group("name").lower() in _FIELDS
-    ]
-    raw: dict[str, str] = {}
-    for n, mark in enumerate(marks):
-        end = marks[n + 1].start() if n + 1 < len(marks) else len(text)
-        start = mark.start("rest")
-        attr = _FIELDS[mark.group("name").lower()]
-        raw.setdefault(attr, text[start:end].strip("\n"))
-    return text, raw
+def _lf(body: str) -> str:
+    """The body with LF line ends: one saved in the web editor has CRLF."""
+    return (body or "").replace("\r\n", "\n").replace("\r", "\n")
 
 
-def field_text(body: str, attr: str) -> str:
-    """One field's text as the body has it, before anything is read from it.
+def _blank_fences(text: str) -> str:
+    """*text*, as long, with each fenced block blanked: nothing in one is a field."""
+    return _FENCED.sub(lambda m: "\x00" * len(m.group(0)), text)
 
-    >>> field_text("**Due:** next week\\n\\n**Ask:** x", "due")
-    'next week'
+
+def _blank_comments(text: str) -> str:
+    """*text*, as long, with each HTML comment blanked (line ends kept): a page shows none."""
+    out, at = [], 0
+    while (start := text.find("<!--", at)) >= 0:
+        end = text.find("-->", start)
+        end = len(text) if end < 0 else end + 3
+        out += [text[at:start], re.sub(r"[^\n]", "\x00", text[start:end])]
+        at = end
+    return "".join([*out, text[at:]])
+
+
+def shown_text(body: str) -> str:
+    """The body as long as it is, with code blocks and HTML comments blanked: where a
+    field, or a line that should have been one, can stand."""
+    return _blank_comments(_blank_fences(_lf(body)))
+
+
+def _take_due(text: str) -> tuple[str, list[str]]:
+    """*text* without its ``**Due:**`` lines, and what each says: the field is one line, so
+    one written in the middle of another field does not cut it short."""
+    kept, said, at = [], [], 0
+    for line in _DUE_LINE.finditer(shown_text(text)):
+        said.append(text[line.start("rest") : line.end("rest")].strip())
+        kept.append(text[at : line.start()])
+        at = line.end()
+    return "".join([*kept, text[at:]]), said
+
+
+def due_lines(body: str) -> list[str]:
+    """What each ``**Due:**`` line of a body says, in order, outside code and comments.
+
+    >>> due_lines("**Ask:** x\\n**Due:** next week\\n\\n2027-01-15 was a Friday")
+    ['next week']
     """
-    return _fields_of(body)[1].get(attr, "").strip()
+    return _take_due(_lf(body))[1]
 
 
 def parse_task_body(body: str) -> TaskBody:
@@ -193,7 +216,7 @@ def parse_task_body(body: str) -> TaskBody:
     (:func:`openloops.obligations.command_blocks`, what ``tasks.command`` reads); ``Browser prompt`` the one fenced
     block; ``Options`` the bullets under it (or one line); ``Confidence`` and ``Impact``
     only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`; ``Due``
-    only if it opens with a date (:func:`due_date`).
+    only if its line opens with a date (:func:`due_date`), wherever that line is.
 
     >>> r = parse_task_body("**Ask:** pick\\n**Options:**\\n- A\\n- B\\n**Confidence:** High")
     >>> r.options, r.confidence, r.impact
@@ -201,8 +224,19 @@ def parse_task_body(body: str) -> TaskBody:
     >>> parse_task_body("") == TaskBody()
     True
     """
-    text, raw = _fields_of(body)
-    values: dict[str, object] = {}
+    text, due = _take_due(_lf(body))
+    # Fields are read outside fenced code: a `**Ask:**` inside a block is not a field.
+    shadow = _blank_fences(text)
+    marks = [
+        m for m in _FIELD_LINE.finditer(shadow) if m.group("name").lower() in _FIELDS
+    ]
+    raw: dict[str, str] = {}
+    for n, mark in enumerate(marks):
+        end = marks[n + 1].start() if n + 1 < len(marks) else len(text)
+        start = mark.start("rest")
+        attr = _FIELDS[mark.group("name").lower()]
+        raw.setdefault(attr, text[start:end].strip("\n"))
+    values: dict[str, object] = {"due": due_date(due[0])} if due else {}
     for attr, value in raw.items():
         if attr in ("command", "browser_prompt"):
             values[attr] = _fenced_or_inline(value)
@@ -217,8 +251,6 @@ def parse_task_body(body: str) -> TaskBody:
             values[attr] = _one_of(value, CONFIDENCES)
         elif attr == "impact":
             values[attr] = _one_of(value, IMPACTS)
-        elif attr == "due":
-            values[attr] = due_date(value)
         else:
             values[attr] = value.strip()
     if not values.get("command"):

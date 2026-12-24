@@ -159,9 +159,62 @@ def test_the_due_line_gives_a_date_or_nothing(stated, read):
     record = parse_task_body(body)
     assert (record.due, record.ask) == (read, "Sign it.")
     unreadable = "due-unreadable" in [f.code for f in check_task(body)]
-    assert unreadable is bool(stated and not read)
+    assert unreadable is (not read)
 
 
 def test_a_due_line_in_an_example_or_a_sentence_is_none():
     for body in ("```\n**Due:** 2027-01-15\n```", "It is **Due:** 2027-01-15."):
         assert parse_task_body(body).due == ""
+
+
+def test_a_due_line_never_cuts_the_field_it_stands_in_short():
+    body = (
+        "**Ask:** Renew the domain?\n**Due:** 2027-01-15\n\nYou will pay 40 euros.\n"
+        "**Options:**\n- yes\n**Due:** 2027-01-15\n- no\n**Recommendation:** yes"
+    )
+    record = parse_task_body(body)
+    bare = parse_task_body(body.replace("**Due:** 2027-01-15\n", ""))
+    assert record.due == "2027-01-15" and record.options == ["yes", "no"]
+    assert record.ask == bare.ask and "40 euros" in record.ask
+    assert labels_of(record) == labels_of(bare) and "needs/money" in labels_of(bare)
+
+
+@pytest.mark.parametrize(
+    "body, due, code",
+    [
+        ("**Due:**\n\n2026-12-01 is when it broke.", "", "due-unreadable"),
+        ("**Due:** 2026-12-01, now 2027-01-15", "2026-12-01", "due-ambiguous"),
+        ("**Due:** 2026-12-01\n**Due:** 2027-01-15", "2026-12-01", "due-ambiguous"),
+        ("**Due:** 2027-01-15 (told 2027-01-15)", "2027-01-15", None),
+        ("<!--\n**Due:** 2027-01-15\n-->\nx", "", None),
+        ("<!-- **Due:** a\n**Due:** 2027-01-15", "", None),
+        ("**Due**: 2027-01-15", "", "due-unreadable"),
+        ("- **Due:** 2027-01-15", "", "due-unreadable"),
+        ("> **Due:** 2027-01-15", "", "due-unreadable"),
+        ("- Deadline: 15 January", "", "due-unreadable"),
+        ("**Due date:** 2027-01-15", "", "due-unreadable"),
+        ("Deadline: none", "", None),
+        ("It was due: 3 of them failed", "", None),
+    ],
+)
+def test_a_deadline_that_is_not_read_or_not_sure_is_said(body, due, code):
+    from openloops.task_lint import check_task
+
+    body = f"**Ask:** x\n\n{body}\n\n**Verify:** `test -f x`"
+    assert parse_task_body(body).due == due
+    codes = [f.code for f in check_task(body) if f.code.startswith("due")]
+    assert codes == ([code] if code else [])
+
+
+@pytest.mark.parametrize(
+    "unit", ["*", "_*", "`", " ", "by ", "<!--", "- ", "due:", "\n**Due:** "]
+)
+def test_a_long_due_line_is_read_in_a_moment(unit):
+    import time
+
+    from openloops.task_lint import check_task
+
+    body = "**Due:** " + unit * (65_000 // len(unit))
+    began = time.perf_counter()
+    parse_task_body(body), check_task(body)
+    assert time.perf_counter() - began < 5

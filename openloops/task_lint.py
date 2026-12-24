@@ -717,22 +717,35 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
     ]
 
 
-def _due_findings(body: str) -> list[Finding]:
-    """A ``**Due:**`` line whose date no reader can use, so nothing would rank by it."""
-    from openloops.task_body import due_date, field_text
+#: A deadline written another way than ``**Due:**`` at the start of its own line.
+_DUE_LIKE = re.compile(
+    r"^[ \t]*(?:(?:[-*+>]|\d+[.)])[ \t]+)*[*_]{0,3}(?:due(?: date| by)?|deadline)[*_]{0,3}"
+    r":[^\n\d]*\d[^\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_ISO_DATE = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])", re.ASCII)
 
-    stated = field_text(body, "due")
-    if not stated or due_date(stated):
-        return []
-    return [
-        Finding(
-            "due-unreadable",
-            "warning",
-            "the **Due:** line does not open with a date written YYYY-MM-DD",
-            "author",
-            _ev(stated.split("\n")[0]),
-        )
-    ]
+
+def _due_findings(body: str) -> list[Finding]:
+    """A deadline no reader can use, so nothing would rank by it, or more than one."""
+    from openloops.task_body import due_date, due_lines, shown_text
+
+    lines = due_lines(body)
+    if not lines:
+        if not (like := _DUE_LIKE.search(shown_text(body))):
+            return []
+        message = "a deadline is read only from its own line, **Due:** YYYY-MM-DD"
+        return [
+            Finding("due-unreadable", "warning", message, "author", _ev(like.group(0)))
+        ]
+    if not due_date(lines[0]):
+        message = "the **Due:** line does not open with a date written YYYY-MM-DD"
+        return [Finding("due-unreadable", "warning", message, "author", _ev(lines[0]))]
+    if len({d for line in lines for d in _ISO_DATE.findall(line)}) > 1:
+        message = "more than one date on **Due:**; the first is the one that is read"
+        found = _ev(" / ".join(lines))
+        return [Finding("due-ambiguous", "warning", message, "author", found)]
+    return []
 
 
 def check_task(
