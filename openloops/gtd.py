@@ -474,7 +474,8 @@ class GTD:
                 continue  # deferred; but one that fired and is waiting to be re-pushed is due now
             if context and loop.contexts and context not in loop.contexts:
                 continue
-            if minutes is not None and loop.minutes and loop.minutes > minutes:
+            takes = loop.minutes if isinstance(loop.minutes, (int, float)) else 0
+            if minutes is not None and takes > minutes:
                 continue
             if (
                 energy is not None

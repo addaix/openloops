@@ -565,13 +565,25 @@ def _as_time(value: str | datetime, *, now: datetime, zone) -> datetime:
     return value if value.tzinfo else attach(value, zone)
 
 
+def _load_saying(store: Mapping[str, Loop]) -> list[Loop]:
+    """Every loop that reads, for a list a person looks at: what is left out is said."""
+    loops, skipped = _load(store)
+    if skipped:
+        _warn(f"left out, could not be read: {', '.join(skipped)}")
+    return loops
+
+
+#: What reading one stored loop raises when it is gone, damaged or cannot be opened.
+UNREADABLE = (KeyError, ValueError, TypeError, OSError, RecursionError)
+
+
 def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     """Every loop that reads; the keys of those that do not (one bad file must not stop the rest)."""
     loops, skipped = [], []
     for key in list(store):
         try:
             loop = store[key]
-        except (KeyError, ValueError, TypeError) as exc:
+        except UNREADABLE as exc:
             skipped.append(f"{key}: {type(exc).__name__}")
             continue
         if loop.id != key:
@@ -680,7 +692,11 @@ def find(
     if not ref:
         raise KeyError("name a loop: its id, a unique prefix, or its last part")
     if only_source is not None:
-        store = {k: v for k, v in store.items() if _source_ref(v) == only_source}
+        store = {
+            loop.id: loop
+            for loop in _load(store)[0]
+            if _source_ref(loop) == only_source
+        }
     if ref in store:
         return store[ref]
     matches = [
@@ -1078,7 +1094,8 @@ def _apply(
             )
             return _again(woke, now, settings)
         if kind == "woke":
-            woke = _loops.mark(loop, now, "woke", state="input-required")
+            held = {"pushed": loop.armed["at"]}  # not the time this tick noticed it
+            woke = _loops.mark(loop, now, "woke", state="input-required", detail=held)
             return _again(woke, now, settings)
         if kind == "disarm":
             deliver.cancel(loop)
@@ -1689,7 +1706,7 @@ def list_loops(
         raise ValueError(f"unknown sort {sort!r}; expected one of {SORTS}")
     store = loops_store() if store is None else store
     rows = []
-    for loop in _load(store)[0]:
+    for loop in _load_saying(store):
         if (
             state == "all"
             or (state == "open" and loop.open)
@@ -1996,7 +2013,7 @@ def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts, 
         with _lock(store):
             try:  # GitHub took a while: act on the loop as it is now
                 loop = store[loop.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if not loop.open or _issue_of(loop) != issue:
                 pass
@@ -2090,6 +2107,9 @@ def apply_replies(
                 loop = store[str(reply.get("loop"))]
             except (KeyError, ValueError, TypeError):
                 loop = None
+            except (OSError, RecursionError) as exc:  # not acknowledged: comes back
+                errors.append(f"{reply.get('loop')}: {type(exc).__name__}")
+                continue
             if loop is None or kind not in REPLY_TYPES:
                 outcome = "unknown"
             elif _replied(loop, key):
@@ -2163,7 +2183,7 @@ def tick(
         with _lock(store):
             try:
                 current = store[seen.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if current != seen:
                 # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
@@ -2361,4 +2381,4 @@ def engage(
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     given = {k: v for k, v in criteria.items() if v is not None}
-    return method.engage(_load(store)[0], now, limit=limit, **given)
+    return method.engage(_load_saying(store), now, limit=limit, **given)
