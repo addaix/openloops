@@ -191,6 +191,8 @@ def shown_text(body: str) -> str:
 def _take_due(text: str) -> tuple[str, list[str]]:
     """*text* without its ``**Due:**`` lines, and what each says: the field is one line, so
     one written in the middle of another field does not cut it short."""
+    if not _DUE_LINE.search(text):  # most bodies: nothing to look for outside code
+        return text, []
     kept, said, at = [], [], 0
     for line in _DUE_LINE.finditer(shown_text(text)):
         said.append(text[line.start("rest") : line.end("rest")].strip())

@@ -192,6 +192,19 @@ def test_a_due_line_never_cuts_the_field_it_stands_in_short():
         ("- **Due:** 2027-01-15", "", "due-unreadable"),
         ("> **Due:** 2027-01-15", "", "due-unreadable"),
         ("- Deadline: 15 January", "", "due-unreadable"),
+        ("Deadline: Friday, Jan 15th", "", "due-unreadable"),
+        ("Due: 15/1/2027 <!-- x -->", "", "due-unreadable"),
+        ("**Due** 2027-01-15", "", "due-unreadable"),
+        ("**Due by 2027-01-15**", "", "due-unreadable"),
+        ("**Due :** 2027-01-15", "", "due-unreadable"),
+        ("- [ ] Due: 2027-01-15", "", "due-unreadable"),
+        ("## Due: 2027-01-15", "", "due-unreadable"),
+        ("- Deadline: none; the study is valid to 2027-03-18.", "", None),
+        ("- **Deadline**: none is confirmed, the earliest is 2027-06-22", "", None),
+        ("Due: 3 invoices failed, see #45", "", None),
+        ("Due: #45 landed first", "", None),
+        ("    due: 2027-01-15", "", None),
+        ("**Due:** 2027-01-15 <!-- was 2026-12-01 -->", "2027-01-15", None),
         ("**Due date:** 2027-01-15", "", "due-unreadable"),
         ("Deadline: none", "", None),
         ("It was due: 3 of them failed", "", None),
@@ -207,14 +220,30 @@ def test_a_deadline_that_is_not_read_or_not_sure_is_said(body, due, code):
 
 
 @pytest.mark.parametrize(
-    "unit", ["*", "_*", "`", " ", "by ", "<!--", "- ", "due:", "\n**Due:** "]
+    "unit",
+    [
+        "*",
+        "_*",
+        "`",
+        " ",
+        "by ",
+        "<!--",
+        "- ",
+        "due:",
+        "\n**Due:** ",
+        "1/",
+        "- 1. ",
+        "[ ] ",
+        "jan 1",
+    ],
 )
 def test_a_long_due_line_is_read_in_a_moment(unit):
     import time
 
     from openloops.task_lint import check_task
 
-    body = "**Due:** " + unit * (65_000 // len(unit))
-    began = time.perf_counter()
-    parse_task_body(body), check_task(body)
-    assert time.perf_counter() - began < 5
+    for start in ("**Due:** ", "Deadline: "):
+        body = start + unit * (65_000 // len(unit))
+        began = time.perf_counter()
+        parse_task_body(body), check_task(body)
+        assert time.perf_counter() - began < 5
