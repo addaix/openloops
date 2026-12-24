@@ -175,4 +175,4 @@ A split plan and its two halves are three saved plans, and each could be approve
 - A date or time that names no zone may be up to 14 hours ahead of UTC.
 - On the board, a request reads "Out of date: ask for it again" (receipt status `stale`) when what is left of its work has only stale plans, also when another part ran, and its tasks can be asked for again.
 
-Known limits. Halves saved before `split_from` was kept are known by their date and step ids, and only together; a plan made again beside them does not mark them left behind (they turn stale after seven days). A plan that ran in part and is then split runs those steps again in its half when their checks do not pass: reports are kept by plan id.
+Known limits. Halves saved before `split_from` was kept are known by their date and step ids, and only together; a plan made again beside them does not mark them left behind (they turn stale after seven days). A half that never had `split_from` and whose step ids were changed too is taken for a plan of its own. A plan that ran in part and is then split runs those steps again in its half when their checks do not pass: reports are kept by plan id.

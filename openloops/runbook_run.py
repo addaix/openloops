@@ -198,7 +198,8 @@ def plan_not_saved(half: Plan, *, store: Mapping[str, str]) -> str:
     if parent:
         return (
             f"{half.id} was split from another version of {parent_id} than the saved one; "
-            "save that one first (ol runbook-save), or split the saved one again"
+            "save that one first (ol runbook-save), or split the saved one again (a plan "
+            "that is not its half needs another id)"
         )
     return (
         f"{half.id} was split from {parent_id}; save that one first (ol runbook-save)"
@@ -294,14 +295,10 @@ def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
 
 
 def _undated(plan: Plan) -> dict[str, Any]:
-    """All of *plan* but its date, the date in the version it was split from, and its page
-    (where it is shown says nothing of when its issues were read)."""
-    return {
-        **plan.to_dict(),
-        "created": "",
-        "page": "",
-        "split_from": _origin(plan)[0],
-    }
+    """All of *plan* but its date and its page (where it is shown says nothing of when its
+    issues were read). A half split from a plan made again differs by its ``split_from``:
+    that plan was held to this rule itself when it was saved."""
+    return {**plan.to_dict(), "created": "", "page": ""}
 
 
 def only_redated(

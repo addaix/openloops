@@ -465,6 +465,36 @@ def test_the_halves_of_a_half_are_left_behind_with_it(tmp_path):
     assert _states(store) == {"p": "waiting"}
 
 
+@pytest.mark.parametrize("change", ["note", "skipped"])
+def test_a_plan_read_again_can_be_saved_with_both_its_halves(tmp_path, change):
+    """What is new may show in one half only; the other is not "only redated" for that."""
+    root = str(tmp_path / "runbooks")
+    save, store = _saver(tmp_path, root), runbooks_store(root)
+    old = _plan(interactive=True)
+    old.created = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+    for plan in (old, *split(old)):
+        save_plan(plan, store=store)
+    again = Plan.from_mapping(old.to_dict())
+    again.created = datetime.now(timezone.utc).isoformat()
+    if change == "note":
+        again.steps[0].note = "read again"
+    else:
+        again.skipped = [{"issue": "o/r#7", "why": "closed since"}]
+    for plan in (again, *split(again)):
+        save(plan)
+    now = datetime.now(timezone.utc)
+    assert {r["plan"]: r["state"] for r in plans(store=store, now=now)} == {
+        "p-auto": "waiting",
+        "p-terminal": "waiting",
+    }
+    redated = split(again)[1]
+    store["plans/p-terminal.json"] = json.dumps(
+        redated.to_dict() | {"created": old.created}
+    )
+    with pytest.raises(ValueError, match="only its date is new"):
+        save(redated)
+
+
 def test_a_stale_plan_reviewed_again_is_not_only_redated(tmp_path):
     root = str(tmp_path / "runbooks")
     save, store = _saver(tmp_path, root), runbooks_store(root)
