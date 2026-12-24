@@ -1511,23 +1511,24 @@ def untagged_command_fences(body: str) -> list[int]:
     >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
     []
     """
-    from openloops.browser_text import block_end, fence_mask
+    from openloops.browser_text import FENCE_LINE, block_end, fence_mask
 
     lines = _lf(body).split("\n")
     folded = _details_mask(lines, fence_mask(lines))
     out, i = [], 0
     while i < len(lines):
-        m = _FENCE_OPEN.match(lines[i])
-        if not m:
+        if not FENCE_LINE.match(lines[i]):
             i += 1
             continue
         close = block_end(lines, i)
         if close is None:
             break
+        bare = _FENCE_OPEN.match(lines[i])  # no title or attributes after it
         first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
         word = _FIRST_WORD.match(first)
         if (
-            not m.group("lang")
+            bare
+            and not bare.group("lang")
             and not folded[i]
             and word
             and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first))

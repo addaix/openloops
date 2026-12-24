@@ -1239,3 +1239,13 @@ def test_with_a_block_left_open_the_missing_prompt_is_the_authors():
         if f.code == "browser-prompt-missing"
     ]
     assert found.repair == "author" and "never closed" in found.message
+
+
+@pytest.mark.parametrize("opener", ["```text title=demo", "```yaml {1,2}", "~~~ text x"])
+def test_the_end_of_a_block_with_a_title_is_no_command(opener):
+    good = _PROMPT.format(stop=_STOP_RULE)
+    body = f"{opener}\nname: demo\n{opener[:3]}\n\nopen the page; make | wait\n\n{good}"
+    assert "fence-untagged" not in {f.code for f in check_task(body, ref=REF)}
+    first = repair_task(body, REF).body
+    assert first.count("**Browser prompt:**") == 1
+    assert repair_task(first, REF).body == first
