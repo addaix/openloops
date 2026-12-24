@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0c898848"></script>
+    <script src="../../_static/documentation_options.js?v=c7001885"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.293" />
+  <meta name="docsearch:version" content="0.1.294" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1532,6 +1532,125 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Why a field that names two commands is no check (:func:`second_command`).</span>
+<span class="n">TWO_COMMANDS</span> <span class="o">=</span> <span class="s2">"the Verify field has more than one command (join them with `&amp;&amp;` in one)"</span>
+
+<span class="c1">#: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".</span>
+<span class="n">_JOINS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:\b(?:and|then|also|or|plus|but|next|afterwards|followed by|as well as)\b"</span>
+    <span class="sa">r</span><span class="s2">"|[,;.&amp;+/|]|&lt;br\s*/?&gt;)"</span>
+    <span class="sa">r</span><span class="s2">"(?:\s+(?:and|then|also|else|that|run|with|by|if|when|so|does|the|next|check))*"</span>
+    <span class="sa">r</span><span class="s2">"(?:\s+on\s+(?:the\s+)?\w+)?"</span>
+    <span class="sa">r</span><span class="s2">"[\s:,*_]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: As far back from a span as its joining words are looked for: the time stays linear.</span>
+<span class="n">_JOIN_REACH</span> <span class="o">=</span> <span class="mi">80</span>
+<span class="c1">#: An aside in brackets, unless it goes on with the check: "(and `b`)".</span>
+<span class="n">_ASIDE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\((?!\s*(?:and|then)\b)[^()]*\)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="c1">#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".</span>
+<span class="n">_ADVICE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"</span>
+    <span class="sa">r</span><span class="s2">"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"</span>
+    <span class="sa">r</span><span class="s2">"to (?:fix|see why|undo))\b[^.;\n]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Backticks in a row, no code span of a check: reading many of them would be slow.</span>
+<span class="n">_LONG_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`{9,}"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_a_command</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *code* reads as a command, not as a value, a state or a name: a program</span>
+<span class="sd">    known here, the one of the check itself (*first*) or a script by its path, with an</span>
+<span class="sd">    argument. Variables set before it are not read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.read_allowlist</span><span class="w"> </span><span class="kn">import</span> <span class="n">READ_FORMS</span><span class="p">,</span> <span class="n">READ_PROGRAMS</span><span class="p">,</span> <span class="n">SYSTEM_READS</span>
+
+    <span class="n">words</span> <span class="o">=</span> <span class="n">code</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="k">while</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z_]\w*="</span><span class="p">,</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">READ_PROGRAMS</span> <span class="o">|</span> <span class="n">SYSTEM_READS</span> <span class="o">|</span> <span class="n">SHELL_FIRST_WORDS</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">READ_FORMS</span><span class="p">)</span>
+    <span class="n">a_script</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"./"</span><span class="p">,</span> <span class="s2">"../"</span><span class="p">,</span> <span class="s2">"~/"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">a_script</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">known</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">first</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">second_command</span><span class="p">(</span><span class="n">verify_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The second command a Verify field asks for (``''``: it has one at most): a code span</span>
+<span class="sd">    after a joining word that reads as a command, or that has arguments and is joined to</span>
+<span class="sd">    the first one directly. What the first one prints, an aside in brackets, a file's name</span>
+<span class="sd">    and what to do when the check fails are none.</span>
+
+<span class="sd">    &gt;&gt;&gt; second_command("`npm view x version` prints `1.0`, and `gh repo view o/x` shows it")</span>
+<span class="sd">    'gh repo view o/x'</span>
+<span class="sd">    &gt;&gt;&gt; second_command("`test -f a`, `test -f b`"), second_command("`a x` or `b y`")</span>
+<span class="sd">    ('test -f b', 'b y')</span>
+<span class="sd">    &gt;&gt;&gt; second_command("`echo 3` prints `3`"), second_command("`a x` (an agent runs `ls b`)")</span>
+<span class="sd">    ('', '')</span>
+<span class="sd">    &gt;&gt;&gt; second_command("`gh x y`; `MERGED` means done. If not, run `gh run view 3`")</span>
+<span class="sd">    ''</span>
+<span class="sd">    """</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">_LONG_RUN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">verify_text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">spans</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">said</span><span class="p">))</span>
+    <span class="c1"># an aside is blanked, unless it is inside a span: a command may hold brackets</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">:</span>
+        <span class="n">text</span><span class="p">[</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">()]</span> <span class="o">=</span> <span class="s2">"x"</span> <span class="o">*</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">-</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">())</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_ASIDE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"</span><span class="se">\0</span><span class="s2">"</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span> <span class="k">if</span> <span class="n">shown</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span> <span class="o">!=</span> <span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">span</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">asked</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">shown</span><span class="p">[</span><span class="n">asked</span><span class="p">[</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">near</span> <span class="o">=</span> <span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="n">_JOIN_REACH</span><span class="p">:]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"( "</span><span class="p">)</span>
+        <span class="n">code</span><span class="p">,</span> <span class="n">first</span> <span class="o">=</span> <span class="n">span</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">asked</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">code</span> <span class="ow">and</span> <span class="n">first</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_ADVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">near</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_JOINS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">joined</span> <span class="o">=</span> <span class="n">near</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t\n</span><span class="s2">*_"</span><span class="p">)</span>
+        <span class="n">direct</span> <span class="o">=</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">joined</span> <span class="o">!=</span> <span class="s2">"."</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">joined</span> <span class="ow">or</span> <span class="n">_JOINS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">joined</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">_is_a_command</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="n">first</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">direct</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">code</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">code</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">names_two_commands</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">verify_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether what :func:`parse_verify` returned says that its field has two commands: a</span>
+<span class="sd">    whole one is there, and none was given.</span>
+
+<span class="sd">    &gt;&gt;&gt; names_two_commands(*parse_verify("**Verify:** `ls a` and `ls b`"))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; any(names_two_commands(*parse_verify(f"**Verify:** {t}")) for t in ("`a`", "`a", "none"))</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="ow">or</span> <span class="n">_refuses_execution</span><span class="p">(</span><span class="n">verify_text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">verify_text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">span</span> <span class="ow">and</span> <span class="n">span</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rest_of_paragraph</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The lines right under a field that GitHub shows as part of it: up to an empty line,</span>
+<span class="sd">    another field, a list item, a heading, a quote, a table, a tag or a fence."""</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">body</span><span class="p">[</span><span class="n">end</span><span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_NEW_BLOCK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">rest</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">)</span>
+
+
+<span class="c1">#: A line that opens something of its own: a field ("Default:", "**Blocks #12:**"; not</span>
+<span class="c1">#: "Then:" or "**and**"), a list item (a numbered one only at 1, as in Markdown), a</span>
+<span class="c1">#: heading, a quote, a table, a tag, a fence.</span>
+<span class="n">_NEW_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"[ \t]*(?:(?![*_]{0,2}(?i:and|then|also|next|plus|or)\b)"</span>
+    <span class="sa">r</span><span class="s2">"(?:[*_]{1,2}[^\s*_`]|[A-Z][^`:\n]{0,60}:)"</span>
+    <span class="sa">r</span><span class="s2">"|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[&gt;|&lt;]|```|~~~)"</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="parse_verify">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.parse_verify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
@@ -1559,17 +1678,26 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; parse_verify(body)[0]</span>
 <span class="sd">    'real'</span>
 
+<span class="sd">    Nor is a field with two commands: running the first alone would answer for both</span>
+<span class="sd">    (:func:`second_command`, #496).</span>
+
+<span class="sd">    &gt;&gt;&gt; parse_verify('**Verify:** `test -f x` and `test -f y`')[0]</span>
+<span class="sd">    ''</span>
+
 <span class="sd">    An unterminated code span is not a command -- it is a malformed field, and saying so</span>
 <span class="sd">    is the difference between a row that reads ``?`` and one that silently reads open:</span>
 
 <span class="sd">    &gt;&gt;&gt; parse_verify('**Verify:** `echo one &amp;&amp;' + chr(10) + 'echo two`')</span>
 <span class="sd">    ('', '`echo one &amp;&amp;')</span>
 <span class="sd">    """</span>
-    <span class="n">match</span> <span class="o">=</span> <span class="n">_VERIFY_FIELD</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">_without_quoted_code</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_without_quoted_code</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_VERIFY_FIELD</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">_refuses_execution</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="n">text</span>
+    <span class="k">if</span> <span class="n">second_command</span><span class="p">(</span><span class="n">text</span> <span class="o">+</span> <span class="n">_rest_of_paragraph</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">())):</span>
         <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="n">text</span>
     <span class="n">span</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="n">command</span> <span class="o">=</span> <span class="n">span</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">span</span> <span class="k">else</span> <span class="s2">""</span>
@@ -1944,6 +2072,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"malformed verify field (ambiguous): starts like 'none' but carries a "</span>
                 <span class="s2">"code span; not run"</span><span class="p">,</span>
                 <span class="n">verify_text</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">names_two_commands</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">verify_text</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"unverified: </span><span class="si">{</span><span class="n">TWO_COMMANDS</span><span class="si">}</span><span class="s2">; not run"</span><span class="p">,</span> <span class="n">verify_text</span>
             <span class="p">)</span>
         <span class="c1"># A field with a backtick but no complete code span is a malformed predicate.</span>
         <span class="c1"># Saying so is the difference between a `?` and a row that reads open for a</span>
@@ -2643,7 +2775,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The reasons are the ones the run plan gives, so whoever hands the task out fixes</span>
 <span class="sd">    the issue first, not the owner after typing the line: no fenced shell block (inline</span>
 <span class="sd">    code only), a placeholder left in a block, a step the risk floor refuses, a Verify</span>
-<span class="sd">    that writes (it is every step's check). What</span>
+<span class="sd">    that writes (it is every step's check) or has two commands. What</span>
 <span class="sd">    needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s</span>
 <span class="sd">    to find.</span>
 
@@ -2660,16 +2792,19 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholder_hits</span>
 
     <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="c1"># none of them is run, so a run could not tell a task that is done already</span>
+    <span class="n">unchecked</span> <span class="o">=</span> <span class="p">[</span><span class="n">TWO_COMMANDS</span><span class="p">]</span> <span class="k">if</span> <span class="n">names_two_commands</span><span class="p">(</span><span class="o">*</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">))</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">blocks</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
-            <span class="p">[</span>
+            <span class="n">unchecked</span>
+            <span class="ow">or</span> <span class="p">[</span>
                 <span class="s2">"no fenced shell block (```bash): ol runbook-issue runs only a block, "</span>
                 <span class="s2">"never inline code"</span>
             <span class="p">]</span>
             <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
             <span class="k">else</span> <span class="p">[]</span>
         <span class="p">)</span>
-    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">unchecked</span>
     <span class="n">check</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">check</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">check</span><span class="p">)):</span>
         <span class="c1"># every step's check is the Verify line, and a plan refuses a check that writes</span>

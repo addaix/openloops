@@ -1075,6 +1075,14 @@ A quoted example of the format is not this issue’s own predicate:
 'real'
 ```
 
+Nor is a field with two commands: running the first alone would answer for both
+(`second_command()`, #496).
+
+```pycon
+>>> parse_verify('**Verify:** `test -f x` and `test -f y`')[0]
+''
+```
+
 An unterminated code span is not a command – it is a malformed field, and saying so
 is the difference between a row that reads `?` and one that silently reads open:
 

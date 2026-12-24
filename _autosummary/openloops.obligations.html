@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0c898848"></script>
+    <script src="../_static/documentation_options.js?v=c7001885"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.293" />
+  <meta name="docsearch:version" content="0.1.294" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -850,7 +850,7 @@ command (no shell block and no <code class="docutils literal notranslate"><span 
 <p>The reasons are the ones the run plan gives, so whoever hands the task out fixes
 the issue first, not the owner after typing the line: no fenced shell block (inline
 code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-that writes (it is every step’s check). What
+that writes (it is every step’s check) or has two commands. What
 needs I/O (an unknown flag, the issue’s state, a comment) is still <code class="docutils literal notranslate"><span class="pre">runbook-issue</span></code>’s
 to find.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">not_runnable</span><span class="p">(</span><span class="s2">"**Run it:** `cd ~ &amp;&amp; ol runbook-issue a/b#3`</span><span class="se">\n</span><span class="s2">Run `x set &lt;the address&gt;`."</span><span class="p">)</span>
@@ -973,6 +973,12 @@ and both exit 0, which would report a live obligation as done:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">body</span> <span class="o">=</span> <span class="nb">chr</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s1">'```'</span><span class="p">,</span> <span class="s1">'**Verify:** `quoted`'</span><span class="p">,</span> <span class="s1">'```'</span><span class="p">,</span> <span class="s1">'**Verify:** `real`'</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 <span class="go">'real'</span>
+</pre></div>
+</div>
+<p>Nor is a field with two commands: running the first alone would answer for both
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">second_command()</span></code>, #496).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_verify</span><span class="p">(</span><span class="s1">'**Verify:** `test -f x` and `test -f y`'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="go">''</span>
 </pre></div>
 </div>
 <p>An unterminated code span is not a command – it is a malformed field, and saying so

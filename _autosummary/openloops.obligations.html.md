@@ -325,7 +325,7 @@ command (no shell block and no `**Run it:**` line: a task for someone’s hands)
 The reasons are the ones the run plan gives, so whoever hands the task out fixes
 the issue first, not the owner after typing the line: no fenced shell block (inline
 code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-that writes (it is every step’s check). What
+that writes (it is every step’s check) or has two commands. What
 needs I/O (an unknown flag, the issue’s state, a comment) is still `runbook-issue`’s
 to find.
 
@@ -458,6 +458,14 @@ A quoted example of the format is not this issue’s own predicate:
 >>> body = chr(10).join(['```', '**Verify:** `quoted`', '```', '**Verify:** `real`'])
 >>> parse_verify(body)[0]
 'real'
+```
+
+Nor is a field with two commands: running the first alone would answer for both
+(`second_command()`, #496).
+
+```pycon
+>>> parse_verify('**Verify:** `test -f x` and `test -f y`')[0]
+''
 ```
 
 An unterminated code span is not a command – it is a malformed field, and saying so
