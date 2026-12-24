@@ -51,7 +51,7 @@ import re
 import sys
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -547,6 +547,9 @@ DFLT_SEARCHES = {
 EXCLUDE_ENV_VAR = "OPENLOOPS_EXCLUDE_REPOS"
 #: How much of an item's body a candidate keeps: enough for the heuristic patterns.
 DFLT_BODY_CHARS = 4000
+#: How much shell text of one issue (its blocks and its Verify) is judged for a card. The
+#: checks take quadratic time on some texts, and anyone can file an issue in a public repo.
+MAX_JUDGED_CHARS = 4000
 
 _ISSUE_FIELDS = (
     "number",
@@ -770,6 +773,8 @@ def gather(
                 fnmatch.fnmatchcase(repo, g) for g in globs
             ):
                 continue
+            if candidate["kind"] == "issue":  # only for what is kept: it takes time
+                candidate["facts"] = body_facts(row.get("body") or "", candidate["id"])
             seen[candidate["url"]] = candidate
     _tag_visibility(seen.values(), run, timeout=timeout)
     return _envelope(
@@ -871,8 +876,6 @@ def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
         "updated": (row.get("updatedAt") or "")[:10] or None,
         "visibility": None,
     }
-    if found["kind"] == "issue":
-        found["facts"] = body_facts(whole, found["id"])
     return found
 
 
@@ -1079,29 +1082,46 @@ def _first_command(body: str) -> str | None:
     return blocks[0] if blocks else None
 
 
+#: A run of backticks no fence needs: the readers of code spans are quadratic on it.
+_TICK_RUN = re.compile(r"`{40,}")
+
+
 def body_facts(body: str, ref: str, *, whole: bool = True) -> dict[str, Any]:
     """What a card shows that is read from an issue's body alone: its command, whether that
     can run, the task's own fields and labels, the recommendation, an agent's Reverse line.
 
     :func:`gather` reads them once, from the whole body, and carries them beside the part
     it keeps (``DFLT_BODY_CHARS``): a manual task has its Verify and Run lines at its end.
-    ``whole``: *body* is not cut.
+    ``whole``: *body* is not cut. Commands longer than :data:`MAX_JUDGED_CHARS` together
+    are not judged: the card says so, and offers no run line.
 
     >>> text = "```bash\\nmake\\n```\\n**Verify:** `test -f x`\\n**Confidence:** high"
     >>> facts = body_facts(text, "o/r#1")
     >>> facts["command"], facts["confidence"], facts["run_line_missing"]
     ('make', 'high', True)
     """
+    from openloops.obligations import command_blocks, has_run_line, parse_verify
+
+    body = _TICK_RUN.sub("`" * 40, body)
     record = parse_task_body(body)
     recommended = _RECOMMEND.search(body)
+    blocks = command_blocks(body)
+    judged = sum(map(len, blocks)) + len(parse_verify(body)[1] or "")
+    judged = max(judged, len(record.command or ""))
+    long = judged > MAX_JUDGED_CHARS
+    if long:
+        record = replace(record, command="")
+    too_long = f"its commands are too long to check here ({judged} characters)"
     return {
-        "command": _first_command(body),
+        "command": (_first_command(body) or "")[:MAX_COMMAND_CHARS] or None,
         "confidence": record.confidence,
         "impact": record.impact,
         "task_labels": list(labels_of(record)),
-        "run_line_missing": _run_line_missing(body, ref),
-        "not_runnable": _not_runnable(body),
-        "run_refused": _run_refused(body),
+        "run_line_missing": not long and _run_line_missing(body, ref),
+        "not_runnable": (too_long if has_run_line(body) else "")
+        if long
+        else _not_runnable(body),
+        "run_refused": long or _run_refused(body),
         "recommendation": recommended[1].strip() if recommended else None,
         "decided_note": _agent_decided_note(body, whole=whole),
     }
@@ -1379,8 +1399,8 @@ def merge_records(
     record with the key (even ``null``) replaces it, and a changed decision drops it.
 
     ``briefs`` are the positions (in ``sources``) of classifier-brief sources. What the
-    body says (``manual_task``, ``confidence``, ``impact``, ``task_labels``) is read only
-    by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+    labels and body say (``manual_task``, ``need``, ``confidence``... :data:`_BODY_FIELDS`) is
+    read only by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
     there is none), whereas any other source's newer reading wins, as for every field.
 
     >>> heuristic = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'browser', 'created': '2026-01-02'}]
