@@ -51,7 +51,9 @@ from openloops.stake_cues import (
     cue_chips,
     cue_css,
     cue_mark,
+    gesture_asks,
     gesture_phrase,
+    phrase_pattern,
 )
 from openloops.stakes import read_plan, read_step
 
@@ -113,6 +115,7 @@ box-shadow:var(--shadow);padding:12px 14px;margin:10px 0}
 .step.cue-grave{border:3px solid var(--cue-edge)}
 .step .cue-look{color:var(--cue-ink);font-weight:700;display:inline-flex;gap:5px;align-items:center}
 body.cue-grave,body.cue-grave form.answer{background:var(--cue-tint)}
+:root{--cue-text:var(--fg)}
 body.cue-grave h1{font-weight:800}
 .plan-cue{margin:0 0 16px}.plan-cue:has(>.cue-calm){margin:-6px 0 12px}
 form.answer .cue-banner{flex:1 1 100%}
@@ -200,7 +203,8 @@ def _discuss(row: Mapping[str, Any]) -> str:
     names = ", ".join(row.get("discuss") or ())
     if not names:
         return ""
-    return f'<p class="note">Your yes here is the named yes for {_e(names)}.</p>'
+    kind = "note" if len(row["steps"]) > 1 else "meta"  # one step says it itself
+    return f'<p class="{kind}">Your yes here is the named yes for {_e(names)}.</p>'
 
 
 def _header(row: Mapping[str, Any], *, title: str, ref: str) -> str:
@@ -298,14 +302,13 @@ def _top(row: Mapping[str, Any], *, title: str, ref: str) -> str:
     return cue + header if plan["look"] == "grave" else header + cue
 
 
-def _lead_changes(row: Mapping[str, Any], lead: Sequence[str]) -> str:
-    """What the reviewer says the first of the *lead* steps changes, in its own words."""
-    for step in row.get("steps") or ():
-        if step.get("id") in lead and (step.get("review") or {}).get("changes"):
-            changes = visible(str(step["review"]["changes"]))
-            alone = len(row["steps"]) == 1
-            return changes if alone else f"{step['id']}: {changes}"
-    return ""
+def _changes(row: Mapping[str, Any]) -> dict[str, str]:
+    """What the reviewer says each step changes, in its own words, by step id."""
+    return {
+        str(step.get("id") or ""): visible(str(step["review"]["changes"]))
+        for step in row.get("steps") or ()
+        if (step.get("review") or {}).get("changes")
+    }
 
 
 def approve_phrase(row: Mapping[str, Any]) -> str:
@@ -317,10 +320,14 @@ def approve_phrase(row: Mapping[str, Any]) -> str:
 def _gesture(phrase: str) -> str:
     if not phrase:
         return ""
+    # Return in the field presses the form's first submit button: a dead one, so that it
+    # neither approves nor declines.
     return (
-        f'<label class="gesture">To approve, type <b>{_e(phrase)}</b>'
-        f'<input name="typed" required pattern="{_e(phrase)}" autocomplete="off" '
-        f'autocapitalize="none" spellcheck="false" title="{_e(phrase)}"></label>'
+        '<button type="submit" disabled hidden></button>'
+        f'<label class="gesture">{_e(gesture_asks())} <b>{_e(phrase)}</b>'
+        f'<input name="typed" required pattern="{_e(phrase_pattern(phrase))}" '
+        'maxlength="120" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" '
+        f'title="Type: {_e(phrase)}"></label>'
     )
 
 
@@ -328,7 +335,7 @@ def _answer_form(row: Mapping[str, Any], action: str) -> str:
     """Approve and Decline, posted to *action* with the plan's full hash (#254). What is
     at stake is said again here, beside the buttons, where the answer is given."""
     plan = read_plan(row.get("steps") or ())
-    cue = cue_banner(plan, says=_lead_changes(row, plan["steps"]))
+    cue = cue_banner(plan, says=_changes(row))
     short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
     return (
         f'<form class="answer" method="post" action="{_e(action)}">'

@@ -1893,13 +1893,13 @@ def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
 
     Counts the plans whose steps carry the reviewer's ``stakes`` (older ones have none, and
     would all read as not known), newest first, up to the budget's window. Returns
-    ``{plans, shares, warnings, budget}``; too few plans to say: no warning.
+    ``{plans, shares, warnings, unreadable, budget}``; too few plans to say: no warning.
     """
     from openloops.stakes import budget_report, read_plan, spec
 
     rr = _runbook_run_module()
     kept = rr.runbooks_store(store)
-    dated = []
+    dated, unreadable = [], 0
     for key in kept:
         if not key.startswith("plans/"):
             continue
@@ -1908,10 +1908,18 @@ def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
             steps = [s for s in plan["steps"] if isinstance(s, dict)]
             if any((s.get("review") or {}).get("stakes") for s in steps):
                 dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
-        except (KeyError, ValueError, TypeError, AttributeError):
-            continue  # a plan that cannot be read was not shown
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            OSError,
+            RecursionError,
+        ):
+            unreadable += 1
     dated.sort(reverse=True)
-    return {**budget_report([look for _, look in dated]), "budget": spec()["budget"]}
+    report = budget_report([look for _, look in dated])
+    return {**report, "unreadable": unreadable, "budget": spec()["budget"]}
 
 
 def _syntax(p: Any, *, help_of: Any = None) -> list[str]:

@@ -2653,6 +2653,8 @@ def runbook_looks(*, json_out: bool = False) -> str:
         return json.dumps(report, indent=1)
     shares = ", ".join(f"{k} {v:.0%}" for k, v in report["shares"].items())
     lines = [f"last {report['plans']} run plans with a reading: {shares}"]
+    if report["unreadable"]:
+        lines.append(f"  {report['unreadable']} plan(s) could not be read")
     return "\n".join(lines + [f"  ! {w}" for w in report["warnings"]])
 
 

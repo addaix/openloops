@@ -76,6 +76,7 @@ from openloops.plan_page import (
     plan_page,
     write_private,
 )
+from openloops.stake_cues import normal_phrase
 
 __all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
 
@@ -287,7 +288,7 @@ class ApprovalServer:
                     )
                 ):
                     return self._send(HTTPStatus.BAD_REQUEST)
-                typed = " ".join(form.get("typed", [""])[0].split()).lower()
+                typed = normal_phrase(form.get("typed", [""])[0])
                 phrase = approve_phrase(server.row)
                 if decision[0] == "approve" and phrase and typed != phrase:
                     return self._send(HTTPStatus.BAD_REQUEST)

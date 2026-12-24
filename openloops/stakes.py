@@ -13,7 +13,8 @@ three looks, so that the difference is seen before anything is read (ADR-029):
 Each value is **judged** by the independent reviewer (its ``stakes`` field), **computed**
 from the deterministic floor's reasons (:mod:`openloops.command_risk`), or ``unknown``.
 An unknown is shown as one, and a step with an unknown is never calm. Where the rules read
-a step worse than the reviewer does, the reading is ``disputed``, and not calm either.
+a step worse than the reviewer does, their value stands and the reading is ``disputed``,
+which is not calm either. ``partly`` sure is said in the step and does not change its look.
 
 The looks are ``calm``, ``careful`` and ``grave``. **A look adds a cue and nothing else**:
 it changes no level, no approval and no check, and its words never say that a step is safe.
@@ -26,12 +27,13 @@ but for reading that file.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from functools import lru_cache
 from importlib import resources
 from typing import Any
 
-from openloops.command_risk import interactive_reasons, risk_floor
+from openloops.command_risk import combine, interactive_reasons, risk_floor
 
 __all__ = [
     "spec",
@@ -88,31 +90,25 @@ def _judged(review: Mapping[str, Any] | None) -> dict[str, Any]:
 
 def _computed(command: str) -> dict[str, Any]:
     """What the floor's own reasons say of each dimension (``unknown`` where they are
-    silent), and ``because``: the reason behind each value."""
+    silent), and ``because``: the reason behind each value, a harm by its own name."""
     level, reasons = risk_floor(command)
     hands = interactive_reasons(command)
+    out: dict[str, Any] = {d: UNKNOWN for d in ("undo", "reach", "size", "sure")}
+    out |= {"harm": [], "because": {}, "floor": level, "only_reads": False}
     if level == "run" and not hands:  # every program in it is known, and only reads
-        return {
-            "undo": "easy",
-            "reach": "machine",
-            "harm": [],
-            "size": "minor",
-            "only_reads": True,
-            "because": {},
-        }
-    out: dict[str, Any] = {"undo": UNKNOWN, "reach": UNKNOWN, "size": UNKNOWN}
-    harm: set[str] = set()
-    because: dict[str, str] = {}
+        reads = {"undo": "easy", "reach": "machine", "size": "minor", "sure": "yes"}
+        return out | reads | {"only_reads": True}
     for reason in [*reasons, *hands]:
         for start, says in spec()["floor"]["reasons"].items():
             if not reason.startswith(start):
                 continue
-            harm.update(says.get("harm", ()))
-            for d in ("undo", "reach"):
+            for harm in says.get("harm", ()):
+                out["because"].setdefault(harm, reason)
+            for d in ("undo", "reach", "sure"):
                 if d in says and (out[d] == UNKNOWN or _worse(d, says[d], out[d])):
-                    out[d], because[d] = says[d], reason
-    out["harm"] = [h for h in _values("harm") if h in harm] or [UNKNOWN]
-    return {**out, "only_reads": False, "because": because}
+                    out[d], out["because"][d] = says[d], reason
+    out["harm"] = [h for h in _values("harm") if h in out["because"]]
+    return out
 
 
 def _matches(rule: Mapping[str, Any], read: Mapping[str, Any]) -> bool:
@@ -129,63 +125,110 @@ def look_for(
     read: Mapping[str, Any], *, rules: Sequence[Mapping[str, Any]] | None = None
 ) -> tuple[str, str]:
     """The look of a reading, and why: the first of the spec's ``rules`` that matches."""
-    for rule in spec()["rules"] if rules is None else rules:
+    rule = _rule_for(read, spec()["rules"] if rules is None else rules)
+    return rule["look"], rule["why"]
+
+
+def _rule_for(
+    read: Mapping[str, Any], rules: Iterable[Mapping[str, Any]]
+) -> Mapping[str, Any]:
+    for rule in rules:
         if _matches(rule, read):
-            return rule["look"], rule["why"]
+            return rule
     raise ValueError("no rule matched: the last rule must have no condition")
+
+
+def _says_no_undo(review: Any) -> bool:
+    """Do the reviewer's own words for the undo say that there is none?"""
+    words = str((review or {}).get("undo") or "")
+    return bool(re.match(r"\s*none\b(?!\s+(needed|required|necessary))", words, re.I))
 
 
 def read_step(step: Mapping[str, Any]) -> dict[str, Any]:
     """The stakes of one plan step (``command``, ``level``, ``review``): a value per
-    dimension, ``source`` (judged, computed or unknown, per dimension), ``disputes`` (each
-    rule that reads it worse than the reviewer did), ``look`` and ``why``."""
-    computed = _computed(str(step.get("command") or ""))
-    judged = _judged(step.get("review"))
-    read: dict[str, Any] = {"level": str(step.get("level") or "")}
+    dimension, ``source`` (judged, computed or unknown, per dimension), ``disputes`` (why
+    the rules, or the reviewer's own words, read it worse than its ``stakes`` do),
+    ``look``, ``why``, and ``because``: the dimensions that gave the look.
+
+    Of two readings of a value the worse one stands, and the step is then ``disputed``. The
+    ``level`` is the more cautious of the step's and the floor's."""
+    review = step.get("review")
+    review = review if isinstance(review, Mapping) else {}
+    computed, judged = _computed(str(step.get("command") or "")), _judged(review)
+    level = str(step.get("level") or computed["floor"])
+    read: dict[str, Any] = {"level": combine(level, computed["floor"])}
     source: dict[str, str] = {}
     disputes: list[str] = []
+    if (
+        judged["undo"] == "easy"
+        and _says_no_undo(review)
+        and not computed["only_reads"]
+    ):
+        judged["undo"] = "none"
+        disputes.append("the reviewer's own words: no undo")
     for d in ("undo", "reach", "size"):
-        best, floor = judged[d], computed[d]
-        if best == UNKNOWN:
-            best = floor
-            source[d] = UNKNOWN if floor == UNKNOWN else "computed"
-        else:
-            source[d] = "judged"
-            if _worse(d, floor, best):
-                disputes.append(computed["because"].get(d, ""))
-        read[d] = best
-    if judged["harm"] != [UNKNOWN]:
-        read["harm"], source["harm"] = judged["harm"], "judged"
+        said, floor = judged[d], computed[d]
+        worse = said == UNKNOWN or _worse(d, floor, said)
+        read[d] = floor if worse else said
+        source[d] = "computed" if worse and floor != UNKNOWN else "judged"
+        source[d] = UNKNOWN if read[d] == UNKNOWN else source[d]
+        if worse and said != UNKNOWN:
+            disputes.append(computed["because"][d])
+    known = judged["harm"] != [UNKNOWN]
+    left_out = [h for h in computed["harm"] if h not in judged["harm"]]
+    if known:
+        disputes += [computed["because"][h] for h in left_out]
+        both = {*judged["harm"], *left_out}
+        read["harm"] = [h for h in _values("harm") if h in both]
     else:
-        read["harm"] = computed["harm"]
-        source["harm"] = UNKNOWN if computed["harm"] == [UNKNOWN] else "computed"
+        read["harm"] = computed["harm"] if computed["only_reads"] else [UNKNOWN]
+        read["harm"] = computed["harm"] or read["harm"]
+    source["harm"] = "judged" if known and not left_out else "computed"
+    source["harm"] = UNKNOWN if read["harm"] == [UNKNOWN] else source["harm"]
+    if computed["sure"] == "disputed":
+        disputes.append(computed["because"]["sure"])
     read["sure"], source["sure"] = judged["sure"], "judged"
     if computed["only_reads"]:
         read["sure"], source["sure"] = "yes", "computed"
-    elif disputes and judged["sure"] != UNKNOWN:
-        read["sure"], source["sure"] = "disputed", "computed"
     elif judged["sure"] == UNKNOWN:
         source["sure"] = UNKNOWN
-    look, why = look_for(read)
+    elif disputes:
+        read["sure"], source["sure"] = "disputed", "computed"
+    rule = _rule_for(read, spec()["rules"])
     return {
         **read,
         "source": source,
         "disputes": sorted(set(disputes)),
-        "look": look,
-        "why": why,
+        "look": rule["look"],
+        "why": rule["why"],
+        "because": [d for d in spec()["dimensions"] if d in rule["when"]],
     }
+
+
+def _weight(read: Mapping[str, Any]) -> tuple[int, ...]:
+    """How bad a reading is, for putting the worst step first (an unknown is the worst)."""
+    return tuple(_values(d).index(read[d]) for d in ("size", "undo", "reach"))
 
 
 def read_plan(steps: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """A plan's look: its gravest step's. ``counts`` says how many steps wear each look,
-    ``steps`` the ids of those that give the plan its look, ``reads`` each step's reading.
+    ``steps`` the ids of those that give the plan its look, worst first, ``reads`` each
+    step's reading.
     No steps: the mildest look."""
     order = list(spec()["looks"])
-    reads = [(str(s.get("id") or ""), read_step(s)) for s in steps]
+    reads: list[tuple[str, dict[str, Any]]] = []
+    for n, step in enumerate(steps, 1):  # a step with no id of its own still counts
+        name = str(step.get("id") or f"step {n}")
+        name = f"{name} ({n})" if name in dict(reads) else name
+        reads.append((name, read_step(step)))
     look = max((r["look"] for _, r in reads), key=order.index, default=order[0])
     return {
         "look": look,
-        "steps": [i for i, r in reads if r["look"] == look],
+        "steps": [
+            i
+            for i, r in sorted(reads, key=lambda x: _weight(x[1]), reverse=True)
+            if r["look"] == look
+        ],
         "counts": {k: sum(r["look"] == k for _, r in reads) for k in order},
         "reads": dict(reads),
     }
@@ -210,7 +253,7 @@ def budget_report(looks: Sequence[str]) -> dict[str, Any]:
     say: no warning. Warnings change nothing: no step's look is held down to fit.
 
     >>> budget_report(['grave'] * 5 + ['calm'] * 15)['warnings']
-    ["'Stop and read' was on 25% of the last 20 plans (at most 10% keeps it worth stopping for)"]
+    ["'Stop and read' was on 25% of the last 20 plans (at most 15% keeps it worth stopping for)"]
     """
     budget = spec()["budget"]
     seen = list(looks)[: budget["window"]]

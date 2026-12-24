@@ -20,6 +20,7 @@ import html as _html
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from openloops.runbook import visible
 from openloops.stakes import UNKNOWN, spec
 
 __all__ = [
@@ -28,30 +29,40 @@ __all__ = [
     "cue_chips",
     "cue_mark",
     "cue_text",
-    "plan_facts",
     "gesture_phrase",
+    "gesture_asks",
+    "normal_phrase",
+    "phrase_pattern",
 ]
 
 #: The dimensions in the order they are shown.
 SHOWN = ("undo", "reach", "harm", "size", "sure")
 #: How many steps a plan's banner names before it says how many more there are.
 STEPS_NAMED = 3
+#: How many facts a line of a banner names; the step shows them all.
+FACTS_NAMED = 2
+#: How many kinds of harm the typed phrase names.
+HARMS_TYPED = 3
+#: Which fact is named first when there is room for few.
+WORST_FIRST = ("size", "undo", "harm", "reach", "sure")
 
 _BASE_CSS = """
 .cue-icon{flex:none;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;
 stroke-linecap:round;stroke-linejoin:round}
 .cue-chips{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:6px 0;padding:0;
 font-size:.9rem}
-.cue-calm .cue-but{color:var(--fg,inherit)}
+.cue-calm .cue-but strong{color:var(--cue-text,inherit)}
 .cue-look .cue-icon{width:1.3em;height:1.3em}
 .cue-chips li{display:inline-flex;align-items:center;gap:5px;color:var(--cue-quiet)}
-.cue-chips li.cue-marked{color:var(--cue-ink,inherit);font-weight:650}
+.cue-chips li.cue-notable{color:var(--cue-text,inherit)}
+.cue-chips li.cue-decided{color:var(--cue-ink,inherit);font-weight:650}
 .cue-chips li.cue-unknown{border:1.5px dashed currentColor;border-radius:5px;padding:0 6px}
 .cue-crossed{position:relative;display:inline-flex}
 .cue-crossed::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:2px;
 background:currentColor;transform:rotate(-45deg)}
 .cue-banner{display:flex;gap:12px;align-items:flex-start}
 .cue-banner p{margin:0}
+.cue-steps{list-style:none;margin:2px 0 0;padding:0}
 .cue-word{display:block;font-weight:700}
 .cue-careful.cue-banner{background:var(--cue-tint);color:var(--cue-ink);padding:10px 14px;
 border-left:6px solid var(--cue-edge);border-radius:0 7px 7px 0}
@@ -69,7 +80,8 @@ def _tokens(look: str, mode: str) -> str:
 
 
 def cue_css(*, quiet: str = "#5f5f69", quiet_dark: str = "#a3a3ae") -> str:
-    """The component's styles. *quiet* and *quiet_dark* are the page's own muted text."""
+    """The component's styles. *quiet* and *quiet_dark* are the page's own muted text; its
+    main text is inherited, or the page's ``--cue-text``."""
     coloured = [k for k, v in spec()["looks"].items() if "light" in v]
     light = "".join(f".cue-{k}{{{_tokens(k, 'light')}}}" for k in coloured)
     dark = "".join(f".cue-{k}{{{_tokens(k, 'dark')}}}" for k in coloured)
@@ -85,6 +97,11 @@ def _icon(name: str) -> str:
     return f'<svg class="cue-icon" viewBox="0 0 24 24" aria-hidden="true">{body}</svg>'
 
 
+def _e(text: str) -> str:
+    """*text* escaped, with every control or format character shown as a code."""
+    return _html.escape(visible(text))
+
+
 def cue_mark(look: str) -> str:
     """A look's icon and words, inline (for one step's heading)."""
     about = spec()["looks"][look]
@@ -93,99 +110,135 @@ def cue_mark(look: str) -> str:
 
 
 def _facts(read: Mapping[str, Any]) -> list[tuple[str, str, str, bool]]:
-    """``(dimension, value, words, marked)`` for each value worth showing, in order.
-    *marked*: it is not one of the dimension's mild values, so it is why one should look."""
+    """``(dimension, value, words, notable)`` for each value worth showing, in order.
+    *notable*: it is not one of the dimension's mild values."""
     rows = []
     for dimension in SHOWN:
         about = spec()["dimensions"][dimension]
         have = read[dimension]
         for value in have if isinstance(have, list) else [have]:
-            marked = value not in about["mild"]
-            if dimension == "sure" and not marked:
+            notable = value not in about["mild"]
+            if dimension == "sure" and not notable:
                 continue  # a sure reading is not news
-            rows.append((dimension, value, about["values"][value], marked))
+            rows.append((dimension, value, about["values"][value], notable))
     return rows
 
 
-def _chip(dimension: str, value: str, words: str, marked: bool) -> str:
+def _nothing_known(read: Mapping[str, Any]) -> bool:
+    return all(read[d] in (UNKNOWN, [UNKNOWN]) for d in SHOWN)
+
+
+def _worst(read: Mapping[str, Any], limit: int = FACTS_NAMED) -> list[str]:
+    """The words of the *limit* facts that matter most: those that gave the look first,
+    then by :data:`WORST_FIRST`. A partly sure reading alone is left to the step."""
+    if _nothing_known(read):
+        return [spec()["nothing_known"]]
+    facts = [f for f in _facts(read) if f[3] and f[:2] != ("sure", "partly")]
+    facts.sort(key=lambda f: (f[0] not in read["because"], WORST_FIRST.index(f[0])))
+    return [words for _, _, words, _ in facts[:limit]]
+
+
+def _chip(read: Mapping[str, Any], fact: tuple[str, str, str, bool]) -> str:
+    dimension, value, words, notable = fact
     icons = spec()["icons"]
+    if value == "disputed":  # say what they disagree on, not only that they do
+        words = f"{words}: {'; '.join(read['disputes'])}"
     if value == UNKNOWN or dimension == "sure":
         icon = _icon("unknown")
     elif dimension == "undo":
         icon = _icon("undo")
         icon = f'<span class="cue-crossed">{icon}</span>' if value == "none" else icon
     else:
-        icon = _icon(value) if value in icons else ""
-    classes = " ".join(
-        name
-        for name, on in (("cue-marked", marked), ("cue-unknown", value == UNKNOWN))
-        if on
-    )
-    return f'<li class="{classes}">{icon}{_html.escape(words)}</li>'
+        icon = _icon(value if value in icons else dimension)
+    decided = notable and (dimension in read["because"] or read["level"] == "refuse")
+    classes = {
+        "cue-decided": decided and read["look"] != "calm",
+        "cue-notable": notable,
+        "cue-unknown": value == UNKNOWN,
+    }
+    named = " ".join(name for name, on in classes.items() if on)
+    return f'<li class="{named}">{icon}{_html.escape(words)}</li>'
 
 
 def cue_chips(read: Mapping[str, Any]) -> str:
-    """One step's dimensions (:func:`openloops.stakes.read_step`), an icon and words each:
-    what stands out is bold in the look's colour, what is not known has a dashed frame."""
-    chips = "".join(_chip(*fact) for fact in _facts(read))
+    """One step's dimensions (:func:`openloops.stakes.read_step`), an icon and words each.
+    The facts that gave the look are bold in its colour, the others worth knowing in the
+    text's colour, the mild ones muted; what is not known has a dashed frame."""
+    if _nothing_known(read):
+        words = _html.escape(spec()["nothing_known"])
+        chips = f'<li class="cue-decided cue-unknown">{_icon("unknown")}{words}</li>'
+    else:
+        chips = "".join(_chip(read, fact) for fact in _facts(read))
     return f'<ul class="cue-chips cue-{read["look"]}">{chips}</ul>'
-
-
-def cue_text(read: Mapping[str, Any]) -> str:
-    """One step's stakes as a line of text: the look's words, then what stands out (all of
-    it when nothing does)."""
-    facts = _facts(read)
-    word = spec()["looks"][read["look"]]["word"]
-    marked = [words for *_, words, stands_out in facts if stands_out]
-    if marked and read["look"] == "calm":
-        return f"{word}, but {_sentence(marked).lower()}"
-    return f"{word}: {_sentence(marked or [f[2] for f in facts])}"
 
 
 def _sentence(words: Sequence[str]) -> str:
     return ", ".join([words[0], *(w[0].lower() + w[1:] for w in words[1:])])
 
 
-def plan_facts(plan: Mapping[str, Any]) -> str:
-    """What gives the plan (:func:`openloops.stakes.read_plan`) its look, by step:
-    ``s2: No undo, Data, Lasting damage at worst``."""
-    named: Sequence[str] = plan["steps"][:STEPS_NAMED]
-    alone = len(plan["reads"]) == 1  # no need to say which step
-    parts = []
-    for i in named:
-        facts = cue_text(plan["reads"][i]).split(": ", 1)[1]
-        parts.append(facts if alone else f"{i}: {facts}")
-    more = len(plan["steps"]) - len(named)
-    return "; ".join(parts) + (f"; and {more} more" if more else "")
-
-
-def _calm_facts(plan: Mapping[str, Any]) -> str:
-    """What a calm plan still has to say, as html (``Routine, but no undo.``), else that it
-    can be undone: never that it is safe."""
-    word = _html.escape(spec()["looks"]["calm"]["word"])
-    said = [
-        words.lower()
-        for read in plan["reads"].values()
-        for *_, words, marked in _facts(read)
-        if marked
-    ]
+def _calm_line(reads: Sequence[Mapping[str, Any]]) -> tuple[str, str]:
+    """What a calm plan says, as its opening and its facts: ``Routine:`` and that it can
+    be undone, else the two facts that matter most. Never that it is safe."""
+    look = spec()["looks"]["calm"]
+    size = spec()["dimensions"]["size"]
+    ranked = sorted(reads, key=lambda r: r["size"] in size["mild"])
+    said = list(dict.fromkeys(w for r in ranked for w in _worst(r)))[:FACTS_NAMED]
     if not said:
-        return f"<p>{word}: can be undone, a nuisance at worst.</p>"
-    facts = _html.escape(", ".join(dict.fromkeys(said)))
-    return f'<p class="cue-but">{word}, but <strong>{facts}</strong>.</p>'
+        mild = [spec()["dimensions"]["undo"]["values"]["easy"], size["values"]["minor"]]
+        return f"{look['word']}:", _sentence(mild).lower()
+    if any(r["size"] not in size["mild"] for r in reads):
+        return f"{look['word_when_it_could_cost']}:", _sentence(said).lower()
+    return f"{look['word']}, but", _sentence(said).lower()
 
 
-def cue_banner(plan: Mapping[str, Any], *, says: str = "") -> str:
-    """The look of a whole plan, at a glance: its icon, its words and the facts behind it,
-    or *says*, plain text in the facts' place (what the plan changes, by the buttons)."""
+def cue_text(read: Mapping[str, Any]) -> str:
+    """One step's stakes as a line of text, for a terminal: the look's words, then the
+    facts that matter most."""
+    if read["look"] == "calm":
+        return " ".join(_calm_line([read]))
+    said = _worst(read, len(SHOWN)) or [read["why"]]
+    return f"{spec()['looks'][read['look']]['word']}: {_sentence(said)}"
+
+
+def _lines(plan: Mapping[str, Any], says: Mapping[str, str] | None) -> str:
+    """One line per step that gives the plan its look, worst first, and the ids of those
+    left out. A plan of one step names no step and says why instead of its facts, which the
+    step itself shows."""
+    lines = []
+    for step in plan["steps"][:STEPS_NAMED]:
+        read = plan["reads"][step]
+        text = (says or {}).get(step)
+        if len(plan["reads"]) == 1:
+            why = f"{_worst(read)[0]}." if _nothing_known(read) else read["why"]
+            return f"<p>{_e(text or why)}</p>"
+        said = _worst(read) if read["because"] else []  # else the rule itself says why
+        text = text or _sentence(said or [read["why"]])
+        lines.append(f"<li><b>{_e(step)}</b> {_e(text)}</li>")
+    left_out = plan["steps"][STEPS_NAMED:]
+    if left_out:
+        names = _e(", ".join(left_out))
+        lines.append(f"<li>and {len(left_out)} more: {names}</li>")
+    return f'<ul class="cue-steps">{"".join(lines)}</ul>'
+
+
+def cue_banner(
+    plan: Mapping[str, Any], *, says: Mapping[str, str] | None = None
+) -> str:
+    """The look of a whole plan (:func:`openloops.stakes.read_plan`), at a glance: its
+    icon, its words, and a line per step that gives it. *says* (by step id) is plain text
+    in the place of a step's facts: what it changes, for the band beside the buttons."""
     look = spec()["looks"][plan["look"]]
     icon = _icon(look["icon"]) if look["icon"] else ""
     if plan["look"] == "calm":
-        body = _calm_facts(plan)
+        opening, facts = _calm_line(list(plan["reads"].values()))
+        facts = _html.escape(facts)
+        plain = opening == f"{look['word']}:"
+        facts = facts if plain else f"<strong>{facts}</strong>"
+        body = f'<p class="{"" if plain else "cue-but"}">{opening} {facts}.</p>'
     else:
+        word = _html.escape(look["word"])
         body = (
-            f'<div><strong class="cue-word">{_html.escape(look["word"])}</strong>'
-            f"<p>{_html.escape(says or plan_facts(plan))}</p></div>"
+            f'<div><strong class="cue-word">{word}</strong>{_lines(plan, says)}</div>'
         )
     return f'<div class="cue-banner cue-{plan["look"]}" role="note">{icon}{body}</div>'
 
@@ -193,15 +246,51 @@ def cue_banner(plan: Mapping[str, Any], *, says: str = "") -> str:
 def gesture_phrase(plan: Mapping[str, Any]) -> str:
     """The words to type before Approve, for a look that asks for a gesture; else ``""``.
 
-    They are what stands out in the first step that gives the plan its look: the undo and
-    the first harm (``no undo, data``), so that what is typed is what matters."""
+    They are what matters in all the steps that give the plan its look: the worst undo,
+    then what could be hurt (``no undo, data``)."""
     look = spec()["looks"][plan["look"]]
     if not (look.get("gesture") or {}).get("type"):
         return ""
-    for step in plan["steps"]:
-        facts = _facts(plan["reads"][step])
-        said = [words for d, _, words, marked in facts if d == "undo" and marked]
-        said += [v for d, v, _, _ in facts if d == "harm" and v != UNKNOWN][:1]
-        if said:
-            return ", ".join(said).lower()
-    return look["word"].lower()
+    about = spec()["dimensions"]
+    reads = [plan["reads"][step] for step in plan["steps"]]
+    undo = [v for v in about["undo"]["values"] if any(r["undo"] == v for r in reads)]
+    harms = [h for h in about["harm"]["values"] if h != UNKNOWN]
+    said = [about["undo"]["typed"][undo[-1]]]
+    said += [h for h in harms if any(h in r["harm"] for r in reads)][:HARMS_TYPED]
+    return normal_phrase(", ".join(w for w in said if w) or look["word"])
+
+
+def gesture_asks() -> str:
+    """The words before the phrase (``To approve, type``), from the look that asks it."""
+    looks = spec()["looks"].values()
+    return next((k["gesture"]["asks"] for k in looks if k.get("gesture")), "")
+
+
+def normal_phrase(text: str) -> str:
+    """*text* as a typed phrase is compared: case and spacing do not matter.
+
+    >>> normal_phrase('  No undo,data ')
+    'no undo, data'
+    """
+    return ", ".join(" ".join(p.split()) for p in text.split(",")).strip().lower()
+
+
+def _any_case(c: str) -> str:
+    """One character of a pattern: a letter in either case, a digit, or any character (a
+    sign that would mean something in a pattern must not keep the right words out)."""
+    if c.isalpha() and len(c.upper()) == 1:
+        return f"[{c}{c.upper()}]"
+    return c if c.isdigit() else "."
+
+
+def phrase_pattern(phrase: str) -> str:
+    """An html ``pattern`` that takes what :func:`normal_phrase` makes equal to *phrase*.
+
+    >>> phrase_pattern('no, ok')
+    '\\\\s*[nN][oO]\\\\s*,\\\\s*[oO][kK]\\\\s*'
+    """
+    parts = [
+        r"\s+".join("".join(_any_case(c) for c in word) for word in part.split())
+        for part in phrase.split(",")
+    ]
+    return r"\s*" + r"\s*,\s*".join(parts) + r"\s*"

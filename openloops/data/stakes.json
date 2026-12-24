@@ -6,13 +6,19 @@
       "asks": "Can it be undone?",
       "values": {
         "easy": "Can be undone",
-        "partial": "Only partly undone",
+        "partial": "Can only be partly undone",
         "none": "No undo",
         "unknown": "Undo: not known"
       },
       "mild": [
         "easy"
-      ]
+      ],
+      "typed": {
+        "easy": "",
+        "partial": "partly undone",
+        "none": "no undo",
+        "unknown": "undo not known"
+      }
     },
     "reach": {
       "asks": "How far does it reach?",
@@ -67,7 +73,7 @@
     }
   },
   "floor": {
-    "about": "What the deterministic floor's reasons (command_risk.RULES and HANDS, matched by their first words) say about a dimension. A bound: the reviewer may read it milder, but the step is then disputed, and a disputed step is never calm.",
+    "about": "What the deterministic floor's reasons (command_risk.RULES and HANDS, matched by their first words) say about a dimension. Where they read a step worse than the reviewer, the worse value stands, the step says that they disagree and why, and it is not calm.",
     "reasons": {
       "irreversible": {
         "undo": "none",
@@ -147,6 +153,15 @@
         "harm": [
           "access"
         ]
+      },
+      "unreadable": {
+        "sure": "disputed"
+      },
+      "writes: eval of a command computed at run time": {
+        "sure": "disputed"
+      },
+      "writes: a command computed at run time": {
+        "sure": "disputed"
       }
     }
   },
@@ -243,17 +258,43 @@
         ],
         "harm": [
           "data",
-          "money",
-          "access"
+          "money"
+        ]
+      },
+      "why": "It cannot be undone, and it touches data or money."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "undo": [
+          "none"
+        ],
+        "harm": [
+          "access",
+          "privacy"
         ],
         "reach": [
-          "machine",
-          "own",
           "people",
           "unknown"
         ]
       },
-      "why": "It cannot be undone, and it touches your data, money or keys."
+      "why": "It cannot be undone, and it reaches other people."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "undo": [
+          "none"
+        ],
+        "harm": [
+          "access"
+        ],
+        "reach": [
+          "machine",
+          "own"
+        ]
+      },
+      "why": "It cannot be undone, and it touches your own keys or access."
     },
     {
       "look": "careful",
@@ -295,14 +336,15 @@
     {
       "look": "calm",
       "when": {},
-      "why": "A nuisance at worst, or on your own accounts and at least partly undone; and everything about it is known."
+      "why": "A nuisance at worst, or on your own accounts and at least partly undone, and nothing says otherwise."
     }
   ],
   "looks": {
     "calm": {
       "word": "Routine",
       "icon": null,
-      "means": "The everyday page: neutral, no colour, no icon. It never says safe, and it is not green."
+      "means": "The everyday page: neutral, no colour, no icon. It never says safe, and it is not green.",
+      "word_when_it_could_cost": "Worth knowing"
     },
     "careful": {
       "word": "Look first",
@@ -362,13 +404,14 @@
     "privacy": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />",
     "access": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />",
     "service": "<path d=\"M12 22v-5\" /> <path d=\"M15 8V2\" /> <path d=\"M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z\" /> <path d=\"M9 8V2\" />",
-    "unknown": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />"
+    "unknown": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />",
+    "size": "<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>"
   },
   "costs": {
     "status": "proposed",
     "owner": "the person who approves",
     "unit": "minutes of the approver's time",
-    "about": "What it costs when a step that deserves one look (row) wears another (column), after what comes next: nothing catches a grave step that looks calm; a careful one that looks calm is often seen in its facts; a look that is too strong costs the reading, and wears out the strong looks for the day one is true. Used within the budget: of the rule sets that keep the calm look the usual one, take the cheapest.",
+    "about": "What it costs when a step that deserves one look (row) wears another (column), after what comes next: nothing catches a grave step that looks calm; a careful one that looks calm is often seen in its facts; a look that is too strong costs the reading, and wears out the strong looks for the day one is true. Of the rule sets that keep the calm look the usual one, take the cheapest.",
     "matrix": {
       "calm": {
         "calm": 0,
@@ -388,12 +431,13 @@
     }
   },
   "budget": {
-    "about": "The most of the last plans shown that may wear a strong look, before ol runbook-looks and the weekly review say so. A convention to tune (alarm guidance uses about 80/15/5; no experiment stands behind the numbers). The answer to a warning is to review the rules and the reviewer's words, never to hold a step's look down to fit.",
+    "about": "The most of the last plans shown that may wear a strong look, before ol runbook-looks and the weekly review say so: careful past half (calm is then no longer the usual look), grave past about one in seven. Set above the shares aimed at, so that chance alone seldom sets it off. A convention to tune (alarm guidance uses about 80/15/5; no experiment stands behind the numbers). The answer to a warning is to review the rules and the reviewer's words, never to hold a step's look down to fit.",
     "window": 50,
     "at_least": 20,
     "max_share": {
-      "careful": 0.4,
-      "grave": 0.1
+      "careful": 0.5,
+      "grave": 0.15
     }
-  }
+  },
+  "nothing_known": "Nobody has said what this could do"
 }
