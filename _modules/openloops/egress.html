@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=fbc6567f"></script>
+    <script src="../../_static/documentation_options.js?v=cc3edc15"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.281" />
+  <meta name="docsearch:version" content="0.1.282" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -869,15 +869,23 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<span class="c1">#: What may stand before a string literal: one quote or backtick, after a prefix of one</span>
+<span class="c1">#: or two letters (`b'...'`, `rb"..."`, `f'...'`). The prefix counts only with its quote.</span>
+<span class="n">_LITERAL_PREFIX</span> <span class="o">=</span> <span class="s2">"bruf"</span>
+<span class="n">_QUOTES</span> <span class="o">=</span> <span class="s2">"'</span><span class="se">\"</span><span class="s2">`"</span>
+<span class="n">_LITERAL_OPEN</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_LITERAL_PREFIX</span><span class="si">}</span><span class="s2">]</span><span class="se">{{</span><span class="s2">1,2</span><span class="se">}}</span><span class="s2">(?=[</span><span class="si">{</span><span class="n">_QUOTES</span><span class="si">}</span><span class="s2">]))?[</span><span class="si">{</span><span class="n">_QUOTES</span><span class="si">}</span><span class="s2">]"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_secret_assignment</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">tail</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A ``KEY = &lt;long opaque value&gt;`` matcher, quoted or not.</span>
 
 <span class="sd">    Quotes are optional because the shapes that actually appear are unquoted: a pasted</span>
 <span class="sd">    ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. A quoted name is</span>
-<span class="sd">    read too, as in JSON or a Python dict: ``"api_key": "..."``. The value still</span>
-<span class="sd">    has to look like a secret — sixteen characters or more, no whitespace, and a mix of</span>
-<span class="sd">    letters and digits — so ``password: hunter2`` and ``token: the one we discussed``</span>
-<span class="sd">    do not match.</span>
+<span class="sd">    read too, as in JSON or a Python dict: ``"api_key": "..."``, and so is a subscript:</span>
+<span class="sd">    ``config["api_key"] = "..."``. The value may be a prefixed literal (``b'...'``) or</span>
+<span class="sd">    stand between backticks (#433). It still has to look like a secret — sixteen</span>
+<span class="sd">    characters or more, no whitespace, and a mix of letters and digits — so</span>
+<span class="sd">    ``password: hunter2`` and ``token: the one we discussed`` do not match.</span>
 <span class="sd">    """</span>
     <span class="c1"># A leading `GITHUB_` / `MY-` style prefix is part of the name, not a separator, so</span>
     <span class="c1"># `\btoken\b` alone never matches `GITHUB_TOKEN` — the commonest shape of all.</span>
@@ -920,14 +928,18 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># value starting with `=`), and spaces after it only before a quote: `token == x`</span>
     <span class="c1"># and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone, or a</span>
     <span class="c1"># `!=`, is a separator before a quote too: `TOKEN=='v'`, `token != "v"` compare with a</span>
-    <span class="c1"># literal, and the literal may be the secret (#429).</span>
+    <span class="c1"># literal, and the literal may be the secret (#429). The quote may be a backtick, or</span>
+    <span class="c1"># follow a literal's prefix (#433). A closing backtick stays: it may close the code</span>
+    <span class="c1"># span of the sentence around it.</span>
     <span class="n">sep</span> <span class="o">=</span> <span class="p">(</span>
         <span class="sa">r</span><span class="s2">"(?:\s*[:=]\s*"</span>
-        <span class="sa">r</span><span class="s2">"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['</span><span class="se">\"</span><span class="s2">]))"</span>
-        <span class="sa">r</span><span class="s2">"|\s*(?:={2,3}|!={1,2})\s*(?=['</span><span class="se">\"</span><span class="s2">]))"</span>
+        <span class="sa">r</span><span class="s2">"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}"</span>
+        <span class="sa">rf</span><span class="s2">"(?:(?!\s)|\s*(?=</span><span class="si">{</span><span class="n">_LITERAL_OPEN</span><span class="si">}</span><span class="s2">))"</span>
+        <span class="sa">rf</span><span class="s2">"|\s*(?:=</span><span class="se">{{</span><span class="s2">2,3</span><span class="se">}}</span><span class="s2">|!=</span><span class="se">{{</span><span class="s2">1,2</span><span class="se">}}</span><span class="s2">)\s*(?=</span><span class="si">{</span><span class="n">_LITERAL_OPEN</span><span class="si">}</span><span class="s2">))"</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-        <span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b['</span><span class="se">\"</span><span class="s2">]?</span><span class="si">{</span><span class="n">sep</span><span class="si">}</span><span class="s2">['</span><span class="se">\"</span><span class="s2">]?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span>
+        <span class="sa">rf</span><span class="s2">"(?i)(?&lt;![A-Za-z0-9_\-])</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\b(?:['</span><span class="se">\"</span><span class="s2">]\]?)?</span><span class="si">{</span><span class="n">sep</span><span class="si">}</span><span class="s2">"</span>
+        <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_LITERAL_OPEN</span><span class="si">}</span><span class="s2">)?(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)['</span><span class="se">\"</span><span class="s2">]?"</span>
     <span class="p">)</span>
 
 
@@ -1199,7 +1211,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">parts</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*[:=]+\s*"</span><span class="p">,</span> <span class="n">matched</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># `:=`, `==` are one</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"^(?i:</span><span class="si">{</span><span class="n">_LITERAL_OPEN</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="n">_QUOTES</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">examples</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"secret_assignment"</span><span class="p">:</span>  <span class="c1"># the one pattern whose value has a tail</span>
@@ -1268,8 +1280,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The assignments whose value can hide another (#429).</span>
 <span class="n">_NESTED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"secret_assignment"</span><span class="p">})</span>
+<span class="c1">#: The letters of a literal's prefix, in either case.</span>
+<span class="n">_PREFIX_LETTERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_LITERAL_PREFIX</span> <span class="o">+</span> <span class="n">_LITERAL_PREFIX</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
 <span class="c1">#: What may close a value just after a hidden key's name: its own separator or quote.</span>
-<span class="n">_KEY_CLOSERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"=:'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">_KEY_CLOSERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"=:!'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_matches</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pattern</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">]:</span>
@@ -1288,15 +1302,24 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]</span>
 <span class="sd">    ['Ab1', 'Zx9']</span>
 <span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">back_over</span><span class="p">(</span><span class="n">chars</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">floor</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">while</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">chars</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">start</span>
+
     <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
         <span class="k">yield</span> <span class="n">m</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NESTED</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">floor</span><span class="p">,</span> <span class="n">start</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
-        <span class="k">while</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_KEY_CLOSERS</span><span class="p">:</span>
-            <span class="n">start</span> <span class="o">-=</span> <span class="mi">1</span>
-        <span class="k">while</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_KEY_CHARS</span><span class="p">:</span>
-            <span class="n">start</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">back_over</span><span class="p">(</span><span class="n">_KEY_CLOSERS</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">floor</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">source</span><span class="p">)</span> <span class="ow">and</span> <span class="n">source</span><span class="p">[</span><span class="n">start</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_QUOTES</span><span class="p">:</span>
+            <span class="c1"># the letters of a prefixed literal, `password=b'`, are not the key's (#433);</span>
+            <span class="c1"># a backtick stands right after the match, never in it</span>
+            <span class="n">prefix</span> <span class="o">=</span> <span class="n">back_over</span><span class="p">(</span><span class="n">_PREFIX_LETTERS</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">floor</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">2</span><span class="p">))</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">back_over</span><span class="p">(</span><span class="n">_KEY_CLOSERS</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">floor</span><span class="p">)</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">back_over</span><span class="p">(</span><span class="n">_KEY_CHARS</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">floor</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">inner</span> <span class="o">:=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">start</span><span class="p">))</span> <span class="ow">and</span> <span class="n">inner</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">():</span>
             <span class="k">yield</span> <span class="n">inner</span>
 
