@@ -178,12 +178,13 @@ OWN_COMMANDS_IN: dict[str, tuple[str, ...]] = {
     "docker": ("DOCKER_CONFIG",),
     "helm": ("HELM_PLUGINS",),
 }
-#: Subcommands that run the program named after them: the flags may be that program's.
+#: What runs the program named after it: the flags may be that program's.
 RUN_ANOTHER = frozenset(
     tuple(words.split())
     for words in "uvx,npx,uv run,uv tool run,npm exec,npm x,pnpm exec,pnpm dlx,yarn exec,"
     "yarn dlx,bun x,pipx run,poetry run,pdm run,hatch run,docker run,docker exec,"
-    "docker compose run,docker compose exec,kubectl exec".split(",")
+    "docker compose run,docker compose exec,kubectl exec,sudo,doas,su,runuser,timeout,"
+    "ssh,watch,setsid,stdbuf,chroot,flock,systemd-run,parallel".split(",")
 )
 #: How much of a script is read.
 MAX_SCRIPT_BYTES = 200_000
@@ -211,7 +212,7 @@ _SYNCED = ("Library/CloudStorage", "Library/Mobile Documents")
 
 
 #: Folders a version or package manager keeps its own scripts in.
-_MANAGED = frozenset({"shims", "Cellar", "node_modules"})
+_MANAGED = frozenset({"shims", "Cellar", "Caskroom", "Homebrew", "node_modules"})
 _SHELL_SCRIPT = re.compile(r"#![^\n]*sh\b")
 
 
@@ -443,6 +444,9 @@ def help_text(
     if base == "git":
         return _ask(program, words, timeout, era) if len(words) < 2 else ""
     for n, word in enumerate(words):
+        plugin = _on_path("-".join((base, *words[: n + 1])))
+        if plugin and not _is_installed(plugin, cwd):
+            return ""
         if not _lists(_ask(program, words[:n], timeout, era), word):
             return ""
     return _ask(program, words, timeout, era)

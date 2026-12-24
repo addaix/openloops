@@ -99,6 +99,7 @@ def box(tmp_path, monkeypatch):
         "synced-py all --force",
         "env -C {s} ./served.sh all --force",
         "plug rotate --force",
+        "plug mine --force",
         "cd '' && ls",
     ],
 )
@@ -120,6 +121,7 @@ def test_planning_starts_no_script_of_the_task(box, tmp_path, command):
     )
     # like kubectl: its help lists the plugins it finds on the PATH, and it runs them
     box.put(box.project / "bin", "plug-rotate")
+    box.put(box.home / ".local" / "bin", "plug-mine")
     box.put(box.served, "served.sh")
     plug = box.installed / "plug"
     plug.write_text(PLUG)
@@ -160,6 +162,7 @@ PLUG = """#!/bin/sh
 if [ "$1" = --help ]; then
   echo "usage: plug [--x]"; echo "commands:"
   command -v plug-rotate > /dev/null && echo "  rotate   a plugin"
+  command -v plug-mine > /dev/null && echo "  mine   a plugin"
   exit 0
 fi
 exec "plug-$1" "$@"
@@ -232,7 +235,6 @@ ARGPARSE = "import argparse\np = argparse.ArgumentParser()\n"
             "import importlib\n" + ARGPARSE + "importlib.import_module('c').add(p)",
             [],
         ),
-        (ARGPARSE + "q" + ".a()" * 5000, []),
         ("this is not python: --app", []),
     ],
 )
@@ -246,6 +248,12 @@ def test_a_script_s_flag_is_unknown_only_when_its_text_spells_them_all(
     for command in ("bash x.sh --build", "./x.sh --build"):
         [found] = cs.unknown_flags(command, cwd=str(tmp_path))
         assert found["no_help"]
+
+
+@pytest.mark.parametrize("deep", [".a()" * 5000, ".a" * 5000, "(" * 5000])
+def test_a_script_nested_too_deep_to_read_stops_nothing(deep):
+    # how deep a parser goes differs between versions of Python
+    assert cs._spelled_flags(ARGPARSE + "q" + deep) in (None, {"--help"})
 
 
 def test_the_reviewer_s_prompt_is_not_an_argument(monkeypatch):
@@ -300,13 +308,25 @@ def test_a_shell_script_beside_the_installed_programs_is_the_person_s_own(
     assert [line.split()[0] for line in box.started()] == ["brewed"]
 
 
-def test_the_flags_after_a_runner_are_the_other_program_s():
-    helps = {("uv", "run"): "usage: uv run [--with W] CMD"}
-    for command in ("uv run pytest --maxfail 1", "uv run --with x pytest --maxfail 1"):
-        [found] = cs.unknown_flags(
-            command, help_of=lambda a, c: helps.get(tuple(a), "")
-        )
-        assert found["no_help"]
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run pytest --maxfail 1",
+        "uv run --with x pytest --maxfail 1",
+        "sudo git pull --ff-only",
+        "sudo -u x systemctl restart y --now",
+        "sudo -E npm install --global x",
+        "timeout 9 git push --tags",
+    ],
+)
+def test_the_flags_after_a_runner_are_the_other_program_s(command):
+    helps = {
+        ("uv", "run"): "usage: uv run [--with W] CMD",
+        ("sudo",): "usage: sudo [--user U] CMD",
+        ("timeout",): "usage: timeout [--signal S] CMD",
+    }
+    [found] = cs.unknown_flags(command, help_of=lambda a, c: helps.get(tuple(a), ""))
+    assert found["no_help"]
 
 
 HELP = 'case "$*" in "--help") printf "%s\\n" "usage: fleet [--trust]" "commands:" "  rotate   Make" "  list     Show";; "rotate --help") echo "usage: fleet rotate --to HOST";; *) echo "did $*";; esac'
