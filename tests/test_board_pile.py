@@ -778,6 +778,91 @@ def test_a_setting_saved_while_the_board_is_published_is_kept(tmp_path):
     assert state["exclude_repos"] == ["client/*"]
 
 
+def test_a_file_written_during_a_publish_goes_out_with_the_next(tmp_path):
+    """`needs-me.json` is written by other commands, which take no lock."""
+    import shutil
+
+    work, site = tmp_path / "w", tmp_path / "site"
+
+    def publisher(note):
+        def publish(folder):
+            shutil.copytree(folder, site, dirs_exist_ok=True)
+            if note:
+                (folder / "needs-me.json").write_text(json.dumps({"n": note}))
+
+        return publish
+
+    def refresh(note=None):
+        _http_board(work, _item(1, "a"), publish=publisher(note), publish_to="x:y")
+        return json.loads((site / "needs-me.json").read_text())["n"]
+
+    work.joinpath("board").mkdir(parents=True)
+    (work / "board" / "needs-me.json").write_text(json.dumps({"n": 1}))
+    assert refresh(note=2) == 1  # written during a full publish
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    board_refresh.refresh_pile(work, pile_items=two, publish=publisher(None))
+    assert not board_refresh.refresh_status(work)["published"]
+    assert refresh() == 2
+    assert board_refresh.refresh_status(work)["published"]
+    three = _pile(_item(3, "c"))
+    board_refresh.refresh_pile(work, pile_items=three, publish=publisher(3))
+    assert not board_refresh.refresh_status(work)["published"]
+    assert refresh() == 3
+
+
+@pytest.mark.parametrize("whole", [False, True])
+def test_a_send_that_arrived_but_failed_is_sent_again(tmp_path, whole):
+    """The host did it and the answer was lost: what is there is unknown."""
+    import shutil
+
+    work, site = tmp_path / "w", tmp_path / "site"
+
+    def publish(folder):
+        shutil.copytree(folder, site, dirs_exist_ok=True)
+
+    def lost(folder):
+        publish(folder)
+        raise subprocess.TimeoutExpired(["ssh"], 20)
+
+    _http_board(work, _item(1, "a"), publish=publish)
+    with pytest.raises(board_refresh.PublishError):
+        two = _pile(_item(1, "a"), _item(2, "b"))
+        board_refresh.refresh_pile(work, pile_items=two, publish=lost)
+    # dropped before the next run: the pile is what it was before the lost send
+    if whole:
+        _http_board(work, _item(1, "a"), publish=publish)
+    else:
+        one = _pile(_item(1, "a"))
+        board_refresh.refresh_pile(work, pile_items=one, publish=publish)
+    assert len(json.loads((site / "pile.json").read_text())["items"]) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="stand-ins for ssh and scp")
+def test_what_a_host_says_is_read_whatever_its_encoding(tmp_path, monkeypatch):
+    says = tmp_path / "bin"
+    says.mkdir()
+    for name in ("ssh", "scp"):
+        (says / name).write_text(
+            "#!/bin/sh\nprintf 'Acc\\350s\\n' >&2\nexit ${FAKE:-0}\n"
+        )
+        (says / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(says), prepend=os.pathsep)
+    _http_board(tmp_path / "w", _item(1, "a"), publish_to="tw:/srv/b")
+    assert board_refresh.refresh_status(tmp_path / "w")["published"]
+
+
+def test_one_failure_reads_the_same_each_time():
+    def said(folder):
+        name = f"{board_refresh.REMOTE_STAGING}-{folder}"
+        text = f"a\nb\nscp: {name}/pile.json: No space left\nscp: failed\n"
+        return board_refresh._why(
+            subprocess.CalledProcessError(1, ["scp", "x"], stderr=text)
+        )
+
+    assert said("4596e84dc546") == said("2b303f4cbe5e")
+    assert "b / scp: .board-incoming/pile.json: No space left / scp" in said("1" * 12)
+
+
 def test_a_pile_turned_off_while_the_run_waited_is_not_written(tmp_path, monkeypatch):
     import contextlib
 
@@ -821,7 +906,7 @@ def test_a_pile_sent_to_a_host_is_one_file_and_its_failure_one_short_line(
     )
     with pytest.raises(board_refresh.PublishError) as stop:
         board_refresh.refresh_pile(tmp_path, pile_items=three)
-    assert str(stop.value).endswith("retries): ssh exited 255: No route")
+    assert str(stop.value).endswith("retries): ssh exited 255: a / No route")
     fail[0] = subprocess.TimeoutExpired(["ssh", "x"], 7)
     with pytest.raises(board_refresh.PublishError, match="ssh took over 7 s$"):
         board_refresh.refresh_pile(tmp_path, pile_items=three)

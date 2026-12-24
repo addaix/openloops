@@ -635,15 +635,16 @@ def _refresh_pile(
             problem = str(done["pile"]) if done["status"] == "error" else ""
     except Exception as exc:  # the next tick tries again
         problem = f"{type(exc).__name__}: {exc}"
+    problem = " ".join(problem.split())  # one line, and the same when it is read back
     try:
         before = said.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         before = ""
     if problem == before:
         return ""
     try:
         said.write_text(problem, encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         pass
     return f"pile: {problem}" if problem else ""
 

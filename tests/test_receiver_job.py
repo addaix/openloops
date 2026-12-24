@@ -410,8 +410,11 @@ def test_a_pile_that_fails_is_said_once_until_it_changes(
     assert said() == "pile: RuntimeError: no route\n"
     result.update(status="unchanged", pile=1)
     assert said() == ""
-    result["pile"] = RuntimeError("no route")
-    assert "no route" in said()  # it came back
+    result["pile"] = RuntimeError("no\r\nroute")
+    assert said() == "pile: RuntimeError: no route\n"  # it came back
+    assert said() == ""
+    (tmp_path / "board-receiver.pile").write_bytes(b"\xff\xfe")  # a damaged note
+    assert "no route" in said()
     del result["pile"]
 
 

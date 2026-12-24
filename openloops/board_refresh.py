@@ -558,7 +558,12 @@ def dir_publisher(
     def run(command: list[str]) -> None:
         # what it says goes into the error (:func:`_why`), not loose into a timer's log
         subprocess.run(
-            command, check=True, timeout=timeout, stderr=subprocess.PIPE, text=True
+            command,
+            check=True,
+            timeout=timeout,
+            stderr=subprocess.PIPE,
+            encoding="utf-8",
+            errors="replace",  # a host greets in the encoding it likes
         )
 
     def publish(board_dir: Path) -> None:
@@ -693,7 +698,9 @@ def _pile_step(
         board_dir, on=scope["pile"], read=read
     )
     if scope["pile"] and isinstance(outcome["pile"], int):
-        _save_state(work, {**load_state(work), "pile_written": True})
+        state = load_state(work)
+        if state.get("pile_written") is not True:
+            _save_state(work, {**state, "pile_written": True})
     return _sha256(board_dir / _board.PILE_FILE) != before
 
 
@@ -929,6 +936,10 @@ def _publish_board(
         or state.get("last_published_to") != destination
     )
     if publish is not None and digest and unpublished:
+        parts = _published_parts(
+            board_dir
+        )  # what goes out: a file may change meanwhile
+        _forget_published(work)
         try:
             publish(board_dir)
         except Exception as exc:  # any publisher's failure, named as one
@@ -942,10 +953,17 @@ def _publish_board(
                 **load_state(work),  # read again: a setting may be saved meanwhile
                 "last_published": digest,
                 "last_published_to": destination,
-                **_published_parts(board_dir),
+                **parts,
             },
         )
         outcome["published"] = True
+
+
+def _forget_published(work: Path) -> None:
+    """Before a send: one that arrives and is still reported as failed (a timeout) leaves
+    what is there unknown, so the next run sends again."""
+    unknown = dict.fromkeys(("last_published", "last_published_pile"))
+    _save_state(work, {**load_state(work), **unknown})
 
 
 def _published_parts(board_dir: Path) -> dict[str, str | None]:
@@ -957,12 +975,14 @@ def _published_parts(board_dir: Path) -> dict[str, str | None]:
 
 
 def _why(exc: Exception) -> str:
-    """A publisher's failure in one short line: a failed command by its name, its exit and
-    the last thing it said, not the whole command."""
+    """A publisher's failure in one short line, the same for the same failure: a failed
+    command by its name, its exit and the last lines it said, not the whole command, nor
+    the staging folder's name, which is new each time."""
     if isinstance(exc, subprocess.CalledProcessError):
-        said = (exc.stderr or "").strip().splitlines()
+        said = " / ".join((exc.stderr or "").strip().splitlines()[-3:])
+        said = re.sub(re.escape(REMOTE_STAGING) + r"-[0-9a-f]+", REMOTE_STAGING, said)
         return f"{exc.cmd[0]} exited {exc.returncode}" + (
-            f": {said[-1]}" if said else ""
+            f": {said[:300]}" if said else ""
         )
     if isinstance(exc, subprocess.TimeoutExpired):
         return f"{exc.cmd[0]} took over {exc.timeout:g} s"
@@ -1420,6 +1440,8 @@ def refresh_pile(
             parts = _published_parts(board_dir)
             pile = parts["last_published_pile"]
             if publish and pile and pile != state.get("last_published_pile"):
+                whole = _board_digest(board_dir)
+                _forget_published(work)
                 try:
                     publish(board_dir)
                 except Exception as exc:  # any publisher's failure, named as one
@@ -1429,7 +1451,7 @@ def refresh_pile(
                 sent = {"last_published_pile": pile}
                 if parts["last_published_rest"] == state.get("last_published_rest"):
                     # the whole board is there now: a full refresh sends nothing again
-                    sent["last_published"] = _board_digest(board_dir)
+                    sent["last_published"] = whole
                 _save_state(work, {**load_state(work), **sent})
                 outcome["published"] = True
     except BlockingIOError:
