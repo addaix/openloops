@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.289] - 2026-12-24
+
+- Pile: misheard names are looked up with a command the user sets ([#490](https://github.com/addaix/openloops/issues/490)) ([#506](https://github.com/addaix/openloops/pull/506))
+
 ## [0.1.288] - 2026-12-24
 
 - Owed rows carry the day a task is due, from its Due line ([#504](https://github.com/addaix/openloops/pull/504))
