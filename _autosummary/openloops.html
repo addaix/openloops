@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cc3edc15"></script>
+    <script src="../_static/documentation_options.js?v=6846580c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.282" />
+  <meta name="docsearch:version" content="0.1.283" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -600,40 +600,43 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.hold_reason" title="openloops.hold_reason"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hold_reason</span></code></a>(pr)</p></td>
 <td><p>Why <code class="docutils literal notranslate"><span class="pre">pr</span></code> is held, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when it is not: a <code class="docutils literal notranslate"><span class="pre">Held:</span></code> line, a draft, a title starting &quot;Held&quot;.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.parse_session" title="openloops.parse_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_session</span></code></a>(records, *[, key])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.hold_waits_on" title="openloops.hold_waits_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hold_waits_on</span></code></a>(pr)</p></td>
+<td><p>Whom the body of <code class="docutils literal notranslate"><span class="pre">pr</span></code> says it waits on: the words of <code class="xref py py-data docutils literal notranslate"><span class="pre">WAITS_ON</span></code> on its first <code class="docutils literal notranslate"><span class="pre">Waits-On:</span></code> line made only of them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.parse_session" title="openloops.parse_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_session</span></code></a>(records, *[, key])</p></td>
 <td><p>Read one transcript's records into a <a class="reference internal" href="openloops.base.html#openloops.base.Session" title="openloops.base.Session"><code class="xref py py-class docutils literal notranslate"><span class="pre">Session</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.parse_verify" title="openloops.parse_verify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_verify</span></code></a>(body)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.parse_verify" title="openloops.parse_verify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_verify</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(predicate,</span> <span class="pre">verify_text)</span></code> for an issue body.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.render" title="openloops.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(session, verdict, *, source)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.render" title="openloops.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(session, verdict, *, source)</p></td>
 <td><p>The markdown for one digest.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.render_dashboard" title="openloops.render_dashboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_dashboard</span></code></a>(owed, blocked, sessions, *)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.render_dashboard" title="openloops.render_dashboard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_dashboard</span></code></a>(owed, blocked, sessions, *)</p></td>
 <td><p>The three envelopes as one self-contained HTML page.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.retained" title="openloops.retained"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retained</span></code></a>(store, sessions, *[, source])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.retained" title="openloops.retained"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retained</span></code></a>(store, sessions, *[, source])</p></td>
 <td><p>Digest keys whose session no longer has a transcript — the retention surplus.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.scrub" title="openloops.scrub"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scrub</span></code></a>(text, *[, aliases, where])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.scrub" title="openloops.scrub"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scrub</span></code></a>(text, *[, aliases, where])</p></td>
 <td><p>Rewrite paths and raise on credentials.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.shell_predicate" title="openloops.shell_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_predicate</span></code></a>(command, *[, timeout, env, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.shell_predicate" title="openloops.shell_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_predicate</span></code></a>(command, *[, timeout, env, ...])</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">run_predicate</span></code>: run the command in a subshell, bounded in time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.show" title="openloops.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session, *[, source, digests_store])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.show" title="openloops.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session, *[, source, digests_store])</p></td>
 <td><p>One digest in full, found by session id or by a unique prefix of one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.skills_dir" title="openloops.skills_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills_dir</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.skills_dir" title="openloops.skills_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills_dir</span></code></a>()</p></td>
 <td><p>The bundled skills directory, inside the installed package.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.state_dir" title="openloops.state_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_dir</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.state_dir" title="openloops.state_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_dir</span></code></a>()</p></td>
 <td><p>Where per-machine caches and job logs go.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.status" title="openloops.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, source, since_days, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.status" title="openloops.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, source, since_days, ...])</p></td>
 <td><p>Where everything is, how much of it there is, and how stale the cache is.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.sync" title="openloops.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>(*[, transcript_source, digests_store, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.sync" title="openloops.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>(*[, transcript_source, digests_store, ...])</p></td>
 <td><p>Bring the digest store up to date with the sessions, and say what changed.</p></td>
 </tr>
 </tbody>
@@ -1455,7 +1458,8 @@ caller reads back is the number the page printed.</p>
 <p><code class="docutils literal notranslate"><span class="pre">prs_source</span></code> is the seam: a callable taking <code class="docutils literal notranslate"><span class="pre">owners=</span></code> (default:
 <code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.gh_open_prs()</span></code>) or the rows themselves. As with
 <a class="reference internal" href="openloops.obligations.html#openloops.obligations.owed" title="openloops.obligations.owed"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.owed()</span></code></a>, a listing that failed is <code class="docutils literal notranslate"><span class="pre">listed:</span> <span class="pre">False</span></code> with
-an <code class="docutils literal notranslate"><span class="pre">error</span></code>, never an empty list. Rows are held first, then stalled, oldest first.</p>
+an <code class="docutils literal notranslate"><span class="pre">error</span></code>, never an empty list. Rows are held first, then stalled, oldest first.
+A held row’s <code class="docutils literal notranslate"><span class="pre">waits_on</span></code> lists who it waits on (<code class="xref py py-data docutils literal notranslate"><span class="pre">WAITS_ON</span></code>), empty when unknown.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -1476,6 +1480,28 @@ an <code class="docutils literal notranslate"><span class="pre">error</span></co
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.hold_waits_on">
+<span class="sig-prename descclassname"><span class="pre">openloops.</span></span><span class="sig-name descname"><span class="pre">hold_waits_on</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/held_prs.html#hold_waits_on"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.hold_waits_on" title="Link to this definition">#</a></dt>
+<dd><p>Whom the body of <code class="docutils literal notranslate"><span class="pre">pr</span></code> says it waits on: the words of <code class="xref py py-data docutils literal notranslate"><span class="pre">WAITS_ON</span></code> on its first
+<code class="docutils literal notranslate"><span class="pre">Waits-On:</span></code> line made only of them. <code class="docutils literal notranslate"><span class="pre">[]</span></code> is unknown. Every part between commas must
+be such a word (a leading “the” aside, and a remark in parentheses or after a dash), so
+“not the owner” and “neither ci, owner” name nobody. A line quoted in a code block or an
+HTML comment is an example, not a hold (<a class="reference internal" href="#openloops.hold_reason" title="openloops.hold_reason"><code class="xref py py-func docutils literal notranslate"><span class="pre">hold_reason()</span></code></a> reads those too). The
+remark itself is not read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">hold_waits_on</span><span class="p">({</span><span class="s1">'body'</span><span class="p">:</span> <span class="s1">'Held: a design call</span><span class="se">\n</span><span class="s1">Waits-On: owner, CI (the Windows job)'</span><span class="p">})</span>
+<span class="go">['owner', 'ci']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hold_waits_on</span><span class="p">({</span><span class="s1">'body'</span><span class="p">:</span> <span class="s1">'Held: waits on the owner'</span><span class="p">}),</span> <span class="n">hold_waits_on</span><span class="p">({})</span>
+<span class="go">([], [])</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2275,6 +2301,7 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.headline_counts"><code class="docutils literal notranslate"><span class="pre">headline_counts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.held_prs"><code class="docutils literal notranslate"><span class="pre">held_prs()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.hold_reason"><code class="docutils literal notranslate"><span class="pre">hold_reason()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.hold_waits_on"><code class="docutils literal notranslate"><span class="pre">hold_waits_on()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.install_skills"><code class="docutils literal notranslate"><span class="pre">install_skills()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.ls"><code class="docutils literal notranslate"><span class="pre">ls()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.make_digest"><code class="docutils literal notranslate"><span class="pre">make_digest()</span></code></a></li>

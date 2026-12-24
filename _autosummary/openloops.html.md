@@ -125,6 +125,7 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 | [`owed`](#openloops.owed)(\*[, verify, owners, trusted_owners, ...])    | The open `manual-task` obligations, each re-checked against the world.                                                |
 | [`held_prs`](#openloops.held_prs)(\*[, owners, stale_days, now, ...])       | The open PRs you opened that are held, or stalled for `stale_days`, in one envelope.                                  |
 | [`hold_reason`](#openloops.hold_reason)(pr)                                    | Why `pr` is held, or `""` when it is not: a `Held:` line, a draft, a title starting "Held".                           |
+| [`hold_waits_on`](#openloops.hold_waits_on)(pr)                                  | Whom the body of `pr` says it waits on: the words of `WAITS_ON` on its first `Waits-On:` line made only of them.      |
 | [`parse_session`](#openloops.parse_session)(records, \*[, key])                  | Read one transcript's records into a [`Session`](openloops.base.html.md#openloops.base.Session). |
 | [`parse_verify`](#openloops.parse_verify)(body)                                 | `(predicate, verify_text)` for an issue body.                                                                         |
 | [`render`](#openloops.render)(session, verdict, \*, source)               | The markdown for one digest.                                                                                          |
@@ -808,6 +809,7 @@ The open PRs you opened that are held, or stalled for `stale_days`, in one envel
 `openloops.obligations.gh_open_prs()`) or the rows themselves. As with
 [`openloops.obligations.owed()`](openloops.obligations.html.md#openloops.obligations.owed), a listing that failed is `listed: False` with
 an `error`, never an empty list. Rows are held first, then stalled, oldest first.
+A held row’s `waits_on` lists who it waits on (`WAITS_ON`), empty when unknown.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -825,6 +827,25 @@ Why `pr` is held, or `""` when it is not: a `Held:` line, a draft, a title start
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.hold_waits_on(pr)
+
+Whom the body of `pr` says it waits on: the words of `WAITS_ON` on its first
+`Waits-On:` line made only of them. `[]` is unknown. Every part between commas must
+be such a word (a leading “the” aside, and a remark in parentheses or after a dash), so
+“not the owner” and “neither ci, owner” name nobody. A line quoted in a code block or an
+HTML comment is an example, not a hold ([`hold_reason()`](#openloops.hold_reason) reads those too). The
+remark itself is not read.
+
+```pycon
+>>> hold_waits_on({'body': 'Held: a design call\nWaits-On: owner, CI (the Windows job)'})
+['owner', 'ci']
+>>> hold_waits_on({'body': 'Held: waits on the owner'}), hold_waits_on({})
+([], [])
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.install_skills(`*`, target=None, only=None, copy=False, force=False, dry_run=False)
 

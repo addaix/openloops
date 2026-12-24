@@ -28,6 +28,7 @@
       owed
       held_prs
       hold_reason
+      hold_waits_on
       parse_session
       parse_verify
       render

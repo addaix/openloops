@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cc3edc15"></script>
+    <script src="../../_static/documentation_options.js?v=6846580c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.282" />
+  <meta name="docsearch:version" content="0.1.283" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -722,7 +722,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A PR is **held** when it says so: it is a draft, its body has a line ``Held: &lt;reason&gt;``</span>
 <span class="sd">(a reason of "none", "no" or "n/a" is no hold), or its title starts with ``HELD``,</span>
 <span class="sd">``Held:`` or ``[Held]``. That is one marker, read the same way by the</span>
-<span class="sd">``landed_leftovers`` Stop hook and by the session reaper. A PR that is not held and has</span>
+<span class="sd">``landed_leftovers`` Stop hook and by the session reaper.</span>
+
+<span class="sd">Who the hold waits on may stand beside the reason, on a line of its own (#454)::</span>
+
+<span class="sd">    Held: the owner has to pick a name</span>
+<span class="sd">    Waits-On: owner</span>
+
+<span class="sd">The words are those of :data:`WAITS_ON`: ``owner`` (the repository's), ``session``</span>
+<span class="sd">(another agent session), ``ci``, ``release`` (of something it depends on) and</span>
+<span class="sd">``upstream`` (another project). Several are separated by commas. Each row gives them in</span>
+<span class="sd">``waits_on``; no such line, or a word that is not one of these, leaves them out, and an</span>
+<span class="sd">empty list means unknown, never "nobody". It is a line apart, and not</span>
+<span class="sd">``Held (owner): ...``, because the other readers of the marker look for ``Held:``</span>
+<span class="sd">(at the start of its line: no list bullet before it).</span>
+
+<span class="sd">A PR that is not held and has</span>
 <span class="sd">not been updated for ``stale_days`` is **stalled**: nobody said why it is open, and a</span>
 <span class="sd">person has to decide to land it or close it.</span>
 
@@ -742,7 +757,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">GhUnavailable</span><span class="p">,</span> <span class="n">configured_owners</span><span class="p">,</span> <span class="n">gh_open_prs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GhUnavailable</span><span class="p">,</span>
+    <span class="n">_without_quoted_code</span><span class="p">,</span>
+    <span class="n">configured_owners</span><span class="p">,</span>
+    <span class="n">gh_open_prs</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">DFLT_STALE_DAYS</span> <span class="o">=</span> <span class="mi">7</span>
 <span class="n">HELD</span><span class="p">,</span> <span class="n">STALLED</span> <span class="o">=</span> <span class="s2">"held"</span><span class="p">,</span> <span class="s2">"stalled"</span>
@@ -751,6 +771,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_NOT_A_REASON</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"no"</span><span class="p">,</span> <span class="s2">"none"</span><span class="p">,</span> <span class="s2">"n/a"</span><span class="p">,</span> <span class="s2">"na"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">})</span>
+<span class="c1">#: Who a hold may be said to wait on.</span>
+<span class="n">WAITS_ON</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"owner"</span><span class="p">,</span> <span class="s2">"session"</span><span class="p">,</span> <span class="s2">"ci"</span><span class="p">,</span> <span class="s2">"release"</span><span class="p">,</span> <span class="s2">"upstream"</span><span class="p">)</span>
+<span class="n">_WAITS_ON_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ \t&gt;*_-]*waits-on[*_]*[ \t]*:[*_]*[ \t]*(?P&lt;who&gt;.*)$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: What follows the words: a remark in parentheses, or after a dash.</span>
+<span class="n">_REMARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\([^()]*\)|\s[-\u2013\u2014]\s.*"</span><span class="p">)</span>
+<span class="n">_HTML_COMMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--.*?(?:--&gt;|\Z)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
 <span class="c1">#: Case matters: "Held-out validation split" is a title, not a hold.</span>
 <span class="n">_HELD_TITLE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(HELD\b|Held:|\[Held\])"</span><span class="p">)</span>
 
@@ -766,7 +795,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ('draft', '')</span>
 <span class="sd">    """</span>
     <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_HELD_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
-        <span class="n">reason</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" .*_"</span><span class="p">)</span>
+        <span class="n">reason</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" .*_</span><span class="se">\r</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">reason</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NOT_A_REASON</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">reason</span>
     <span class="k">if</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isDraft"</span><span class="p">):</span>
@@ -775,6 +804,35 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">_HELD_TITLE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">title</span><span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"title: </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="s2">""</span></div>
+
+
+
+<div class="viewcode-block" id="hold_waits_on">
+<a class="viewcode-back" href="../../_autosummary/openloops.html#openloops.hold_waits_on">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">hold_waits_on</span><span class="p">(</span><span class="n">pr</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Whom the body of ``pr`` says it waits on: the words of :data:`WAITS_ON` on its first</span>
+<span class="sd">    ``Waits-On:`` line made only of them. ``[]`` is unknown. Every part between commas must</span>
+<span class="sd">    be such a word (a leading "the" aside, and a remark in parentheses or after a dash), so</span>
+<span class="sd">    "not the owner" and "neither ci, owner" name nobody. A line quoted in a code block or an</span>
+<span class="sd">    HTML comment is an example, not a hold (:func:`hold_reason` reads those too). The</span>
+<span class="sd">    remark itself is not read.</span>
+
+<span class="sd">    &gt;&gt;&gt; hold_waits_on({'body': 'Held: a design call\\nWaits-On: owner, CI (the Windows job)'})</span>
+<span class="sd">    ['owner', 'ci']</span>
+<span class="sd">    &gt;&gt;&gt; hold_waits_on({'body': 'Held: waits on the owner'}), hold_waits_on({})</span>
+<span class="sd">    ([], [])</span>
+<span class="sd">    """</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="s2">"waits-on"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">body</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_HTML_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">_without_quoted_code</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_WAITS_ON_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_REMARK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"who"</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^the\s+"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t\r</span><span class="s2">.*_`"</span><span class="p">))</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">]</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">word</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="k">if</span> <span class="n">word</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">word</span> <span class="ow">in</span> <span class="n">WAITS_ON</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">words</span>
+    <span class="k">return</span> <span class="p">[]</span></div>
 
 
 
@@ -801,6 +859,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :func:`openloops.obligations.gh_open_prs`) or the rows themselves. As with</span>
 <span class="sd">    :func:`openloops.obligations.owed`, a listing that failed is ``listed: False`` with</span>
 <span class="sd">    an ``error``, never an empty list. Rows are held first, then stalled, oldest first.</span>
+<span class="sd">    A held row's ``waits_on`` lists who it waits on (:data:`WAITS_ON`), empty when unknown.</span>
 <span class="sd">    """</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
     <span class="n">envelope</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -840,6 +899,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"age_days"</span><span class="p">:</span> <span class="n">_days</span><span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">),</span> <span class="n">now</span><span class="p">),</span>
                 <span class="s2">"idle_days"</span><span class="p">:</span> <span class="n">idle</span><span class="p">,</span>
                 <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"no Held: line, untouched </span><span class="si">{</span><span class="n">idle</span><span class="si">}</span><span class="s2">d"</span><span class="p">,</span>
+                <span class="s2">"waits_on"</span><span class="p">:</span> <span class="n">hold_waits_on</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span> <span class="k">if</span> <span class="n">reason</span> <span class="k">else</span> <span class="p">[],</span>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">HELD</span><span class="p">,</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"age_days"</span><span class="p">]))</span>
