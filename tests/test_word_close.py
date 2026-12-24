@@ -324,7 +324,6 @@ BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
         ("**Verify** `test -f /srv/x`\n", "no command can be read"),
         ("Done? **Verify:** `test -f /srv/x`\n", "no command can be read"),
         ("\u00a0**Verify:** `test -f /srv/x`\n", "no command can be read"),
-        ("```bash\nls\n````\n**Verify:** `ls /x`\n```\nls\n```\n", "no command can be read"),
         ("```\nan open fence\n\n    **Verify:** `ls /x`\n", "no command can be read"),
         ("**Verify:** `df -h /srv`\n", "cannot fail"),
         ("**Verify:** `gh issue view 207 -R me/_private | grep -q sent`\n", "cannot fail"),
@@ -347,6 +346,20 @@ def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
     assert "not planned" in row["reason"]  # what the owner can still say
     assert ran == [] and _writes(gh) == []
     assert close(fake_gh(**kw), tmp_path, run_check=passing)["action"] == "closed"
+
+
+def test_a_check_after_a_block_that_a_longer_fence_closes_is_read_and_run(tmp_path):
+    """The line is there for a reader on GitHub: it used to be taken for quoted code."""
+    ran = []
+
+    def passing(command):
+        ran.append(command)
+        return PredicateOutcome(0)
+
+    body = "**Ask:** do it\n\n```bash\nls\n````\n**Verify:** `ls /x`\n```\nls\n```\n"
+    gh = fake_gh(labels=("manual-task",), body=body)
+    row = close(gh, tmp_path, reason="completed", run_check=passing)
+    assert row["action"] == "closed" and ran == ["ls /x"]
 
 
 @pytest.mark.parametrize(

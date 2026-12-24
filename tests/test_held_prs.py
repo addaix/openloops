@@ -184,7 +184,7 @@ def test_each_row_says_who_it_waits_on_and_the_report_shows_it():
 
 
 def test_a_long_run_of_line_starts_takes_linear_time():
-    for unit in ("> ", "- ", "*", "waits-on ", "waits-on: (", "<!--", "```\n", "~~~\n"):
+    for unit in ("> ", "- ", "*", "waits-on ", "waits-on: (", "<!--", "```\n", "~~~\n", "`", "~", "```a\n", "> ```\n"):
         body = (unit * 65_000)[:65_000]
         start = time.perf_counter()
         hold_waits_on({"body": body})

@@ -242,7 +242,7 @@ def test_a_long_due_line_is_read_in_a_moment(unit):
 
     from openloops.task_lint import check_task
 
-    for start in ("**Due:** ", "Deadline: "):
+    for start in ("**Due:** ", "Deadline: ", ""):
         body = start + unit * (65_000 // len(unit))
         began = time.perf_counter()
         parse_task_body(body), check_task(body)
