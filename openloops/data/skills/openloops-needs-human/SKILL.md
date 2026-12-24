@@ -248,7 +248,7 @@ Four fields are required, and a fifth is optional (`**Session:**`). Put them at 
 
 **Blocks:** <one line: what stops until this is done. "Nothing" is a valid answer.>
 
-**Browser prompt:** <ONLY when a step is a click or form in a web console: a fenced block the owner pastes into Claude in Chrome: start at the deepest https:// URL, give the exact field values (never a secret) and the button to press, and say to stop and wait when the site asks for a password, a 2FA code, a security key or a payment. If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
+**Browser prompt:** <ONLY when a step is a click or form in a web console: the block `ol browser-prompt` writes (references/console-asks.md: the goal, the deepest https:// URL, the exact values, never a secret, and the stop rules). If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
 
 **Session:** <optional: your session id, so the owner can tie the ask to the session that opened it. Private repos only: a session link never goes in a public issue.>
 
@@ -448,7 +448,7 @@ URL=$(gh issue create --repo OWNER/REPO --label manual-task \
 ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
 
-**A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step.
+**A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step. `ol browser-prompt` writes it from the one template. The same rule holds outside a `manual-task`: a comment, an ordinary issue, a chat reply, a page ([references/console-asks.md](references/console-asks.md)).
 
 **Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 

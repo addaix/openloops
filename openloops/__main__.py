@@ -1628,6 +1628,67 @@ def lint_body(path: str = "-", *, json_out: bool = False) -> str:
     return out
 
 
+def browser_ask(*files: str, place: str = "reply", json_out: bool = False) -> str:
+    """Does a text hand a person steps in a browser, with no prompt to paste? (ADR-029)
+
+    FILE is the text (one file); with none, or `-`, it is read from stdin. `--place` says where it goes:
+    `reply`, `issue`, `comment`, `page`, `note`, or `pr` (whose readers are reviewers).
+    Exit 1 when a Browser prompt is owed (`decision: ask`), else 0; 2 for a bad argument.
+    `ol browser-prompt` writes the prompt; `**Browser prompt:** none: <reason>` in the text
+    says that none is due. Reads only.
+    """
+    import sys
+    from pathlib import Path
+
+    if len(files) > 1:
+        raise ValueError("one text at a time")
+    path = files[0] if files else "-"
+    text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    read = tools.browser_ask(text, place=place)
+    if json_out:
+        out = json.dumps(read, indent=1)
+    elif read["decision"] == "pass":
+        out = "ok"
+    else:
+        out = "\n".join(
+            [
+                f"{read['decision']}: browser steps with no Browser prompt "
+                f"({read['verdict']}, {', '.join(read['why'])})",
+                *(f"  {step}" for step in read["steps"]),
+                read["advice"],
+            ]
+        )
+    if read["decision"] == "ask":
+        print(out)
+        raise SystemExit(1)
+    return out
+
+
+def browser_prompt(
+    goal: str,
+    start: str,
+    *steps: str,
+    if_lost: str = "",
+    signed_in: str = "",
+    done_when: str = "",
+) -> str:
+    """Write a Browser prompt from the one template: what a person pastes into Claude in Chrome.
+
+    GOAL is the end state, START the deepest https:// page, each STEP one action with its
+    exact values. `--if-lost` is the click path to START, `--signed-in` the account the page
+    must show, `--done-when` what it shows once done. Prints the `**Browser prompt:**` field
+    with its fenced block; the stop rules (passwords, codes, final consent) are always there.
+    """
+    return tools.browser_prompt(
+        goal,
+        start,
+        list(steps),
+        if_lost=if_lost,
+        signed_in=signed_in,
+        done_when=done_when,
+    )
+
+
 def task_scrub(
     *files: str, paths_reviewed: bool = False, path_variables: str = None
 ) -> str:
@@ -3292,6 +3353,8 @@ _commands = [
     sweep_close,
     lint_body,
     task_lint,
+    browser_ask,
+    browser_prompt,
     task_scrub,
     run_line_fix,
     in_flight,

@@ -1,0 +1,23 @@
+# The error costs of `openloops.browser_ask` (docs/adr/029): what each decision costs when the
+# text does, or does not, hand a person steps in a browser without a prompt to paste.
+# Read by tests and by the replay; change a number here, then re-check the operating point.
+component = "browser-ask"
+unit = "minutes of the person's time"
+status = "proposed"          # flat-default | proposed | agreed
+set = 2026-12-24
+reason = """
+A miss is steps done by hand, often on a phone: finding the page, the account and the control.
+Nothing downstream catches it. A false ask costs the writer one more turn (one line saying why no
+prompt is due) and the person a reply that arrives a little later; it can never lose the text.
+"""
+decisions = ["ask", "note", "pass"]   # ask: stop once; note: say so, stop nothing; pass: silent
+
+[costs.steps]      # truth: browser steps for the person, no prompt
+ask = 0.5
+note = 3.0         # a note is followed about two times in three
+pass = 8.0
+
+[costs.none]       # truth: anything else
+ask = 1.0
+note = 0.1
+pass = 0.0

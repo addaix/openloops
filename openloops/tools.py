@@ -1264,6 +1264,93 @@ def lint_body(body: str) -> dict[str, Any]:
     }
 
 
+def _own_hosts() -> tuple[str, ...]:
+    """The hosts of the person's own apps, whose pages are never a vendor's console:
+    ``OPENLOOPS_OWN_HOSTS`` (comma separated), else ``browser.own_hosts`` in the settings
+    file, else the host of ``remind.open_url`` (their own loop page)."""
+    import json
+    import os
+    from urllib.parse import urlsplit
+
+    from openloops.store import config_path
+
+    if said := os.environ.get("OPENLOOPS_OWN_HOSTS"):
+        return tuple(h.strip().lower() for h in said.split(",") if h.strip())
+    try:
+        config = json.loads(config_path().read_text(encoding="utf-8"))
+        listed = (config.get("browser") or {}).get("own_hosts")
+        if isinstance(listed, list):
+            return tuple(str(h).lower() for h in listed)
+        host = urlsplit(
+            str((config.get("remind") or {}).get("open_url") or "")
+        ).hostname
+        return (host,) if host else ()
+    except (OSError, ValueError, AttributeError):
+        return ()
+
+
+def browser_ask(
+    text: str, *, place: str = "reply", own_hosts: list[str] | None = None
+) -> dict[str, Any]:
+    """Does *text* hand a person steps in a browser without a prompt to paste? (ADR-029)
+
+    Pure reading: no network, no write. ``place`` is where the text goes (``reply``,
+    ``issue``, ``comment``, ``page`` (Markdown or HTML), ``note``, ``pr``). Returns
+    ``{verdict, prompt, decision, start, steps, why, advice, template}``; ``decision`` is
+    ``ask`` (stop once and say so), ``note`` (say so, stop nothing) or ``pass``. ``advice``
+    is what to tell the writer and ``template`` the prompt's blanks, both ``""`` on ``pass``.
+    ``own_hosts``: the person's own apps (default: ``OPENLOOPS_OWN_HOSTS``, else the settings file).
+
+    >>> read = browser_ask("In Figma, rename the team library to Acorn.", own_hosts=[])
+    >>> read["decision"], "Browser prompt" in read["advice"]
+    ('ask', True)
+    """
+    from openloops import browser_prompt as prompt
+    from openloops.browser_ask import browser_ask as read
+
+    hosts = _own_hosts() if own_hosts is None else tuple(own_hosts)
+    found = read(text or "", place=place, own_hosts=hosts).as_dict()
+    owed = found["decision"] != "pass"
+    return {
+        **found,
+        "advice": prompt.advice(place) if owed else "",
+        "template": prompt.template() if owed else "",
+    }
+
+
+def browser_prompt(
+    goal: str,
+    start: str,
+    steps: list[str],
+    *,
+    if_lost: str = "",
+    signed_in: str = "",
+    done_when: str = "",
+) -> str:
+    """The ``**Browser prompt:**`` field with its fenced block, from the one template
+    (:func:`openloops.browser_prompt.browser_prompt`, whose arguments these are). Refuses a
+    prompt that holds something shaped like a credential.
+
+    >>> print(browser_prompt("x is on", "https://example.com/x", ["Press On"])[:28])
+    **Browser prompt:**
+    <BLANKLINE>
+    ```text
+    """
+    from openloops.browser_prompt import browser_prompt as write
+    from openloops.browser_text import fence_for
+    from openloops.egress import find_credentials
+
+    prompt = write(
+        goal, start, steps, if_lost=if_lost, signed_in=signed_in, done_when=done_when
+    )
+    if find_credentials(prompt):
+        raise ValueError(
+            "the prompt holds something shaped like a credential: leave it out"
+        )
+    fence = fence_for(prompt)
+    return f"**Browser prompt:**\n\n{fence}text\n{prompt}\n{fence}"
+
+
 def task_lint(
     ref: str | None = None,
     *,
@@ -2551,6 +2638,8 @@ _dispatch_funcs = [
     vetoes,
     lint_body,
     task_lint,
+    browser_ask,
+    browser_prompt,
     board_gather,
     board_classify,
     board_build,

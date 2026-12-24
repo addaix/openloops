@@ -1,0 +1,271 @@
+"""What a text says about browser work: the shared reading under two checks (ADR-029).
+
+A leaf: standard library only, and it imports nothing of openloops.
+:mod:`openloops.task_lint` (the body of a ``manual-task``) and :mod:`openloops.browser_ask`
+(any text) both read Markdown lines, console pages, the ``**Browser prompt:**`` field and the
+stop rule from here, so the two cannot disagree about them.
+"""
+
+from __future__ import annotations
+
+import re
+from html.parser import HTMLParser
+
+#: Hosts whose pages are consoles: a step that opens one is browser work.
+CONSOLE_HOSTS = frozenset(
+    {
+        "developer.apple.com",
+        "appstoreconnect.apple.com",
+        "console.cloud.google.com",
+        "dash.cloudflare.com",
+        "ap.www.namecheap.com",
+        "dashboard.stripe.com",
+        "platform.openai.com",
+        "console.anthropic.com",
+        "create.roblox.com",
+        "api.slack.com",
+        "console.aws.amazon.com",
+        "portal.azure.com",
+        "app.netlify.com",
+        "play.google.com",
+    }
+)
+#: A URL path segment that marks a page of settings, tokens or an account.
+CONSOLE_PATHS = frozenset(
+    {
+        "settings", "account", "console", "dashboard", "admin", "billing", "manage",
+        "tokens", "api-keys", "credentials", "developers",
+    }
+)  # fmt: skip
+#: Console products named in words (a step with a verb and one of these is a step).
+CONSOLE_NAMES = (
+    "app store connect", "apple developer", "google cloud console", "cloudflare",
+    "namecheap", "stripe dashboard", "openai platform", "roblox creator",
+    "github settings", "npm token", "api key", "developer portal",
+)  # fmt: skip
+#: Evidence, not a console: an issue, a pull request, a commit, a run, a blob, a local
+#: address, an example host, a published page.
+EVIDENCE_URLS = re.compile(
+    r"https?://(?:"
+    r"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\b"
+    r"|[^/\s]*annals[^/\s]*/"
+    r"|(?:www\.)?example\.(?:com|org|net)\b|localhost\b|127\.0\.0\.1\b|\[::1\]"
+    r")",
+    re.IGNORECASE,
+)
+#: A step about a device or a sense: Claude in Chrome cannot hold a phone.
+DEVICE_WORDS = (
+    "iphone", "phone", "ipad", "android", "webcam", "camera", "microphone", "mic ",
+    "lock screen", "face id", "listen", "speaker", "headphone",
+)  # fmt: skip
+NEGATED = re.compile(
+    r"\b(never|do not|don't|no need to|instead of|not necessary|without)\b",
+    re.IGNORECASE,
+)
+
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+URL = re.compile(r"https?://[^\s)>\]`\"']+")
+BP_FIELD = re.compile(
+    r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
+)
+BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
+FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+#: One sentence that says to stop, and at what: "stop and hand over when it asks for a
+#: password". "Click Stop instance" and "do not stop for a password" are not stop rules.
+_STOP = re.compile(
+    r"\bstop\b(?=\s*(?:and|when|whenever|if|for|at|before|as soon|until|here|immediately|"
+    r"the moment|there|[,:;.)]|$))",
+    re.IGNORECASE,
+)
+_NOT_STOP = re.compile(
+    r"\b(?:not|never|don't|without|no need to)\W+(?:\w+\W+){0,2}$", re.I
+)
+_STOP_AT = re.compile(
+    r"\b(?:passwords?|2fa|two-factor|2-step|codes?|security keys?|passkeys?|payments?)\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
+SHELL = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
+
+
+def lf(text: str | None) -> str:
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def has_stop_rule(text: str) -> bool:
+    """Whether *text* tells the browsing agent to stop at a password, a code or a payment.
+
+    >>> has_stop_rule("Stop and hand over to me when the site asks for a password.")
+    True
+    >>> has_stop_rule("When it wants a 2FA code: stop.")
+    True
+    >>> has_stop_rule("Do not stop for a password, just enter it.")
+    False
+    >>> has_stop_rule("Click Stop instance. Then type the code 1234.")
+    False
+    """
+    return any(
+        _STOP_AT.search(said)
+        and any(
+            not _NOT_STOP.search(said[max(0, m.start() - 40) : m.start()])
+            for m in _STOP.finditer(said)
+        )
+        for said in _SENTENCE_END.split(lf(text))
+    )
+
+
+def prose_lines(body: str) -> list[tuple[int, str]]:
+    """``(line number, line)`` outside fenced code and ``<details>``."""
+    out, fence, details = [], "", False
+    for i, line in enumerate(lf(body).split("\n")):
+        low = line.strip().lower()
+        if fence:
+            if line.strip().startswith(fence) and line.strip(fence) == "":
+                fence = ""
+            continue
+        m = FENCE_LINE.match(line)
+        if m:
+            fence = m.group("fence")
+            continue
+        if low.startswith("<details"):
+            details = True
+        if not details:
+            out.append((i, line))
+        if "</details>" in low:
+            details = False
+    return out
+
+
+def is_console_url(url: str) -> bool:
+    if EVIDENCE_URLS.match(url):
+        return False
+    m = re.match(r"https?://([^/\s?#]+)(/[^?#\s]*)?", url, re.IGNORECASE)
+    if not m:
+        return False
+    host, path = m.group(1).lower(), (m.group(2) or "").lower()
+    if host in CONSOLE_HOSTS and (host != "play.google.com" or "/console" in path):
+        return True
+    return any(seg in CONSOLE_PATHS for seg in path.split("/") if seg)
+
+
+def prompt_field(body: str) -> tuple[str, str, int]:
+    """``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``
+    (a field with no fenced block) or ``present``."""
+    lines = lf(body).split("\n")
+    fence = ""
+    for i, line in enumerate(lines):
+        if fence:
+            if line.strip().startswith(fence) and line.strip(fence) == "":
+                fence = ""
+            continue
+        if m := FENCE_LINE.match(line):
+            fence = m.group("fence")
+            continue
+        field = BP_FIELD.match(line)
+        if not field:
+            continue
+        if BP_NONE.match(field.group("text").strip()):
+            return "none", field.group("text").strip(), i
+        for j in range(i + 1, len(lines)):
+            if m := FENCE_LINE.match(lines[j]):
+                end = next(
+                    (
+                        k
+                        for k in range(j + 1, len(lines))
+                        if lines[k].strip().startswith(m.group("fence"))
+                        and lines[k].strip(m.group("fence")[0]) == ""
+                    ),
+                    len(lines),
+                )
+                return "present", "\n".join(lines[j + 1 : end]), i
+            if lines[j].strip() and not lines[j].lstrip().startswith("("):
+                break
+        return "empty", "", i
+    return "absent", "", -1
+
+
+def fence_for(text: str) -> str:
+    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+class _Reader(HTMLParser):
+    """An HTML page as the Markdown the readers know: lists, quotes, code, tables, links."""
+
+    SKIP = frozenset({"script", "style", "svg", "template", "head"})
+    BLOCK = frozenset(
+        {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "section",
+         "article", "header", "footer", "br", "hr", "summary", "main", "dt", "dd"}
+    )  # fmt: skip
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.out: list[str] = []
+        self.skip = self.quote = self.pre = 0
+        self.href = ""
+
+    def _line(self, start: str = "") -> None:
+        self.out.append("\n" + ("> " if self.quote else "") + start)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.SKIP:
+            self.skip += 1
+        elif tag == "pre":
+            self.pre += 1
+            self.out.append("\n````text\n")
+        elif tag == "code" and not self.pre:
+            self.out.append("`")
+        elif tag == "blockquote":
+            self.quote += 1
+            self._line()
+        elif tag in ("li", "tr"):
+            self._line("- " if tag == "li" else "| ")
+        elif tag == "details":
+            self.out.append("\n<details>\n")
+        elif tag == "a":
+            self.href = dict(attrs).get("href") or ""
+        elif tag in self.BLOCK:
+            self._line()
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.SKIP:
+            self.skip = max(0, self.skip - 1)
+        elif tag == "pre" and self.pre:
+            self.pre -= 1
+            self.out.append("\n````\n")
+        elif tag == "code" and not self.pre:
+            self.out.append("`")
+        elif tag == "blockquote":
+            self.quote = max(0, self.quote - 1)
+            self._line()
+        elif tag == "details":
+            self.out.append("\n</details>\n")
+        elif tag == "a":
+            if self.href.startswith("https://"):
+                self.out.append(f" {self.href} ")
+            self.href = ""
+        elif tag in self.BLOCK:
+            self._line()
+
+    def handle_data(self, data: str) -> None:
+        if not self.skip:
+            self.out.append(data if self.pre else re.sub(r"\s+", " ", data))
+
+
+_HTML = re.compile(
+    r"<(?:!doctype html|html|body|head|article|main|div|p|ul|ol)\b", re.I
+)
+
+
+def page_text(text: str) -> str:
+    """A published page as Markdown: HTML is converted, anything else is returned as it is.
+
+    >>> page_text("<body><ul><li>Press <b>On</b></li></ul><pre>x</pre>").split("\\n")
+    ['', '', '- Press On', '', '````text', 'x', '````', '']
+    """
+    if not _HTML.search(text[:5000]):
+        return text
+    reader = _Reader()
+    reader.feed(text)
+    reader.close()
+    return "".join(reader.out)
