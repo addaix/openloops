@@ -1577,7 +1577,7 @@ def sweep_close(
     check failed once since filing and then passed twice some minutes apart; every other
     passing task is listed as "looks done" with what is missing. Without --close nothing
     is written to GitHub. --recheck also lists the tasks closed in the last week whose
-    check fails now. Run it from a periodic job to have the passes counted."""
+    check fails now or gives no answer. Run it from a periodic job to have the passes counted."""
     from openloops import sweep_close as sweeper
 
     try:
