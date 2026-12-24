@@ -585,11 +585,11 @@ def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Ma
             continue
         floor, start = m.start(1), m.end()
         start = back_over(_KEY_CLOSERS, source, start, floor)
-        if start < m.end() and source[start] in "'\"":
-            # the letters of a prefixed literal, `password=b'`, are not the key's (#433)
+        if start < len(source) and source[start] in _QUOTES:
+            # the letters of a prefixed literal, `password=b'`, are not the key's (#433);
+            # a backtick stands right after the match, never in it
             prefix = back_over(_PREFIX_LETTERS, source, start, max(floor, start - 2))
-            if prefix > floor and source[prefix - 1] in _KEY_CLOSERS:
-                start = back_over(_KEY_CLOSERS, source, prefix, floor)
+            start = back_over(_KEY_CLOSERS, source, prefix, floor)
         start = back_over(_KEY_CHARS, source, start, floor)
         if (inner := pattern.match(source, start)) and inner.end() > m.end():
             yield inner

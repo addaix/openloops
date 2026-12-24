@@ -918,7 +918,7 @@ def test_an_aws_secret_ending_past_an_example_is_still_withheld():
         assert ex[:8] not in redact_credentials(text, examples=frozenset({ex})), text
 
 
-@pytest.mark.parametrize("op", ["=", " = ", "==", " == ", " != ", "!==", ": "])
+@pytest.mark.parametrize("op", ["=", " = ", "==", " == ", " != ", "!==", ": ", " := "])
 @pytest.mark.parametrize(
     "literal",
     ["'{s}'", "b'{s}'", 'r"{s}"', "f'{s}'", "U'{s}'", 'Rb"{s}"', "`{s}`"],
@@ -971,6 +971,8 @@ def test_short_literals_and_unquoted_code_stay_beside_the_new_shapes(line):
         "token={a}+=password=`{s}`",
         "token={a}+=password = b'{s}'",
         "token={a}+=env['password'] = '{s}'",
+        "token={a}+=password=b`{s}`",
+        "token={a}+=password==rb`{s}`",
     ],
 )
 def test_a_nested_key_before_a_new_shape_is_matched_too(shape):
