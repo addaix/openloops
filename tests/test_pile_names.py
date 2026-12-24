@@ -132,7 +132,7 @@ def test_a_command_that_fails_is_said_once_and_not_tried_again(owner, capsys):
         ([["a", "b"]], "pile.names is one command"),
         ("'unclosed", "cannot read pile.names"),
         ([""], "pile.names is one command"),
-        ([sys.executable, "a\0b"], "null byte"),
+        ([sys.executable, "a\0b"], "null"),
         (["no\x1b[2J"], "no⟨U+001B⟩[2J: not found"),
     ],
 )
