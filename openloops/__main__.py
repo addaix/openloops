@@ -1001,8 +1001,8 @@ def board_refresh(
 
     The model-free rebuild for a timer (`ol install-refresh-job WORK_DIR`): gathers every
     kind of open item, compares ids with the live `tasks.json`, and rebuilds only on a
-    change (of an item, or of the page, your run specs or the board's settings), keeping the records of items still open. New items get the heuristic record
-    and accumulate in WORK_DIR/new-items.json for a classifier-brief pass. The board's
+    change (of an item, or of the page, your run specs or the board's settings), keeping
+    the records of items still open. New items get the heuristic record and accumulate in WORK_DIR/new-items.json for a classifier-brief pass. The board's
     settings come from its `board.json` (build it once by hand first). Flags given are
     saved in WORK_DIR/refresh.json and reused when absent. `--publish-to DIR|host:DIR`
     copies the files whenever they differ from what was last published. Closing over
@@ -1039,6 +1039,8 @@ def board_refresh(
     except PublishError as exc:
         print(f"ol: {exc}", file=sys.stderr)
         sys.exit(1)
+    if result.get("not_compared"):
+        print(result["not_compared"], file=sys.stderr)
     if result["status"] in ("incomplete", "refused"):
         print(f"board left as it was: {result['reason']}", file=sys.stderr)
         sys.exit(1)
@@ -1079,7 +1081,6 @@ def board_refresh(
         head += f"\n  saturated: {', '.join(result['saturated'])}"
     if result.get("not_compared"):
         head += f"\n  {result['not_compared']}"
-        print(result["not_compared"], file=sys.stderr)
     if str(result.get("pile", "")).startswith("error") or result.get("not_compared"):
         print(head)
         sys.exit(1)  # the rest went out; this did not: the timer's log says so

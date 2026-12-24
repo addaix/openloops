@@ -1056,7 +1056,9 @@ def refresh_board(
     pile: bool | None = None,
     pile_items: Callable[[], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.
+    """Rebuild ``WORK/board`` when the set of open items changed, or when the same items
+    would now be built otherwise (#445). Returns what happened; ``not_compared`` in it says
+    why that second question could not be answered.
 
     ``pile`` (a scope setting, saved like the others, off by default) also writes the
     open captures into ``WORK/board/pile.json`` on every run (#268), so the page's Pile
@@ -1237,7 +1239,12 @@ def refresh_board(
                 )
             # Recorded on every run that does not rebuild, so a board upgraded to this
             # version starts noticing changes without waiting for a rebuild.
-            _save_state(work, {**load_state(work), "seen_updated": seen_now})
+            state = {**load_state(work), "seen_updated": seen_now}
+            if (
+                "not_compared" not in outcome
+            ):  # these packaged files change no card here
+                state["page_hash"] = page_hash
+            _save_state(work, state)
         else:
             open_ids = {r["id"] for r in records}
             by_id = {c["id"]: c for c in candidates}

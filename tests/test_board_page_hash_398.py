@@ -281,3 +281,19 @@ def test_force_records_the_hash(tmp_path):
     for key in ("page_hash", "built_digest"):
         assert _state(work)[key] == state[key]
     assert _refresh(work)["rebuilt"] is False
+
+
+def test_a_release_this_board_does_not_show_is_not_blamed_later(tmp_path, monkeypatch):
+    pkg = _packaged_copy(tmp_path, monkeypatch)
+    work, specs = _seeded(tmp_path / "w"), _own_specs(tmp_path)
+    _refresh(work, run_specs=specs)
+    (pkg / "runs.json").write_text("[]")
+    assert _refresh(work)["status"] == "unchanged"
+    specs.write_text(specs.read_text().replace('"title": "', '"title": "New '))
+    out = _refresh(work)
+    assert out["rebuilt"] is True and "built otherwise" in out["reason"]
+
+
+def test_an_item_with_no_date_is_not_rebuilt_at_every_run(tmp_path):
+    work, item = _seeded(tmp_path / "w"), {**_item(1), "created": ""}
+    assert [_refresh(work, item)["rebuilt"] for _ in range(3)] == [True, False, False]
