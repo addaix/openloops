@@ -166,7 +166,8 @@ you were never going to re-read.
 
 > **Did openloops file this issue?** No. **openloops never files a manual task.**
 > `ol owed` and `ol blocked` only read. Closing, verdict comments, the icebox and body
-> repairs are separate commands, each with its own rule. The `manual-task` issues it reads are filed by whatever you have told your coding agents to
+> repairs are separate commands, each with its own rule. The `manual-task` issues it
+> reads are filed by whatever you have told your coding agents to
 > do when they get blocked on you, running under your own `gh` credentials; the capture
 > skill is one such thing and you can point yours at anything else. If an issue appeared
 > that you did not write, an agent wrote it, and that is the system working.
