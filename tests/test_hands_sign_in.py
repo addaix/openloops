@@ -115,3 +115,48 @@ def test_without_a_terminal_the_sign_in_is_not_run_but_named(tmp_path):
     )
     assert ran == []
     assert report["steps"][0]["result"] == "needs-terminal"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "priv secrets check NAME --source prompt --on tw",
+        "priv secrets check NAME --on tw --source=prompt",
+        "priv secrets check -s prompt NAME",
+        "priv secrets check NAME -sprompt",
+        "priv secrets check NAME -ns 'prompt'",
+        "priv secrets check NAME --sour prompt",
+        "priv secrets check NAME \\\n  --source \\\n  prompt",
+        "priv secrets push NAME --source prompt --to iq",
+        "ssh tw 'priv secrets check NAME -s prompt'",
+    ],
+)
+def test_a_secret_asked_at_the_terminal_needs_the_owner(command):
+    """`--source prompt` waits for the owner to paste the value (#443)."""
+    assert interactive_reasons(command) == [
+        "waits for a pasted secret (priv secrets --source prompt)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "priv secrets check NAME --source tw --on mac",
+        "priv secrets check PROMPT_KEY --source prompter",
+        "priv secrets check prompt --on tw",
+        "priv secrets names --on tw; echo --source prompt",
+        "priv secrets check NAME --on tw && x -s prompt",
+    ],
+)
+def test_a_check_from_a_machine_does_not(command):
+    assert interactive_reasons(command) == []
+
+
+def test_a_task_that_asks_for_the_secret_is_a_step_for_the_owners_hands():
+    """Filed as a run plan's step, it goes to the terminal half (#443)."""
+    body = (
+        "**Ask:** Paste the new key once:\n\n"
+        "```bash\npriv secrets check NAME --source prompt --on tw\n```\n\n"
+        "**Verify:** `ssh host test -s creds.json`\n"
+    )
+    assert "do/hands" in labels_of(parse_task_body(body))

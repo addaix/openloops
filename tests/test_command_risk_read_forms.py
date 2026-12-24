@@ -35,6 +35,7 @@ RUN = [
     "priv secrets check --source tw -n GH_TOKEN",
     "priv secrets names | grep -q '^local *ANTHROPIC_API_KEY '",
     "priv secrets check",
+    "priv secrets check PROMPT_KEY --source prompter",
 ]
 
 SHOW = [
@@ -94,6 +95,10 @@ SHOW = [
     "priv secrets check X --on local:/tmp/x.sh",
     "priv secrets check X --source local:/tmp/x.sh",
     "priv secrets check ../x",
+    # #443: waits at the terminal for the value
+    "priv secrets check NAME --source prompt --on tw",
+    "priv secrets check NAME --source=prompt",
+    "priv secrets check NAME -s prompt",
     "priv secrets names --something-new",
     "priv pkg add-package x",
 ]
