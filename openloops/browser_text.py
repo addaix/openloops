@@ -78,7 +78,7 @@ FENCE_LINE = re.compile(
     r"^[ \t]*(?=(?P<fence>`{3,}|~{3,}))(?P=fence)(?!(?<=`).*`)[ \t]*(?P<lang>[\w+-]*)"
 )
 _QUOTE_MARK = re.compile(r"[ \t]*>[ \t]?")
-_LIST_MARKS = re.compile(r"(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*")
+_LIST_MARKS = re.compile(r"(?:[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$))*")
 #: One sentence that says to stop, and at what: "stop and hand over when it asks for a
 #: password". "Click Stop instance" and "do not stop for a password" are not stop rules.
 _STOP = re.compile(
@@ -197,8 +197,8 @@ def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
     GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
     or list item on whose line it was opened. Four columns in, outside a list, a fence line
     is text of an indented block. Not followed: a list item's end for a block opened further
-    down in it, a quote on a list marker's line, and what an HTML tag or comment holds; there
-    a block that is left open reads as code to the end.
+    down in it, a quote on a list marker's line, a run of code four columns in under a line
+    of text, and what an HTML tag or comment holds.
 
     >>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
     [(0, 2, 'sh'), (3, None, '')]

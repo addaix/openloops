@@ -78,6 +78,8 @@ def test_a_command_is_what_a_block_shows_as_one(body, blocks):
         ("```\n```\u00a0\n**Verify:** `quoted`\n```", "ls /x"),
         ("```\n```\x0c\n**Verify:** `quoted`\n```", "ls /x"),
         ("Type this line:\n\n    ```", "ls /x"),
+        ("1.\n    ```\n   **Verify:** `quoted`\n    ```", "ls /x"),
+        ("-\n    ```\n  **Verify:** `quoted`\n    ```", "ls /x"),
     ],
 )
 def test_a_quoted_field_is_not_the_field(before, command):
