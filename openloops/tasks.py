@@ -854,22 +854,26 @@ def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
         lab.get("name", "") if isinstance(lab, Mapping) else str(lab)
         for lab in row.get("labels") or []
     ]
-    return {
+    whole = row.get("body") or ""
+    found = {
         "id": _id_of(url),
         "url": url,
         "kind": "pr" if "/pull/" in url else "issue",
         "repo": repo,
         "number": row.get("number"),
         "title": row.get("title") or "",
-        "body": (row.get("body") or "")[:DFLT_BODY_CHARS],
+        "body": whole[:DFLT_BODY_CHARS],
         # read from the whole body: it is the last line, which a long body loses
-        "needs_human_marker": NEEDS_HUMAN_MARKER in (row.get("body") or ""),
+        "needs_human_marker": NEEDS_HUMAN_MARKER in whole,
         "labels": labels,
         "src": src,
         "created": (row.get("createdAt") or "")[:10] or None,
         "updated": (row.get("updatedAt") or "")[:10] or None,
         "visibility": None,
     }
+    if found["kind"] == "issue":
+        found["facts"] = body_facts(whole, found["id"])
+    return found
 
 
 def _envelope(candidates, *, owners, errors, saturated, queries) -> dict[str, Any]:
@@ -1041,8 +1045,9 @@ _AGENT_DECIDED_REVERSE = re.compile(r"^\*\*Reverse:\*\*[ \t]*(\S.*)$", re.MULTIL
 _AGENT_DECIDED_VETO_BY = re.compile(r"^\*\*Veto by:\*\*[ \t]*([^.\n]+)", re.MULTILINE)
 
 
-def _agent_decided_note(body: str) -> str:
+def _agent_decided_note(body: str, *, whole: bool = False) -> str:
     """The card line that tells the owner what a Veto would undo, so they never veto blind.
+    ``whole``: *body* is all of it, whatever its length.
 
     >>> _agent_decided_note("**Reverse:** `git revert abc1234`\\n**Veto by:** 2026-11-08. To veto")
     'Reverse: `git revert abc1234` · Veto by: 2026-11-08'
@@ -1053,7 +1058,9 @@ def _agent_decided_note(body: str) -> str:
     veto_by = _AGENT_DECIDED_VETO_BY.search(body)
     if reverse:
         head = f"Reverse: {reverse[1].strip()}"
-    elif len(body) >= DFLT_BODY_CHARS:  # cut before the line: unknown, not absent
+    elif (
+        not whole and len(body) >= DFLT_BODY_CHARS
+    ):  # cut before the line: unknown, not absent
         head = "Reverse line not seen (long issue): open it before vetoing"
     else:
         head = "No Reverse line in the issue: a Veto reverts nothing"
@@ -1070,6 +1077,34 @@ def _first_command(body: str) -> str | None:
 
     blocks = command_blocks(body)
     return blocks[0] if blocks else None
+
+
+def body_facts(body: str, ref: str, *, whole: bool = True) -> dict[str, Any]:
+    """What a card shows that is read from an issue's body alone: its command, whether that
+    can run, the task's own fields and labels, the recommendation, an agent's Reverse line.
+
+    :func:`gather` reads them once, from the whole body, and carries them beside the part
+    it keeps (``DFLT_BODY_CHARS``): a manual task has its Verify and Run lines at its end.
+    ``whole``: *body* is not cut.
+
+    >>> text = "```bash\\nmake\\n```\\n**Verify:** `test -f x`\\n**Confidence:** high"
+    >>> facts = body_facts(text, "o/r#1")
+    >>> facts["command"], facts["confidence"], facts["run_line_missing"]
+    ('make', 'high', True)
+    """
+    record = parse_task_body(body)
+    recommended = _RECOMMEND.search(body)
+    return {
+        "command": _first_command(body),
+        "confidence": record.confidence,
+        "impact": record.impact,
+        "task_labels": list(labels_of(record)),
+        "run_line_missing": _run_line_missing(body, ref),
+        "not_runnable": _not_runnable(body),
+        "run_refused": _run_refused(body),
+        "recommendation": recommended[1].strip() if recommended else None,
+        "decided_note": _agent_decided_note(body, whole=whole),
+    }
 
 
 def heuristic_classify(
@@ -1096,6 +1131,11 @@ def heuristic_classify(
     title = candidate.get("title") or ""
     body = candidate.get("body") or ""
     kind = "pr" if "/pull/" in url else "issue"
+    facts: Mapping[str, Any] = {}
+    if kind == "issue":
+        facts = candidate.get("facts") or body_facts(
+            body, candidate.get("id") or _id_of(url), whole=False
+        )
     text = f"{title}\n{body}"
 
     # By label, not by which query found it first: deduplication keeps the first query
@@ -1163,17 +1203,15 @@ def heuristic_classify(
             "recommendation": "Keep",
         }
         # What a Veto would undo, on the card itself: the owner never vetoes blind.
-        note = _agent_decided_note(body)
+        note = facts.get("decided_note") or _agent_decided_note(body)
     elif rule.pattern == "decision":
-        recommended = _RECOMMEND.search(body)
         decision = {
             "question": title,
             "options": [],
-            "recommendation": recommended[1].strip() if recommended else None,
+            "recommendation": facts.get("recommendation"),
         }
 
     session = rule.tier == "session"
-    record = parse_task_body(body) if kind == "issue" else None
     return Task.from_mapping(
         {
             "id": candidate.get("id") or _id_of(url),
@@ -1203,16 +1241,15 @@ def heuristic_classify(
             "status": "open",
             "source": candidate.get("src"),
             "created": candidate.get("created"),
-            "command": _first_command(body) if kind == "issue" else None,
+            "command": facts.get("command"),
             "manual_task": "manual-task"
             in (str(lab).lower() for lab in candidate.get("labels") or ()),
-            "confidence": record.confidence if record else "",
-            "impact": record.impact if record else "",
-            "task_labels": list(labels_of(record)) if record else [],
-            "run_line_missing": kind == "issue"
-            and _run_line_missing(body, candidate.get("id") or _id_of(url)),
-            "not_runnable": _not_runnable(body) if kind == "issue" else "",
-            "run_refused": kind == "issue" and _run_refused(body),
+            "confidence": facts.get("confidence", ""),
+            "impact": facts.get("impact", ""),
+            "task_labels": list(facts.get("task_labels", ())),
+            "run_line_missing": facts.get("run_line_missing", False),
+            "not_runnable": facts.get("not_runnable", ""),
+            "run_refused": facts.get("run_refused", False),
             "need": _need_of(
                 candidate.get("labels") or (),
                 body,
@@ -1303,6 +1340,7 @@ _BODY_FIELDS = (
     "not_runnable",
     "run_refused",
     "manual_task",
+    "need",
     "confidence",
     "impact",
     "task_labels",
@@ -1316,6 +1354,7 @@ _BODY_DEFAULTS: dict[str, Any] = {
     "not_runnable": "",
     "run_refused": False,
     "manual_task": False,
+    "need": "",
     "confidence": "",
     "impact": "",
     "task_labels": [],

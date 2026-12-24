@@ -119,3 +119,56 @@ def test_candidates_saved_before_the_marker_field_still_read_it_from_the_body():
     saved = {"url": "https://github.com/acme/w/issues/1", "title": "t", "labels": []}
     saved["body"] = "x <!-- needs-human -->"
     assert tasks.heuristic_classify(saved)["need"] == "question"
+
+
+def _gathered(body, labels=("manual-task",)):
+    rows = [_row(1, list(labels), body=body)]
+
+    def gh(args, *, timeout):
+        return json.dumps(rows)
+
+    out = tasks.gather(owners=["acme"], searches=["asks"], run_gh=gh, limit=50)
+    (candidate,) = out["candidates"]
+    assert len(candidate["body"]) <= tasks.DFLT_BODY_CHARS
+    return candidate
+
+
+LONG = "What we found, line by line.\n" * 400
+
+
+def test_a_long_tasks_card_shows_what_stands_at_its_end():
+    body = (
+        f"**Ask:** log in\n\n{LONG}\n\n```bash\ncd ~ && make login\n```\n\n"
+        "**Verify:** `test -f /srv/done`\n**Confidence:** high\n"
+        "**Recommendation:** yes\n"
+    )
+    card = tasks.heuristic_classify(_gathered(body))
+    assert card["command"] == "cd ~ && make login"
+    assert card["confidence"] == "high" and card["run_line_missing"] is True
+    short = tasks.heuristic_classify(_gathered(body.replace(LONG, "")))
+    same = ("command", "confidence", "impact", "task_labels", "run_line_missing",
+            "not_runnable", "run_refused")  # fmt: skip
+    assert {k: card[k] for k in same} == {k: short[k] for k in same}
+
+
+def test_a_kept_card_takes_them_too():
+    live = [{"id": "acme/w#1", "ask": "KEPT"}]
+    cand = [_gathered(f"{LONG}\n\n```bash\nmake\n```\n**Verify:** `test -f x`\n**Confidence:** high\n")]
+    (record,), _, _ = board_refresh.merge_refresh(live, cand)
+    assert record["ask"] == "KEPT" and record["confidence"] == "high"
+    assert record["run_line_missing"] is True
+
+
+def test_what_a_veto_undoes_is_read_at_the_end_of_a_long_issue():
+    undo = "**Reverse:** `git revert abc1234`\n"
+    seen = tasks.heuristic_classify(_gathered(LONG + undo, ["agent-decided"]))
+    assert "git revert abc1234" in seen["note"]
+    none = tasks.heuristic_classify(_gathered(LONG, ["agent-decided"]))
+    assert none["note"] == "No Reverse line in the issue: a Veto reverts nothing"
+
+
+def test_a_classifiers_record_does_not_wipe_what_an_issue_needs():
+    sweep = [{"id": "acme/w#1", "title": "T", "need": "decision"}]
+    brief = [{"id": "acme/w#1", "title": "T", "ask": "Pick one"}]
+    (merged,) = tasks.merge_records(sweep, brief)
+    assert merged["ask"] == "Pick one" and merged["need"] == "decision"

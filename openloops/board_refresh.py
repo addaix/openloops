@@ -172,6 +172,17 @@ def plan_refresh(current: Iterable[str], previous: Iterable[str]) -> RefreshPlan
 _KEEP_IF_EMPTY = ("confidence", "impact", "task_labels")
 
 
+#: The card's fields that follow the issue's body (:func:`openloops.tasks.body_facts`).
+_FROM_BODY = (
+    "run_line_missing",
+    "not_runnable",
+    "run_refused",
+    "confidence",
+    "impact",
+    "task_labels",
+)
+
+
 def _derived_fields(candidate: Mapping[str, Any], earlier: Mapping[str, Any]) -> dict:
     """What the candidate's labels and body say, for a kept card. No I/O.
 
@@ -192,12 +203,7 @@ def _derived_fields(candidate: Mapping[str, Any], earlier: Mapping[str, Any]) ->
             out["manual_task"] = fresh["manual_task"]
             out["need"] = fresh["need"]
         if "body" in candidate:
-            out["run_line_missing"] = _tasks._run_line_missing(
-                candidate["body"] or "", candidate["id"]
-            )
-            out["not_runnable"] = _tasks._not_runnable(candidate["body"] or "")
-            out["run_refused"] = _tasks._run_refused(candidate["body"] or "")
-            out.update({k: fresh[k] for k in ("confidence", "impact", "task_labels")})
+            out.update({k: fresh[k] for k in _FROM_BODY})
         for key in _KEEP_IF_EMPTY:
             if key in out and not out[key] and earlier.get(key):
                 out[key] = earlier[key]
