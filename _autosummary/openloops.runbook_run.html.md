@@ -48,8 +48,9 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 
 The live approval of *plan*’s current hash, or `None`.
 
-`None` too for an approval of another plan with the same steps, one dated in the
-future or without a time zone, and one older than `hours`.
+`None` too for an approval of another plan with the same steps, or of this one
+before it was made again (another `created`; an approval kept before it was recorded
+counts), one dated in the future or without a time zone, and one older than `hours`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -99,9 +100,10 @@ created, issues, approve, why}` (`issues`: every issue it covers; `approve`:
 `state` is `waiting` (no live approval for its current hash: it needs the owner),
 `approved` (approved, no run since, or GitHub did not take a report of the last one:
 run it again, no step runs twice), `ran` (a report exists since the approval),
-`superseded` (split into halves saved on their own) or `stale` (over
-`stale_days` old, or its date unreadable: make it again), the last two whether or
-not it was approved, since [`run_plan()`](#openloops.runbook_run.run_plan) refuses both. `ran` and `superseded`
+`superseded` (split into halves saved on their own, or a half of a plan made again)
+or `stale` (over `stale_days` old, its date unreadable, or only one of its halves
+saved: make it again), the last two whether or not it was approved, since
+[`run_plan()`](#openloops.runbook_run.run_plan) refuses both. `ran` and `superseded`
 plans are left out unless `include_ran`; a stale one stays listed, since its issues
 still wait (#403).
 
@@ -162,7 +164,8 @@ One task step end to end, short of reporting: check first, then run.
 
 ### openloops.runbook_run.save_plan(plan, `*`, store)
 
-Write *plan* under `plans/<id>.json`; returns its hash.
+Write *plan* under `plans/<id>.json`; returns its hash. A half saved again by a
+writer that dropped its `split_from` keeps the one it had, whatever its new date.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

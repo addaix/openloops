@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=09af5856"></script>
+    <script src="../_static/documentation_options.js?v=add7dc4f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.278" />
+  <meta name="docsearch:version" content="0.1.279" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -527,8 +527,9 @@ command is run; <code class="docutils literal notranslate"><span class="pre">ol<
 <dt class="sig sig-object py" id="openloops.runbook_run.approval_of">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">approval_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">48</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#approval_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.approval_of" title="Link to this definition">#</a></dt>
 <dd><p>The live approval of <em>plan</em>’s current hash, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">None</span></code> too for an approval of another plan with the same steps, one dated in the
-future or without a time zone, and one older than <code class="docutils literal notranslate"><span class="pre">hours</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> too for an approval of another plan with the same steps, or of this one
+before it was made again (another <code class="docutils literal notranslate"><span class="pre">created</span></code>; an approval kept before it was recorded
+counts), one dated in the future or without a time zone, and one older than <code class="docutils literal notranslate"><span class="pre">hours</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -590,9 +591,10 @@ yes to (<code class="docutils literal notranslate"><span class="pre">--discussed
 <p><code class="docutils literal notranslate"><span class="pre">state</span></code> is <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (no live approval for its current hash: it needs the owner),
 <code class="docutils literal notranslate"><span class="pre">approved</span></code> (approved, no run since, or GitHub did not take a report of the last one:
 run it again, no step runs twice), <code class="docutils literal notranslate"><span class="pre">ran</span></code> (a report exists since the approval),
-<code class="docutils literal notranslate"><span class="pre">superseded</span></code> (split into halves saved on their own) or <code class="docutils literal notranslate"><span class="pre">stale</span></code> (over
-<code class="docutils literal notranslate"><span class="pre">stale_days</span></code> old, or its date unreadable: make it again), the last two whether or
-not it was approved, since <a class="reference internal" href="#openloops.runbook_run.run_plan" title="openloops.runbook_run.run_plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_plan()</span></code></a> refuses both. <code class="docutils literal notranslate"><span class="pre">ran</span></code> and <code class="docutils literal notranslate"><span class="pre">superseded</span></code>
+<code class="docutils literal notranslate"><span class="pre">superseded</span></code> (split into halves saved on their own, or a half of a plan made again)
+or <code class="docutils literal notranslate"><span class="pre">stale</span></code> (over <code class="docutils literal notranslate"><span class="pre">stale_days</span></code> old, its date unreadable, or only one of its halves
+saved: make it again), the last two whether or not it was approved, since
+<a class="reference internal" href="#openloops.runbook_run.run_plan" title="openloops.runbook_run.run_plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_plan()</span></code></a> refuses both. <code class="docutils literal notranslate"><span class="pre">ran</span></code> and <code class="docutils literal notranslate"><span class="pre">superseded</span></code>
 plans are left out unless <code class="docutils literal notranslate"><span class="pre">include_ran</span></code>; a stale one stays listed, since its issues
 still wait (#403).</p>
 <dl class="field-list simple">
@@ -669,7 +671,8 @@ report only. A step that needs the owner’s hands, run at his terminal, gets
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_run.save_plan">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">save_plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#save_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.save_plan" title="Link to this definition">#</a></dt>
-<dd><p>Write <em>plan</em> under <code class="docutils literal notranslate"><span class="pre">plans/&lt;id&gt;.json</span></code>; returns its hash.</p>
+<dd><p>Write <em>plan</em> under <code class="docutils literal notranslate"><span class="pre">plans/&lt;id&gt;.json</span></code>; returns its hash. A half saved again by a
+writer that dropped its <code class="docutils literal notranslate"><span class="pre">split_from</span></code> keeps the one it had, whatever its new date.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>

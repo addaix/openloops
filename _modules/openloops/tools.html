@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=09af5856"></script>
+    <script src="../../_static/documentation_options.js?v=add7dc4f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.278" />
+  <meta name="docsearch:version" content="0.1.279" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2769,9 +2769,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Each row: ``{plan, title, hash12, state, counts, page, created, issues, held,</span>
 <span class="sd">    approve, why}``; ``state`` is ``waiting`` (needs the owner's approval), ``approved``,</span>
-<span class="sd">    or ``stale`` (too old to approve or run: ``why`` says to make it again, #403);</span>
-<span class="sd">    ``include_ran`` adds the ones that ran and the ``superseded`` ones (split into</span>
-<span class="sd">    halves). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention</span>
+<span class="sd">    or ``stale`` (too old to approve or run, or split with only one half saved: ``why``</span>
+<span class="sd">    says what to do, #403, #444); ``include_ran`` adds the ones that ran and the</span>
+<span class="sd">    ``superseded`` ones (split into halves, or a half of a plan made again since). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention</span>
 <span class="sd">    surface: its issues still wait.</span>
 <span class="sd">    """</span>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
@@ -2785,9 +2785,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_was_split</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">kept</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rr</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Was *plan* split into halves saved on their own?"""</span>
+<span class="w">    </span><span class="sd">"""Was *plan* split into halves saved on their own, or is it a half left behind?"""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span>
 
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"split_from"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="n">rr</span><span class="o">.</span><span class="n">not_current</span><span class="p">(</span><span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"superseded"</span><span class="p">)</span>
 
 
@@ -2809,8 +2811,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">plan</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">kept</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_was_split</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">rr</span><span class="p">):</span>
-                <span class="k">continue</span>  <span class="c1"># its halves are counted, and it cannot be approved</span>
+            <span class="k">if</span> <span class="n">_was_split</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">rr</span><span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># what replaced it is counted, and it cannot be approved</span>
             <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)]</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stakes"</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">):</span>
                 <span class="n">dated</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">str</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">read_plan</span><span class="p">(</span><span class="n">steps</span><span class="p">)[</span><span class="s2">"look"</span><span class="p">]))</span>
@@ -2909,6 +2911,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Refuses a plan whose commands pass a flag their program's ``--help`` does not list</span>
 <span class="sd">    (a step that would die on its first word), unless ``allow_unknown_flags``: the help</span>
 <span class="sd">    of some programs omits flags they take, and the planner then says so on the page.</span>
+<span class="sd">    Refuses a stale plan saved again with nothing new but its date (#444): the date says</span>
+<span class="sd">    when its issues were read, and only a plan made again has read them. Refuses a half</span>
+<span class="sd">    whose plan is not saved, or saved in another version: save the plan first.</span>
 <span class="sd">    Refuses a plan with a value still to fill in (``&lt;public-url&gt;``) in a note or command:</span>
 <span class="sd">    give it, or hold the step until its prerequisite exists.</span>
 <span class="sd">    """</span>
@@ -2929,7 +2934,11 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"not saved: "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">syntax</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" (fix the command, or pass "</span>
             <span class="s2">"--allow-unknown-flags if the help is the one that is wrong)"</span>
         <span class="p">)</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"plan"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"hash"</span><span class="p">:</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">))}</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">with_origin</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">rr</span><span class="o">.</span><span class="n">only_redated</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rr</span><span class="o">.</span><span class="n">plan_not_saved</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not saved: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"plan"</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"hash"</span><span class="p">:</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">)}</span>
     <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"syntax"</span><span class="p">:</span> <span class="n">syntax</span><span class="p">}</span> <span class="k">if</span> <span class="n">syntax</span> <span class="k">else</span> <span class="n">out</span>
 
 
@@ -2975,7 +2984,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the owner, and what needs him at the terminal. Writes ``&lt;id&gt;-auto.json`` and</span>
 <span class="sd">    ``&lt;id&gt;-terminal.json`` beside it (or in ``out_dir``); a half with no step is not</span>
 <span class="sd">    written. Returns ``{auto, terminal}``, each ``{plan, path, steps}`` or ``None``.</span>
-<span class="sd">    Nothing is saved to the store: each half is checked and saved on its own.</span>
+<span class="sd">    Nothing is saved to the store: save the plan first, then each half on its own.</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_json</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span>

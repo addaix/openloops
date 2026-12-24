@@ -152,8 +152,10 @@ The receipts of run-plan requests that a saved plan now answers, as new values.
 
 A plan answers the board’s `runbook` event it shares an issue with and was made
 after, the latest such event (the receiver dispatched a planner for it). The receipt
-becomes `ready` while a plan waits for the owner, `approved` once approved and
-`ran` once run, and carries each plan’s id, page, state and approve line in
+becomes `ready` while a plan waits for the owner, `approved` once approved,
+`stale` when what is left of its work must be planned again (a stale plan beside one
+that ran too, unless that one was made later for the same issues) and `ran` once all
+of it ran, and carries each plan’s id, page, state and approve line in
 `result.plans`. Only receipts already `dispatched` (or later) move; an unchanged
 one is left out. Pure: the caller reads and writes the store.
 

@@ -43,7 +43,7 @@ no network, no model.
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`Plan`](#openloops.runbook.Plan)(id, created[, steps, discuss, skipped, ...]) | A run plan: the steps that will run, and everything kept out of them. |
 
-### *class* openloops.runbook.Plan(id, created, steps=list(), discuss=list(), skipped=list(), made_by='', title='', page='', schema=1)
+### *class* openloops.runbook.Plan(id, created, steps=list(), discuss=list(), skipped=list(), made_by='', title='', page='', split_from='', schema=1)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -52,7 +52,8 @@ A run plan: the steps that will run, and everything kept out of them.
 `discuss` holds what is not in `steps` because it needs the owner’s word
 (`{issue, why, recommendation, command}`); `skipped` holds what needs nothing
 (`{issue, why}`: already done, closed, no command). `page` is where the owner reads
-it (a link). Only `steps` is hashed: the approval binds to what runs.
+it (a link). `split_from` is, in a half [`split()`](#openloops.runbook.split) made, the version of the plan
+it was made from (`version_of()`). Only `steps` is hashed: the approval binds to what runs.
 
 #### *classmethod* from_mapping(record)
 
@@ -212,7 +213,9 @@ transitively) on a step that is, so nothing unattended ever waits on a 2FA promp
 The unattended plan runs first: a terminal step’s `after` on an unattended step is
 satisfied by that order and is dropped from the terminal plan, and its `note` says
 so. `discuss` and `skipped` stay with the unattended plan. Ids are the plan’s
-with `-auto` and `-terminal`; each half is hashed and approved on its own.
+with `-auto` and `-terminal` (`HALF_SUFFIXES`); each half is hashed and
+approved on its own, and `split_from` keeps the version it was made from
+(`version_of()`), whatever is changed in the half afterwards.
 
 ```pycon
 >>> p = Plan('p', '2026-12-03', steps=[

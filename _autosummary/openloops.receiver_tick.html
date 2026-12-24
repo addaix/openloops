@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=09af5856"></script>
+    <script src="../_static/documentation_options.js?v=add7dc4f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.278" />
+  <meta name="docsearch:version" content="0.1.279" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -654,8 +654,10 @@ lacking one, <code class="docutils literal notranslate"><span class="pre">claime
 <dd><p>The receipts of run-plan requests that a saved plan now answers, as new values.</p>
 <p>A plan answers the board’s <code class="docutils literal notranslate"><span class="pre">runbook</span></code> event it shares an issue with and was made
 after, the latest such event (the receiver dispatched a planner for it). The receipt
-becomes <code class="docutils literal notranslate"><span class="pre">ready</span></code> while a plan waits for the owner, <code class="docutils literal notranslate"><span class="pre">approved</span></code> once approved and
-<code class="docutils literal notranslate"><span class="pre">ran</span></code> once run, and carries each plan’s id, page, state and approve line in
+becomes <code class="docutils literal notranslate"><span class="pre">ready</span></code> while a plan waits for the owner, <code class="docutils literal notranslate"><span class="pre">approved</span></code> once approved,
+<code class="docutils literal notranslate"><span class="pre">stale</span></code> when what is left of its work must be planned again (a stale plan beside one
+that ran too, unless that one was made later for the same issues) and <code class="docutils literal notranslate"><span class="pre">ran</span></code> once all
+of it ran, and carries each plan’s id, page, state and approve line in
 <code class="docutils literal notranslate"><span class="pre">result.plans</span></code>. Only receipts already <code class="docutils literal notranslate"><span class="pre">dispatched</span></code> (or later) move; an unchanged
 one is left out. Pure: the caller reads and writes the store.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ev</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"e1"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"runbook"</span><span class="p">,</span> <span class="s2">"task_ids"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"o/r#1"</span><span class="p">,</span> <span class="s2">"o/r#2"</span><span class="p">],</span> <span class="s2">"createdAt"</span><span class="p">:</span> <span class="s2">"2026-12-05T16:00:00Z"</span><span class="p">}}</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=09af5856"></script>
+    <script src="../../_static/documentation_options.js?v=add7dc4f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.278" />
+  <meta name="docsearch:version" content="0.1.279" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -755,6 +755,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -770,7 +771,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">PredicateOutcome</span><span class="p">,</span>
     <span class="n">shell_predicate</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">split</span><span class="p">,</span> <span class="n">steps_by_issue</span><span class="p">,</span> <span class="n">validate</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">HALF_SUFFIXES</span><span class="p">,</span>
+    <span class="n">Plan</span><span class="p">,</span>
+    <span class="n">Step</span><span class="p">,</span>
+    <span class="n">plan_hash</span><span class="p">,</span>
+    <span class="n">split</span><span class="p">,</span>
+    <span class="n">steps_by_issue</span><span class="p">,</span>
+    <span class="n">validate</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">AtomicTextFiles</span><span class="p">,</span> <span class="n">data_dir</span>
@@ -797,7 +806,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DFLT_STALE_PLAN_DAYS</span> <span class="o">=</span> <span class="mi">7</span>
 <span class="c1">#: How far in the future a plan's date may be (clocks differ) before it reads stale.</span>
 <span class="n">DFLT_CLOCK_SKEW_MINUTES</span> <span class="o">=</span> <span class="mi">5</span>
-<span class="n">_DATE_ONLY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1">#: How far ahead of UTC a clock on Earth may be: a date, or a time that names no zone, is</span>
+<span class="c1">#: read as UTC and may be this much in the future.</span>
+<span class="n">DFLT_ZONELESS_SKEW_MINUTES</span> <span class="o">=</span> <span class="mi">14</span> <span class="o">*</span> <span class="mi">60</span>
 <span class="c1">#: How much of a step's output the report keeps (the full output stays in the log).</span>
 <span class="n">DFLT_TAIL_CHARS</span> <span class="o">=</span> <span class="mi">600</span>
 <span class="c1">#: The time limit of a step that needs the owner's hands when he runs the plan at his</span>
@@ -824,26 +835,92 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_halves</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The ids of *plan*'s halves, when every non-empty half :func:`openloops.runbook.split`</span>
-<span class="sd">    makes of it is saved and was made from this very plan: same ``created`` (split copies</span>
-<span class="sd">    it, a plan made again gets a new one) and the same steps by id. Else none. So a plan</span>
-<span class="sd">    made again under the same id, another plan named ``&lt;id&gt;-auto``, or a parent with only</span>
-<span class="sd">    one half saved is not superseded; a half edited after the split still is its half."""</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">split</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">half</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">saved</span> <span class="o">=</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"plans/</span><span class="si">{</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">.json"</span><span class="p">]))</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
-            <span class="k">return</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">saved</span><span class="o">.</span><span class="n">created</span> <span class="o">!=</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span> <span class="ow">or</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">saved</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span> <span class="o">!=</span> <span class="p">[</span>
-            <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">half</span><span class="o">.</span><span class="n">steps</span>
-        <span class="p">]:</span>
-            <span class="k">return</span> <span class="p">[]</span>
-        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">found</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_saved</span><span class="p">(</span><span class="n">plan_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Plan</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The plan saved under *plan_id*, or ``None`` (none, or not readable)."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"plans/</span><span class="si">{</span><span class="n">plan_id</span><span class="si">}</span><span class="s2">.json"</span><span class="p">]))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_origin</span><span class="p">(</span><span class="n">half</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The version *half* was split from, as (hash, date); ``("", "")`` when not known."""</span>
+    <span class="n">digest</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">made</span> <span class="o">=</span> <span class="n">half</span><span class="o">.</span><span class="n">split_from</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">digest</span><span class="p">,</span> <span class="n">made</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_version</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_halves</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The ids of *plan*'s halves that are saved, and of those that are not though they</span>
+<span class="sd">    would have steps. A plan split from another version, or never a half (another plan</span>
+<span class="sd">    named ``&lt;id&gt;-auto``), counts for neither.</span>
+
+<span class="sd">    Halves saved before ``split_from`` was kept are known by their date and step ids, and</span>
+<span class="sd">    only together."""</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="p">[</span><span class="n">half</span> <span class="k">for</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">split</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span> <span class="k">if</span> <span class="n">half</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span>
+    <span class="n">saved</span> <span class="o">=</span> <span class="p">{</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">_saved</span><span class="p">(</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span> <span class="k">for</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">expected</span><span class="p">}</span>
+    <span class="n">ours</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">saved</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">half</span> <span class="ow">and</span> <span class="n">_origin</span><span class="p">(</span><span class="n">half</span><span class="p">)</span> <span class="o">==</span> <span class="n">_version</span><span class="p">(</span><span class="n">plan</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">ours</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ours</span><span class="p">,</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">saved</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ours</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">old</span> <span class="o">:=</span> <span class="n">saved</span><span class="p">[</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="p">])</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">old</span><span class="o">.</span><span class="n">split_from</span>
+        <span class="ow">and</span> <span class="n">old</span><span class="o">.</span><span class="n">created</span> <span class="o">==</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span>
+        <span class="ow">and</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">old</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">half</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">expected</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">saved</span><span class="p">),</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[],</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parent_of</span><span class="p">(</span><span class="n">half</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The id of the plan *half* was split from, or ``""`` when it is not a half."""</span>
+    <span class="n">parent_id</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">parent_id</span> <span class="k">if</span> <span class="n">half</span><span class="o">.</span><span class="n">split_from</span> <span class="ow">and</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">HALF_SUFFIXES</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_made_again</span><span class="p">(</span><span class="n">half</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The id of the plan *half* was split from, when the one saved under it is another</span>
+<span class="sd">    version (made again or changed since), or was left behind this way itself: *half* still</span>
+<span class="sd">    holds the old commands. Else ``""``."""</span>
+    <span class="n">parent</span> <span class="o">=</span> <span class="n">_saved</span><span class="p">(</span><span class="n">_parent_of</span><span class="p">(</span><span class="n">half</span><span class="p">),</span> <span class="n">store</span><span class="p">)</span> <span class="k">if</span> <span class="n">_parent_of</span><span class="p">(</span><span class="n">half</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">parent</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">_version</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_origin</span><span class="p">(</span><span class="n">half</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">parent</span><span class="o">.</span><span class="n">id</span>
+    <span class="k">return</span> <span class="n">_made_again</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_origin</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*plan*, with the ``split_from`` of the half saved under its id when it has none: a</span>
+<span class="sd">    writer that made the file anew dropped it."""</span>
+    <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">split_from</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">plan</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">_saved</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">split_from</span><span class="o">=</span><span class="n">before</span><span class="o">.</span><span class="n">split_from</span><span class="p">)</span> <span class="k">if</span> <span class="n">before</span> <span class="k">else</span> <span class="n">plan</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_not_saved</span><span class="p">(</span><span class="n">half</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why *half* must not be saved: the plan it was split from is not the saved one. The</span>
+<span class="sd">    saved plan is what tells the halves in use from those left behind. ``""`` when it may."""</span>
+    <span class="n">parent_id</span> <span class="o">=</span> <span class="n">_parent_of</span><span class="p">(</span><span class="n">half</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">parent_id</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">parent</span> <span class="o">=</span> <span class="n">_saved</span><span class="p">(</span><span class="n">parent_id</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">parent</span> <span class="ow">and</span> <span class="n">_version</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span> <span class="o">==</span> <span class="n">_origin</span><span class="p">(</span><span class="n">half</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">parent</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> was split from another version of </span><span class="si">{</span><span class="n">parent_id</span><span class="si">}</span><span class="s2"> than the saved one; "</span>
+            <span class="s2">"save that one first (ol runbook-save), or split the saved one again (a plan "</span>
+            <span class="s2">"that is not its half needs another id)"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">half</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> was split from </span><span class="si">{</span><span class="n">parent_id</span><span class="si">}</span><span class="s2">; save that one first (ol runbook-save)"</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">plan_age_days</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -856,15 +933,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; plan_age_days(Plan('p', 'soon')) is None</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">_instant</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">made</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">((</span><span class="n">now</span> <span class="ow">or</span> <span class="n">_now</span><span class="p">())</span> <span class="o">-</span> <span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">86400</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_written</span><span class="p">(</span><span class="n">created</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A plan's ``created`` as written (no zone when it names none), or ``None``."""</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">made</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">((</span><span class="n">created</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">made</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">made</span> <span class="o">=</span> <span class="n">made</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">((</span><span class="n">now</span> <span class="ow">or</span> <span class="n">_now</span><span class="p">())</span> <span class="o">-</span> <span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">86400</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_instant</span><span class="p">(</span><span class="n">created</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A plan's ``created`` as a time (UTC when it names no zone), or ``None``."""</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">_as_written</span><span class="p">(</span><span class="n">created</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">made</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">made</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">made</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">made</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">not_current</span><span class="p">(</span>
@@ -874,25 +958,38 @@ window.runMermaid = runMermaid;</script>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">stale_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STALE_PLAN_DAYS</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Why *plan* is no longer the plan to approve or run ('' when it is): it was split</span>
-<span class="sd">    into halves saved on their own (``superseded``), or it is over ``stale_days`` old</span>
-<span class="sd">    (``stale``: its issues may have changed since). A date that cannot be read, or one</span>
-<span class="sd">    in the future, reads stale too: an approval binds to what the issues said when the</span>
-<span class="sd">    plan was made (#403). A checks-only plan needs no approval and is always current.</span>
+<span class="w">    </span><span class="sd">"""Why *plan* is no longer the plan to approve or run ('' when it is).</span>
+
+<span class="sd">    ``superseded``: it was split into halves saved on their own, or it is a half of a plan</span>
+<span class="sd">    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its</span>
+<span class="sd">    issues may have changed since), its date cannot be read or is in the future (an</span>
+<span class="sd">    approval binds to what the issues said when the plan was made, #403), or only one of</span>
+<span class="sd">    its halves is saved (both it and that half would run the same steps, and the other</span>
+<span class="sd">    half's would be in neither list, #444). A checks-only plan needs no approval and is</span>
+<span class="sd">    always current.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>
-    <span class="k">if</span> <span class="n">halves</span> <span class="o">:=</span> <span class="n">_halves</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">):</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">"superseded: split into </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">halves</span><span class="p">)</span><span class="si">}</span><span class="s2">; approve those"</span>
     <span class="n">remake</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"make it again: ol runbook-issue </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">halves</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="n">_halves</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"stale: it was split, and its half </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not saved "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">halves</span><span class="p">)</span><span class="si">}</span><span class="s2"> is); save that one too, or </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">halves</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"superseded: split into </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">halves</span><span class="p">)</span><span class="si">}</span><span class="s2">; approve those"</span>
+    <span class="k">if</span> <span class="n">parent</span> <span class="o">:=</span> <span class="n">_made_again</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"superseded: </span><span class="si">{</span><span class="n">parent</span><span class="si">}</span><span class="s2"> was made again since this half was split from it; "</span>
+            <span class="sa">f</span><span class="s2">"approve </span><span class="si">{</span><span class="n">parent</span><span class="si">}</span><span class="s2">, or split it again"</span>
+        <span class="p">)</span>
     <span class="n">age</span> <span class="o">=</span> <span class="n">plan_age_days</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">age</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"stale: its date (</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="si">!r}</span><span class="s2">) cannot be read; </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
-    <span class="c1"># a bare date is the whole of that day somewhere on Earth: up to 14 h ahead of UTC</span>
-    <span class="n">skew_days</span> <span class="o">=</span> <span class="p">(</span><span class="mi">14</span> <span class="o">*</span> <span class="mi">60</span> <span class="k">if</span> <span class="n">_DATE_ONLY</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span>
-        <span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span>
-    <span class="p">)</span> <span class="o">+</span> <span class="n">DFLT_CLOCK_SKEW_MINUTES</span> <span class="o">/</span> <span class="p">(</span><span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">skew_days</span><span class="p">:</span>
+    <span class="n">zoneless</span> <span class="o">=</span> <span class="n">_as_written</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">)</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span>
+    <span class="n">skew</span> <span class="o">=</span> <span class="n">DFLT_CLOCK_SKEW_MINUTES</span> <span class="o">+</span> <span class="p">(</span><span class="n">DFLT_ZONELESS_SKEW_MINUTES</span> <span class="k">if</span> <span class="n">zoneless</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">age</span> <span class="o">*</span> <span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">skew</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"stale: it is dated in the future (</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="si">}</span><span class="s2">); </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">stale_days</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
@@ -905,14 +1002,41 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="save_plan">
 <a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.save_plan">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">save_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Write *plan* under ``plans/&lt;id&gt;.json``; returns its hash."""</span>
+<span class="w">    </span><span class="sd">"""Write *plan* under ``plans/&lt;id&gt;.json``; returns its hash. A half saved again by a</span>
+<span class="sd">    writer that dropped its ``split_from`` keeps the one it had, whatever its new date."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w.-]+"</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"plan id </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">!r}</span><span class="s2">: use letters, digits, '.', '_' or '-'"</span><span class="p">)</span>
+    <span class="n">plan</span> <span class="o">=</span> <span class="n">with_origin</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
     <span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"plans/</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">.json"</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
         <span class="n">plan</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_undated</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""All of *plan* but its date and its page (where it is shown says nothing of when its</span>
+<span class="sd">    issues were read). A half split from a plan made again differs by its ``split_from``:</span>
+<span class="sd">    that plan was held to this rule itself when it was saved."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"created"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">only_redated</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why *plan* must not replace the saved one of its id: that one is stale, and only the</span>
+<span class="sd">    date is new. ``""`` when it may."""</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">_saved</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_undated</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_undated</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">old</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="n">plan_age_days</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">),</span> <span class="n">plan_age_days</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">old</span> <span class="o">&lt;=</span> <span class="n">DFLT_STALE_PLAN_DAYS</span> <span class="ow">or</span> <span class="p">(</span><span class="n">new</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">new</span> <span class="o">&gt;=</span> <span class="n">old</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"the saved plan </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> is stale (made </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">old</span><span class="p">)</span><span class="si">}</span><span class="s2"> days ago), and only its date "</span>
+        <span class="sa">f</span><span class="s2">"is new; make it again: ol runbook-issue </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span><span class="si">}</span><span class="s2"> (or, if "</span>
+        <span class="s2">"you read its issues again, save it under a new id)"</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="load_plan">
@@ -958,6 +1082,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">live</span>  <span class="c1"># approving again does not stretch the window</span>
     <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="s2">"created"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
         <span class="s2">"hash"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
         <span class="s2">"via"</span><span class="p">:</span> <span class="n">via</span><span class="p">,</span>
         <span class="s2">"discussed"</span><span class="p">:</span> <span class="n">discussed</span><span class="p">,</span>
@@ -979,15 +1104,19 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The live approval of *plan*'s current hash, or ``None``.</span>
 
-<span class="sd">    ``None`` too for an approval of another plan with the same steps, one dated in the</span>
-<span class="sd">    future or without a time zone, and one older than ``hours``.</span>
+<span class="sd">    ``None`` too for an approval of another plan with the same steps, or of this one</span>
+<span class="sd">    before it was made again (another ``created``; an approval kept before it was recorded</span>
+<span class="sd">    counts), one dated in the future or without a time zone, and one older than ``hours``.</span>
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"approvals/</span><span class="si">{</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span><span class="si">}</span><span class="s2">.json"</span><span class="p">])</span>
         <span class="n">at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">))</span> <span class="o">!=</span> <span class="p">(</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
+    <span class="p">)</span> <span class="ow">or</span> <span class="n">at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">age</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">_now</span><span class="p">())</span> <span class="o">-</span> <span class="n">at</span>
     <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="ow">or</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">hours</span><span class="p">):</span>
@@ -1076,9 +1205,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),</span>
 <span class="sd">    ``approved`` (approved, no run since, or GitHub did not take a report of the last one:</span>
 <span class="sd">    run it again, no step runs twice), ``ran`` (a report exists since the approval),</span>
-<span class="sd">    ``superseded`` (split into halves saved on their own) or ``stale`` (over</span>
-<span class="sd">    ``stale_days`` old, or its date unreadable: make it again), the last two whether or</span>
-<span class="sd">    not it was approved, since :func:`run_plan` refuses both. ``ran`` and ``superseded``</span>
+<span class="sd">    ``superseded`` (split into halves saved on their own, or a half of a plan made again)</span>
+<span class="sd">    or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves</span>
+<span class="sd">    saved: make it again), the last two whether or not it was approved, since</span>
+<span class="sd">    :func:`run_plan` refuses both. ``ran`` and ``superseded``</span>
 <span class="sd">    plans are left out unless ``include_ran``; a stale one stays listed, since its issues</span>
 <span class="sd">    still wait (#403).</span>
 <span class="sd">    """</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=09af5856"></script>
+    <script src="../../_static/documentation_options.js?v=add7dc4f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.278" />
+  <meta name="docsearch:version" content="0.1.279" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -936,9 +936,26 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: A run-plan request's receipt, by the state of the plans made for it (runbook_run.plans).</span>
-<span class="n">PLAN_STATUS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"waiting"</span><span class="p">:</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">:</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">:</span> <span class="s2">"ran"</span><span class="p">}</span>
+<span class="n">PLAN_STATUS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"waiting"</span><span class="p">:</span> <span class="s2">"ready"</span><span class="p">,</span>
+    <span class="s2">"approved"</span><span class="p">:</span> <span class="s2">"approved"</span><span class="p">,</span>
+    <span class="s2">"stale"</span><span class="p">:</span> <span class="s2">"stale"</span><span class="p">,</span>
+    <span class="s2">"ran"</span><span class="p">:</span> <span class="s2">"ran"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_done_since</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">others</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is *plan* a stale one whose every issue is in a plan made later that ran?"""</span>
+    <span class="k">return</span> <span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"stale"</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"ran"</span>
+        <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">str</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">&lt;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">others</span>
+    <span class="p">)</span>
+
+
 <span class="c1">#: Receipt statuses a planner's plan may move on (never a failed or cancelled one).</span>
-<span class="n">_PLANNABLE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dispatched"</span><span class="p">,</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">}</span>
+<span class="n">_PLANNABLE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dispatched"</span><span class="p">,</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="plan_receipts">
@@ -952,8 +969,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    A plan answers the board's ``runbook`` event it shares an issue with and was made</span>
 <span class="sd">    after, the latest such event (the receiver dispatched a planner for it). The receipt</span>
-<span class="sd">    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved and</span>
-<span class="sd">    ``ran`` once run, and carries each plan's id, page, state and approve line in</span>
+<span class="sd">    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved,</span>
+<span class="sd">    ``stale`` when what is left of its work must be planned again (a stale plan beside one</span>
+<span class="sd">    that ran too, unless that one was made later for the same issues) and ``ran`` once all</span>
+<span class="sd">    of it ran, and carries each plan's id, page, state and approve line in</span>
 <span class="sd">    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged</span>
 <span class="sd">    one is left out. Pure: the caller reads and writes the store.</span>
 
@@ -987,11 +1006,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">old</span> <span class="o">=</span> <span class="n">receipts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">eid</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_PLANNABLE</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">states</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span><span class="p">}</span>
-        <span class="c1"># only stale or superseded plans (#403): the status stays, the rows say why</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_done_since</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">found</span><span class="p">)}</span>
+        <span class="c1"># with only stale plans the request is out of date (#444); with only superseded</span>
+        <span class="c1"># ones (#403) the status stays. The rows say why.</span>
         <span class="n">status</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">PLAN_STATUS</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">states</span><span class="p">),</span>
-            <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">PLAN_STATUS</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">PLAN_STATUS</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">states</span><span class="p">),</span> <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">{</span>
