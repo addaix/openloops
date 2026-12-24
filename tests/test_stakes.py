@@ -212,7 +212,7 @@ def test_the_floors_reasons_are_ones_it_gives():
         "credentials": "gh secret set FOO < x",
         "a registry login": "npm login",
         "a cloud login": "aws sso login",
-        "a sign-in": "gh auth login",
+        "a sign-in": "vercel login",
         "publication: registry publish": "npm publish",
         "publication: lets a workflow publish": "npm trust github x --file c.yml",
         "unreadable": "echo 'unbalanced",
