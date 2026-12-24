@@ -651,19 +651,21 @@ def gather_facts(
             if status != 0 or top.strip() in checkouts:
                 continue  # not a checkout, or one already described
             checkouts.add(top.strip())
-            named = ["config", "--show-scope", "--get-regexp", r"^filter\."]
-            status, out = run(["git", "-C", path, *named])
-            if status == 0 and re.search(r"^(local|worktree)\s", out, re.MULTILINE):
+            named = ["config", "-z", "--get-regexp", r"^filter\..*\.(clean|process)$"]
+            _, out = run(["git", "-C", path, *named])
+            filters = [f for f in out.split("\0") if f.startswith("filter.")]
+            if not all(map(_LFS_FILTER.fullmatch, filters)):
                 rows.append(
                     f"git status of {folder}: not asked, it has filters of its own"
                 )
-                continue
-            status, out = run(["git", "-C", path, "status", "--porcelain", "-b"])
-            if status != 0:
-                continue
-            lines = out.splitlines()
-            more = f" (+{len(lines) - 6} more lines)" if len(lines) > 6 else ""
-            rows.append(f"git status of {folder}: " + " | ".join(lines[:6]) + more)
+            else:
+                asked = ["status", "--porcelain", "-b", "--ignore-submodules=all"]
+                status, out = run(["git", "-C", path, *asked])
+                if status != 0:
+                    continue
+                lines = out.splitlines()
+                more = f" (+{len(lines) - 6} more lines)" if len(lines) > 6 else ""
+                rows.append(f"git status of {folder}: " + " | ".join(lines[:6]) + more)
             status, out = run(["git", "-C", path, "remote", "get-url", "origin"])
             if status != 0 or not out.strip():
                 continue
@@ -681,6 +683,8 @@ def gather_facts(
     return facts
 
 
+#: The one filter ``git status`` may start: git's own large-file one.
+_LFS_FILTER = re.compile(r"filter\.\S+\ngit-lfs (?:clean|filter-process)[-\w %]*")
 #: ``git status`` as a read alone: it starts no file-system monitor and writes no index.
 _QUIET_GIT = {
     "GIT_OPTIONAL_LOCKS": "0",

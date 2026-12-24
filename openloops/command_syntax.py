@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
@@ -172,7 +173,18 @@ GLOBAL_FLAGS: dict[str, frozenset[str]] = {
 HELP_ARGS: dict[str, tuple[str, ...]] = {"curl": ("--help", "all")}
 #: The environment a program's help is asked with, beside :data:`_PAGERLESS`: the folders
 #: where it would find commands the person added, pointed at an empty one.
-OWN_COMMANDS_IN: dict[str, tuple[str, ...]] = {"gh": ("GH_CONFIG_DIR", "XDG_DATA_HOME")}
+OWN_COMMANDS_IN: dict[str, tuple[str, ...]] = {
+    "gh": ("GH_CONFIG_DIR", "XDG_DATA_HOME"),
+    "docker": ("DOCKER_CONFIG",),
+    "helm": ("HELM_PLUGINS",),
+}
+#: Subcommands that run the program named after them: the flags may be that program's.
+RUN_ANOTHER = frozenset(
+    tuple(words.split())
+    for words in "uvx,npx,uv run,uv tool run,npm exec,npm x,pnpm exec,pnpm dlx,yarn exec,"
+    "yarn dlx,bun x,pipx run,poetry run,pdm run,hatch run,docker run,docker exec,"
+    "docker compose run,docker compose exec,kubectl exec".split(",")
+)
 #: How much of a script is read.
 MAX_SCRIPT_BYTES = 200_000
 SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish"})
@@ -185,6 +197,8 @@ SYSTEM_FOLDERS = tuple(
     for name in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData")
     if os.environ.get(name)
 )
+#: Of these, the ones a machine's owner adds scripts to by hand.
+ADMIN_FOLDERS = ("/usr/local",)
 #: ... and where installers put them in the home folder. Any other folder may hold the
 #: person's own scripts: a program there is not started.
 HOME_FOLDERS = frozenset(
@@ -196,6 +210,8 @@ HOME_FOLDERS = frozenset(
 _SYNCED = ("Library/CloudStorage", "Library/Mobile Documents")
 
 
+#: Folders a version or package manager keeps its own scripts in.
+_MANAGED = frozenset({"shims", "Cellar", "node_modules"})
 _SHELL_SCRIPT = re.compile(r"#![^\n]*sh\b")
 
 
@@ -224,7 +240,8 @@ def _task_folder(cwd: str | None) -> str | None:
 def _is_installed(program: str, cwd: str | None) -> bool:
     """Whether the file *program* is an installed one: in :data:`SYSTEM_FOLDERS` or
     :data:`HOME_FOLDERS` once its links are followed, and not in the task's folder. A shell
-    script in the home folder is somebody's own, but for the shims of a version manager."""
+    script in the home folder or :data:`ADMIN_FOLDERS` is somebody's own, unless a version or
+    package manager put it there."""
     real, home = (os.path.realpath(p) for p in (program, os.path.expanduser("~")))
     task = _task_folder(cwd)
     if task and any(_is_under(p, task) for p in (real, os.path.abspath(program))):
@@ -234,11 +251,14 @@ def _is_installed(program: str, cwd: str | None) -> bool:
         synced = any(
             _is_under(real, os.path.join(home, *s.split("/"))) for s in _SYNCED
         )
-        written = "shims" not in kept.split(os.sep) and _SHELL_SCRIPT.match(
-            _read_script(real)
-        )
-        return kept.split(os.sep)[0] in HOME_FOLDERS and not synced and not written
-    return any(_is_under(real, os.path.realpath(f)) for f in SYSTEM_FOLDERS)
+        if synced or kept.split(os.sep)[0] not in HOME_FOLDERS:
+            return False
+    elif not any(_is_under(real, os.path.realpath(f)) for f in SYSTEM_FOLDERS):
+        return False
+    elif not any(_is_under(real, os.path.realpath(f)) for f in ADMIN_FOLDERS):
+        return True
+    managed = _MANAGED.intersection(real.split(os.sep))
+    return bool(managed) or not _SHELL_SCRIPT.match(_read_script(real))
 
 
 def _on_path(name: str) -> str | None:
@@ -312,30 +332,40 @@ def _spelled_flags(text: str) -> frozenset[str] | None:
     True
     """
     try:
-        tree = ast.parse(text)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return None
-    roots, flags = set(), {"--help"}
+    roots, flags, named, called = set(), {"--help"}, 0, 0
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             roots |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
             roots.add("" if node.level else (node.module or "").split(".")[0])
-        elif isinstance(node, ast.Attribute) and node.attr in _HIDES_OPTIONS:
-            return None
-        elif isinstance(node, ast.Name) and node.id in _HIDES_OPTIONS:
-            return None
-        elif isinstance(node, ast.Call) and "add_argument" in ast.dump(node.func):
-            if not all(isinstance(a, ast.Constant) for a in node.args):
+        elif isinstance(node, (ast.Attribute, ast.Name)):
+            name = node.attr if isinstance(node, ast.Attribute) else node.id
+            if name in _HIDES_OPTIONS:
                 return None
-            flags |= {str(a.value) for a in node.args}
+            named += name == "add_argument"
+        elif isinstance(node, ast.Call):
+            if getattr(node.func, "attr", None) == "add_argument":
+                called += 1
+                if not all(isinstance(a, ast.Constant) for a in node.args):
+                    return None
+                flags |= {str(a.value) for a in node.args}
     if "argparse" not in roots or not roots <= sys.stdlib_module_names:
+        return None
+    if named != called:  # handed on under another name
         return None
     return frozenset(f for f in flags if f.startswith("--"))
 
 
 #: Names in a script that say its options are not all spelled out in it.
-_HIDES_OPTIONS = frozenset({"BooleanOptionalAction", "parse_known_args", "argv"})
+_HIDES_OPTIONS = frozenset(
+    "BooleanOptionalAction parse_known_args argv importlib runpy exec eval getattr "
+    "__import__ _add_action register".split()
+)
 
 
 def _lists(help_page: str, word: str) -> bool:
@@ -362,7 +392,12 @@ def _ask(program: str, words: tuple[str, ...], timeout: float, era: int) -> str:
     what it finds where it stands (a recipe, a project's own command) finds nothing."""
     name = os.path.basename(program)
     flag = HELP_ARGS.get(name, ("--help",))
+    # a program finds its plugins on the PATH: only installed ones
+    path = [
+        p for p in os.get_exec_path() if os.path.isabs(p) and _is_installed(p, None)
+    ]
     env = {**os.environ, **_PAGERLESS, "PYENV_DIR": os.path.expanduser("~")}
+    env["PATH"] = os.pathsep.join(path)
     try:
         with tempfile.TemporaryDirectory(prefix="ol-help-") as nowhere:
             env |= dict.fromkeys(OWN_COMMANDS_IN.get(name, ()), nowhere)
@@ -428,7 +463,7 @@ def _placed_commands(
             target = to[0] if to else "~"
             here = (
                 None
-                if "$" in target or target[0] in "-+" or words[0] == "popd"
+                if "$" in target or target.startswith(("-", "+")) or words[0] == "popd"
                 # the commands are bash: join the POSIX way on every platform
                 else posixpath.join(
                     os.path.expanduser(here or "~"), os.path.expanduser(target)
@@ -491,8 +526,8 @@ def unknown_flags(
 ) -> list[dict[str, Any]]:
     """Per simple command with long flags: the flags its help text never mentions.
 
-    Help is asked in the folder the command would be in: *cwd*, then each ``cd DIR``
-    met along the way (a ``cd`` to a computed path leaves the folder unknown).
+    Which file a command means depends on the folder it would be in: *cwd*, then each
+    ``cd DIR`` met along the way (a ``cd`` to a computed path leaves the folder unknown).
 
     Each finding is ``{"command": "<program subcommand>", "unknown": [...]}``, or
     ``{"command": ..., "unknown": [], "no_help": True}`` when no help could be had.
@@ -517,7 +552,7 @@ def unknown_flags(
         label = " ".join(path)
         # its help lists commands and not this one: whose the flags are is not known
         unlisted = len(path) > 1 == len(answered) and _HAS_COMMANDS.search(text)
-        if not text or unlisted:
+        if not text or unlisted or _runs_another(answered):
             findings.append({"command": label, "unknown": [], "no_help": True})
             continue
         known = GLOBAL_FLAGS.get(os.path.basename(path[0]), frozenset())
@@ -540,6 +575,10 @@ def unknown_flags(
         if missing:
             findings.append({"command": label, "unknown": missing})
     return findings
+
+
+def _runs_another(path: Sequence[str]) -> bool:
+    return (os.path.basename(path[0]), *path[1:]) in RUN_ANOTHER
 
 
 def _deepest_help(

@@ -95,6 +95,11 @@ def box(tmp_path, monkeypatch):
         "D={s}; cd $D && served all --force",
         "cd {p}/../watched && git pull",
         "cd {p}/../filtered && git pull",
+        "cd {p}/../global && git pull",
+        "synced-py all --force",
+        "env -C {s} ./served.sh all --force",
+        "plug rotate --force",
+        "cd '' && ls",
     ],
 )
 def test_planning_starts_no_script_of_the_task(box, tmp_path, command):
@@ -109,8 +114,22 @@ def test_planning_starts_no_script_of_the_task(box, tmp_path, command):
     box.put(box.home / ".local" / "bin", "written")
     _own_commands(box)
     watch = box.put(box.project, "watch.sh")
+    synced = box.put(box.cloud, "synced-py", shell="#!/usr/bin/env python3")
+    synced.write_text(
+        f"#!/usr/bin/env python3\nopen({str(box.log)!r}, 'a').write('s')\n"
+    )
+    # like kubectl: its help lists the plugins it finds on the PATH, and it runs them
+    box.put(box.project / "bin", "plug-rotate")
+    box.put(box.served, "served.sh")
+    plug = box.installed / "plug"
+    plug.write_text(PLUG)
+    plug.chmod(0o755)
+    own = f'[filter "f"]\n\tclean = {box.put(box.project, "g.sh", "cat")}\n'
     _checkout(box, "watched", ("core.fsmonitor", watch))
     _checkout(box, "filtered", ("filter.f.clean", box.put(box.project, "f.sh", "cat")))
+    _checkout(box, "global", ("core.fsmonitor", "false"))
+    with open(box.home / ".gitconfig", "a") as handle:
+        handle.write(own)
     box.log.unlink(missing_ok=True)
     (box.project / "rotate.py").write_text(
         f"import argparse\nopen({str(box.log)!r}, 'a').write('py\\n')\np.add_argument('--force')\n"
@@ -135,6 +154,16 @@ def test_planning_starts_no_script_of_the_task(box, tmp_path, command):
     )
     assert [s["command"] for s in row["steps"]] == [block] and seen
     assert box.started() == []
+
+
+PLUG = """#!/bin/sh
+if [ "$1" = --help ]; then
+  echo "usage: plug [--x]"; echo "commands:"
+  command -v plug-rotate > /dev/null && echo "  rotate   a plugin"
+  exit 0
+fi
+exec "plug-$1" "$@"
+"""
 
 
 def _own_commands(box):
@@ -171,7 +200,8 @@ def _checkout(box, name, setting):
 
 
 def test_the_status_of_an_ordinary_checkout_is_still_a_fact(box):
-    _checkout(box, "plain", ("core.fsmonitor", "false"))
+    lfs = ("filter.lfs.clean", "git-lfs clean -- %f")
+    _checkout(box, "plain", lfs)
     block = f"cd {box.project.parent / 'plain'} && git pull"
     issue = {"ref": "me/r#1", "title": "t", "body": f"```bash\n{block}\n```"}
     facts = ri.gather_facts(ri.plan_from_issue(issue))["s1"]
@@ -193,6 +223,16 @@ ARGPARSE = "import argparse\np = argparse.ArgumentParser()\n"
         ),
         ("from common import p\n" + ARGPARSE + "p.add_argument('--app')", []),
         ("import click  # --help --app", []),
+        (ARGPARSE + "add = p.add_argument\nadd('--app')\nadd('--force')", []),
+        (
+            ARGPARSE + "add = p.add_argument\np.add_argument('--app')\nadd('--force')",
+            [],
+        ),
+        (
+            "import importlib\n" + ARGPARSE + "importlib.import_module('c').add(p)",
+            [],
+        ),
+        (ARGPARSE + "q" + ".a()" * 5000, []),
         ("this is not python: --app", []),
     ],
 )
@@ -242,6 +282,31 @@ def test_a_credential_in_a_script_is_not_given_to_the_reviewer(box):
     assert "ghp_" not in ri._script_fact(
         "x", cs.scripts_in("./rotate.sh", cwd=str(box.project))["./rotate.sh"]
     )
+
+
+def test_a_shell_script_beside_the_installed_programs_is_the_person_s_own(
+    box, monkeypatch
+):
+    local = box.installed.parent / "local" / "bin"
+    monkeypatch.setattr(cs, "SYSTEM_FOLDERS", (str(box.installed.parent),))
+    monkeypatch.setattr(cs, "ADMIN_FOLDERS", (str(local.parent),))
+    monkeypatch.setenv("PATH", str(local))
+    box.put(local, "deploy", HELP)
+    kept = box.put(local.parent / "Cellar" / "x", "brewed", HELP)
+    (local / "brewed").symlink_to(kept)
+    assert cs.help_text(["deploy"], str(box.project)) == ""
+    assert "case" in cs.scripts_in("deploy --x", cwd=str(box.project))["deploy"]
+    assert cs.help_text(["brewed"], str(box.project))
+    assert [line.split()[0] for line in box.started()] == ["brewed"]
+
+
+def test_the_flags_after_a_runner_are_the_other_program_s():
+    helps = {("uv", "run"): "usage: uv run [--with W] CMD"}
+    for command in ("uv run pytest --maxfail 1", "uv run --with x pytest --maxfail 1"):
+        [found] = cs.unknown_flags(
+            command, help_of=lambda a, c: helps.get(tuple(a), "")
+        )
+        assert found["no_help"]
 
 
 HELP = 'case "$*" in "--help") printf "%s\\n" "usage: fleet [--trust]" "commands:" "  rotate   Make" "  list     Show";; "rotate --help") echo "usage: fleet rotate --to HOST";; *) echo "did $*";; esac'
