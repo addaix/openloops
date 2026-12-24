@@ -1,19 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-24 16:06 UTC** from commit c05b556 on branch main, for **openloops 0.1.270** (from pyproject.toml).
+This documentation was built on **2026-12-24 16:33 UTC** from commit 65e0f73 on branch main, for **openloops 0.1.270** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.270) is ahead of the latest release on PyPI (0.1.269): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c05b556773caeaf644e5347d8e10c7b6b29b4016 |
+| Commit              | 65e0f73eb85bb3a855c95e464d457434381de25d |
 | Branch              | main                                     |
-| Tags at this commit | 0.1.270                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/openloops      |
 
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/openloops                                                              |
-| Run          | 51619251974                                                                   |
+| Run          | 51622246225                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c358825e0b55edcd577c9fc66856ba9c3325cb58 (in the history of the built commit) |
+| Event commit | 65e0f73eb85bb3a855c95e464d457434381de25d (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.269, older than the documented version (0.1.270).
+Latest release: 0.1.270, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/openloops && cd openloops
-git checkout c05b556773caeaf644e5347d8e10c7b6b29b4016
+git checkout 65e0f73eb85bb3a855c95e464d457434381de25d
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
