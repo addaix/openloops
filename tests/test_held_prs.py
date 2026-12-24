@@ -121,10 +121,14 @@ def test_owners_that_cannot_be_resolved_read_unknown(monkeypatch):
         ("> Waits-On : ci, release", ["ci", "release"]),
         ("Waits-On: `upstream`, upstream", ["upstream"]),
         ("Waits-On: session (one, or two)\r", ["session"]),
-        ("Waits-On: owner, Bob", ["owner"]),
+        ("Waits-On: owner \u2014 a design call, by ear", ["owner"]),
+        ("Waits-On: ci - the Windows job", ["ci"]),
         ("Waits-On: someone\nWaits-On: ci", ["ci"]),
         # unknown is said as unknown, never guessed from the wording
         ("Waits-On: not the owner", []),
+        ("Waits-On: neither ci, owner, nor upstream", []),
+        ("Waits-On: anyone but the session, owner", []),
+        ("Waits-On: owner, Bob", []),
         ("Waits-On: owner | session | ci | release | upstream", []),
         ("Waits-On:", []),
         ("Waits-On:\nowner", []),
@@ -135,6 +139,28 @@ def test_the_line_that_says_who_a_hold_waits_on(line, words):
     body = f"Adds x.\n\nHeld: a reason\n{line}\n"
     assert hold_waits_on(_pr(1, body=body)) == words
     assert hold_reason(_pr(1, body=body)) == "a reason"  # read as before
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "```\nHeld: why\nWaits-On: owner\n```",
+        "    Waits-On: owner",
+        "<!--\nWaits-On: owner\n-->",
+    ],
+)
+def test_a_quoted_example_names_nobody(example):
+    pr = _pr(1, body=f"Write:\n\n{example}\n\nHeld: red job\nWaits-On: ci\n")
+    assert hold_waits_on(pr) == ["ci"]
+    assert hold_waits_on(_pr(1, body=example)) == []
+
+
+def test_a_body_with_windows_line_ends_reads_the_same():
+    held = _pr(1, body="Held: a design call\r\nWaits-On: owner\r\n")
+    assert hold_reason(held) == "a design call"
+    text = _held_prs_report(held_prs(owners=["me"], prs_source=[held], now=NOW))
+    assert "why: a design call (waits on: owner)" in text and "\r" not in text
+    assert hold_reason(_pr(1, body="Held: none\r\n")) == ""
 
 
 def test_each_row_says_who_it_waits_on_and_the_report_shows_it():
@@ -158,7 +184,7 @@ def test_each_row_says_who_it_waits_on_and_the_report_shows_it():
 
 
 def test_a_long_run_of_line_starts_takes_linear_time():
-    for unit in ("> ", "- ", "*", "waits-on ", "waits-on: ("):
+    for unit in ("> ", "- ", "*", "waits-on ", "waits-on: (", "<!--", "```\n", "~~~\n"):
         body = (unit * 65_000)[:65_000]
         start = time.perf_counter()
         hold_waits_on({"body": body})

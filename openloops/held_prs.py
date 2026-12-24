@@ -20,7 +20,8 @@ The words are those of :data:`WAITS_ON`: ``owner`` (the repository's), ``session
 ``upstream`` (another project). Several are separated by commas. Each row gives them in
 ``waits_on``; no such line, or a word that is not one of these, leaves them out, and an
 empty list means unknown, never "nobody". It is a line apart, and not
-``Held (owner): ...``, because the other readers of the marker look for ``Held:``.
+``Held (owner): ...``, because the other readers of the marker look for ``Held:``
+(at the start of its line: no list bullet before it).
 
 A PR that is not held and has
 not been updated for ``stale_days`` is **stalled**: nobody said why it is open, and a
@@ -42,7 +43,12 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
 
-from openloops.obligations import GhUnavailable, configured_owners, gh_open_prs
+from openloops.obligations import (
+    GhUnavailable,
+    _without_quoted_code,
+    configured_owners,
+    gh_open_prs,
+)
 
 DFLT_STALE_DAYS = 7
 HELD, STALLED = "held", "stalled"
@@ -57,6 +63,9 @@ _WAITS_ON_LINE = re.compile(
     r"^[ \t>*_-]*waits-on[*_]*[ \t]*:[*_]*[ \t]*(?P<who>.*)$",
     re.IGNORECASE | re.MULTILINE,
 )
+#: What follows the words: a remark in parentheses, or after a dash.
+_REMARK = re.compile(r"\([^()]*\)|\s[-\u2013\u2014]\s.*")
+_HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 #: Case matters: "Held-out validation split" is a title, not a hold.
 _HELD_TITLE = re.compile(r"^\s*(HELD\b|Held:|\[Held\])")
 
@@ -70,7 +79,7 @@ def hold_reason(pr: dict[str, Any]) -> str:
     ('draft', '')
     """
     for found in _HELD_LINE.finditer(pr.get("body") or ""):
-        reason = found.group("reason").strip(" .*_")
+        reason = found.group("reason").strip(" .*_\r")
         if reason.lower() not in _NOT_A_REASON:
             return reason
     if pr.get("isDraft"):
@@ -83,20 +92,23 @@ def hold_reason(pr: dict[str, Any]) -> str:
 
 def hold_waits_on(pr: dict[str, Any]) -> list[str]:
     """Whom the body of ``pr`` says it waits on: the words of :data:`WAITS_ON` on its first
-    ``Waits-On:`` line that has one. ``[]`` is unknown. Each part between commas must be
-    such a word (a leading "the" and a remark in parentheses aside), so "not the owner" is
-    no owner.
+    ``Waits-On:`` line made only of them. ``[]`` is unknown. Every part between commas must
+    be such a word (a leading "the" aside, and a remark in parentheses or after a dash), so
+    "not the owner" and "neither ci, owner" name nobody. A line quoted in a code block or an
+    HTML comment is an example, not a hold.
 
     >>> hold_waits_on({'body': 'Held: a design call\\nWaits-On: owner, CI (the Windows job)'})
     ['owner', 'ci']
     >>> hold_waits_on({'body': 'Held: waits on the owner'}), hold_waits_on({})
     ([], [])
     """
-    for found in _WAITS_ON_LINE.finditer(pr.get("body") or ""):
-        parts = re.sub(r"\([^()]*\)", "", found.group("who")).lower().split(",")
+    body = _HTML_COMMENT.sub("", _without_quoted_code(pr.get("body") or ""))
+    for found in _WAITS_ON_LINE.finditer(body):
+        parts = _REMARK.sub("", found.group("who")).lower().split(",")
         words = [re.sub(r"^the\s+", "", part.strip(" \t\r.*_`")) for part in parts]
-        if known := [word for word in dict.fromkeys(words) if word in WAITS_ON]:
-            return known
+        words = [word for word in dict.fromkeys(words) if word]
+        if words and all(word in WAITS_ON for word in words):
+            return words
     return []
 
 
@@ -121,6 +133,7 @@ def held_prs(
     :func:`openloops.obligations.gh_open_prs`) or the rows themselves. As with
     :func:`openloops.obligations.owed`, a listing that failed is ``listed: False`` with
     an ``error``, never an empty list. Rows are held first, then stalled, oldest first.
+    A held row's ``waits_on`` lists who it waits on (:data:`WAITS_ON`), empty when unknown.
     """
     now = datetime.now(timezone.utc) if now is None else now
     envelope: dict[str, Any] = {
