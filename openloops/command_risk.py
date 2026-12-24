@@ -158,8 +158,13 @@ RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
         "show",
         "publication: registry publish",
         _rx(
-            r"\b(npm|pnpm|yarn)\s+publish\b|\btwine\s+upload\b|\buv\s+publish\b|\bcargo\s+publish\b|\bgh\s+release\s+create\b|\bnpm\s+trust\s+github\b"
+            r"\b(npm|pnpm|yarn)\s+publish\b|\btwine\s+upload\b|\buv\s+publish\b|\bcargo\s+publish\b|\bgh\s+release\s+create\b"
         ),
+    ),
+    (  # `npm trust revoke` takes it back: not a publish, which nothing does
+        "show",
+        "publication: lets a workflow publish",
+        _rx(r"\bnpm\s+trust\s+github\b"),
     ),
     ("show", "merges a pull request", _rx(r"\bgh\s+pr\s+merge\b")),
     (

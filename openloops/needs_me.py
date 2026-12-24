@@ -795,6 +795,20 @@ def _scrubbed(value: Any, scrub: Callable[[str], str]) -> Any:
 # -- the weekly packet ---------------------------------------------------------------
 
 
+def _looks() -> list[dict[str, Any]]:
+    """The weekly section that says a strong look of the approval page has become common
+    (ADR-029); none while each keeps to its budget, or when the plans cannot be read."""
+    from openloops import tools
+
+    try:
+        warnings = tools.runbook_looks()["warnings"]
+    except OSError:
+        return []
+    why = "review the rules in openloops/data/stakes.json (ol runbook-looks)"
+    rows = [{"id": "", "title": w, "why": why} for w in warnings]
+    return [{"name": "looks", "rows": rows}] if rows else []
+
+
 def review_packet(
     *,
     needs: Mapping[str, Any] | None = None,
@@ -813,6 +827,7 @@ def review_packet(
         from openloops import remind as _remind
 
         review = _remind.review(now=now)
+        review = {**review, "sections": [*(review.get("sections") or []), *_looks()]}
     return {"at": _loops.iso(now), "kind": "weekly-review", "needs_me": dict(needs),
             "review": dict(review)}  # fmt: skip
 

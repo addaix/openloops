@@ -1887,6 +1887,33 @@ def runbook_plans(
     }
 
 
+def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
+    """How often each look (calm, careful, grave: ADR-029) was worn by the last run plans,
+    and a warning when a strong one has become common. Reads the saved plans only.
+
+    Counts the plans whose steps carry the reviewer's ``stakes`` (older ones have none, and
+    would all read as not known), newest first, up to the budget's window. Returns
+    ``{plans, shares, warnings, budget}``; too few plans to say: no warning.
+    """
+    from openloops.stakes import budget_report, read_plan, spec
+
+    rr = _runbook_run_module()
+    kept = rr.runbooks_store(store)
+    dated = []
+    for key in kept:
+        if not key.startswith("plans/"):
+            continue
+        try:
+            plan = json.loads(kept[key])
+            steps = [s for s in plan["steps"] if isinstance(s, dict)]
+            if any((s.get("review") or {}).get("stakes") for s in steps):
+                dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue  # a plan that cannot be read was not shown
+    dated.sort(reverse=True)
+    return {**budget_report([look for _, look in dated]), "budget": spec()["budget"]}
+
+
 def _syntax(p: Any, *, help_of: Any = None) -> list[str]:
     """Each step's flags its program's ``--help`` does not know, as problem lines."""
     from openloops.command_syntax import help_text, unknown_flags
@@ -2454,6 +2481,8 @@ def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, s
 
 
 def _step_rows(plan: Any) -> list[dict[str, Any]]:
+    from openloops.stakes import read_step
+
     return [
         {
             "id": s.id,
@@ -2464,6 +2493,9 @@ def _step_rows(plan: Any) -> list[dict[str, Any]]:
             "check": s.check,
             "floor_reasons": s.reasons,
             "review": s.review,
+            "stakes": read_step(
+                {"command": s.command, "level": s.level, "review": s.review}
+            ),
         }
         for s in plan.steps
     ]
@@ -2532,6 +2564,7 @@ _dispatch_funcs = [
     runbook_floor,
     runbook_candidates,
     runbook_plans,
+    runbook_looks,
     runbook_check,
     runbook_save,
     runbook_split,

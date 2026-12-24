@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "about": "What is at stake in one command, and how it looks. Read by openloops/stakes.py; any other approval surface may read this file as it is. ADR-029.",
+  "dimensions": {
+    "undo": {
+      "asks": "Can it be undone?",
+      "values": {
+        "easy": "Can be undone",
+        "partial": "Only partly undone",
+        "none": "No undo",
+        "unknown": "Undo: not known"
+      },
+      "mild": [
+        "easy"
+      ]
+    },
+    "reach": {
+      "asks": "How far does it reach?",
+      "values": {
+        "machine": "Stays on this machine",
+        "own": "Your own accounts and servers",
+        "public": "Reaches the public",
+        "people": "Reaches other people",
+        "unknown": "How far it reaches: not known"
+      },
+      "mild": [
+        "machine",
+        "own"
+      ]
+    },
+    "harm": {
+      "asks": "What could it hurt?",
+      "several": true,
+      "values": {
+        "data": "Can lose data",
+        "money": "Can cost money",
+        "privacy": "Can expose private things",
+        "access": "Touches keys or access",
+        "service": "Can interrupt a service",
+        "unknown": "What it could hurt: not known"
+      },
+      "mild": []
+    },
+    "size": {
+      "asks": "How bad if it goes wrong?",
+      "values": {
+        "minor": "A nuisance at worst",
+        "serious": "Hours or money at worst",
+        "severe": "Lasting damage at worst",
+        "unknown": "How bad: not known"
+      },
+      "mild": [
+        "minor"
+      ]
+    },
+    "sure": {
+      "asks": "How sure is this reading?",
+      "values": {
+        "yes": "Everything it does was read",
+        "partly": "Part of it could not be read",
+        "disputed": "The rules and the reviewer disagree",
+        "unknown": "Not reviewed"
+      },
+      "mild": [
+        "yes"
+      ]
+    }
+  },
+  "floor": {
+    "about": "What the deterministic floor's reasons (command_risk.RULES and HANDS, matched by their first words) say about a dimension. A bound: the reviewer may read it milder, but the step is then disputed, and a disputed step is never calm.",
+    "reasons": {
+      "irreversible": {
+        "undo": "none",
+        "harm": [
+          "data"
+        ]
+      },
+      "empties the agents' recycle bin": {
+        "undo": "none",
+        "harm": [
+          "data"
+        ]
+      },
+      "disk or filesystem write": {
+        "undo": "none",
+        "harm": [
+          "data"
+        ]
+      },
+      "money": {
+        "harm": [
+          "money"
+        ]
+      },
+      "exposure": {
+        "reach": "public",
+        "harm": [
+          "privacy"
+        ]
+      },
+      "production": {
+        "reach": "own",
+        "harm": [
+          "service"
+        ]
+      },
+      "merges a pull request": {
+        "reach": "own"
+      },
+      "changes GitHub settings": {
+        "reach": "own"
+      },
+      "pushes git commits": {
+        "reach": "own"
+      },
+      "starts a CI workflow": {
+        "reach": "own"
+      },
+      "writes on another machine": {
+        "reach": "own"
+      },
+      "credentials": {
+        "harm": [
+          "access"
+        ]
+      },
+      "a registry login": {
+        "harm": [
+          "access"
+        ]
+      },
+      "a cloud login": {
+        "harm": [
+          "access"
+        ]
+      },
+      "a sign-in": {
+        "harm": [
+          "access"
+        ]
+      },
+      "publication: registry publish": {
+        "reach": "public",
+        "undo": "none"
+      },
+      "publication: lets a workflow publish": {
+        "harm": [
+          "access"
+        ]
+      }
+    }
+  },
+  "rules": [
+    {
+      "look": "grave",
+      "when": {
+        "level": [
+          "refuse"
+        ]
+      },
+      "why": "It will not run from a plan."
+    },
+    {
+      "look": "grave",
+      "when": {
+        "size": [
+          "severe"
+        ],
+        "undo": [
+          "partial",
+          "none",
+          "unknown"
+        ]
+      },
+      "why": "It could do lasting damage that cannot be fully put back."
+    },
+    {
+      "look": "grave",
+      "when": {
+        "size": [
+          "serious"
+        ],
+        "undo": [
+          "none"
+        ],
+        "reach": [
+          "people",
+          "unknown"
+        ]
+      },
+      "why": "It reaches other people and cannot be taken back."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "size": [
+          "severe"
+        ]
+      },
+      "why": "It could do lasting damage, though it can be put back."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "size": [
+          "unknown"
+        ]
+      },
+      "why": "Nobody could say how bad it could be."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "size": [
+          "serious"
+        ],
+        "undo": [
+          "none",
+          "unknown"
+        ]
+      },
+      "why": "It could cost hours, money or an outage, and cannot be undone."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "size": [
+          "serious"
+        ],
+        "reach": [
+          "public",
+          "people",
+          "unknown"
+        ]
+      },
+      "why": "It could cost hours, money or an outage, beyond your own accounts."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "undo": [
+          "none"
+        ],
+        "harm": [
+          "data",
+          "money",
+          "access"
+        ],
+        "reach": [
+          "machine",
+          "own",
+          "people",
+          "unknown"
+        ]
+      },
+      "why": "It cannot be undone, and it touches your data, money or keys."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "undo": [
+          "unknown"
+        ]
+      },
+      "why": "Nobody could say how to undo it."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "reach": [
+          "unknown"
+        ]
+      },
+      "why": "Nobody could say how far it reaches."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "harm": [
+          "unknown"
+        ]
+      },
+      "why": "Nobody could say what it could hurt."
+    },
+    {
+      "look": "careful",
+      "when": {
+        "sure": [
+          "disputed",
+          "unknown"
+        ]
+      },
+      "why": "The reading of its risk is not sure."
+    },
+    {
+      "look": "calm",
+      "when": {},
+      "why": "A nuisance at worst, or on your own accounts and at least partly undone; and everything about it is known."
+    }
+  ],
+  "looks": {
+    "calm": {
+      "word": "Routine",
+      "icon": null,
+      "means": "The everyday page: neutral, no colour, no icon. It never says safe, and it is not green."
+    },
+    "careful": {
+      "word": "Look first",
+      "icon": "careful",
+      "means": "One thing to look at before the yes. The one middle step: amber and a triangle.",
+      "light": {
+        "ink": "#7a4200",
+        "tint": "#fdf1df",
+        "edge": "#b45f06",
+        "on": "#ffffff",
+        "fill": "#8a4b00"
+      },
+      "dark": {
+        "ink": "#ffc879",
+        "tint": "#2b2010",
+        "edge": "#f0a040",
+        "on": "#1a1206",
+        "fill": "#f0a040"
+      }
+    },
+    "grave": {
+      "word": "Stop and read",
+      "icon": "grave",
+      "means": "Rare: something that cannot be put back. Red, an octagon, another layout, and a gesture of its own.",
+      "light": {
+        "ink": "#9c1219",
+        "tint": "#fdf0ef",
+        "edge": "#9c1219",
+        "on": "#ffffff",
+        "fill": "#9c1219"
+      },
+      "dark": {
+        "ink": "#ffaaa3",
+        "tint": "#241214",
+        "edge": "#ff8f87",
+        "on": "#ffffff",
+        "fill": "#ad1f28"
+      },
+      "gesture": {
+        "type": true,
+        "asks": "To approve, type",
+        "why": "Highlighting fades with repetition; typing the key words did not (docs/research in equerry, risk-cues)."
+      }
+    }
+  },
+  "icons": {
+    "licence": "Lucide (ISC), https://lucide.dev; bodies of a 24 by 24 stroked icon",
+    "careful": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />",
+    "grave": "<path d=\"M12 16h.01\" /> <path d=\"M12 8v4\" /> <path d=\"M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z\" />",
+    "undo": "<path d=\"M9 14 4 9l5-5\" /> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />",
+    "machine": "<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\" /> <path d=\"M20.054 15.987H3.946\" />",
+    "own": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\" /> <rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\" /> <line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\" /> <line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\" />",
+    "public": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\" /> <path d=\"M2 12h20\" />",
+    "people": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />",
+    "data": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /> <path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /> <path d=\"M3 12a9 3 0 0 0 18 0\" />",
+    "money": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\" /> <path d=\"M15 6h1v4\" /> <path d=\"m6.134 14.768.866-.5 2 3.464\" /> <circle cx=\"16\" cy=\"8\" r=\"6\" />",
+    "privacy": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />",
+    "access": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />",
+    "service": "<path d=\"M12 22v-5\" /> <path d=\"M15 8V2\" /> <path d=\"M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z\" /> <path d=\"M9 8V2\" />",
+    "unknown": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />"
+  },
+  "costs": {
+    "status": "proposed",
+    "owner": "the person who approves",
+    "unit": "minutes of the approver's time",
+    "about": "What it costs when a step that deserves one look (row) wears another (column), after what comes next: nothing catches a grave step that looks calm; a careful one that looks calm is often seen in its facts; a look that is too strong costs the reading, and wears out the strong looks for the day one is true. Used within the budget: of the rule sets that keep the calm look the usual one, take the cheapest.",
+    "matrix": {
+      "calm": {
+        "calm": 0,
+        "careful": 1,
+        "grave": 6
+      },
+      "careful": {
+        "calm": 10,
+        "careful": 0,
+        "grave": 3
+      },
+      "grave": {
+        "calm": 120,
+        "careful": 30,
+        "grave": 0
+      }
+    }
+  },
+  "budget": {
+    "about": "The most of the last plans shown that may wear a strong look, before ol runbook-looks and the weekly review say so. A convention to tune (alarm guidance uses about 80/15/5; no experiment stands behind the numbers). The answer to a warning is to review the rules and the reviewer's words, never to hold a step's look down to fit.",
+    "window": 50,
+    "at_least": 20,
+    "max_share": {
+      "careful": 0.4,
+      "grave": 0.1
+    }
+  }
+}

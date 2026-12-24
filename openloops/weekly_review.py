@@ -127,6 +127,7 @@ _SECTION_NAMES = {
     "waiting_to_chase": "Waiting For: chase",
     "stalled_projects": "Projects with no next action",
     "someday": "Someday/Maybe: keep or drop",
+    "looks": "The approval page raises its voice too often",
 }
 
 

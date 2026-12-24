@@ -46,6 +46,14 @@ from pathlib import Path
 from typing import Any
 
 from openloops.runbook import visible
+from openloops.stake_cues import (
+    cue_banner,
+    cue_chips,
+    cue_css,
+    cue_mark,
+    gesture_phrase,
+)
+from openloops.stakes import read_plan, read_step
 
 __all__ = [
     "plan_page",
@@ -77,13 +85,11 @@ _CSP = (
 
 _CSS = """
 :root{--bg:#fbfbfb;--fg:#18181b;--card:#fff;--muted:#f1f1f3;--muted-fg:#5f5f69;
---border:#e4e4e8;--brand:#5b5bd6;--run:#1f7a4d;--show:#4b4bc4;--discuss:#a14a07;
---refuse:#c4282e;--radius:7px;--shadow:0 1px 2px rgb(0 0 0/.05);
+--border:#e4e4e8;--brand:#5b5bd6;--radius:7px;--shadow:0 1px 2px rgb(0 0 0/.05);
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e10;--fg:#ededf0;--card:#151518;
---muted:#1e1e23;--muted-fg:#a3a3ae;--border:#27272d;--brand:#8c8cf2;--run:#4cc38a;
---show:#9d9df5;--discuss:#f0a050;--refuse:#ff7a80}}
+--muted:#1e1e23;--muted-fg:#a3a3ae;--border:#27272d;--brand:#8c8cf2}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--sans)}
 main{max-width:80ch;margin:0 auto;padding:20px 16px 48px}
@@ -94,16 +100,29 @@ h2{font-size:1.05rem;font-weight:600;margin:24px 0 8px}
 .ref{color:var(--muted-fg);font-family:var(--mono);font-size:.9rem}
 .hash{font-family:var(--mono);font-size:1.5rem;font-weight:600;letter-spacing:.04em}
 .meta{color:var(--muted-fg);font-size:.9rem}
-.note{border-left:3px solid var(--discuss);padding:8px 12px;margin:12px 0;
+.note{border-left:3px solid var(--muted-fg);padding:8px 12px;margin:12px 0;
 background:var(--card);border-radius:0 var(--radius) var(--radius) 0}
 .note.plain{border-left-color:var(--border)}
 .step{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
 box-shadow:var(--shadow);padding:12px 14px;margin:10px 0}
-.step-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.step-head{display:flex;gap:2px 10px;align-items:center;flex-wrap:wrap}
 .sid{font-family:var(--mono);font-weight:600}
 .level{font-weight:600;font-size:.9rem}
-.level.run{color:var(--run)}.level.show{color:var(--show)}
-.level.discuss{color:var(--discuss)}.level.refuse{color:var(--refuse)}
+.level{color:var(--muted-fg)}
+.step.cue-careful{border-left:6px solid var(--cue-edge)}
+.step.cue-grave{border:3px solid var(--cue-edge)}
+.step .cue-look{color:var(--cue-ink);font-weight:700;display:inline-flex;gap:5px;align-items:center}
+body.cue-grave,body.cue-grave form.answer{background:var(--cue-tint)}
+body.cue-grave h1{font-weight:800}
+.plan-cue{margin:0 0 16px}.plan-cue:has(>.cue-calm){margin:-6px 0 12px}
+form.answer .cue-banner{flex:1 1 100%}
+form.answer .cue-banner>.cue-icon{width:28px;height:28px}
+form.answer .cue-grave.cue-banner{padding:12px 14px;font-size:1rem}
+form.answer .cue-grave.cue-banner .cue-word{font-size:1.15rem}
+form.answer .gesture{flex:1 1 100%}
+form.answer .gesture input{font:600 1rem var(--mono);min-height:44px;padding:0 12px;width:100%;
+max-width:26ch;display:block;margin-top:6px;background:var(--card);color:var(--fg);
+border:2px solid var(--fg);border-radius:var(--radius)}
 .hands{color:var(--muted-fg);font-size:.9rem}
 pre{background:var(--muted);border-radius:var(--radius);padding:10px 12px;margin:8px 0;
 font:14px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -126,7 +145,10 @@ form.answer button.approve{background:var(--brand);color:#fff;border-color:var(-
 form.answer button.decline{background:var(--card);color:var(--fg)}
 form.answer button[aria-busy]{opacity:.6}
 [hidden]{display:none!important}
-button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+form.answer .cue-grave~.buttons button.approve{background:transparent;color:var(--fg);
+border:2px solid var(--fg)}
+form.answer .cue-grave~.buttons button.decline{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 """
 
 
@@ -134,7 +156,13 @@ def _e(text: Any) -> str:
     return _html.escape(visible(str(text or "")), quote=True)
 
 
+def _look(read: Mapping[str, Any]) -> str:
+    """The look's icon and words in a step's heading; nothing for an everyday step."""
+    return "" if read["look"] == "calm" else cue_mark(read["look"])
+
+
 def _step(step: Mapping[str, Any]) -> str:
+    read = read_step(step)
     level = str(step.get("level") or "")
     hands = (
         '<span class="hands">at your terminal</span>' if step.get("interactive") else ""
@@ -147,10 +175,10 @@ def _step(step: Mapping[str, Any]) -> str:
     )
     reasons = (review.get("reasons") or step.get("floor_reasons") or [])[:REASONS_SHOWN]
     return (
-        '<section class="step"><div class="step-head">'
-        f'<span class="sid">{_e(step.get("id"))}</span>'
+        f'<section class="step cue-{read["look"]}"><div class="step-head">'
+        f'<span class="sid">{_e(step.get("id"))}</span>{_look(read)}'
         f'<span class="level {_e(level)}">{_e(level)}: {_e(LEVEL_WORDS.get(level, ""))}</span>'
-        f"{hands}</div>"
+        f"{hands}</div>{cue_chips(read)}"
         f"<pre>{_e(step.get('command'))}</pre>"
         + (f"<dl>{fields}</dl>" if fields else "")
         + (
@@ -172,10 +200,7 @@ def _discuss(row: Mapping[str, Any]) -> str:
     names = ", ".join(row.get("discuss") or ())
     if not names:
         return ""
-    return (
-        f'<p class="note">{_e(names)} cannot be undone or reach beyond your own machine: '
-        "your yes to this plan covers them by name (a named yes).</p>"
-    )
+    return f'<p class="note">Your yes here is the named yes for {_e(names)}.</p>'
 
 
 def _header(row: Mapping[str, Any], *, title: str, ref: str) -> str:
@@ -219,7 +244,7 @@ def _single(row: Mapping[str, Any]) -> str:
         else ""
     )
     return (
-        _header(row, title=row.get("title") or "", ref=row.get("issue") or "")
+        _top(row, title=row.get("title") or "", ref=row.get("issue") or "")
         + done
         + _discuss(row)
         + "".join(_step(s) for s in steps)
@@ -232,7 +257,7 @@ def _batch(row: Mapping[str, Any]) -> str:
     by_id = {s["id"]: s for s in row.get("steps") or ()}
     issues: Sequence[Mapping[str, Any]] = row.get("issues") or ()
     parts = [
-        _header(row, title=f"{len(issues)} issue(s) in one plan", ref="batch"),
+        _top(row, title=f"{len(issues)} issue(s) in one plan", ref="batch"),
         _discuss(row),
     ]
     for item in issues:
@@ -264,16 +289,56 @@ def _batch(row: Mapping[str, Any]) -> str:
     return "".join(parts)
 
 
+def _top(row: Mapping[str, Any], *, title: str, ref: str) -> str:
+    """The header and what is at stake in the whole plan. The gravest look comes before
+    the title: that page must not start like every other one."""
+    plan = read_plan(row.get("steps") or ())
+    cue = f'<div class="plan-cue">{cue_banner(plan)}</div>'
+    header = _header(row, title=title, ref=ref)
+    return cue + header if plan["look"] == "grave" else header + cue
+
+
+def _lead_changes(row: Mapping[str, Any], lead: Sequence[str]) -> str:
+    """What the reviewer says the first of the *lead* steps changes, in its own words."""
+    for step in row.get("steps") or ():
+        if step.get("id") in lead and (step.get("review") or {}).get("changes"):
+            changes = visible(str(step["review"]["changes"]))
+            alone = len(row["steps"]) == 1
+            return changes if alone else f"{step['id']}: {changes}"
+    return ""
+
+
+def approve_phrase(row: Mapping[str, Any]) -> str:
+    """What must be typed on *row*'s page before Approve, or ``""`` (ADR-029). It is a
+    step more than before, only for the gravest look; Decline never asks for it."""
+    return gesture_phrase(read_plan(row.get("steps") or ()))
+
+
+def _gesture(phrase: str) -> str:
+    if not phrase:
+        return ""
+    return (
+        f'<label class="gesture">To approve, type <b>{_e(phrase)}</b>'
+        f'<input name="typed" required pattern="{_e(phrase)}" autocomplete="off" '
+        f'autocapitalize="none" spellcheck="false" title="{_e(phrase)}"></label>'
+    )
+
+
 def _answer_form(row: Mapping[str, Any], action: str) -> str:
-    """Approve and Decline, posted to *action* with the plan's full hash (#254)."""
+    """Approve and Decline, posted to *action* with the plan's full hash (#254). What is
+    at stake is said again here, beside the buttons, where the answer is given."""
+    plan = read_plan(row.get("steps") or ())
+    cue = cue_banner(plan, says=_lead_changes(row, plan["steps"]))
     short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
     return (
         f'<form class="answer" method="post" action="{_e(action)}">'
         f'<input type="hidden" name="hash" value="{_e(row.get("hash"))}">'
+        f"{cue if plan['look'] != 'calm' else ''}"
         f'<span class="ask">Run plan <b>{_e(row.get("plan"))}</b> at hash <b>{short}</b>: '
         f"{_e(_counts(row))}?</span>"
-        '<span class="buttons">'
-        '<button class="decline" type="submit" name="decision" value="decline">'
+        f'{_gesture(gesture_phrase(plan))}<span class="buttons">'
+        '<button class="decline" type="submit" name="decision" value="decline" '
+        "formnovalidate>"
         "Decline</button>"
         '<button class="approve" type="submit" name="decision" value="approve">'
         "Approve</button></span></form>"
@@ -383,6 +448,7 @@ def plan_page(
     one in that response's own policy) it carries :data:`_LIVE_SCRIPT`, which shows that
     the page has expired when its server is gone (as long as the tab stays loaded)."""
     title = f"Plan {row.get('plan', '')}"
+    look = read_plan(row.get("steps") or ())["look"]
     body = _batch(row) if "issues" in row else _single(row)
     csp = (
         _CSP.replace("form-action 'none'", "form-action 'self'")
@@ -420,7 +486,8 @@ def plan_page(
         f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<meta name="referrer" content="{referrer}">'
-        f"<title>{_e(title)}</title><style>{_CSS}</style></head><body><main>"
+        f"<title>{_e(title)}</title><style>{_CSS}{cue_css()}</style></head>"
+        f'<body class="cue-{look}"><main>'
         f'{body}<footer id="live">{footer}</footer></main>{script}</body></html>'
     )
 

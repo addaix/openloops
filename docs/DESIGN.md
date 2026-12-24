@@ -13,7 +13,7 @@
 
 - **Direction:** Quiet pro (`quiet-pro`). Near-neutral surfaces, hairline borders, one restrained accent. Competent and out of the way.
 - **Chosen by:** the lead, as the default for a devtool's reading screen. `terminal` (the first pick for the kind) was set aside on purpose: the page exists because the terminal rendering is hard to read.
-- **What makes it this app's and not the template's:** the risk level is the one coloured element of each step (run, show, discuss, refuse), and the plan's hash is set large in monospace at the top, the same 12 characters the terminal prints.
+- **What makes it this app's and not the template's:** what is at stake sets the look of the whole page, in three looks spaced far apart (below), and the plan's hash is set large in monospace at the top, the same 12 characters the terminal prints.
 - **Default mode:** follows the system (`prefers-color-scheme`): no script sets it, so there is no class to toggle. Both modes ship.
 - **Typeface (a deliberate deviation):** the system UI stack and the system monospace. The page must make no request at all (its Content-Security-Policy is `default-src 'none'`), and embedding Geist would put fonts in the wheel for one page.
 
@@ -21,49 +21,61 @@
 direction: quiet-pro
 fonts: {heading: "system-ui", body: "system-ui", mono: "ui-monospace", heading_weight: 600}
 colour: {background: "#fbfbfb", foreground: "#18181b", accent: "#5b5bd6", destructive: "#d93036"}
-levels: {run: "#1f7a4d", show: "#5b5bd6", discuss: "#b45309", refuse: "#d93036"}
+looks: openloops/data/stakes.json (calm: no colour; careful: amber; grave: red; light and dark, contrast tested)
 shape: {radius: "7px", border: "1px", shadow: "0 1px 2px rgb(0 0 0 / .05)"}
 density: comfortable
 motion: none
-icons: none (text labels; the page has no controls)
+icons: Lucide (ISC), inline svg, always beside a word
 ```
+
+**The three looks (ADR-029).** The everyday page is neutral on purpose, so that a strong look still means something:
+
+| Look | When | What is seen at a glance | Beside the buttons |
+|---|---|---|---|
+| calm, "Routine" | the usual plan | one muted line, or "Routine, but" and the facts that still matter in the text colour; no colour, no icon, no green, never the word "safe" | nothing more |
+| careful, "Look first" | a fact worth checking, or one that is not known | an amber band with a triangle under the header, an amber edge on the step | the band again, with what the plan changes |
+| grave, "Stop and read" | rare: lasting harm that cannot be fully undone, a refused step, harm to others that cannot be taken back | a filled red block with an octagon before the title, a tinted page, a thick red frame on the step: another silhouette, also in greyscale | the block again, with what the plan changes; Decline is the solid button; Approve needs a few words typed (`no undo, data`) |
+
+At a second look, each step has a line of facts with an icon and words: undo, reach, what it could hurt, how bad at worst, and how sure the reading is when it is not sure. The facts that gave the look are bold and coloured, the rest muted.
 
 ## 3. Layout
 
 - **Archetype:** Reader (`reader`): one centred column, capped at 80 characters of prose, commands in full-width code blocks that wrap, so every character of a command is on screen (a sideways scroll hid most of a long command on a phone).
 - **Screens:** one page per plan (a single issue, or a batch grouped by issue).
-- **Chrome budget:** none. The header is the plan itself (issue, title, hash); the first step starts in the top 30% of a phone screen.
+- **Chrome budget:** none. The header is the plan itself (issue, title, hash) and its look; in the top 30% of a phone screen starts the first step on a calm page, and what is at stake on the others.
 - **Breakpoints:** one column at every width; at 1200 px and wider the column grows to 960 px so long commands fit.
 
 ## 4. Actions and icons
 
-Served live (`--page` at a terminal where a browser shows pages): one bar at the end of the page, after the last step and the check (not sticky: Approve is reached by reading the plan, never before it), with the question (plan id, hash, steps by level) and two labelled buttons, **Decline** (secondary) then **Approve** (the one accent), 44 px tall, kept together on a phone. Written as a file (the fallback): no control at all; the yes is typed in the terminal, and the footer says so.
+Served live (`--page` at a terminal where a browser shows pages): one bar at the end of the page, after the last step and the check (not sticky: Approve is reached by reading the plan, never before it), with the question (plan id, hash, steps by level) and two labelled buttons, **Decline** (secondary) then **Approve** (the one accent), 44 px tall, kept together on a phone. A careful or grave plan repeats its look and what it changes right above the buttons, where the answer is given. Written as a file (the fallback): no control at all; the yes is typed in the terminal, and the footer says so.
 
 ## 5. Information architecture
 
-- **Order:** what is asked (issue and title, plan id and hash, reviewed or not), what needs a named yes (steps that reach beyond the machine or cannot be undone), the steps (a batch: grouped by issue, as the terminal shows them; the run order puts steps needing his hands last), a count of steps by level in the header, the check, what stays open, what was skipped.
+- **Order:** what is asked (issue and title, plan id and hash, reviewed or not) and what is at stake (a grave plan: what is at stake first), what needs a named yes (steps that reach beyond the machine or cannot be undone), the steps (a batch: grouped by issue, as the terminal shows them; the run order puts steps needing his hands last), a count of steps by level in the header, the check, what stays open, what was skipped.
 - **A batch:** one section per issue with its steps and check, then the steps that belong to no issue, then the skipped issues.
 
 ## 6. Interaction rules
 
 - The written file has no script and makes no request. The live page has one form, Approve and Decline, posted to its own server, and one script, which asks that server whether the question is still open and, when it is not, puts "This page has expired" and the command for a new page where the buttons were (as long as the tab stays loaded; reloaded after the command has ended, it gets the browser's own connection error). Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
-- A step's level is said in words as well as colour ("discuss: needs your named yes").
+- A step's level (what the rules allow) is said in words, without colour ("discuss: needs your named yes"); its look (what is at stake) has the colour, always with a word and a shape.
+- The typed words of a grave plan are a step more, checked by the page's server too; Decline never asks for them, and the terminal's typed yes is unchanged.
 
 ## 7. Components
 
-- **Reused:** the structure of `session_page` (one script-free file, inline style). **New here:** `plan_page.py`, because no page renders a run plan.
+- **Reused:** the structure of `session_page` (one script-free file, inline style). **New here:** `plan_page.py`, because no page renders a run plan; `stakes.py` (what is at stake, from the rules and the reviewer) and `stake_cues.py` (its band, chips, line of text and css, for any approval surface), both over `data/stakes.json`.
 
 ## 8. Do and do not
 
-- Do: colour only the level; set commands in monospace on a muted surface; keep the hash visible at the top.
+- Do: keep colour for what is at stake; set commands in monospace on a muted surface; keep the hash visible at the top.
 - Do not: put a control on the written file (it cannot answer), or an Approve that does not name the plan and hash it approves.
+- Do not: colour the calm look, call anything safe, add a fourth look, or hold a step's look down because strong ones have become common (review the rules instead: `ol runbook-looks`).
 
 ## 9. Acceptance checks
 
 Run the design-lead skill's `ui_probe.py` on the served page (and again with `--dark`) and have the `design-critic` agent review the screenshots against this file.
 
-- [ ] First step within the top 30% of the phone screen; no horizontal overflow; every command is fully visible without scrolling sideways.
-- [ ] Text at 4.5:1 or better in both modes, including the level labels.
+- [ ] Within the top 30% of the phone screen: the first step on a calm page, the band that says what is at stake on the others. No horizontal overflow; every command is fully visible without scrolling sideways.
+- [ ] Text at 4.5:1 or better in both modes, including every look's words (tested from the data); each look can be told from the others in greyscale.
 - [ ] At 1440 px the column is 960 px wide.
 - [ ] The written file and the expired page make no request (CSP `default-src 'none'`) and contain no `<script`; the live page has only its own nonced script, which talks only to its own server.
 
@@ -74,6 +86,7 @@ Run the design-lead skill's `ui_probe.py` on the served page (and again with `--
 | 2026-12-07 | Direction `quiet-pro`, layout `reader`, system fonts | A reading page beside a terminal; no request allowed, so no web font |
 | 2026-12-07 | Approval stays in the terminal | A page that approves needs a local server: the owner's call (addaix/openloops#254) |
 | 2026-12-07 | Approve and Decline on the served page | Decided on addaix/openloops#254; the written file stays control-free |
+| 2026-12-24 | Three looks from what is at stake replace the level's four colours; a grave plan is approved by typing a few words | ADR-029: the same orange covered a grant one command takes back and data gone for good, so it said nothing |
 
 ---
 

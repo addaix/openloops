@@ -27,6 +27,8 @@ from openloops.blockers import DFLT_CANDIDATE_LIMIT, UNBLOCKED, UNKNOWN
 from openloops.claims import DFLT_STALE_DAYS as DFLT_CLAIM_STALE_DAYS
 from openloops.obligations import DFLT_LIMIT
 from openloops.runbook import visible
+from openloops.stake_cues import cue_text
+from openloops.stakes import read_step
 from openloops.held_prs import DFLT_STALE_DAYS
 
 __all__ = ["main"]
@@ -2643,6 +2645,17 @@ def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
     return "\n".join(lines)
 
 
+def runbook_looks(*, json_out: bool = False) -> str:
+    """How often your last run plans looked calm, careful or grave, and a warning when a
+    strong look has become common (then the rules need a review, not the plans)."""
+    report = tools.runbook_looks()
+    if json_out:
+        return json.dumps(report, indent=1)
+    shares = ", ".join(f"{k} {v:.0%}" for k, v in report["shares"].items())
+    lines = [f"last {report['plans']} run plans with a reading: {shares}"]
+    return "\n".join(lines + [f"  ! {w}" for w in report["warnings"]])
+
+
 def runbook_check(plan: str) -> str:
     """Validate run plan PLAN (an id or a .json file): hash, problems, each step's floor."""
     return json.dumps(tools.runbook_check(plan), indent=1)
@@ -2755,6 +2768,7 @@ def _step_lines(step):
     """One step as the owner reads it before he says yes: command, reviewer, reasons."""
     hands = ", at your terminal" if step["interactive"] else ""
     lines = [f"  {step['id']}  [{step['level']}{hands}]"]
+    lines.append(f"      {cue_text(read_step(step))}")
     lines += [f"      $ {part}" for part in visible(step["command"]).split("\n")]
     review = step.get("review") or {}
     for key in ("changes", "where", "undo"):
@@ -3265,6 +3279,7 @@ _commands = [
     runbook_candidates,
     runbook_floor,
     runbook_plans,
+    runbook_looks,
     runbook_check,
     runbook_save,
     runbook_split,
