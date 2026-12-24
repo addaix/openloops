@@ -405,7 +405,7 @@ def recheck_closed(
     owed: Callable[..., Mapping[str, Any]] | None = None,
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """The manual tasks closed as completed in the last *days* whose check fails now: a
+    """The manual tasks closed as completed in the last *days* whose check fails now, or gives no answer: a
     Done that was not done. Reads only; each row is ``{ref, title, state, evidence}``.
 
     ``issues=`` defaults to a ``gh`` search of the tasks closed since then; an owner the

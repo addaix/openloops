@@ -1293,6 +1293,15 @@ def test_the_line_that_says_why_a_check_failed_comes_first(tmp_path):
     assert out.unusable and out.output.startswith("HTTP 401: Bad credentials")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the check is a POSIX shell line")
+def test_the_line_shown_is_the_error_not_a_file_that_is_named_like_one(tmp_path):
+    source = tmp_path / "err.txt"
+    source.write_text("HTTP 401: Bad credentials\nhint\n", encoding="utf-8")
+    listing = "404 not found.html " + "x" * 500
+    said = shell_predicate(f"echo '{listing}'; cat '{source.as_posix()}' >&2; exit 1")
+    assert said.output.startswith("HTTP 401: Bad credentials")
+
+
 def test_a_module_python_cannot_find_is_no_answer():
     assert not_an_answer(1, "/usr/bin/python3: No module named nosuchpkg")
     assert not not_an_answer(1, "the log says: No module named x, 2 to do")

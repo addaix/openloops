@@ -839,30 +839,36 @@ def parse_verify(body: str) -> tuple[str, str]:
     return command, text
 
 
-#: A line that looks like a Verify field to a person: the word alone, with a colon or in
-#: bold at the start of a line (after a bullet, a number, a checkbox, a quote, a tag), a
-#: ``Verify:`` that opens a later sentence, and any heading or bold label with the word in
-#: it. "Verify the domain" and a name such as ``verify-email`` are not.
-_VERIFY_LIKE = re.compile(
-    r"""
-      ^ (?: [^\w`] | _ | \d+[.)] | [a-z][.)] | \[x\] | </?\w+[ ]?/?> )*
-        verif(?:y|ication)\b (?: \s*\([^)\n]*\) )?
-        (?: [*_]{0,3} (?:</\w+>)? \s* (?: : | [\u2013\u2014] | $ ) | [*_]{2} | </ )
-    | [.;!?)] \s+ [*_]* verif(?:y|ication) [*_]* \s* :
-    | ^ [\s>]* \#{1,6} \s .* \b verif(?:y|ied|ication)\b
-    | (?:\*\*|__|<b>|<strong>) [^*\n]{0,80} \b verif(?:y|ied|ication)\b [^*\n:]{0,80} (?: : | (?:\*\*|__|</) \s* : )
-    """,
-    re.IGNORECASE | re.VERBOSE,
+#: What makes a line look like a Verify field to a person, whatever :func:`parse_verify`
+#: can read: "Verify the domain" and a name such as ``verify-email`` do not.
+_VERIFY = r"(?<![`\w])verif(?:y|ication)\b"
+_VERIFY_LIKE = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        # the word at the start of a line (after a bullet, a number, a checkbox, a quote, a
+        # tag, a table's bar), then its colon, a stop, a dash, or nothing more
+        rf"^(?:[^\w`]|_|\d+[.)]|[a-z][.)]|\[x\]|</?\w+[ ]?/?>)*verif(?:y|ication)\b"
+        rf"(?:[ \t]*\([^)\n]*\))?"
+        rf"(?:[*_]{{0,3}}(?:</\w+>)?[ \t]*(?:[:|\u2013\u2014]|\.(?![\w])|-\s|$)|[*_]{{2}}|</)",
+        # "How to verify:", "Verify by running:", "Verify command (Mac):"
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}"
+        rf"(?:[ ]+(?:with|by|running|using|via|commands?|checks?|steps?|live|again|this|it|on|in))"
+        rf"{{0,3}}[*_ ]*(?:\([^)\n]{{0,80}}\))?[*_ ]*:(?!//)",
+        # "Verify with `test -f x`": the word, then a command with its arguments
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}[^`\n]{{0,60}}`[^`\s]+\s[^`\n]*`",
+        # a "Verify:" that opens a later sentence
+        r"[.;!?)]\s+[*_]*verif(?:y|ication)[*_]*\s*:",
+        # a heading, a bold label, a tag's label with the word in it
+        r"^[\s>]*#{1,6}\s.*\bverif(?:y|ied|ication)\b",
+        r"(?:\*\*|__)(?=\S)[^*\n]{0,60}\bverif(?:y|ied|ication)\b[^*\n:]{0,60}"
+        r"(?::\s*(?:\*\*|__)|(?:\*\*|__)\s*(?::|`|$))",
+        r"<(?:b|strong|summary)>[^<\n]{0,60}\bverif(?:y|ied|ication)\b[^<\n]{0,60}</",
+    )
 )
 
 
-def verify_field_count(body: str) -> int:
-    """How many ``**Verify:**`` fields :func:`parse_verify` could read; it reads the first.
-
-    >>> verify_field_count('**Verify:** `ls a`' + chr(10) + '**Verify:** `ls b`')
-    2
-    """
-    return len(_VERIFY_FIELD.findall(_without_quoted_code(body or "")))
+#: A code span that names the field (``the `**Verify:**` line``): a mention, not a field.
+_VERIFY_IN_CODE = re.compile(r"`[^`\n]{0,200}verif[^`\n]{0,200}`", re.IGNORECASE)
 
 
 def verify_like_lines(body: str) -> list[str]:
@@ -886,7 +892,8 @@ def verify_like_lines(body: str) -> list[str]:
     return [
         ln
         for ln, fenced in zip(lines, mask)
-        if (left_open or not fenced) and _VERIFY_LIKE.search(ln)
+        if (left_open or not fenced)
+        and any(p.search(_VERIFY_IN_CODE.sub("`a b`", ln)) for p in _VERIFY_LIKE)
     ]
 
 
@@ -1020,7 +1027,9 @@ def _evidence(*chunks: str, first: Callable[[str], bool] | None = None) -> str:
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
     text = redact_credentials(text)
     if first is not None:
-        text = "\n".join([next(filter(first, text.splitlines()), ""), text])
+        # from the end: the error is among the last lines, and stderr comes last
+        lines = reversed(text.splitlines())
+        text = "\n".join([next(filter(first, lines), ""), text])
     text = " ".join(text.split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
@@ -1095,7 +1104,7 @@ NOT_AN_ANSWER_STDERR = (
 #: folder or the user site provided: nothing was observed. Only as the last line, so a
 #: check script or a test run that reports a missing module still answers.
 NOT_AN_ANSWER_LAST_LINE = re.compile(
-    r"modulenotfounderror: no module named|\S*python[\w.]*: no module named",
+    r"modulenotfounderror: no module named|\S{0,200}python[\w.]{0,20}: no module named",
     re.IGNORECASE,
 )
 

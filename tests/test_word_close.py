@@ -7,6 +7,7 @@ import pytest
 
 from openloops.closer import CloseSettings
 from openloops.obligations import PredicateOutcome
+from openloops.word_close import _says_no_check
 from openloops.word_close import WORD_LABEL, close_on_word, word_closes
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
@@ -265,6 +266,31 @@ BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
         ("### Verify\n\n`test -f /srv/done`\n", "no command can be read"),
         ("1. a step\n\n    **Verify:** `test -f /srv/x`\n", "no command can be read"),
         ("**Verify (read only):** `test -f /srv/x`\n", "no command can be read"),
+        ('**Verify:** none possible from GitHub: on the Mac, `python -m yb whoami` must print a name\n', 'no command can be read'),
+        ('**Verify:** none possible from this machine; on the server run `systemctl is-active foo`\n', 'no command can be read'),
+        ('**Verify:** none possible yet\n', 'no command can be read'),
+        ('**Verify:** none, but check that the page loads before closing\n', 'no command can be read'),
+        ('**Verify:** n/a, wait until Ana confirms\n', 'no command can be read'),
+        ('**Verify:** none (yet)\n', 'no command can be read'),
+        ('**Verify:** none possible, but look at the page first\n', 'no command can be read'),
+        ('**Verify.** `test -f /srv/x`\n', 'no command can be read'),
+        ('How to verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('To verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify with: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify by running: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify command: `test -f /srv/x`\n', 'no command can be read'),
+        ("3. Verify live:\n\n```bash\ncurl -f x\n```\n", "no command can be read"),
+        ('Verification command: `test -f /srv/x`\n', 'no command can be read'),
+        ('*How to verify:* `test -f /srv/x`\n', 'no command can be read'),
+        ('**How to verify** `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify - `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify with `test -f /srv/x`\n', 'no command can be read'),
+        ('| Verify | `test -f /srv/x`\n', 'no command can be read'),
+        ('<summary>How to verify</summary> `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify** (once you reply "done"): `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify:** `ls /a`\n\n**Verify** (an agent runs this): `ls /b`\n', 'more than one Verify field'),
+        ('**Verify:** `ls /a`\n\nVerify (Mac): `ls /b`\n', 'more than one Verify field'),
+        ('**Verify:** `ls /a`\n\n- **Verify:** `ls /b`\n', 'more than one Verify field'),
         ('**Verify:** none left in the inbox\n', 'no command can be read'),
         ('**Verify:** n/a until 2.0 ships, then the changelog lists it\n', 'no command can be read'),
         ('**Verify:** not possible to log in with the old password\n', 'no command can be read'),
@@ -323,12 +349,21 @@ def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
         "**Ask:** do it\n\n```\n**Verify:** `quoted`\n```\n",
         "**Ask:** do it\n\n**Verify:** none possible by command: a decision\n",
         "**Ask:** do it\n\n**Verify:** n/a\n",
-        '**Verify:** none - no `gh` query observes a decision\n',
-        '**Verify:** n/a: `gh` cannot see this\n',
-        '**Verify:** _none possible_\n',
-        '**Verify:** none possible\n\n2. Verify `https://x.org` loads\n3. Verify (in the dashboard) that it is on\n',
-        '**Verify:** none possible\n\nYou must *verify* the domain with google_verification=abc in a\nverify-email job.\n',
-        '- `verify` job is red, see `ol_verify`\n',
+        "**Verify:** none possible by command; close by hand once sent, or when she says so\n",
+        "**Verify:** none possible from an agent; close by hand once checked.\n",
+        "**Ask:** Verify the domain at https://x.org and say so\n",
+        "**Ask:** open the verification page: it is in the mail\n",
+        "**Evidence:** the verification mail was sent at 10:42\n\n**Verify:** none possible - a judgement call\n",
+        "The host is verify.example.com\n",
+        "**Verify:** none: a decision. Answer here or by voice.\n",
+        "**Verify:** none possible by command (there is no page to check). Ask her.\n",
+        "It runs an issue's `**Verify:**` line.\n\n**Verify:** none possible\n",
+        "**Verify:** none - no `gh` query observes a decision\n",
+        "**Verify:** n/a: `gh` cannot see this\n",
+        "**Verify:** _none possible_\n",
+        "**Verify:** none possible\n\n2. Verify `https://x.org` loads\n3. Verify (in the dashboard) that it is on\n",
+        "**Verify:** none possible\n\nYou must *verify* the domain with google_verification=abc in a\nverify-email job.\n",
+        "- `verify` job is red, see `ol_verify`\n",
         "**Ask:** Verify the domain and tell me.\nVerify that it loads.\n",
     ],
 )
@@ -350,3 +385,11 @@ def test_a_check_that_could_not_run_is_not_called_not_done(tmp_path, outcome):
     gh = fake_gh(labels=("manual-task",), body="**Verify:** `test -f /srv/done`\n")
     row = close(gh, tmp_path, reason="completed", run_check=lambda command: outcome)
     assert row["action"] == "refused" and "could not be run" in row["reason"], row
+
+
+def test_a_field_with_an_open_backtick_is_judged_quickly():
+    import time
+
+    start = time.monotonic()
+    _says_no_check("none: `" + "a " * 60_000)
+    assert time.monotonic() - start < 2

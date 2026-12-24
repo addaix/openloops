@@ -15,9 +15,11 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
 4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;
 5. a ``manual-task`` with a ``**Verify:**`` field is closed as ``completed`` only when the
    check in it was run and passed (``not planned`` needs none). A field no command can be
-   read from (one in a list item or a heading, prose, a second field), a check that is not known to only read and a
-   check that cannot fail count as not passed; only a field that says no check is
-   possible, or no field at all, leaves the owner's word as the evidence.
+   read from (prose, a list item, a heading: whatever
+   :func:`~openloops.obligations.verify_like_lines` recognises), a second field, a check
+   that is not known to only read and one that cannot fail count as not passed; only a
+   field that says no check is possible, or no such line at all, leaves the owner's word
+   as the evidence.
 
 The close carries the owner's comment (scrubbed of home paths and credentials, capped),
 a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so
@@ -53,7 +55,6 @@ from openloops.obligations import (
     default_run_check,
     parse_verify,
     says_no_check,
-    verify_field_count,
     verify_like_lines,
 )
 from openloops.predicate_safety import write_effect
@@ -152,11 +153,19 @@ _NONE_POSSIBLE = re.compile(
 )
 #: A word that turns "none" into "not yet" or "only this": the field then asks for a check.
 _CONDITION = re.compile(
-    r"\b(?:but|or|until|till|then|after|before|once|when|if|unless|except|use|to)\b",
+    r"\b(?:but|or|until|till|yet|then|after|before|once|when|if|unless|except|use|to)\b",
     re.IGNORECASE,
 )
-#: A code span with a space in it: a command with its arguments, not the name of a tool.
-_COMMAND_SPAN = re.compile(r"`[^`\n]*\S\s+\S[^`\n]*`")
+#: Where the reason starts, after "none possible by command".
+_REASON = re.compile(r"[;:.,(\u2013\u2014]|\s-\s")
+#: A reason that takes it back: "none possible, but look at the page".
+_TAKES_BACK = re.compile(r"\W*(?:but|until|till|yet|unless|except)\b", re.IGNORECASE)
+
+
+def _holds_a_command(text: str) -> bool:
+    """Whether a code span of *text* has a space in it: a command with its arguments, not
+    the name of a tool."""
+    return any(len(span.split()) > 1 for span in re.findall(r"`([^`\n]*)`", text))
 
 
 def _says_no_check(text: str) -> bool:
@@ -166,19 +175,21 @@ def _says_no_check(text: str) -> bool:
     (True, True)
     >>> _says_no_check("none - no `gh` query sees a decision")
     True
-    >>> _says_no_check("none, but `test -f x` once she replies"), _says_no_check("")
+    >>> _says_no_check("none possible from here: on the Mac, `test -f x`")
+    False
+    >>> _says_no_check("none possible yet"), _says_no_check("none left in the inbox")
     (False, False)
-    >>> _says_no_check("none left in the inbox"), _says_no_check("none: `test -f x`")
-    (False, False)
+    >>> _says_no_check("")
+    False
     """
-    unconditional = _NONE_POSSIBLE.match(text) and not _CONDITION.search(text)
-    if unconditional:
-        return True
-    if not says_no_check(text):
+    if _holds_a_command(text):
         return False
-    return "`" not in text or not (
-        _COMMAND_SPAN.search(text) or _CONDITION.search(text)
-    )
+    if not _NONE_POSSIBLE.match(text):
+        said = re.split(r"[.;]\s", text, maxsplit=1)[0]
+        return says_no_check(text) and not _CONDITION.search(said)
+    said, *reason = _REASON.split(text, maxsplit=1)
+    taken_back = _TAKES_BACK.match(reason[0]) if reason else None
+    return not (_CONDITION.search(said) or taken_back)
 
 
 def _not_verified(
@@ -201,9 +212,9 @@ def _not_verified(
             return ""
         return (
             "no command can be read from its Verify field, so nothing was checked "
-            "(when no check is possible the field says so: `none possible - why`)"
+            "(when no check is possible the field says only that: `none possible - why`)"
         )
-    if verify_field_count(body) > 1:
+    if len(verify_like_lines(body)) > 1:
         return "it has more than one Verify field, and only the first would be checked"
     if effect := write_effect(command):
         return (
