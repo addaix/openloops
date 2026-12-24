@@ -299,6 +299,18 @@ def test_a_newer_tap_wins_over_an_older_one_even_when_its_time_has_passed():
     assert loop.remind_at == L.iso(NOW + 50 * HOUR)
 
 
+def test_a_tap_applied_before_does_not_shut_out_a_newer_one():
+    """A phone ten minutes ahead snoozed it, and the receipt was lost; then Done, here."""
+    kit = _kit()
+    ahead = timedelta(minutes=10)
+    events = {"e1": _event("loop_snooze", at=NOW + ahead, until=L.iso(NOW + 9 * HOUR))}
+    E.apply(events, {}, now=NOW, **kit)
+    events["e2"] = _event("loop_done", at=NOW + ahead / 2)
+    out = E.apply(events, {}, now=NOW + ahead, **kit)
+    assert [r["status"] for r in out.values()] == ["recorded", "recorded"]
+    assert next(iter(kit["store"].values())).state == "completed"
+
+
 def test_a_repeating_reminder_snoozed_late_is_said_to_be_back():
     kit = _kit(ab12cd={"remind_at": NOW - HOUR, "repeat": {"every": "1d"}})
     tap = _event("loop_snooze", until=L.iso(NOW + HOUR))

@@ -101,8 +101,8 @@ def apply(
     deliver: Any = None,
     settings: Any = None,
 ) -> dict[str, dict[str, Any]]:
-    """Apply each loop event not settled yet; ``{event id: its receipt}``. The newest tap
-    on a loop is applied, and the older ones that waited with it are answered as overridden.
+    """Apply each loop event not settled yet; ``{event id: its receipt}``. The newest tap on
+    a loop that can be applied is; older ones that waited with it are overridden.
 
     ``recorded`` when it was applied, or the loop was already so; ``cancelled`` for an
     event undone before it was applied, and its undo; ``failed`` for one that names no
@@ -149,7 +149,9 @@ def apply(
                 )
             else:
                 out[eid] = _one(event, eid, kit, now, moved=moved)
-                if out[eid]["status"] == "recorded":
+                done = out[eid]["result"]
+                # one applied in an earlier pass is compared by the loop's log instead
+                if out[eid]["status"] == "recorded" and done.get("reason") != _ALREADY:
                     moved.add(out[eid]["result"]["loop"])
         except Exception as exc:  # one bad document never holds up the others
             out[eid] = _retry(now, exc)
@@ -158,6 +160,9 @@ def apply(
         if eid not in out:
             out[eid] = _refused(now, "too late: it was already applied")
     return out
+
+
+_ALREADY = "already applied"
 
 
 def _refused(now: datetime, why: str, **more: Any) -> dict[str, Any]:
@@ -246,7 +251,7 @@ def _one(
             why = "no such reminder on this machine"
             return _receipt("failed", now, error=why, transient=True, elsewhere=True)
         if any(entry.get("tap") == eid for entry in loop.log):
-            return _receipt("recorded", now, loop=loop.id, reason="already applied")
+            return _receipt("recorded", now, loop=loop.id, reason=_ALREADY)
         if not loop.open and until is not None:
             return _refused(now, f"it is already {loop.state}", loop=loop.id)
         if not loop.open:

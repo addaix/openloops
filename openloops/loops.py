@@ -235,11 +235,11 @@ def _check_kinds(data: Mapping[str, Any]) -> None:
     whens += [done_when.get("checked")]
     counted = [e.get("at") for e in log]
     counted += [e.get("for") for e in log if e.get("event") == "rearmed"]
-    for when in (data["created"], *filter(None, whens), *filter(None, counted)):
+    none, days = timedelta(0), _MARGIN  # days are added to those a log is counted from
+    whens = [(when, none) for when in (data["created"], *whens) if when]
+    for when, margin in [*whens, *((when, days) for when in counted if when)]:
         try:
-            at = to_utc(when)
-            if when in counted:  # days are added to it: past the calendar's end is none
-                _ = at - _MARGIN, at + _MARGIN
+            _ = to_utc(when) - margin, to_utc(when) + margin
         except (TypeError, ValueError, AttributeError, OverflowError) as exc:
             raise ValueError(f"not a time: {when!r}") from exc
 
