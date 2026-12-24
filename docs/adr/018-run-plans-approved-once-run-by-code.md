@@ -157,3 +157,19 @@ A step may have no issue (`issue = ""`): `ol runbook-issue A#1 B#2 --also 'CMD'`
 ## Amendment (2026-12-06): a plan runs only the person's own text
 
 `ol runbook-issue` checked who filed an issue, not who edited its body. Anyone with write access to the repository (an organisation member, an outside collaborator on a shared one) can edit a body the person filed, and its shell blocks became steps the person approves with one pasted run line; `--from-owed` puts many such issues under one approval (#189). The plan's issue read now also asks GraphQL for the body's edit history (`userContentEdits`, the newest 100, in the same query as the comments): an issue whose body anyone but the person's login edited, or whose history could not be read whole, is refused with the editor's name, and a batch lists it under `skipped`. The same query reads the body again: if it differs from the first read, an edit landed between them, and the issue is refused. A comment by anyone else that carries a command the body lacks refuses the issue with that author's name, and the refusal never suggests copying the command into the body. `ol runbook-save` (the agent-built plan) makes the same check for every issue its steps name. Editing the body yourself does not clear an earlier editor (the text may still carry theirs): file a fresh issue. This also covers repositories with outside collaborators: their body text is planned only when it is the person's own, and the closer (ADR-015 §4, still the single writer) keeps refusing to close there unless `closer.shared_repos` lists them. The approval still binds to the plan's hash, so a body edited after planning changes nothing that runs.
+
+## Amendment (2026-12-24): a plan and its halves are never both current
+
+A split plan and its two halves are three saved plans, and each could be approved and run. Of a plan and its halves, only one side is current now:
+
+| what is saved | the plan | its halves |
+|---|---|---|
+| the plan and both halves | superseded | current |
+| the plan and one half | stale: listed, cannot run, and `why` names the missing half | the saved one is current |
+| the halves, then the plan made again or changed | current | superseded |
+
+- A half carries `split_from`, the hash of the plan it was split from; with the same `created`, that plan is its parent, whatever was edited in the half since. Halves saved before this are known by their date and step ids, as before.
+- An approval records the plan's `created`: a plan made again with the same commands is approved again.
+- `ol runbook-save` refuses a stale plan whose only change is its date. `created` stays outside the hash, since the hash is also how a run knows which steps already ran.
+- A date or time that names no zone may be up to 14 hours ahead of UTC.
+- On the board, a request whose plans are all stale reads "Out of date: ask for it again" (receipt status `stale`), and its tasks can be asked for again.

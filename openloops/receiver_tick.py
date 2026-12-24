@@ -210,9 +210,14 @@ def pending_work(
 
 
 #: A run-plan request's receipt, by the state of the plans made for it (runbook_run.plans).
-PLAN_STATUS = {"waiting": "ready", "approved": "approved", "ran": "ran"}
+PLAN_STATUS = {
+    "waiting": "ready",
+    "approved": "approved",
+    "ran": "ran",
+    "stale": "stale",
+}
 #: Receipt statuses a planner's plan may move on (never a failed or cancelled one).
-_PLANNABLE = {"dispatched", "ready", "approved", "ran"}
+_PLANNABLE = {"dispatched", "ready", "approved", "ran", "stale"}
 
 
 def plan_receipts(
@@ -224,8 +229,8 @@ def plan_receipts(
 
     A plan answers the board's ``runbook`` event it shares an issue with and was made
     after, the latest such event (the receiver dispatched a planner for it). The receipt
-    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved and
-    ``ran`` once run, and carries each plan's id, page, state and approve line in
+    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved,
+    ``ran`` once run and ``stale`` when its plans must all be made again, and carries each plan's id, page, state and approve line in
     ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged
     one is left out. Pure: the caller reads and writes the store.
 
@@ -260,10 +265,10 @@ def plan_receipts(
         if old.get("status") not in _PLANNABLE:
             continue
         states = {p.get("state") for p in found}
-        # only stale or superseded plans (#403): the status stays, the rows say why
+        # with only stale plans the request is out of date (#444); with only superseded
+        # ones (#403) the status stays. The rows say why.
         status = next(
-            (PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states),
-            old.get("status"),
+            (PLAN_STATUS[s] for s in PLAN_STATUS if s in states), old.get("status")
         )
         rows = [
             {

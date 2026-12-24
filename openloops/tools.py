@@ -1975,7 +1975,7 @@ def runbook_plans(
 
 
 def _was_split(plan: dict[str, Any], kept: Any, rr: Any) -> bool:
-    """Was *plan* split into halves saved on their own?"""
+    """Was *plan* split into halves saved on their own, or is it a half left behind?"""
     from openloops.runbook import Plan
 
     return rr.not_current(Plan.from_mapping(plan), store=kept).startswith("superseded")
@@ -2099,6 +2099,8 @@ def runbook_save(
     Refuses a plan whose commands pass a flag their program's ``--help`` does not list
     (a step that would die on its first word), unless ``allow_unknown_flags``: the help
     of some programs omits flags they take, and the planner then says so on the page.
+    Refuses a stale plan saved again with nothing new but its date (#444): the date says
+    when its issues were read, and only a plan made again has read them.
     Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
     give it, or hold the step until its prerequisite exists.
     """
@@ -2119,7 +2121,10 @@ def runbook_save(
             "not saved: " + "; ".join(syntax) + " (fix the command, or pass "
             "--allow-unknown-flags if the help is the one that is wrong)"
         )
-    out = {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
+    kept = rr.runbooks_store(store)
+    if why := rr.only_redated(p, store=kept):
+        raise ValueError(f"not saved: {why}")
+    out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
     return {**out, "syntax": syntax} if syntax else out
 
 

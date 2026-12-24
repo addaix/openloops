@@ -588,8 +588,8 @@ const leftOpen = v => !!v && v.task !== "closed";   // any verdict but closed ke
 const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t.impact === "reversible" && ["high", "moderate"].includes(t.confidence) && !(t.task_labels || []).some(l => NEVER_BULK.includes(l));
 const snoozeOpen = new Set();
 const RETRY_MS = 15000, DRAFT_MS = 1000, MAX_INFLIGHT = 4, TAP_GUARD_MS = 400;
-const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran" };
-const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran"]);
+const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran", stale: "Plan out of date" };
+const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran", "stale"]);
 /* A run-plan request older than this with no plan yet is called out: the planner may have stopped. */
 const PLANNING_SLOW_H = 3;
 /* The receiver writes meta/receiver {at} on every check (every 5 min, ADR-011). Older than this, nobody is picking taps up. */
@@ -1719,7 +1719,7 @@ function bulkBar(list) {
 
 /* ---------- run-plan requests: their status, per request and per task (ADR-018) ----------
    A request is a `runbook` event; its receipt moves requested → planning (dispatched) → ready (a plan waits for your
-   approval) → approved → ran, or failed. The board receiver's tick on the Mac writes ready/approved/ran from the plans it
+   approval) → approved → ran, or failed, or stale (its plans are too old to approve: ask again). The board receiver's tick on the Mac writes ready/approved/ran/stale from the plans it
    finds there (receiver_tick.plan_receipts), with each plan's page and the one command that approves and runs it. */
 let reqCache = { by: null, list: [], ofTask: new Map() };
 function planRequests() {
@@ -1745,12 +1745,13 @@ function requestState(e) {
     processing: "Claude is reading it", queued: "Queued: no planner free yet",
     dispatched: hours > PLANNING_SLOW_H ? `No plan after ${Math.round(hours)} h: ask ${SESSION}` : `Planning · ${span(Math.max(1, Math.round((Date.now() - new Date(r?.at || e.createdAt)) / 60000)))}`,
     ready: "Plan ready: approve it", approved: "Approved: run it at your terminal", ran: "Ran", cancelled: "Cancelled",
+    stale: "Out of date: ask for it again",
     failed: "Failed" + (r?.result?.error ? ": " + r.result.error : ""),
   }[st] || st;
   const bad = st === "stuck" || st === "failed" || (st === "requested" && rs.down) || (st === "dispatched" && hours > PLANNING_SLOW_H);
-  const needsYou = bad || st === "ready" || st === "approved";
-  const cls = "receipt" + (bad ? " failed" : st === "ready" || st === "approved" ? " ready" : st === "ran" ? "" : " busy");
-  return { st, say, bad, cls, needsYou, worker: r?.result?.worker, plans: r?.result?.plans || [], live: !["failed", "cancelled", "ran", "stuck"].includes(st) };
+  const needsYou = bad || st === "ready" || st === "approved" || st === "stale";
+  const cls = "receipt" + (bad ? " failed" : st === "ready" || st === "approved" || st === "stale" ? " ready" : st === "ran" ? "" : " busy");
+  return { st, say, bad, cls, needsYou, worker: r?.result?.worker, plans: r?.result?.plans || [], live: !["failed", "cancelled", "ran", "stuck", "stale"].includes(st) };
 }
 /* The newest request that includes task `id`, with its state; null when none. */
 function requestOf(id) {
@@ -1789,7 +1790,7 @@ function skippedNote(ids) {
 }
 /* The place where requests and their results live: the top of the Run view (and of "Runnable by command"). */
 function planRequestsCard() {
-  const RANK = { ready: 0, approved: 1, failed: 2, stuck: 2, dispatched: 3, processing: 3, queued: 3, requested: 4, local: 4, ran: 5, cancelled: 6 };
+  const RANK = { ready: 0, approved: 1, failed: 2, stuck: 2, stale: 2, dispatched: 3, processing: 3, queued: 3, requested: 4, local: 4, ran: 5, cancelled: 6 };
   const reqs = planRequests().filter(e => (Date.now() - new Date(e.createdAt)) / 864e5 < 14)
     .sort((a, b) => (RANK[requestState(a).st] ?? 4) - (RANK[requestState(b).st] ?? 4) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -1799,7 +1800,7 @@ function planRequestsCard() {
     const names = (e.task_ids || []).map(id => byId[id]?.ask || byId[id]?.title || id);
     return el("li", { class: "req" },
       el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say),
-        q.plans.length ? el("span", { class: "plantitle" }, q.plans.map(pl => pl.title || pl.plan).join(" · ")) : null),
+        q.plans.length ? el("span", { class: "plantitle" }, q.plans.filter(pl => pl.state !== "superseded").map(pl => pl.title || pl.plan).join(" · ")) : null),
       el("p", { class: "small" }, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`),
       ...q.plans.filter(pl => pl.state !== "ran" && pl.state !== "superseded").map(pl => el("div", { class: "runline" },
         q.plans.length > 1 ? el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "approved" ? " · approved, not run yet" : "")) : null,

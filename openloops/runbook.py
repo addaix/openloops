@@ -113,7 +113,8 @@ class Plan:
     ``discuss`` holds what is not in ``steps`` because it needs the owner's word
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
     (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
-    it (a link). Only ``steps`` is hashed: the approval binds to what runs.
+    it (a link). ``split_from`` is, in a half :func:`split` made, the :func:`plan_hash` of
+    the plan it was made from. Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -124,6 +125,7 @@ class Plan:
     made_by: str = ""
     title: str = ""
     page: str = ""
+    split_from: str = ""
     schema: int = SCHEMA
 
     @classmethod
@@ -502,6 +504,10 @@ def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
     return grouped
 
 
+#: What :func:`split` adds to the id of a plan to name its halves.
+HALF_SUFFIXES = ("auto", "terminal")
+
+
 def split(plan: Plan) -> tuple[Plan, Plan]:
     """The plan as two: what runs without the owner, then what needs him at the terminal.
 
@@ -510,7 +516,8 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
     The unattended plan runs first: a terminal step's ``after`` on an unattended step is
     satisfied by that order and is dropped from the terminal plan, and its ``note`` says
     so. ``discuss`` and ``skipped`` stay with the unattended plan. Ids are the plan's
-    with ``-auto`` and ``-terminal``; each half is hashed and approved on its own.
+    with ``-auto`` and ``-terminal`` (:data:`HALF_SUFFIXES`); each half is hashed and
+    approved on its own, and ``split_from`` names the plan it was made from.
 
     >>> p = Plan('p', '2026-12-03', steps=[
     ...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),
@@ -521,6 +528,7 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
     >>> auto.id, term.id
     ('p-auto', 'p-terminal')
     """
+    digest = plan_hash(plan)
     attended: set[str] = set()
     changed = True
     while changed:  # the closure of "waits on a step that needs him"
@@ -555,6 +563,7 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
             title=f"{plan.title} ({'without you' if suffix == 'auto' else 'at your terminal'})"
             if plan.title
             else "",
+            split_from=digest,
             **extra,
         )
 

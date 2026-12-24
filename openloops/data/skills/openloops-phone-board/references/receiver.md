@@ -101,7 +101,7 @@ Nothing processed: end silently. Otherwise append one dated line per event to th
 
 ## Run-plan brief (the `runbook` action)
 
-**After the dispatch, leave the receipt to the tick.** Once a planner saves a plan for this request, the receiver's model-free tick on the Mac (`receiver_tick.plan_receipts`) moves the receipt from `dispatched` to `ready` (a plan waits for the owner's approval), then `approved` and `ran`, and adds `result.plans` (each plan's id, page, state and approve command). The board shows that on the request and on each of its tasks. Never write those statuses yourself and never treat them as pending work.
+**After the dispatch, leave the receipt to the tick.** Once a planner saves a plan for this request, the receiver's model-free tick on the Mac (`receiver_tick.plan_receipts`) moves the receipt from `dispatched` to `ready` (a plan waits for the owner's approval), then `approved` and `ran`, or `stale` (its plans are all too old to approve: the owner asks again), and adds `result.plans` (each plan's id, page, state and approve command). The board shows that on the request and on each of its tasks. Never write those statuses yourself and never treat them as pending work.
 
 Fixed text; only the issue URLs (from `tasks.json`, in the event's order), the event id and the dependency lines are filled in. The board's Run view sends `split: true` and `edges` (`{task id: [ids it waits on]}`, only edges inside the selection, already including the prerequisites the owner kept); a dependency line is `<id> waits on <id>, <id>` per key of `edges`, each id checked against `tasks.json` (drop an edge naming an unknown id). Spawn it as `runbook-<YYYYMMDD-HHMM>` in the owner's openloops checkout (`$PP/t/openloops`), never batched with other work:
 
