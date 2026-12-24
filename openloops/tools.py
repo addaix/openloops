@@ -600,6 +600,7 @@ def blocked(
     timeout: float = DFLT_LIST_TIMEOUT,
     issues_source: Any = None,
     blockers_source: Any = None,
+    loops_sources: Any = None,
 ) -> dict[str, Any]:
     """What your repositories are waiting on — and what is no longer waiting.
 
@@ -615,11 +616,15 @@ def blocked(
     The result is an envelope rather than a list, because ``listed=False`` — discovery
     itself failed — must not be readable as "nothing is waiting".
 
+    Where a source of what *people* owe you is set (``loops_sources``, else the settings
+    file; :mod:`openloops.outside`), the envelope also has ``people``: ``{rows, problems}``,
+    each row with who, and for how many days.
+
     >>> report = blocked(issues_source=[], blockers_source={})
     >>> report['listed'], report['counts']['total']
     (True, 0)
     """
-    return _blocked(
+    report = _blocked(
         resolve=resolve,
         owners=owners,
         repos=repos or (),
@@ -629,6 +634,14 @@ def blocked(
         issues_source=issues_source,
         blockers_source=blockers_source,
     )
+    from openloops import outside
+
+    now = datetime.now(timezone.utc)
+    found = outside.gather(loops_sources, now=now)
+    if found["sources"] or found["problems"]:
+        rows = outside.waiting_rows(found["loops"], now=now)
+        report = {**report, "people": {"rows": rows, "problems": found["problems"]}}
+    return report
 
 
 def dashboard(
@@ -1631,9 +1644,17 @@ def cancel(
     )
 
 
-def review() -> dict[str, Any]:
-    """The review packet: only the loops that need a decision, in the method's sections."""
-    return _remind_module().review()
+def review(*, loops_sources: Any = None) -> dict[str, Any]:
+    """The review packet: only the loops that need a decision, in the method's sections.
+
+    With what other people owe the person, from the sources the settings file names, or
+    ``loops_sources`` (``{name: callable}``, :mod:`openloops.outside`); a source that
+    could not be read is said under ``problems``."""
+    from openloops import outside
+
+    found = outside.gather(loops_sources)
+    packet = _remind_module().review(outside=found["loops"])
+    return {**packet, "problems": found["problems"]} if found["problems"] else packet
 
 
 def needs_me(
@@ -1678,7 +1699,8 @@ def weekly_review(
     packet = _nm.review_packet(
         needs=_nm.needs_me(
             sources=_nm.default_sources(work_dir=work_dir, board_only=deliver)
-        )
+        ),
+        board_only=deliver,
     )
     if not deliver:
         return packet

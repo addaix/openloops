@@ -2350,12 +2350,14 @@ def review(
     method: Any = None,
     store: Mapping[str, Loop] | None = None,
     now: datetime | None = None,
+    outside: Iterable[Loop] = (),
 ) -> dict[str, Any]:
-    """The method's review packet over every stored loop: the exceptions to decide on."""
+    """The method's review packet over every stored loop: the exceptions to decide on.
+    ``outside``: loops kept elsewhere, reviewed with them (:mod:`openloops.outside`)."""
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     loops, skipped = _load(store)
-    packet = _method(method).review(loops, now)
+    packet = _method(method).review([*loops, *outside], now)
     return {**packet, "skipped": skipped} if skipped else packet
 
 
