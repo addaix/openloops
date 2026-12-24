@@ -95,14 +95,18 @@ def hold_waits_on(pr: dict[str, Any]) -> list[str]:
     ``Waits-On:`` line made only of them. ``[]`` is unknown. Every part between commas must
     be such a word (a leading "the" aside, and a remark in parentheses or after a dash), so
     "not the owner" and "neither ci, owner" name nobody. A line quoted in a code block or an
-    HTML comment is an example, not a hold.
+    HTML comment is an example, not a hold (:func:`hold_reason` reads those too). The
+    remark itself is not read.
 
     >>> hold_waits_on({'body': 'Held: a design call\\nWaits-On: owner, CI (the Windows job)'})
     ['owner', 'ci']
     >>> hold_waits_on({'body': 'Held: waits on the owner'}), hold_waits_on({})
     ([], [])
     """
-    body = _HTML_COMMENT.sub("", _without_quoted_code(pr.get("body") or ""))
+    body = pr.get("body") or ""
+    if "waits-on" not in body.lower():
+        return []
+    body = _HTML_COMMENT.sub("", _without_quoted_code(body))
     for found in _WAITS_ON_LINE.finditer(body):
         parts = _REMARK.sub("", found.group("who")).lower().split(",")
         words = [re.sub(r"^the\s+", "", part.strip(" \t\r.*_`")) for part in parts]
