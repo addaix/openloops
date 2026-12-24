@@ -1,0 +1,19 @@
+openloops.drafts
+================
+
+.. automodule:: openloops.drafts
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_HORIZON
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      drafts_report
+      drafts_source
+   

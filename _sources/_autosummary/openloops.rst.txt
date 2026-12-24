@@ -90,6 +90,7 @@
    dashboard
    digest
    draft
+   drafts
    egress
    facets
    gtd
