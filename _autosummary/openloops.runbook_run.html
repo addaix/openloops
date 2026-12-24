@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=45cd7f8d"></script>
+    <script src="../_static/documentation_options.js?v=e1b5fb94"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.276" />
+  <meta name="docsearch:version" content="0.1.277" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -588,7 +588,8 @@ yes to (<code class="docutils literal notranslate"><span class="pre">--discussed
 <a class="reference internal" href="#openloops.runbook_run.approve_line" title="openloops.runbook_run.approve_line"><code class="xref py py-func docutils literal notranslate"><span class="pre">approve_line()</span></code></a>, empty when it cannot be approved; <code class="docutils literal notranslate"><span class="pre">why</span></code>: what
 <code class="xref py py-func docutils literal notranslate"><span class="pre">not_current()</span></code> says).</p>
 <p><code class="docutils literal notranslate"><span class="pre">state</span></code> is <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (no live approval for its current hash: it needs the owner),
-<code class="docutils literal notranslate"><span class="pre">approved</span></code> (approved, no run since), <code class="docutils literal notranslate"><span class="pre">ran</span></code> (a report exists since the approval),
+<code class="docutils literal notranslate"><span class="pre">approved</span></code> (approved, no run since, or GitHub did not take a report of the last one:
+run it again, no step runs twice), <code class="docutils literal notranslate"><span class="pre">ran</span></code> (a report exists since the approval),
 <code class="docutils literal notranslate"><span class="pre">superseded</span></code> (split into halves saved on their own) or <code class="docutils literal notranslate"><span class="pre">stale</span></code> (over
 <code class="docutils literal notranslate"><span class="pre">stale_days</span></code> old, or its date unreadable: make it again), the last two whether or
 not it was approved, since <a class="reference internal" href="#openloops.runbook_run.run_plan" title="openloops.runbook_run.run_plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_plan()</span></code></a> refuses both. <code class="docutils literal notranslate"><span class="pre">ran</span></code> and <code class="docutils literal notranslate"><span class="pre">superseded</span></code>
@@ -612,6 +613,9 @@ rest (rerun the same line later: what succeeded does not run twice).</p>
 issue with a held step is not reported (it closes when its last step has run).
 <code class="docutils literal notranslate"><span class="pre">only_checks</span></code> runs no command, needs no approval, and closes only on the issue’s
 <strong>own</strong> Verify line (a check the planner wrote needs the owner’s approval of the plan).
+An issue whose steps all succeeded in an earlier run is reported again only when
+GitHub did not take that report, with the same words under the same attempt id
+(<code class="docutils literal notranslate"><span class="pre">only</span></code> does not hold it back: no step runs for it).
 <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> runs nothing and writes nothing. <code class="docutils literal notranslate"><span class="pre">close</span></code> defaults to
 <a class="reference internal" href="openloops.closer.html#openloops.closer.report" title="openloops.closer.report"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.closer.report()</span></code></a> with the owners and login resolved once per run;
 <code class="docutils literal notranslate"><span class="pre">log_dir</span></code> to <code class="docutils literal notranslate"><span class="pre">~/.local/share/openloops/runbooks/logs</span></code>.</p>

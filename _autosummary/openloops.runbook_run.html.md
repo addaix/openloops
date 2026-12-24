@@ -97,7 +97,8 @@ created, issues, approve, why}` (`issues`: every issue it covers; `approve`:
 `not_current()` says).
 
 `state` is `waiting` (no live approval for its current hash: it needs the owner),
-`approved` (approved, no run since), `ran` (a report exists since the approval),
+`approved` (approved, no run since, or GitHub did not take a report of the last one:
+run it again, no step runs twice), `ran` (a report exists since the approval),
 `superseded` (split into halves saved on their own) or `stale` (over
 `stale_days` old, or its date unreadable: make it again), the last two whether or
 not it was approved, since [`run_plan()`](#openloops.runbook_run.run_plan) refuses both. `ran` and `superseded`
@@ -119,6 +120,9 @@ rest (rerun the same line later: what succeeded does not run twice).
 issue with a held step is not reported (it closes when its last step has run).
 `only_checks` runs no command, needs no approval, and closes only on the issue’s
 **own** Verify line (a check the planner wrote needs the owner’s approval of the plan).
+An issue whose steps all succeeded in an earlier run is reported again only when
+GitHub did not take that report, with the same words under the same attempt id
+(`only` does not hold it back: no step runs for it).
 `dry_run` runs nothing and writes nothing. `close` defaults to
 [`openloops.closer.report()`](openloops.closer.html.md#openloops.closer.report) with the owners and login resolved once per run;
 `log_dir` to `~/.local/share/openloops/runbooks/logs`.
