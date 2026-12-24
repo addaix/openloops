@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.277] - 2026-12-24
+
+- One JSON record per line of gh's output: only a newline ends it ([#493](https://github.com/addaix/openloops/pull/493))
+
 ## [0.1.276] - 2026-12-24
 
 - task-lint --fix: indented fences close, CRLF bodies are repaired, do/run gives way to do/hands ([#481](https://github.com/addaix/openloops/pull/481))
