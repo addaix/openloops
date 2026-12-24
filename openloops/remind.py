@@ -1122,8 +1122,8 @@ def _aside_no_longer_than_its_reminder(loop: Loop) -> Loop:
     try:
         if not (until and at) or _loops.to_utc(until) <= _loops.to_utc(at):
             return loop
-    except (TypeError, ValueError, AttributeError):  # unreadable: it hides no task
-        return loop
+    except (TypeError, ValueError, AttributeError, OverflowError):
+        return loop  # a date nobody can read: nothing to compare
     until = _loops.iso(_loops.to_utc(at))
     return replace(loop, extra={**loop.extra, "snoozed_until": until})
 
@@ -1803,16 +1803,16 @@ def follow_issue(
     when = _loops.to_utc(_as_time(until, now=now, zone=settings.zone))
     out: dict[str, Any] = {"moved": [], "kept": [], "failed": {}, "warnings": []}
     for loop in _task_loops(store, issue):
-        at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
-        if at is not None and (at >= when if move == "later" else at <= when):
-            out["kept"].append(loop.id)
-            with _lock(store):
-                if (current := store.get(loop.id)) is not None and current.open:
-                    aside = _aside_no_longer_than_its_reminder(current)
-                    if aside != current:
-                        store[loop.id] = aside
-            continue
         try:
+            at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
+            if at is not None and (at >= when if move == "later" else at <= when):
+                with _lock(store):
+                    if (current := store.get(loop.id)) is not None and current.open:
+                        aside = _aside_no_longer_than_its_reminder(current)
+                        if aside != current:
+                            store[loop.id] = aside
+                out["kept"].append(loop.id)
+                continue
             row = snooze(loop.id, until=when, by="icebox", store=store, deliver=deliver,
                          settings=settings, now=now)  # fmt: skip
         except Exception as exc:  # one bad loop must not strand the others
@@ -2175,7 +2175,11 @@ def tick(
                 action = redo[0]
             try:
                 loop = _apply(
-                    current, action, deliver=deliver, settings=settings, now=now
+                    _aside_no_longer_than_its_reminder(current),
+                    action,
+                    deliver=deliver,
+                    settings=settings,
+                    now=now,
                 )
             except Exception as exc:  # one loop's trouble never stops the others
                 loop = _failed(

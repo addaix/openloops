@@ -172,3 +172,43 @@ def test_a_thaw_brings_back_a_task_left_aside_past_its_own_reminder():
     )
     assert out["kept"] == [loop] and out["moved"] == []
     assert _aside_until(kit) == "2026-12-07T12:00:00Z"
+
+
+def test_a_task_left_aside_past_its_reminder_comes_back_when_it_rings():
+    from dataclasses import replace
+
+    kit, loop = _snoozed_kit(1)
+    stored = kit["store"][loop]
+    late = {**stored.extra, "snoozed_until": "2027-01-20T12:00:00Z"}
+    kit["store"][loop] = replace(stored, extra=late)
+    after = NOW + timedelta(days=1, minutes=1)
+    R.tick(now=after, is_closed=Issues(), **kit)
+    assert _aside_until(kit, after + timedelta(minutes=1)) is None
+
+
+def test_a_loop_that_cannot_be_saved_does_not_strand_the_others():
+    from dataclasses import replace
+
+    class Stuck(dict):
+        stuck = ""
+
+        def __setitem__(self, key, value):
+            if key == self.stuck:
+                raise OSError("disk full")
+            super().__setitem__(key, value)
+
+    kit = dict(store=Stuck(), deliver=FakeDelivery(), settings=SETTINGS)
+    R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    (first,) = kit["store"]
+    stored = kit["store"][first]
+    late = {**stored.extra, "snoozed_until": "2027-01-20T12:00:00Z"}
+    kit["store"][first] = replace(stored, extra=late)
+    far = R.remind(
+        "look", issue="me/r#1", in_="20d", is_closed=Issues(), now=NOW, **kit
+    )
+    kit["store"].stuck = first
+    out = R.follow_issue(
+        "me/r#1", NOW + timedelta(days=2), move="earlier", now=NOW, **kit
+    )
+    assert out["moved"] == [far["id"]] and "disk full" in out["failed"][first]
+    assert first not in out["kept"]
